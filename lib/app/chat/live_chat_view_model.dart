@@ -1,3 +1,4 @@
+import 'package:towork/domain/chat/record_target.dart';
 import 'package:towork/l10n/strings.dart';
 
 import 'dart:async';
@@ -57,6 +58,7 @@ class LiveChatViewModel extends ChatViewModel {
   String? _activeRun;
   bool _selecting = false;
   String? _pendingInput, _pendingText, _pendingSession;
+  RecordTarget? _pendingRecord;
 
   @override
   bool send(String input, {required String model, bool agentEnabled = true}) =>
@@ -70,6 +72,8 @@ class LiveChatViewModel extends ChatViewModel {
     String? inputId,
     String? attachmentId,
     String? replyToInputId,
+    RecordTarget? recordTarget,
+    int? replacePendingRevision,
     bool fromVoice = false,
   }) async {
     final text = input.trim();
@@ -92,9 +96,11 @@ class LiveChatViewModel extends ChatViewModel {
       if (_pendingInput == null ||
           (inputId != null && _pendingInput != inputId) ||
           _pendingText != text ||
+          _pendingRecord != recordTarget ||
           _pendingSession != originalSession) {
         _pendingInput = inputId ?? newWorkspaceId('message');
         _pendingText = text;
+        _pendingRecord = recordTarget;
         _pendingSession = originalSession;
       }
       final turn = await runtime.persistence.prepare(
@@ -105,6 +111,8 @@ class LiveChatViewModel extends ChatViewModel {
         sessionId: originalSession,
         attachmentId: attachmentId,
         replyToInputId: replyToInputId,
+        recordTarget: recordTarget,
+        replacePendingRevision: replacePendingRevision,
         voice: fromVoice,
       );
       accepted = true;

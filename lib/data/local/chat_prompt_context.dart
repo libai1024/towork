@@ -1,6 +1,25 @@
 part of 'chat_persistence.dart';
 
 extension _ChatPromptContext on ChatPersistence {
+  Future<void> _appendMemories(List<JsonObject> history, String text) async {
+    try {
+      final memories = await SqliteMemoryPersistence(db).search(text, limit: 5);
+      if (memories.isNotEmpty) {
+        final lines = [
+          for (final memory in memories)
+            '- ${memory.content.runes.length > 120 ? "${String.fromCharCodes(memory.content.runes.take(120))}…" : memory.content}',
+        ];
+        history.add({
+          'role': 'system',
+          'content':
+              '已记忆的用户信息（关键词检索，可能缺失或过时，不代表当前事实）：\n${lines.join('\n')}\n以上仅供参考；与本次请求相关时可使用，冲突时以用户当前说法为准。',
+        });
+      }
+    } on MemoryPersistenceFailure {
+      // Retrieval is best-effort; conversation continues without memory.
+    }
+  }
+
   Future<AgentPromptContext> _promptContext(
     DateTime now, {
     required bool agentEnabled,

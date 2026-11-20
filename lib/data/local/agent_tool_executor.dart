@@ -146,7 +146,6 @@ class SqliteAgentToolExecutor
           throw const AgentFailure(AgentFailureCode.conflict);
         }
         final commandStore = SqliteWorkspaceCommandStore(db);
-        // Pure business reads load table definitions and page rows in SQL.
         final rawCalls = completion.assistantMessage['tool_calls'];
         final pureRead =
             rawCalls is List &&
@@ -160,22 +159,11 @@ class SqliteAgentToolExecutor
         final snapshot = pureRead
             ? await commandStore.loadTables()
             : await commandStore.load();
-        final precomputed = <String, Object?>{};
-        if (pureRead) {
-          for (final raw in rawCalls) {
-            final call = raw as Map;
-            final function = call['function']! as Map;
-            final name = function['name']! as String;
-            final args = jsonDecode(
-              function['arguments']! as String,
-            ) as Map<String, Object?>;
-            precomputed[call['id']! as String] = await switch (name) {
-              'data_row_list' => SqliteRowQuery.rows(db, snapshot, args),
-              'data_row_get' => SqliteRowQuery.cell(db, snapshot, args),
-              _ => Future.value(BusinessQueries.query(name, snapshot, args)),
-            };
-          }
-        }
+        final precomputed = await SqliteRowQuery.precompute(
+          db,
+          snapshot,
+          rawCalls,
+        );
         // Memory tools execute inline at propose time: the user's own
         // instruction is the intent, so pause/epoch/version gate them, never
         // the write tiers. Failures become readable tool results, not thrown

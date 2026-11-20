@@ -5763,4 +5763,31 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get defaultNickname => '本地用户';
+
+  @override
+  String get reselectRecord => '重选';
+
+  @override
+  String get recordCandidateRemoved => '部分待办已删除。';
+
+  @override
+  String get noneOfTheseRecords => '都不是';
+
+  @override
+  String get recordQueryUnavailable => '记录或字段已不可用';
+
+  @override
+  String resultRecordCount(int count) {
+    return '$count 条';
+  }
+
+  @override
+  String changeRecordField(String field, String value, String title) {
+    return '将「$title」的$field改为$value。';
+  }
+
+  @override
+  String markRecordField(String field, String value) {
+    return '$field → $value';
+  }
 }

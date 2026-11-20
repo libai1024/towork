@@ -297,6 +297,7 @@ void main() {
       'show_todo_list',
       'show_todo_overview',
       'show_question',
+      'show_record_choices',
     ]);
     expect(names.toSet(), hasLength(names.length));
     for (final (index, schema) in AgentToolRegistry.schemas.indexed) {

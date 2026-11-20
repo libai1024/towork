@@ -1685,5 +1685,12 @@
   "windowHours": "{v0} 小时",
   "windowDays": "{v0} 天",
   "windowMinutes": "{v0} 分钟",
-  "defaultNickname": "本地用户"
+  "defaultNickname": "本地用户",
+  "reselectRecord": "重选",
+  "recordCandidateRemoved": "部分待办已删除。",
+  "noneOfTheseRecords": "都不是",
+  "recordQueryUnavailable": "记录或字段已不可用",
+  "resultRecordCount": "{count} 条",
+  "changeRecordField": "将「{title}」的{field}改为{value}。",
+  "markRecordField": "{field} → {value}"
 }

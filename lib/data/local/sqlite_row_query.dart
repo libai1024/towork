@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
 import '../../domain/data_tables/business_queries.dart';
+import '../../domain/data_tables/business_panel_query.dart';
 import '../../domain/data_tables/business_validation.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import 'app_database.dart';
@@ -56,11 +57,55 @@ class SqliteRowQuery {
     return null;
   }
 
-  static Future<Map<String, Object?>> rows(
+  static Future<Map<String, Object?>> precompute(
+    AppDatabase db,
+    WorkspaceSnapshot snapshot,
+    Object? calls,
+  ) async {
+    final results = <String, Object?>{};
+    if (calls is! List) return results;
+    for (final call in calls) {
+      if (call is! Map || call['id'] is! String || call['function'] is! Map) {
+        continue;
+      }
+      final function = call['function'] as Map;
+      final name = function['name'];
+      if (!BusinessQueries.names.contains(name) ||
+          function['arguments'] is! String) {
+        continue;
+      }
+      final args =
+          jsonDecode(function['arguments'] as String) as Map<String, Object?>;
+      results[call['id'] as String] = await switch (name) {
+        'show_data_rows' => display(db, snapshot, args),
+        'data_row_list' => rows(db, snapshot, args),
+        'data_row_get' => cell(db, snapshot, args),
+        _ => Future.value(
+          BusinessQueries.query(name as String, snapshot, args),
+        ),
+      };
+    }
+    return results;
+  }
+
+  static Future<Map<String, Object?>> display(
     AppDatabase db,
     WorkspaceSnapshot tables,
     Map<String, Object?> args,
   ) async {
+    final panel = BusinessPanelQuery.prepare(tables, args);
+    return BusinessPanelQuery.result(
+      panel,
+      await rows(db, tables, {...panel.query, 'limit': 5}),
+    );
+  }
+
+  static Future<Map<String, Object?>> rows(
+    AppDatabase db,
+    WorkspaceSnapshot tables,
+    Map<String, Object?> args, {
+    int? displayPage,
+  }) async {
     BusinessQueries.keys(
       args,
       {
@@ -124,7 +169,9 @@ class SqliteRowQuery {
     ]);
 
     final limit = BusinessQueries.integer(args['limit'], 10, 1, 20);
-    var offset = 0;
+    var offset = displayPage == null || total == 0
+        ? 0
+        : displayPage.clamp(0, (total - 1) ~/ limit) * limit;
     if (args.containsKey('page_token')) {
       final token = args['page_token'];
       if (token is! String || token.length > 1024) _invalid();

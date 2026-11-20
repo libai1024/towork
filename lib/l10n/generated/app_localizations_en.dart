@@ -6077,4 +6077,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get defaultNickname => 'Local user';
+
+  @override
+  String get reselectRecord => 'Choose again';
+
+  @override
+  String get recordCandidateRemoved => 'A candidate was removed.';
+
+  @override
+  String get noneOfTheseRecords => 'None of these';
+
+  @override
+  String get recordQueryUnavailable => 'Record or fields unavailable';
+
+  @override
+  String resultRecordCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count records',
+      one: '1 record',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String changeRecordField(String field, String value, String title) {
+    return 'Set $field to $value for $title.';
+  }
+
+  @override
+  String markRecordField(String field, String value) {
+    return '$field → $value';
+  }
 }

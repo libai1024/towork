@@ -1,3 +1,4 @@
+import 'package:towork/domain/chat/record_target.dart';
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,6 +18,8 @@ Future<bool> sendChatMessage(
   String? inputId,
   String? attachmentId,
   String? replyToInputId,
+  RecordTarget? recordTarget,
+  int? replacePendingRevision,
   bool fromVoice = false,
 }) => ref
     .read(chatViewModelProvider.notifier)
@@ -29,6 +32,8 @@ Future<bool> sendChatMessage(
       inputId: inputId,
       attachmentId: attachmentId,
       replyToInputId: replyToInputId,
+      recordTarget: recordTarget,
+      replacePendingRevision: replacePendingRevision,
       fromVoice: fromVoice,
     );
 

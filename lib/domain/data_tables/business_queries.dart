@@ -12,6 +12,7 @@ class BusinessQueries {
     'data_table_list',
     'data_table_get',
     'data_row_list',
+    'show_data_rows',
     'data_row_get',
   };
 

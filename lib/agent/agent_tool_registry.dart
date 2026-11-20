@@ -6,6 +6,7 @@ import 'tools/calendar_tool.dart';
 import 'tools/todo_stats_tool.dart';
 import 'tools/todo_panel_tool.dart';
 import 'tools/question_tool.dart';
+import 'tools/record_choices_tool.dart';
 
 /// 只读工具执行时能看到的全部环境：一份已提交快照和时钟。
 /// 没有数据库句柄、没有网络——这类工具因此可以在提案事务内同步求值。
@@ -46,6 +47,7 @@ class AgentToolRegistry {
     const TodoPanelTool(),
     const TodoPanelTool(overview: true),
     const QuestionTool(),
+    const RecordChoicesTool(),
   ]);
 
   static final Map<String, AgentReadTool> _byName = {

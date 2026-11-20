@@ -21,6 +21,8 @@ import '../chat_actions.dart';
 import '../../../app/chat/chat_view_model.dart';
 import '../../../core/agent/agent_run_card.dart';
 import 'chat_messages.dart';
+import 'chat_record_prompt.dart';
+import 'chat_business_result.dart';
 import 'chat_todo_edit_sheet.dart';
 import '../../../core/todo/todo_detail_sheet.dart';
 import '../../../core/todo/todo_step_actions.dart';
@@ -211,7 +213,9 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
     final expanded = <ChatMessage>[];
     final runsWithCards = {
       for (final message in messages)
-        if (message.todoPanel != null && message.runId != null) message.runId!,
+        if ((message.todoPanel != null || message.businessPanel != null) &&
+            message.runId != null)
+          message.runId!,
     };
     for (final msg in messages) {
       if (msg.type == ChatMessageType.agentRun && msg.runId != null) {
@@ -384,6 +388,8 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                 onToggleDone: _toggleDone,
                 onEdit: _editTodo,
               );
+      case ChatMessageType.businessPanel:
+        return ChatBusinessResult(message: msg);
       case ChatMessageType.question:
         return _question(msg);
       case ChatMessageType.agentRun:
@@ -406,6 +412,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
   Widget _question(ChatMessage message) {
     final question = message.question;
     if (question == null) return const SizedBox.shrink();
+    if (question.records) return ChatRecordPrompt(message: message);
     final messages = ref
         .read(sessionListProvider.notifier)
         .messagesOf(message.sessionId);

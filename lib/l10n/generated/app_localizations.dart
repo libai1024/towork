@@ -10224,6 +10224,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Local user'**
   String get defaultNickname;
+
+  /// No description provided for @reselectRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose again'**
+  String get reselectRecord;
+
+  /// No description provided for @recordCandidateRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'A candidate was removed.'**
+  String get recordCandidateRemoved;
+
+  /// No description provided for @noneOfTheseRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'None of these'**
+  String get noneOfTheseRecords;
+
+  /// No description provided for @recordQueryUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Record or fields unavailable'**
+  String get recordQueryUnavailable;
+
+  /// No description provided for @resultRecordCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 record} other{{count} records}}'**
+  String resultRecordCount(int count);
+
+  /// No description provided for @changeRecordField.
+  ///
+  /// In en, this message translates to:
+  /// **'Set {field} to {value} for {title}.'**
+  String changeRecordField(String field, String value, String title);
+
+  /// No description provided for @markRecordField.
+  ///
+  /// In en, this message translates to:
+  /// **'{field} → {value}'**
+  String markRecordField(String field, String value);
 }
 
 class _AppLocalizationsDelegate

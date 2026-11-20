@@ -4320,5 +4320,42 @@
       }
     }
   },
-  "defaultNickname": "Local user"
+  "defaultNickname": "Local user",
+  "reselectRecord": "Choose again",
+  "recordCandidateRemoved": "A candidate was removed.",
+  "noneOfTheseRecords": "None of these",
+  "recordQueryUnavailable": "Record or fields unavailable",
+  "resultRecordCount": "{count, plural, =1{1 record} other{{count} records}}",
+  "@resultRecordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "changeRecordField": "Set {field} to {value} for {title}.",
+  "@changeRecordField": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "markRecordField": "{field} → {value}",
+  "@markRecordField": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  }
 }
