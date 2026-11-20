@@ -1686,6 +1686,7 @@
   "windowDays": "{v0} 天",
   "windowMinutes": "{v0} 分钟",
   "defaultNickname": "本地用户",
+  "chooseNamedTask": "要选哪条「{title}」？",
   "reselectRecord": "重选",
   "recordCandidateRemoved": "部分待办已删除。",
   "noneOfTheseRecords": "都不是",

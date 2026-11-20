@@ -4321,6 +4321,8 @@
     }
   },
   "defaultNickname": "Local user",
+  "chooseNamedTask": "Which “{title}” task?",
+  "@chooseNamedTask": {"placeholders": {"title": {"type": "String"}}},
   "reselectRecord": "Choose again",
   "recordCandidateRemoved": "A candidate was removed.",
   "noneOfTheseRecords": "None of these",

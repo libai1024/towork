@@ -5765,6 +5765,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get defaultNickname => '本地用户';
 
   @override
+  String chooseNamedTask(String title) {
+    return '要选哪条「$title」？';
+  }
+
+  @override
   String get reselectRecord => '重选';
 
   @override

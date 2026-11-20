@@ -10225,6 +10225,12 @@ abstract class AppLocalizations {
   /// **'Local user'**
   String get defaultNickname;
 
+  /// No description provided for @chooseNamedTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Which “{title}” task?'**
+  String chooseNamedTask(String title);
+
   /// No description provided for @reselectRecord.
   ///
   /// In en, this message translates to:

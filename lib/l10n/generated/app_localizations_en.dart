@@ -6079,6 +6079,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get defaultNickname => 'Local user';
 
   @override
+  String chooseNamedTask(String title) {
+    return 'Which “$title” task?';
+  }
+
+  @override
   String get reselectRecord => 'Choose again';
 
   @override

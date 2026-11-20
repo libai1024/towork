@@ -1,6 +1,22 @@
 [
   {
     "build": 19,
+    "patch": 1,
+    "version": "1.2.1",
+    "date": "2026-11-20",
+    "title": "同名待办选择卡",
+    "titleEn": "Same-name task picker",
+    "notes": [
+      "恢复原型中的圆形字母标记、双行排版和底部操作。",
+      "同名待办优先显示分类、备注或截止日期。"
+    ],
+    "notesEn": [
+      "The picker uses circular letter markers, aligned details and a compact footer.",
+      "Tasks with the same name are distinguished by category, note or due date."
+    ]
+  },
+  {
+    "build": 19,
     "patch": 0,
     "version": "1.2.1",
     "date": "2026-11-20",

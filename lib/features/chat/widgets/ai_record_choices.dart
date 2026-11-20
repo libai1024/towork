@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/providers.dart';
@@ -10,6 +9,7 @@ import '../../../domain/chat/chat_question.dart';
 import '../../../l10n/strings.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import 'record_choice_labels.dart';
 
 class AiRecordChoices extends ConsumerStatefulWidget {
   const AiRecordChoices({
@@ -37,6 +37,8 @@ class _ChoicesState extends ConsumerState<AiRecordChoices> {
     var ok = false;
     try {
       ok = await widget.onChoose(text, id);
+    } catch (_) {
+      // Keep the picker available if the send fails before chat acknowledges it.
     } finally {
       if (mounted) {
         setState(() {
@@ -49,125 +51,196 @@ class _ChoicesState extends ConsumerState<AiRecordChoices> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context), l = context.strings;
+    final c = AppColors.of(context), l = context.strings;
     final todos = ref.watch(todoListProvider);
     final categories = ref.watch(categoryListProvider);
     final records = [
       for (final id in widget.question.options)
         ?todos.where((t) => t.id == id).firstOrNull,
     ];
-    final disabled = busy || !widget.enabled;
-    final sameTitle = records.map((t) => t.title).toSet().length == 1;
-    final secondary = AppTextStyles.caption.copyWith(
-      color: colors.labelSecondary,
+    final choices = RecordChoiceLabels.forTodos(
+      records,
+      {for (final cat in categories) cat.id: cat.name},
+      l,
+      MaterialLocalizations.of(context),
     );
+    final sameTitle =
+        records.isNotEmpty &&
+        records.every((t) => t.title.trim() == records.first.title.trim());
+    final subject = sameTitle ? records.first.title.trim() : '';
+    final question = widget.question.displayTitle;
+    // If the model gives the action but omits the shared task name, keep both.
+    final title = subject.isEmpty
+        ? question
+        : question.endsWith('要操作哪一条？') && question.contains(subject)
+        ? l.chooseNamedTask(subject)
+        : question.contains(subject)
+        ? question
+        : '$question  $subject';
+    final secondary = AppTextStyles.caption.copyWith(color: c.labelSecondary);
+    final disabled = busy || !widget.enabled;
+    Widget rule() => Divider(height: 1, thickness: 1, color: c.separator);
     return AiComponentCard(
+      borderWidth: 1,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(widget.question.displayTitle, style: AppTextStyles.subhead),
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 7),
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: AppTextStyles.subhead.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: c.labelPrimary,
+                ),
+              ),
+            ),
+          ),
           if (widget.answered && !(reselecting && widget.enabled))
-            Align(
-              alignment: Alignment.centerLeft,
-              child: widget.enabled
-                  ? AppPressable(
-                      onTap: () => setState(() => reselecting = true),
-                      child: Text(l.reselectRecord, style: secondary),
-                    )
-                  : Text(l.answered, style: secondary),
+            _Footer(
+              icon: widget.enabled ? LucideIcons.rotateCcw : LucideIcons.check,
+              label: widget.enabled ? l.reselectRecord : l.answered,
+              onTap: widget.enabled
+                  ? () => setState(() => reselecting = true)
+                  : null,
             )
           else ...[
             if (records.length != widget.question.options.length)
               Text(l.recordCandidateRemoved, style: secondary),
-            for (final todo in records)
-              Builder(
-                builder: (context) {
-                  final category = categories
-                      .where((c) => c.id == todo.categoryId)
-                      .firstOrNull
-                      ?.name;
-                  final label = sameTitle && category != null
-                      ? category
-                      : todo.title;
-                  final description = [
-                    if (category != null && label != category) category,
-                    if (todo.note?.trim().isNotEmpty == true) todo.note!.trim(),
-                  ].join('  ');
-                  final date = todo.dueAt == null
-                      ? ''
-                      : DateFormat('MM/dd HH:mm').format(todo.dueAt!.toLocal());
-                  return Column(
-                    children: [
-                      Divider(height: 1, color: colors.separator),
-                      AppPressable(
-                        key: ValueKey('record-choice-${todo.id}'),
-                        onTap: disabled
-                            ? null
-                            : () => choose(
-                                [
-                                  todo.title,
-                                  ?category,
-                                  if (todo.note?.trim().isNotEmpty == true)
-                                    todo.note!.trim(),
-                                  if (date.isNotEmpty) date,
-                                ].join('  '),
-                                todo.id,
-                              ),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 23,
-                              child: Text(
-                                String.fromCharCode(
-                                  65 + widget.question.options.indexOf(todo.id),
-                                ),
-                                style: secondary,
-                              ),
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(label, style: AppTextStyles.body),
-                                  if (description.isNotEmpty)
-                                    Text(
-                                      description,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: secondary,
-                                    ),
-                                ],
-                              ),
-                            ),
-                            if (date.isNotEmpty) Text(date, style: secondary),
-                            Icon(
-                              LucideIcons.chevronRight,
-                              size: 15,
-                              color: colors.labelSecondary,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            Divider(height: 1, color: colors.separator),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AppPressable(
+            for (final (index, choice) in choices.indexed) ...[
+              rule(),
+              _RecordRow(
+                key: ValueKey('record-choice-${choice.todo.id}'),
+                choice: choice,
+                letter: String.fromCharCode(65 + index),
                 onTap: disabled
                     ? null
-                    : () => choose(l.noneOfTheseRecords, null),
-                child: Text(
-                  l.noneOfTheseRecords,
-                  style: AppTextStyles.footnote,
-                ),
+                    : () => choose(choice.answer, choice.todo.id),
               ),
+            ],
+            rule(),
+            _Footer(
+              icon: LucideIcons.ellipsis,
+              label: l.noneOfTheseRecords,
+              onTap: disabled ? null : () => choose(l.noneOfTheseRecords, null),
             ),
             if (failed) Text(l.notSentTryAgain, style: secondary),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  const _Footer({required this.icon, required this.label, this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return AppPressable(
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: c.labelSecondary),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RecordRow extends StatelessWidget {
+  const _RecordRow({
+    super.key,
+    required this.choice,
+    required this.letter,
+    required this.onTap,
+  });
+  final RecordChoiceLabels choice;
+  final String letter;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final caption = AppTextStyles.caption.copyWith(color: c.labelSecondary);
+    return AppPressable(
+      minSize: 50,
+      onTap: onTap,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = MediaQuery.textScalerOf(context).scale(12) / 12;
+          final stacked = box.maxWidth / scale < 250;
+          final badgeSize = 23 * scale.clamp(1.0, 2.0);
+          return Row(
+            children: [
+              ExcludeSemantics(
+                child: Container(
+                  width: badgeSize,
+                  height: badgeSize,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: c.bgTertiary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    letter,
+                    style: caption.copyWith(fontWeight: FontWeight.w500),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        choice.title,
+                        style: AppTextStyles.body.copyWith(
+                          color: c.labelPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (choice.detail.isNotEmpty) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          choice.detail,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: caption,
+                        ),
+                      ],
+                      if (stacked && choice.trailing.isNotEmpty)
+                        Text(choice.trailing, style: caption),
+                    ],
+                  ),
+                ),
+              ),
+              if (!stacked && choice.trailing.isNotEmpty) ...[
+                const SizedBox(width: 9),
+                Text(choice.trailing, style: caption),
+              ],
+              const SizedBox(width: 9),
+              Icon(LucideIcons.chevronRight, size: 16, color: c.labelSecondary),
+            ],
+          );
+        },
       ),
     );
   }

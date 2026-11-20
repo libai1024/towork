@@ -2,6 +2,8 @@ import 'package:flutter/material.dart' hide DataRow;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/chat/business_panel_page.dart';
+import 'package:towork/data/repositories/category_repository.dart';
+import 'package:towork/l10n/strings.dart';
 import 'package:towork/app/providers.dart';
 import 'package:towork/data/repositories/data_table_repository.dart';
 import 'package:towork/data/repositories/todo_repository.dart';
@@ -27,6 +29,9 @@ void main() {
         overrides: overrides,
         child: MaterialApp(
           theme: AppTheme.light,
+          locale: const Locale('zh'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: appLocalizationDelegates,
           home: Scaffold(body: SingleChildScrollView(child: widget)),
         ),
       ),
@@ -77,6 +82,134 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+  testWidgets('record picker matches the reference rows and footer alignment', (
+    t,
+  ) async {
+    final categories = CategoryRepository(
+      initial: [
+        const Category(id: 'property', name: '物业', color: Colors.blue),
+        const Category(id: 'office', name: '行政', color: Colors.green),
+      ],
+    );
+    await mount(
+      t,
+      AiRecordChoices(
+        question: ChatQuestion(
+          question: '要改哪条「核对发票」？',
+          records: true,
+          options: ['a', 'b'],
+        ),
+        enabled: true,
+        answered: false,
+        onChoose: (_, _) async => true,
+      ),
+      [
+        categoryListProvider.overrideWith((_) => categories),
+        todoListProvider.overrideWith(
+          (_) => TodoRepository(
+            initial: [
+              Todo(
+                id: 'a',
+                title: '核对发票',
+                categoryId: 'property',
+                note: '十一月物业服务费',
+                createdAt: now,
+                dueAt: DateTime(2026, 11, 18, 18),
+              ),
+              Todo(
+                id: 'b',
+                title: '核对发票',
+                categoryId: 'office',
+                note: '办公耗材报销',
+                createdAt: now,
+                dueAt: DateTime(2026, 11, 19, 14),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    t.view.physicalSize = const Size(390, 780);
+    await t.pumpAndSettle();
+    final row = find.byKey(const ValueKey('record-choice-a'));
+    final badge = find.ancestor(
+      of: find.text('A'),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration! as BoxDecoration).shape == BoxShape.circle,
+      ),
+    );
+    expect(t.getSize(badge), const Size(23, 23));
+    expect(t.getSize(row).height, 50);
+    expect(t.getTopLeft(find.text('物业')).dx - t.getTopRight(badge).dx, 9);
+    expect(
+      t.getTopLeft(find.text('物业')).dx,
+      t.getTopLeft(find.text('十一月物业服务费')).dx,
+    );
+    expect(t.getCenter(badge).dy, t.getCenter(find.text('11/18 18:00')).dy);
+    final footer = find.bySemanticsLabel('都不是');
+    expect(t.getCenter(find.text('都不是')).dy, t.getCenter(footer).dy);
+    expect(t.getSize(footer).height, greaterThanOrEqualTo(44));
+  });
+
+  testWidgets(
+    'PCB tasks without category or notes distinguish dates and keep their IDs',
+    (t) async {
+      String? chosen;
+      await mount(
+        t,
+        AiRecordChoices(
+          question: ChatQuestion(
+            question: '这两条「整理 PCB 打板资料」要操作哪一条？',
+            records: true,
+            options: ['first', 'second'],
+          ),
+          enabled: true,
+          answered: false,
+          onChoose: (text, id) async {
+            chosen = id;
+            return true;
+          },
+        ),
+        [
+          todoListProvider.overrideWith(
+            (_) => TodoRepository(
+              initial: [
+                for (final (i, id) in ['first', 'second'].indexed)
+                  Todo(
+                    id: id,
+                    title: '整理 PCB 打板资料',
+                    createdAt: now,
+                    dueAt: DateTime(2026, 11, 21 + i, 18),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+      expect(find.textContaining('整理 PCB 打板资料'), findsOneWidget);
+      final row = find.byKey(const ValueKey('record-choice-second'));
+      final date = find.descendant(
+        of: row,
+        matching: find.textContaining('22'),
+      );
+      expect(date, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text('18:00')),
+        findsOneWidget,
+      );
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await t.tap(date);
+      await t.pumpAndSettle();
+      expect(chosen, 'second');
+    },
+  );
+
   testWidgets(
     'five rows per page, opens the precise row and requests approval',
     (t) async {
