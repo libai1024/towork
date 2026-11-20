@@ -25,6 +25,7 @@ class ChatRecordPrompt extends ConsumerWidget {
     final successors = messages
         .skip(position + 1)
         .where((m) => m.role == ChatRole.user);
+    String? answer;
     var nextInput = ChatQuestion.answerInputId(message.id);
     var parent = runtime?.projection.turn(message.runId ?? '');
     var linked = position >= 0;
@@ -33,6 +34,7 @@ class ChatRecordPrompt extends ConsumerWidget {
         linked = false;
         break;
       }
+      answer = entry.content;
       parent = runtime?.projection.data.turns
           .where((turn) => turn.inputId == entry.id)
           .firstOrNull;
@@ -47,6 +49,7 @@ class ChatRecordPrompt extends ConsumerWidget {
       key: ValueKey(nextInput),
       question: message.question!,
       answered: successors.isNotEmpty,
+      answer: answer,
       enabled:
           linked &&
           prior != null &&

@@ -10231,6 +10231,18 @@ abstract class AppLocalizations {
   /// **'Which “{title}” task?'**
   String chooseNamedTask(String title);
 
+  /// No description provided for @confirmedChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed: {choice}'**
+  String confirmedChoice(String choice);
+
+  /// No description provided for @rejectedChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Declined: {choice}'**
+  String rejectedChoice(String choice);
+
   /// No description provided for @reselectRecord.
   ///
   /// In en, this message translates to:

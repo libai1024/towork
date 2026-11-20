@@ -88,15 +88,24 @@ class ChatQuestion {
   }
 
   String answerText(Iterable<String> selected, {String other = ''}) => [
-    question,
-    ...selected.map((option) => '- $option'),
+    [question, ...selected.map((option) => '- $option')].join('\n'),
     if (other.trim().isNotEmpty) other.trim(),
-  ].join('\n');
+  ].join('\n\n');
 
-  Set<String> selectedFrom(String? answer) => {
-    for (final option in options)
-      if (answer?.split('\n').contains('- $option') ?? false) option,
-  };
+  /// Options are single lines. A separate paragraph keeps arbitrary typed text
+  /// (including a line starting with "- ") distinct from a selected option.
+  ({List<String> choices, String other}) readAnswer(String? answer) {
+    final paragraphs = (answer ?? '').split('\n\n');
+    final lines = paragraphs.first.split('\n');
+    return (
+      choices: [
+        for (final line in lines.skip(1))
+          if (line.startsWith('- ') && options.contains(line.substring(2)))
+            line.substring(2),
+      ],
+      other: paragraphs.skip(1).join('\n\n'),
+    );
+  }
 
   static String answerInputId(String messageId) =>
       'answer_${sha256.convert(utf8.encode(messageId))}';

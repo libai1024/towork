@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../app/chat/business_panel_page.dart';
 import '../../../app/providers.dart';
 import '../../../core/widgets/ai_component_card.dart';
+import '../../../core/widgets/choice_answer_summary.dart';
 import '../../../core/widgets/app_inline_input.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../domain/chat/business_panel.dart';
@@ -22,9 +23,11 @@ class AiBusinessPanel extends ConsumerStatefulWidget {
     required this.panel,
     required this.onRequest,
     required this.enabled,
+    this.answer,
   });
   final BusinessPanel panel;
   final bool enabled;
+  final String? answer;
   final Future<bool> Function(String text, String rowId) onRequest;
   @override
   ConsumerState<AiBusinessPanel> createState() => _BusinessPanelState();
@@ -32,7 +35,7 @@ class AiBusinessPanel extends ConsumerStatefulWidget {
 
 class _BusinessPanelState extends ConsumerState<AiBusinessPanel> {
   int page = 0;
-  String? rowId;
+  String? rowId, _sentAnswer;
   bool busy = false, composing = false, failed = false;
   final draft = TextEditingController();
   @override
@@ -59,12 +62,15 @@ class _BusinessPanelState extends ConsumerState<AiBusinessPanel> {
     var ok = false;
     try {
       ok = await widget.onRequest(text, id);
+    } catch (_) {
+      // Keep the selected record and draft available for retry.
     } finally {
       if (mounted) {
         setState(() {
           busy = false;
           failed = !ok;
           if (ok) {
+            _sentAnswer = text;
             rowId = null;
             composing = false;
             draft.clear();
@@ -92,8 +98,10 @@ class _BusinessPanelState extends ConsumerState<AiBusinessPanel> {
         children: body,
       ),
     );
+    final answer = _sentAnswer ?? widget.answer;
+    final summary = answer == null ? null : ChoiceAnswerSummary(answer);
     if (table == null || columns.length != panel.fields.length) {
-      return card([Text(l.recordQueryUnavailable, style: muted)]);
+      return card([?summary, Text(l.recordQueryUnavailable, style: muted)]);
     }
     String value(DataColumnDef column, String? raw) {
       if (raw == null || raw.isEmpty) return '—';
@@ -278,6 +286,7 @@ class _BusinessPanelState extends ConsumerState<AiBusinessPanel> {
             Text(l.resultRecordCount(result.total), style: muted),
         ],
       ),
+      ?summary,
       if (labels.isNotEmpty) Text(labels.join('，'), style: muted),
       if (data.hasError)
         AppPressable(

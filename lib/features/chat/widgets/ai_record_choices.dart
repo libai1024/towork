@@ -10,6 +10,7 @@ import '../../../l10n/strings.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import 'record_choice_labels.dart';
+import '../../../core/widgets/choice_answer_summary.dart';
 
 class AiRecordChoices extends ConsumerStatefulWidget {
   const AiRecordChoices({
@@ -17,9 +18,11 @@ class AiRecordChoices extends ConsumerStatefulWidget {
     required this.question,
     required this.enabled,
     required this.answered,
+    this.answer,
     required this.onChoose,
   });
   final ChatQuestion question;
+  final String? answer;
   final bool enabled, answered;
   final Future<bool> Function(String text, String? todoId) onChoose;
   @override
@@ -28,8 +31,13 @@ class AiRecordChoices extends ConsumerStatefulWidget {
 
 class _ChoicesState extends ConsumerState<AiRecordChoices> {
   bool busy = false, failed = false, reselecting = false;
+  String? _sentAnswer;
   Future<void> choose(String text, String? id) async {
-    if (busy || !widget.enabled || (widget.answered && !reselecting)) return;
+    if (busy ||
+        !widget.enabled ||
+        ((widget.answered || _sentAnswer != null) && !reselecting)) {
+      return;
+    }
     setState(() {
       busy = true;
       failed = false;
@@ -44,6 +52,10 @@ class _ChoicesState extends ConsumerState<AiRecordChoices> {
         setState(() {
           busy = false;
           failed = !ok;
+          if (ok) {
+            _sentAnswer = text;
+            reselecting = false;
+          }
         });
       }
     }
@@ -78,6 +90,7 @@ class _ChoicesState extends ConsumerState<AiRecordChoices> {
         ? question
         : '$question  $subject';
     final secondary = AppTextStyles.caption.copyWith(color: c.labelSecondary);
+    final answer = _sentAnswer ?? widget.answer;
     final disabled = busy || !widget.enabled;
     Widget rule() => Divider(height: 1, thickness: 1, color: c.separator);
     return AiComponentCard(
@@ -100,23 +113,32 @@ class _ChoicesState extends ConsumerState<AiRecordChoices> {
               ),
             ),
           ),
-          if (widget.answered && !(reselecting && widget.enabled))
-            _Footer(
-              icon: widget.enabled ? LucideIcons.rotateCcw : LucideIcons.check,
-              label: widget.enabled ? l.reselectRecord : l.answered,
-              onTap: widget.enabled
-                  ? () => setState(() => reselecting = true)
-                  : null,
-            )
-          else ...[
+          if ((widget.answered || answer != null) &&
+              !(reselecting && widget.enabled)) ...[
+            if (answer != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: ChoiceAnswerSummary(answer),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(l.chatContinued, style: secondary),
+              ),
+            if (widget.answered && widget.enabled)
+              _Footer(
+                icon: LucideIcons.rotateCcw,
+                label: l.reselectRecord,
+                onTap: () => setState(() => reselecting = true),
+              ),
+          ] else ...[
             if (records.length != widget.question.options.length)
               Text(l.recordCandidateRemoved, style: secondary),
-            for (final (index, choice) in choices.indexed) ...[
+            for (final choice in choices) ...[
               rule(),
               _RecordRow(
                 key: ValueKey('record-choice-${choice.todo.id}'),
                 choice: choice,
-                letter: String.fromCharCode(65 + index),
                 onTap: disabled
                     ? null
                     : () => choose(choice.answer, choice.todo.id),
@@ -163,14 +185,8 @@ class _Footer extends StatelessWidget {
 }
 
 class _RecordRow extends StatelessWidget {
-  const _RecordRow({
-    super.key,
-    required this.choice,
-    required this.letter,
-    required this.onTap,
-  });
+  const _RecordRow({super.key, required this.choice, required this.onTap});
   final RecordChoiceLabels choice;
-  final String letter;
   final VoidCallback? onTap;
 
   @override
@@ -197,7 +213,7 @@ class _RecordRow extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                   child: Text(
-                    letter,
+                    choice.letter,
                     style: caption.copyWith(fontWeight: FontWeight.w500),
                   ),
                 ),

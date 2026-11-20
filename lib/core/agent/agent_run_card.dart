@@ -10,6 +10,8 @@ import '../widgets/app_toast.dart';
 import '../widgets/ai_component_card.dart';
 import 'agent_change_preview.dart';
 import 'agent_run_summary.dart';
+import 'approval_choice_summary.dart';
+import '../../domain/chat/local_chat.dart';
 import 'agent_approval_actions.dart';
 import 'agent_row_preview.dart';
 import '../widgets/reply_copy_button.dart';
@@ -103,6 +105,20 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
         ?.projection
         .turn(widget.runId);
     if (turn == null) return const SizedBox.shrink();
+    final controls = _controls(context, turn);
+    return turn.run.approvalChoices.isEmpty
+        ? controls
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ApprovalChoiceSummary(choices: turn.run.approvalChoices),
+              controls,
+            ],
+          );
+  }
+
+  Widget _controls(BuildContext context, LocalChatTurn turn) {
     final run = turn.run;
     final generation = ref.watch(chatViewModelProvider);
     final blocked = _busy || generation.isGenerating;

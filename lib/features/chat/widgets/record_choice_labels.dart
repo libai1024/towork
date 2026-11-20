@@ -8,13 +8,20 @@ import '../../../l10n/strings.dart';
 class RecordChoiceLabels {
   const RecordChoiceLabels(
     this.todo,
+    this.letter,
     this.title,
     this.detail,
     this.trailing,
-    this.answer,
   );
   final Todo todo;
-  final String title, detail, trailing, answer;
+  final String letter, title, detail, trailing;
+
+  String get answer => [
+    letter,
+    title,
+    if (detail.isNotEmpty) detail,
+    if (trailing.isNotEmpty) trailing,
+  ].join('  ');
 
   static List<RecordChoiceLabels> forTodos(
     List<Todo> todos,
@@ -42,12 +49,6 @@ class RecordChoiceLabels {
     for (final (i, todo) in todos.indexed) {
       final cat = category(todo), memo = note(todo), due = times[i];
       final when = due == null ? '' : compactDate.format(due);
-      final answer = [
-        todo.title,
-        if (cat.isNotEmpty) cat,
-        if (memo.isNotEmpty) memo,
-        if (when.isNotEmpty) when,
-      ].join('  ');
       String title = todo.title,
           detail = [
             if (cat.isNotEmpty) cat,
@@ -89,7 +90,15 @@ class RecordChoiceLabels {
           ].join('  ');
         }
       }
-      labels.add(RecordChoiceLabels(todo, title, detail, trailing, answer));
+      labels.add(
+        RecordChoiceLabels(
+          todo,
+          String.fromCharCode(65 + i),
+          title,
+          detail,
+          trailing,
+        ),
+      );
     }
     return labels;
   }

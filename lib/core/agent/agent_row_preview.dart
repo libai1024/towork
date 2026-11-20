@@ -1,38 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/ai/approval_choice.dart';
 import '../../l10n/strings.dart';
 import '../../theme/app_text_styles.dart';
 
-/// Identify the persisted row even when this proposal renames it.
-String? _nameField(JsonObject table, Map<Object?, Object?> values) {
-  final fields = (table['fields'] as List).cast<JsonObject>();
-  for (final field in fields) {
-    final id = field['id'] as String;
-    final value = values[id];
-    if (field['type'] == 'text' && value is String && value.trim().isNotEmpty) {
-      return id;
-    }
-  }
-  return null;
-}
-
-String approvalRowName(BuildContext context, JsonObject change) {
-  final table = change['business_table'] as JsonObject;
-  final values = _identityValues(change);
-  final id = _nameField(table, values);
-  if (id != null) return (values[id] as String).trim();
-  return context.strings.record(
-    (change['mutation'] as Map)['entity_id'].toString(),
-  );
-}
-
-Map<Object?, Object?> _identityValues(JsonObject change) {
-  final snapshot = change['operation'] == 'create'
-      ? change['after'] as Map?
-      : (change['before'] as Map?)?['data'] as Map?;
-  return snapshot?['values'] as Map? ?? const {};
-}
+String approvalRowName(BuildContext context, JsonObject change) =>
+    approvalRowIdentity(change)?.title ??
+    context.strings.record((change['mutation'] as Map)['entity_id'].toString());
 
 class AgentRowPreview extends StatelessWidget {
   const AgentRowPreview({
@@ -52,7 +27,7 @@ class AgentRowPreview extends StatelessWidget {
     final newValues = (change['after'] as Map?)?['values'] as Map? ?? const {};
     final create = change['operation'] == 'create';
     final delete = change['operation'] == 'delete';
-    final nameField = _nameField(table, _identityValues(change));
+    final nameField = approvalRowIdentity(change)?.field;
     final s = context.strings;
     String cell(Map<Object?, Object?> values, String id) =>
         !values.containsKey(id)

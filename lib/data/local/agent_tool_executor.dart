@@ -1,9 +1,8 @@
-import '../../agent/agent_tool_decision.dart';
-
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../agent/agent_tool_decision.dart';
 import '../../agent/memory_agent_tools.dart';
 import '../../agent/todo_agent_tools.dart';
 import '../../agent/business_agent_tools.dart';
@@ -582,6 +581,7 @@ class SqliteAgentToolExecutor
               ? null
               : {...remainder, 'digest': TodoAgentTools.digest(remainder)},
           history: [...run.history, ...results],
+          approvalChoices: decision.choicesAfter(run, executing),
           clearProposal: remainder == null,
           receipts: [...run.receipts, if (receipt != null) receipt.operationId],
         ),

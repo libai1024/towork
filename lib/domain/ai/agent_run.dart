@@ -35,6 +35,7 @@ class AgentRun {
     JsonObject? proposal,
     List<JsonObject> usage = const [],
     List<String> receipts = const [],
+    List<JsonObject> approvalChoices = const [],
     this.failureCode,
     this.historyOmittedTurns = 0,
     this.requestOmittedTurns = 0,
@@ -42,6 +43,7 @@ class AgentRun {
   }) : history = List.unmodifiable(history.map(immutableJson)),
        proposal = proposal == null ? null : immutableJson(proposal),
        usage = List.unmodifiable(usage.map(immutableJson)),
+       approvalChoices = List.unmodifiable(approvalChoices.map(immutableJson)),
        receipts = List.unmodifiable(receipts) {
     for (final value in [id, sessionId, inputId]) {
       validateWorkspaceId(value);
@@ -69,6 +71,9 @@ class AgentRun {
   /// One entry per completed response; absent provider usage stays null.
   final List<JsonObject> usage;
   final List<String> receipts;
+
+  /// Snapshots of explicit decisions, kept locally outside the model history.
+  final List<JsonObject> approvalChoices;
   final String? failureCode;
   final int historyOmittedTurns;
   final int requestOmittedTurns;
@@ -91,6 +96,7 @@ class AgentRun {
     bool clearProposal = false,
     List<JsonObject>? usage,
     List<String>? receipts,
+    List<JsonObject>? approvalChoices,
     String? failureCode,
     int? requestOmittedTurns,
     int? estimatedInputTokens,
@@ -106,6 +112,7 @@ class AgentRun {
     proposal: clearProposal ? null : proposal ?? this.proposal,
     usage: usage ?? this.usage,
     receipts: receipts ?? this.receipts,
+    approvalChoices: approvalChoices ?? this.approvalChoices,
     failureCode: failureCode,
     historyOmittedTurns: historyOmittedTurns,
     requestOmittedTurns: requestOmittedTurns ?? this.requestOmittedTurns,
@@ -130,6 +137,7 @@ class AgentRun {
       proposal: proposal,
       usage: usage,
       receipts: receipts,
+      approvalChoices: approvalChoices,
       failureCode: failureCode,
       historyOmittedTurns: historyOmittedTurns,
       requestOmittedTurns: requestOmittedTurns,
@@ -158,6 +166,7 @@ class AgentRun {
     'proposal': proposal,
     'usage': usage,
     'receipts': receipts,
+    if (approvalChoices.isNotEmpty) 'approval_choices': approvalChoices,
     'failure_code': failureCode,
     if (historyOmittedTurns > 0) 'history_omitted_turns': historyOmittedTurns,
     if (requestOmittedTurns > 0) 'request_omitted_turns': requestOmittedTurns,
@@ -191,6 +200,9 @@ class AgentRun {
       history: objects('history'),
       proposal: (json['proposal'] as Map?)?.cast<String, Object?>(),
       usage: objects('usage'),
+      approvalChoices: json.containsKey('approval_choices')
+          ? objects('approval_choices')
+          : const [],
       receipts: (json['receipts']! as List).cast<String>(),
       failureCode: json['failure_code'] as String?,
       historyOmittedTurns: json['history_omitted_turns'] as int? ?? 0,

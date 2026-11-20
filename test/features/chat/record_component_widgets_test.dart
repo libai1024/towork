@@ -79,9 +79,44 @@ void main() {
       await t.tap(find.text('物业费'));
       await t.pumpAndSettle();
       expect(selected, 'property');
+      expect(find.text('B  物业费'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('record-choice-property')),
+        findsNothing,
+      );
       expect(t.takeException(), isNull);
     },
   );
+  testWidgets(
+    'persisted record selection survives removal and can be replaced with none',
+    (t) async {
+      const snapshot = '物业  十一月物业服务费  11/18 18:00';
+      await mount(
+        t,
+        AiRecordChoices(
+          question: ChatQuestion(
+            question: '要改哪条？',
+            records: true,
+            options: ['gone', 'also_gone'],
+          ),
+          enabled: true,
+          answered: true,
+          answer: snapshot,
+          onChoose: (_, id) async => id == null,
+        ),
+        [todoListProvider.overrideWith((_) => TodoRepository(initial: []))],
+      );
+      expect(find.text(snapshot), findsOneWidget);
+      await t.tap(find.text('重选'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('都不是'));
+      await t.pumpAndSettle();
+      expect(find.text(snapshot), findsNothing);
+      expect(find.text('都不是'), findsOneWidget);
+      expect(find.text('重选'), findsOneWidget);
+    },
+  );
+
   testWidgets('record picker matches the reference rows and footer alignment', (
     t,
   ) async {
@@ -204,9 +239,11 @@ void main() {
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
+      final label = t.widget<Text>(date).data!;
       await t.tap(date);
       await t.pumpAndSettle();
       expect(chosen, 'second');
+      expect(find.text('B  $label  18:00'), findsOneWidget);
     },
   );
 
@@ -280,6 +317,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('business-propose')));
       await t.pumpAndSettle();
       expect(selected, ('将「物品 6」的状态改为已付款。', 'r6'));
+      expect(find.text(selected!.$1), findsOneWidget);
       expect(rows.last.values['状态'], '未付款');
       expect(t.takeException(), isNull);
     },

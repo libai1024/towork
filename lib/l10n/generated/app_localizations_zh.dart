@@ -5770,6 +5770,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String confirmedChoice(String choice) {
+    return '已确认 $choice';
+  }
+
+  @override
+  String rejectedChoice(String choice) {
+    return '已拒绝 $choice';
+  }
+
+  @override
   String get reselectRecord => '重选';
 
   @override

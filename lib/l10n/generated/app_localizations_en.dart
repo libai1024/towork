@@ -6084,6 +6084,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String confirmedChoice(String choice) {
+    return 'Confirmed: $choice';
+  }
+
+  @override
+  String rejectedChoice(String choice) {
+    return 'Declined: $choice';
+  }
+
+  @override
   String get reselectRecord => 'Choose again';
 
   @override

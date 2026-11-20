@@ -427,6 +427,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
         ?.projection
         .turn(message.runId ?? '');
     return AiQuestionCard(
+      key: ValueKey(message.id),
       question: question,
       answered: answered,
       answer: answer?.content,

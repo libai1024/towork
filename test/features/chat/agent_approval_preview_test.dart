@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/core/agent/agent_approval_actions.dart';
+import 'package:towork/core/agent/approval_choice_summary.dart';
 import 'package:towork/core/agent/agent_change_preview.dart';
 import 'package:towork/core/widgets/ai_component_card.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
@@ -42,6 +43,31 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('review retains the specific accepted and declined items', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      const ApprovalChoiceSummary(
+        choices: [
+          {
+            'operation': 'edit',
+            'title': '采购',
+            'scope': 'current',
+            'rejected': false,
+          },
+          {'operation': 'delete', 'title': '发票', 'rejected': true},
+        ],
+      ),
+      scale: 1.8,
+    );
+    expect(find.textContaining('已确认'), findsOneWidget);
+    expect(find.textContaining('采购 仅本次'), findsOneWidget);
+    expect(find.textContaining('已拒绝'), findsOneWidget);
+    expect(find.textContaining('发票'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('creation shows the title once and keeps meaningful fields', (
     tester,

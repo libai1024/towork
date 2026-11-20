@@ -1,6 +1,22 @@
 [
   {
     "build": 19,
+    "patch": 2,
+    "version": "1.2.1",
+    "date": "2026-11-20",
+    "title": "选择后直接显示答案",
+    "titleEn": "Selections stay visible in chat",
+    "notes": [
+      "提问、同名待办和表记录选择会在原卡显示提交内容。",
+      "批量审批保留具体确认和拒绝的项目。"
+    ],
+    "notesEn": [
+      "Questions and task or table pickers show what you submitted on the original card.",
+      "Approval cards keep the actions you confirmed or rejected."
+    ]
+  },
+  {
+    "build": 19,
     "patch": 1,
     "version": "1.2.1",
     "date": "2026-11-20",
