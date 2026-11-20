@@ -75,7 +75,8 @@ void main() {
       day: DateTime(2026, 9, 22),
       now: now,
     );
-    expect(past.pending.single.id, '旧待办');
+    expect(past.overdue.single.id, '旧待办');
+    expect(past.pending, isEmpty);
     final child = DailyOverview.from(
       todos: fixtures,
       day: now,
@@ -85,6 +86,18 @@ void main() {
     expect(child.overdue, isEmpty);
     expect(child.total, 1);
     expect(child.pending.single.id, '今天交易');
+  });
+
+  test('a deadline earlier today moves to overdue exactly once and still counts for the day', () {
+    final morning = task('上午', 23).copyWith(dueAt: DateTime(2026, 9, 23, 9));
+    final view = DailyOverview.from(
+      todos: [...fixtures, morning],
+      day: now,
+      now: now,
+    );
+    expect(view.overdue.map((t) => t.id), ['旧待办', '上午']);
+    expect(view.pending.map((t) => t.id), ['今天持仓', '今天交易']);
+    expect(view.total, 4);
   });
 
   testWidgets('right quarter mirrors reveal and back restores conversation', (
@@ -125,30 +138,27 @@ void main() {
     final container = await mount(tester);
     await tester.tap(find.byTooltip('打开今日总览'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('overview-category-cat_stock')));
+    final filter = find.byKey(const ValueKey('overview-filter'));
+    await tester.tap(filter);
     await tester.pumpAndSettle();
-    expect(find.text('今天交易'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('overview-category-cat_stock_position')),
       findsNothing,
     );
-    expect(
-      tester
-          .getSize(find.byKey(const ValueKey('overview-category-rail')))
-          .width,
-      60,
-    );
-    expect(find.text('1 / 3'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('overview-category-cat_stock')));
+    await tester.pumpAndSettle();
+    expect(find.text('今天交易'), findsOneWidget);
+    expect(find.bySemanticsLabel('已完成 1 项'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('完成待办：今天持仓'));
     await tester.pumpAndSettle();
     expect(
       container.read(todoListProvider.notifier).byId('今天持仓')!.status,
       TodoStatus.done,
     );
-    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('已完成 2 项'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('toast-action')));
     await tester.pumpAndSettle();
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('已完成 1 项'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('overview-date')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('24'));
@@ -195,7 +205,7 @@ void main() {
     final list = find.byKey(
       ValueKey('overview-list-${DateUtils.dateOnly(now)}-null'),
     );
-    final last = find.descendant(of: list, matching: find.text('已完成'));
+    final last = find.descendant(of: list, matching: find.text('待办 39'));
     await tester.dragUntilVisible(last, list, const Offset(0, -260));
     await tester.pumpAndSettle();
     expect(last.hitTestable(), findsOneWidget);
@@ -239,6 +249,50 @@ void main() {
           .singleWhere((t) => t.title == '跟进预算');
       expect(saved.dueAt, DateTime(2026, 9, 26, 18));
       expect(draft, findsNothing);
+    },
+  );
+
+  testWidgets('empty scope has one empty state and no empty sections', (
+    tester,
+  ) async {
+    await mount(tester, todos: []);
+    await tester.tap(find.byTooltip('打开今日总览'));
+    await tester.pumpAndSettle();
+    final panel = find.byType(DailyOverviewPanel);
+    expect(
+      find.descendant(of: panel, matching: find.text('暂无待办')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('待处理')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('已完成')),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+    'large type wraps the deadline and keeps completed tasks reachable',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await mount(tester, size: const Size(320, 740));
+      await tester.tap(find.byTooltip('打开今日总览'));
+      await tester.pumpAndSettle();
+      final row = find.byKey(const ValueKey('overview-task-今天持仓'));
+      final time = find.descendant(of: row, matching: find.text('18:00'));
+      expect(
+        tester.getTopLeft(time).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.text('今天持仓')).dy),
+      );
+      await tester.ensureVisible(find.bySemanticsLabel('已完成 1 项'));
+      await tester.tap(find.bySemanticsLabel('已完成 1 项'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('今天已完成'));
+      expect(find.text('今天已完成').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 

@@ -56,11 +56,9 @@ void main() {
     },
   );
 
-  testWidgets('overview header states pending and overdue counts separately', (
+  testWidgets('agenda shows each count beside its section heading', (
     tester,
   ) async {
-    // 复刻 03 号审阅 P2 场景：逾期 1 条与当天 2 条并存时，
-    // 头部「待完成」只计当天，逾期单独标注，不再出现"0 项待完成却挂着逾期"。
     final now = DateTime(2026, 9, 23, 12);
     Todo task(String title, DateTime? due) => Todo(
       id: title,
@@ -94,10 +92,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('打开今日总览'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('待完成 2 项'), findsOneWidget);
-    expect(find.textContaining(' 逾期 1 项'), findsOneWidget);
-    expect(find.text('逾期'), findsOneWidget);
-    expect(find.text('0 / 2'), findsOneWidget);
+    for (final (label, count) in [('逾期', '1'), ('待处理', '2')]) {
+      final heading = find
+          .ancestor(of: find.text(label), matching: find.byType(Row))
+          .first;
+      expect(
+        find.descendant(of: heading, matching: find.text(count)),
+        findsOneWidget,
+      );
+    }
     expect(tester.takeException(), isNull);
   });
 

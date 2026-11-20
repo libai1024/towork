@@ -1,6 +1,22 @@
 [
   {
     "build": 19,
+    "patch": 3,
+    "version": "1.2.1",
+    "date": "2026-11-20",
+    "title": "右侧待办总览",
+    "titleEn": "A simpler daily agenda",
+    "notes": [
+      "逾期、待处理和已完成分组显示，截止时间靠右对齐。",
+      "分类筛选移到顶部，右下角加号可在当前分类新建待办。"
+    ],
+    "notesEn": [
+      "Tasks are grouped by status, with deadlines aligned for easy scanning.",
+      "Filter by category at the top and add a task to that category with the plus button."
+    ]
+  },
+  {
+    "build": 19,
     "patch": 2,
     "version": "1.2.1",
     "date": "2026-11-20",
