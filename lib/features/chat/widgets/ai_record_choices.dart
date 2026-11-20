@@ -62,7 +62,7 @@ class _ChoicesState extends ConsumerState<AiRecordChoices> {
       records,
       {for (final cat in categories) cat.id: cat.name},
       l,
-      MaterialLocalizations.of(context),
+      Localizations.of<MaterialLocalizations>(context, MaterialLocalizations)!,
     );
     final sameTitle =
         records.isNotEmpty &&
