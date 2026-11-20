@@ -1,8 +1,8 @@
 [
   {
-    "build": 18,
-    "patch": 1,
-    "version": "1.2.0",
+    "build": 19,
+    "patch": 0,
+    "version": "1.2.1",
     "date": "2026-11-20",
     "title": "对话中的记录选择与业务表查询",
     "titleEn": "Record selection and table results in chat",
