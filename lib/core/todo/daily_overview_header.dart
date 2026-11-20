@@ -127,7 +127,7 @@ class DailyOverviewHeader extends StatelessWidget {
                   Text(
                     data.isToday
                         ? dates.formatMediumDate(data.day)
-                        : DateFormat.EEEE(l.localeName).format(data.day),
+                        : DateFormat('EEEE', l.localeName).format(data.day),
                     style: AppTextStyles.caption.copyWith(
                       color: c.labelSecondary,
                     ),
