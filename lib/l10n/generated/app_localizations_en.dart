@@ -532,6 +532,24 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String approvalFieldValue(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
+  String fieldWithUnit(String label, String unit) {
+    return '$label ($unit)';
+  }
+
+  @override
+  String confirmSelection(int count) {
+    return 'Confirm $count';
+  }
+
+  @override
+  String get rejectAction => 'Reject';
+
+  @override
   String get acceptAll => 'Accept all';
 
   @override

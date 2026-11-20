@@ -181,7 +181,7 @@ void main() {
         final input = find.byKey(const ValueKey('chat-text-input'));
         await tester.enterText(input, '创建测试任务');
         await tester.testTextInput.receiveAction(TextInputAction.send);
-        final confirm = find.text('全部接受');
+        final confirm = find.byKey(const ValueKey('agent-approve'));
         await awaitCommitted(() => confirm.evaluate().isNotEmpty);
         expect(container!.read(todoListProvider).single.id, id);
         await tester.ensureVisible(confirm);

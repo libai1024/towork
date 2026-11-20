@@ -138,7 +138,7 @@ void main() {
           (latest().proposal!['calls']! as List).single['name'],
           'todo_complete',
         );
-        final accept = find.text('全部接受').last;
+        final accept = find.byKey(const ValueKey('agent-approve')).last;
         await tester.ensureVisible(accept);
         await tester.tap(accept);
         await until(

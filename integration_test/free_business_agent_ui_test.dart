@@ -159,7 +159,7 @@ void main() {
           businessLongNote,
         );
         expect(find.text('删除 项目账本'), findsOneWidget);
-        expect(find.textContaining('项目：待删除项目 →'), findsOneWidget);
+        expect(find.text('待删除项目'), findsOneWidget);
         expect(
           (latest().proposal!['calls']! as List).single['name'],
           'data_row_delete',
@@ -171,7 +171,7 @@ void main() {
         await selectSession(sessionTitle);
         expect(latest().status, AgentRunStatus.awaitingConfirmation);
         expect(data().rowsOf('ledger'), hasLength(3));
-        final accept = find.text('全部接受').last;
+        final accept = find.byKey(const ValueKey('agent-approve')).last;
         await tester.ensureVisible(accept);
         await tester.tap(accept);
         await until(

@@ -471,6 +471,24 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String approvalFieldValue(String label, String value) {
+    return '$label：$value';
+  }
+
+  @override
+  String fieldWithUnit(String label, String unit) {
+    return '$label（$unit）';
+  }
+
+  @override
+  String confirmSelection(int count) {
+    return '确认 $count 项';
+  }
+
+  @override
+  String get rejectAction => '拒绝';
+
+  @override
   String get acceptAll => '全部接受';
 
   @override

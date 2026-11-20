@@ -160,7 +160,7 @@ void main() {
         );
         expect(latest().historyOmittedTurns, 1);
         expect(container!.read(todoListProvider), isEmpty);
-        final button = find.text('全部接受').last;
+        final button = find.byKey(const ValueKey('agent-approve')).last;
         await tester.ensureVisible(button);
         await tester.tap(button);
         await until(

@@ -183,7 +183,7 @@ void main() {
               .evaluate()
               .isNotEmpty,
         );
-        await tapText('全部接受');
+        await tapText('确认');
         await until(
           () =>
               latest().status == AgentRunStatus.succeeded &&

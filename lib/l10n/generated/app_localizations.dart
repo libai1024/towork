@@ -950,6 +950,30 @@ abstract class AppLocalizations {
   /// **'Select {v0}'**
   String selectLabel(Object v0);
 
+  /// No description provided for @approvalFieldValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {value}'**
+  String approvalFieldValue(String label, String value);
+
+  /// No description provided for @fieldWithUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} ({unit})'**
+  String fieldWithUnit(String label, String unit);
+
+  /// No description provided for @confirmSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm {count}'**
+  String confirmSelection(int count);
+
+  /// No description provided for @rejectAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get rejectAction;
+
   /// No description provided for @acceptAll.
   ///
   /// In en, this message translates to:

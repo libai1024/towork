@@ -205,7 +205,7 @@ void main() {
         await until(() => !container.read(chatViewModelProvider).isGenerating);
         await until(() => find.byType(resultType).evaluate().isNotEmpty);
         if (resultType != AgentTablePreview) {
-          expect(find.text('全部接受'), findsNothing);
+          expect(find.byKey(const ValueKey('agent-approve')), findsNothing);
         }
         await top();
         return container.read(currentSessionIdProvider)!;
@@ -397,7 +397,7 @@ void main() {
         isEmpty,
       );
       await capture('table-create-approval');
-      await tester.tap(find.text('全部接受'));
+      await tester.tap(find.byKey(const ValueKey('agent-approve')));
       await until(() => find.text('采购清单已创建。').evaluate().isNotEmpty);
       expect(
         (await SqliteWorkspaceCommandStore(
@@ -411,7 +411,7 @@ void main() {
       container.read(themeModeProvider.notifier).state = ThemeMode.dark;
       await capture('table-edit-dark');
       container.read(themeModeProvider.notifier).state = ThemeMode.light;
-      await tester.tap(find.text('全部接受'));
+      await tester.tap(find.byKey(const ValueKey('agent-approve')));
       await until(() => find.text('已改名，并加入到货日期。').evaluate().isNotEmpty);
       final table = (await SqliteWorkspaceCommandStore(
         database,

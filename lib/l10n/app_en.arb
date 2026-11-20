@@ -239,6 +239,37 @@
       }
     }
   },
+  "approvalFieldValue": "{label}: {value}",
+  "@approvalFieldValue": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldWithUnit": "{label} ({unit})",
+  "@fieldWithUnit": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "confirmSelection": "Confirm {count}",
+  "@confirmSelection": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rejectAction": "Reject",
   "acceptAll": "Accept all",
   "acceptSelected": "Accept selected ({v0})",
   "@acceptSelected": {

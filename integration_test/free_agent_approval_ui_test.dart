@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ import 'package:towork/app/chat/chat_view_model.dart';
 import 'package:towork/main.dart';
 
 import '../test/support/free/fake_model_gateway.dart';
+import 'support/approval_chat.dart';
 
 class _ApprovalModel implements ModelGateway {
   int calls = 0;
@@ -143,6 +145,7 @@ void main() {
           final old = await prefs.loadOrCreate();
           await prefs.update({
             'permission': 'askAll',
+            'language': 'zh',
             'input_mode': 'keyboard',
           }, expectedVersion: old.version);
         }
@@ -188,12 +191,7 @@ void main() {
 
       try {
         await open(initial: true);
-        final input = find.byKey(const ValueKey('chat-text-input'));
-        await tester.tap(input);
-        await tester.pumpAndSettle();
-        await tester.enterText(input, '两项审批测试');
-        await tester.pump();
-        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await sendApprovalPrompt(tester, '两项审批测试');
         await until(
           () =>
               container!
@@ -209,7 +207,7 @@ void main() {
         await tester.ensureVisible(second);
         await tester.tap(second);
         await tester.pumpAndSettle();
-        await tapText('接受选中（1）');
+        await tapText('确认 1 项');
         await until(
           () =>
               latest().receipts.length == 1 &&
@@ -222,8 +220,8 @@ void main() {
         await open();
         await selectHistory();
         expect(find.byKey(const ValueKey('agent-select-a')), findsNothing);
-        expect(find.byKey(const ValueKey('agent-select-b')), findsOneWidget);
-        await tapText('拒绝选中（1）');
+        expect(find.text('新增 拒绝任务'), findsOneWidget);
+        await tapText('拒绝');
         await until(
           () =>
               model.calls == 2 &&
@@ -231,14 +229,14 @@ void main() {
               !container!.read(chatViewModelProvider).isGenerating,
         );
         expect(container!.read(todoListProvider), hasLength(1));
-        await tapText('全部接受');
+        await tapText('确认');
         await until(
           () =>
               latest().status == AgentRunStatus.succeeded &&
               !container!.read(chatViewModelProvider).isGenerating,
         );
         expect(latest().receipts, hasLength(2));
-        await tapText('撤销');
+        await undoApprovalRun(tester);
         await until(
           () =>
               container!.read(todoListProvider).isEmpty &&
@@ -272,12 +270,7 @@ void main() {
             ],
           ),
         );
-        final nextInput = find.byKey(const ValueKey('chat-text-input'));
-        await tester.tap(nextInput);
-        await tester.pumpAndSettle();
-        await tester.enterText(nextInput, '刷新差异测试');
-        await tester.pump();
-        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await sendApprovalPrompt(tester, '刷新差异测试');
         await until(
           () =>
               latest().status == AgentRunStatus.awaitingConfirmation &&
@@ -299,7 +292,7 @@ void main() {
             ],
           ),
         );
-        await tapText('全部接受');
+        await tapText('确认');
         await until(
           () =>
               latest().status == AgentRunStatus.failed &&
@@ -312,7 +305,7 @@ void main() {
         );
         expect(model.calls, 4);
         expect((await workspace.load()).todos.single.data['title'], '原有任务');
-        await tapText('全部接受');
+        await tapText('确认');
         await until(
           () =>
               latest().status == AgentRunStatus.succeeded &&
@@ -320,7 +313,7 @@ void main() {
         );
         expect((await workspace.load()).todos.single.data['title'], '意图标题');
         expect((await workspace.load()).todos.single.data['note'], '人工新增备注');
-        await tapText('撤销');
+        await undoApprovalRun(tester);
         await until(
           () =>
               container!

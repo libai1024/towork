@@ -169,11 +169,11 @@ void main() {
         until(() => !container.read(chatViewModelProvider).isGenerating);
     Future<void> accept() async {
       await Scrollable.ensureVisible(
-        tester.element(find.text('全部接受')),
+        tester.element(find.byKey(const ValueKey('agent-approve'))),
         alignment: .45,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('全部接受'));
+      await tester.tap(find.byKey(const ValueKey('agent-approve')));
       await idle();
     }
 
