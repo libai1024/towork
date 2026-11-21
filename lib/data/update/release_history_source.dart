@@ -10,10 +10,16 @@ Future<List<ReleaseHistoryEntry>> bundledReleaseHistory() async =>
       jsonDecode(await rootBundle.loadString('website/changelog.json')),
     );
 
-Future<List<ReleaseHistoryEntry>> onlineReleaseHistory(Dio dio) async {
+Future<List<ReleaseHistoryEntry>> onlineReleaseHistory(
+  Dio dio,
+  List<ReleaseHistoryEntry> bundled,
+) async {
   final response = await dio.get<String>(
     'https://zhaozhaoyue.top/towork/changelog.json',
     options: Options(responseType: ResponseType.plain, followRedirects: false),
   );
-  return ReleaseHistoryEntry.parse(jsonDecode(response.data ?? ''));
+  return ReleaseHistoryEntry.parse(
+    jsonDecode(response.data ?? ''),
+    bundled: bundled,
+  );
 }

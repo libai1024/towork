@@ -7,7 +7,7 @@
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>使用系统语音识别转换指令；普通模式可能连接系统识别服务。</string>
 	<key>CFBundleLocalizations</key>
-	<array><string>en</string><string>zh-Hans</string></array>
+	<array><string>en</string><string>zh-Hans</string><string>ja</string></array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleExecutable</key>

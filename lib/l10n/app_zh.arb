@@ -1695,5 +1695,6 @@
   "recordQueryUnavailable": "记录或字段已不可用",
   "resultRecordCount": "{count} 条",
   "changeRecordField": "将「{title}」的{field}改为{value}。",
-  "markRecordField": "{field} → {value}"
+  "markRecordField": "{field} → {value}",
+  "viewChatGeneratedBy": "查看来源会话（由 {model} 生成）"
 }

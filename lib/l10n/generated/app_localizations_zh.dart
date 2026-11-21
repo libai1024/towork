@@ -5805,4 +5805,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String markRecordField(String field, String value) {
     return '$field → $value';
   }
+
+  @override
+  String viewChatGeneratedBy(String model) {
+    return '查看来源会话（由 $model 生成）';
+  }
 }

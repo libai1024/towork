@@ -45,6 +45,7 @@ class AppearancePage extends ConsumerWidget {
                             ('system', context.strings.systemDefault),
                             ('zh', '简体中文'),
                             ('en', 'English'),
+                            ('ja', '日本語'),
                           ])
                             SheetOptionRow(
                               title: name,

@@ -105,7 +105,7 @@ class RepeatSpec {
     strings.thu,
     strings.fri,
     strings.sat,
-    strings.sun,
+    strings.weekdaySunday,
   ];
 
   /// 人话摘要（编辑器底部主校验手段）。

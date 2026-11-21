@@ -112,7 +112,14 @@ class NativeNotificationService implements NotificationService {
     required bool exact,
   }) {
     final language = (jsonDecode(payload) as Map)['language'];
-    final copy = lookupAppLocalizations(Locale(language == 'en' ? 'en' : 'zh'));
+    final locale = Locale(
+      language is String && language.isNotEmpty ? language : 'zh',
+    );
+    final copy = lookupAppLocalizations(
+      AppLocalizations.delegate.isSupported(locale)
+          ? locale
+          : const Locale('zh'),
+    );
     return plugin.zonedSchedule(
       id: id,
       title: title,

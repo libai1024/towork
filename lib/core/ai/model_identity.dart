@@ -107,10 +107,12 @@ class ModelSourceBadge extends StatelessWidget {
     );
     if (onTap == null) return content;
     return Tooltip(
-      message: known ? '查看来源会话（由 $label 生成）' : '查看来源会话',
+      message: known
+          ? context.strings.viewChatGeneratedBy(label)
+          : context.strings.viewSourceChat,
       child: AppPressable(
         onTap: onTap,
-        semanticLabel: '查看待办来源会话',
+        semanticLabel: context.strings.viewTaskSourceChat,
         child: SizedBox(width: 44, height: 44, child: Center(child: content)),
       ),
     );

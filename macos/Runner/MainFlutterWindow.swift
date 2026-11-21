@@ -52,7 +52,12 @@ class MainFlutterWindow: NSWindow {
             let origin = args["origin"], let provider = args["provider"] else { result(false); return }
       if defaults.stringArray(forKey: permissionKey)?.contains(origin) == true { result(true); return }
       guard attachedSheet == nil else { result(false); return }
-      let language = args["language"] == "en" ? "en" : "zh-Hans"
+      let language: String
+      switch args["language"] {
+      case "ja": language = "ja"
+      case "en": language = "en"
+      default: language = "zh-Hans"
+      }
       let bundle = Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
       func copy(_ key: String) -> String { bundle.localizedString(forKey: key, value: nil, table: nil) }
       let alert = NSAlert()

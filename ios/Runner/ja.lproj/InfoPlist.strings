@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "写真を撮ってメッセージに添付するときにカメラを使用します。";
+"NSPhotoLibraryUsageDescription" = "添付するために選択した写真を読み込みます。";
+"NSMicrophoneUsageDescription" = "音声入力で録音するときにマイクを使用します。";
+"NSSpeechRecognitionUsageDescription" = "音声をテキストに変換し、編集や送信ができるようにします。";

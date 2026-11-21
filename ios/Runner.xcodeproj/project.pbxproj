@@ -65,8 +65,10 @@
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		FA79C7D0CED5B669191F19EA /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		AEBCA77EA58A9774E95ED8FB /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		11D8D1C4D777579E72BCB961 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		0EEF4E142C26376D6B887177 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		B49113CEAB311345EE7F6BEB /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		0A09882AA44D8C3B80C9C13B /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/Localizable.strings"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -208,6 +210,7 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				"zh-Hans",
+				ja,
 				en,
 				Base,
 			);
@@ -329,8 +332,8 @@
 			name = LaunchScreen.storyboard;
 			sourceTree = "<group>";
 		};
-		4F830DA438587FFC587E3451 /* InfoPlist.strings */ = {isa = PBXVariantGroup; children = (FA79C7D0CED5B669191F19EA /* en */, AEBCA77EA58A9774E95ED8FB /* zh-Hans */,); name = InfoPlist.strings; sourceTree = "<group>"; };
-		A50125645FDCD3DC545CBCFB /* Localizable.strings */ = {isa = PBXVariantGroup; children = (0EEF4E142C26376D6B887177 /* en */, B49113CEAB311345EE7F6BEB /* zh-Hans */,); name = Localizable.strings; sourceTree = "<group>"; };
+		4F830DA438587FFC587E3451 /* InfoPlist.strings */ = {isa = PBXVariantGroup; children = (FA79C7D0CED5B669191F19EA /* en */, AEBCA77EA58A9774E95ED8FB /* zh-Hans */, 11D8D1C4D777579E72BCB961 /* ja */,); name = InfoPlist.strings; sourceTree = "<group>"; };
+		A50125645FDCD3DC545CBCFB /* Localizable.strings */ = {isa = PBXVariantGroup; children = (0EEF4E142C26376D6B887177 /* en */, B49113CEAB311345EE7F6BEB /* zh-Hans */, 0A09882AA44D8C3B80C9C13B /* ja */,); name = Localizable.strings; sourceTree = "<group>"; };
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */

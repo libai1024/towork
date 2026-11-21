@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_ask_short">クイック質問</string>
+    <string name="quick_ask_long">ToWork クイック質問</string>
+    <string name="quick_ask_voice_short">音声で質問</string>
+    <string name="quick_ask_voice_long">ToWork 音声で質問</string>
+    <string name="quick_ask_text">ToWorkに質問</string>
+    <string name="update_channel">アプリのアップデート</string>
+    <string name="update_installed">ToWorkを%1$sにアップデートしました</string>
+    <string name="update_open">タップして新しいバージョンを開く</string>
+</resources>

@@ -77,7 +77,7 @@ class SherpaSpeechInput implements SpeechInput {
       return SpeechCapabilities(
         available: false,
         authorized: false,
-        locales: const ['zh-CN', 'en-US'],
+        locales: const ['zh-CN', 'en-US', 'ja-JP'],
         onDeviceSupported: false,
       );
     }
@@ -86,7 +86,7 @@ class SherpaSpeechInput implements SpeechInput {
       return SpeechCapabilities(
         available: true,
         authorized: await recorder.hasPermission(request: request),
-        locales: const ['zh-CN', 'en-US'],
+        locales: const ['zh-CN', 'en-US', 'ja-JP'],
         onDeviceSupported: true,
       );
     } finally {
