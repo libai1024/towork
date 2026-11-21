@@ -628,7 +628,7 @@
   "alwaysAsk": "毎回確認",
   "askBeforeTheAiChangesTasksOr": "AIがタスクやテーブルに書き込む前に確認します",
   "smartConfirmation": "スマート確認",
-  "applyTaskAdditionsEditsAndCompletionsImmediately": "タスクの追加・編集・完了はすぐに反映し、削除とテーブルへの書き込みは確認します",
+  "applyTaskAdditionsEditsAndCompletionsImmediately": "タスクの追加、編集、完了はすぐに反映し、削除とテーブルへの書き込みは確認します",
   "runAutomatically": "自動実行",
   "applyTaskChangesAndKeepAHistory": "タスクへの変更を自動で適用し、履歴に残します。テーブルへの書き込みは確認します",
   "kimiCodeSubscription": "Kimi Code 開発者向けプラン",

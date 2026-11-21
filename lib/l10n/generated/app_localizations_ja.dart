@@ -2193,7 +2193,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get applyTaskAdditionsEditsAndCompletionsImmediately =>
-      'タスクの追加・編集・完了はすぐに反映し、削除とテーブルへの書き込みは確認します';
+      'タスクの追加、編集、完了はすぐに反映し、削除とテーブルへの書き込みは確認します';
 
   @override
   String get runAutomatically => '自動実行';
