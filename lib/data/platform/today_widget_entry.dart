@@ -2,13 +2,17 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// Pulls a fixed Today request from the Android host. The push is just a wakeup;
+/// Pulls a fixed Today request from the Android or iOS host. The push is just a wakeup;
 /// a cold start can still drain the request when the workspace becomes ready.
-class AndroidTodayWidgetEntry {
-  AndroidTodayWidgetEntry({
-    bool? supported,
-    this.channel = const MethodChannel('towork/android-today-widget-entry'),
-  }) : _supported = supported ?? Platform.isAndroid;
+class TodayWidgetEntry {
+  TodayWidgetEntry({bool? supported, MethodChannel? channel})
+    : channel = channel ?? (Platform.isIOS ? iosChannel : androidChannel),
+      _supported = supported ?? (Platform.isAndroid || Platform.isIOS);
+
+  static const iosChannel = MethodChannel('towork/ios-today-widget-entry');
+  static const androidChannel = MethodChannel(
+    'towork/android-today-widget-entry',
+  );
 
   final MethodChannel channel;
   final bool _supported;
@@ -30,7 +34,7 @@ class AndroidTodayWidgetEntry {
     try {
       pending = await channel.invokeMethod<Object?>('takeOpenToday');
     } on MissingPluginException {
-      return; // Older Android base package.
+      return; // Older base package.
     } on PlatformException {
       return;
     }

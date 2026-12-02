@@ -17,8 +17,8 @@
 
 原始候选补丁 SHA-256：`e994d503ce48ba33624175f08971a2a54d1d0be89b3472f83327453640bcc531`；隔离分支复核后调整色板、补充温启动路由测试，并将待办入口事件从大页面拆到独立职责文件。
 
-- 8 个原生 XML 解析通过。改动的 8 个 Dart 文件使用 `flutter analyze --no-pub --fatal-infos` 检查，无问题。
-- `flutter test --no-pub --reporter expanded test/data/platform/android_today_widget_entry_test.dart test/routing_test.dart test/architecture`：21 PASS。工作区资料、真实启动器、编译安装和签名发行均未在本批测试。
+- 8 个原生 XML 解析通过。隔离构建用 Gradle 9.3.1 离线执行 `:app:processDebugResources :app:compileDebugKotlin`，265 个任务、构建成功。改动的 8 个 Dart 文件使用 `flutter analyze --no-pub --fatal-infos` 检查，无问题。
+- `flutter test --no-pub --reporter expanded test/data/platform/android_today_widget_entry_test.dart test/routing_test.dart test/architecture`：21 PASS。工作区生产资料、真实启动器点击、安装和签名发行均未在本批测试。
 - P0 只是打开 App 的今日筛选，不显示实际任务、没有写入口，未实现 iOS/macOS WidgetKit、watchOS 或 Wear OS。
 
 ## 冬日软绒（只改原有外沿）
@@ -29,3 +29,10 @@
 - `flutter analyze --no-pub --fatal-infos`：波及的 15 个文件/目录无问题。`python3 tool/check_upgrade_docs.py`：17 份文档引用有效。
 - 实际 `AppButton` 合成场景对照：输出图 1860×258，每半 930×258；1,329/239,940（0.55%）像素不同，全部局限于原轮廓约 4 个逻辑像素邻域。按钮位置、尺寸、文字和有效点击区域一致；另验证切皮肤和开高对比保持编辑状态与语义。此为 Flutter 测试渲染，不是整机或各页视觉验收。`screenshots/foundation/winter-plush-comparison.png` 保存在本地，不进 Git。
 - [其余边缘设计](../design/EDGE-SKINS.md)仅草案，未开启；手表/Wear OS、桌面组件实际任务快照、真人语音和整机回归仍需后续验收。
+
+## iOS WidgetKit / 共用今日入口
+
+- 输入补丁 SHA-256 `e847dd875d536266f819d6ee433dd94ba50ee0772fe96d91576ef15ddfc964ea` 校验通过。6 个 Xcode 工程、plists 与三语文案文件 `plutil -lint` 通过。
+- `flutter analyze --no-pub --fatal-infos` 对入口 Dart 修改的 4 个目标无问题。`flutter test --no-pub --reporter expanded test/data/platform/today_widget_entry_test.dart test/routing_test.dart test/architecture`：25 PASS，包含双通道冷/热、旧宿主和非布尔值的替身测试，及已开页面转今日筛选。
+- `flutter build ios --simulator --debug --no-codesign --no-pub`：PASS，Xcode 用时 128.6 秒。验证宿主 `build/ios/iphonesimulator/Runner.app` 内实际存在 `PlugIns/ToWorkTodayWidget.appex`、其二进制和 Info.plist，嵌入扩展 Bundle ID 为 `com.towork.towork.today-widget`。这不是单独扩展 typecheck，也不是安装或点击。
+- 未安装到模拟器或真机，未验证系统组件库添加、实机冷/热点击、商店签名、上架、macOS、手表或任务快照。候选宿主只提供今日入口，按[伴侣端清单](../design/COMPANION-ROADMAP.md)分别验收。

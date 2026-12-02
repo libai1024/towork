@@ -30,6 +30,12 @@
 
 已用 Dart 通道替身验证冷启动和再次唤起，用页面测试验证已打开待办时清掉搜索并切至今日；均非启动器真机证据。需要 Android 宿主基础包，不能仅发 Dart 补丁。上线前逐项验收启动器添加、冷/热点击、添加多份后移除其中一份、三语和明暗，以及主入口与快问不受影响。
 
+### iOS WidgetKit 今日入口（P0 候选）
+
+iPhone/iPad 的小尺寸桌面组件同样只有「在 ToWork 查看今日待办」入口。扩展未使用 App Group，也不读本地数据库、模型或记忆。只接受固定的 `towork-widget://today`，不从 URL 解析任意查询、数据或动作。主宿主将事件放入单次 inbox，经 `towork/ios-today-widget-entry` 用与 Android 相同的 signal / bool drain 契约通知 Flutter。旧宿主无通道时不发起导航。
+
+候选只要求打开 App，未接入锁屏详情、macOS 扩展、watchOS 或 Wear OS。硬件与发行检查见[伴侣端验收清单](../design/COMPANION-ROADMAP.md)。
+
 ## 记忆演进边界
 
 现有[本地记忆](../free/contracts/FC4-data-memory.md)及 [memory 工具](../../lib/agent/memory_agent_tools.dart)保持 SQLite 为权威来源，保留显式暂停、编辑、删除及版本/权限保护。如有检索痛点，先用合成语料对比现在的匹配和 SQLite FTS5，再记录命中、误召回、延时与删改一致性。通过真实基准并获得明确同意后再考虑在同一契约后接可关闭的自托管适配器；不能因为接入适配器就默认导出对话、待办或用户资料。本轮没有替换存储或开启联网记忆。

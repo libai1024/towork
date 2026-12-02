@@ -12,6 +12,9 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkTodayWidgetEntry") {
+      WidgetOpenTodayBridge.bind(to: registrar.messenger())
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkUpdate") {
       FlutterMethodChannel(name: "towork/apple-distribution", binaryMessenger: registrar.messenger())
         .setMethodCallHandler(AppleDistribution.handle)

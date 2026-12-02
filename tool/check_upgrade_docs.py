@@ -10,7 +10,7 @@ FILES = [ROOT / name for name in [
     'docs/ARCHITECTURE.md', 'docs/release/README.md',
     'docs/standards/CODING.md', 'docs/standards/TESTING.md',
     'docs/DEVELOPER-GUIDE.md', 'docs/design/UI-SURFACE-INVENTORY.md',
-    'docs/design/EDGE-SKINS.md',
+    'docs/design/EDGE-SKINS.md', 'docs/design/COMPANION-ROADMAP.md',
     'docs/standards/INTEGRATION-CONTRACTS.md',
     'docs/standards/AGENT-TOOLS.md', 'docs/upgrade/HANDOFF.md',
     'docs/upgrade/QUICK-ASSIST.md', 'docs/upgrade/VERIFICATION.md',
