@@ -27,6 +27,7 @@ import '../../core/membership/membership_badge.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
 import '../../core/widgets/workspace_bottom_bar.dart';
+import '../../core/widgets/workspace_dock_layer.dart';
 import '../../app/providers.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
@@ -374,30 +375,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             Expanded(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (visible.isEmpty)
-                      AppEmptyState(
-                        icon: LucideIcons.search,
-                        title: context.strings.noMatchingSettings,
-                      )
-                    else
-                      ListView(
-                        key: const ValueKey('settings-list'),
-                        padding: const EdgeInsets.only(bottom: 80),
-                        children: visible,
-                      ),
-                    Align(
-                      alignment: Alignment.bottomCenter,
-                      child: WorkspaceBottomBar(
-                        searchController: _searchController,
-                        hint: context.strings.searchSettings,
-                        onSearchChanged: (_) => setState(() {}),
-                        onClear: () => setState(_searchController.clear),
-                      ),
-                    ),
-                  ],
+                child: WorkspaceDockLayer(
+                  initialDockExtent: 64,
+                  content: (context, clearance) => visible.isEmpty
+                      ? AppEmptyState(
+                          icon: LucideIcons.search,
+                          title: context.strings.noMatchingSettings,
+                        )
+                      : ListView(
+                          key: const ValueKey('settings-list'),
+                          padding: EdgeInsets.only(bottom: clearance),
+                          children: visible,
+                        ),
+                  dock: WorkspaceBottomBar(
+                    searchController: _searchController,
+                    hint: context.strings.searchSettings,
+                    onSearchChanged: (_) => setState(() {}),
+                    onClear: () => setState(_searchController.clear),
+                  ),
                 ),
               ),
             ),
