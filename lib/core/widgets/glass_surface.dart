@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
 import 'app_pressable.dart';
+import 'plush_edge.dart';
 
 /// Floating navigation and controls, not the material for content beneath them.
 ///
@@ -86,7 +87,14 @@ class GlassSurface extends StatelessWidget {
         child: BackdropFilter(
           enabled: !opaque && blur != 0,
           filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: surface,
+          child: radius >= 999
+              ? surface
+              : PlushEdge.around(
+                  context,
+                  radius: corners,
+                  outline: outline,
+                  child: surface,
+                ),
         ),
       ),
     );

@@ -7983,6 +7983,24 @@ abstract class AppLocalizations {
   /// **'New data'**
   String get newData;
 
+  /// No description provided for @appearanceSkin.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin'**
+  String get appearanceSkin;
+
+  /// No description provided for @appearanceSkinStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper and Ink (default)'**
+  String get appearanceSkinStandard;
+
+  /// No description provided for @appearanceSkinWinterPlush.
+  ///
+  /// In en, this message translates to:
+  /// **'Winter Plush'**
+  String get appearanceSkinWinterPlush;
+
   /// No description provided for @appearance.
   ///
   /// In en, this message translates to:

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
+import 'plush_edge.dart';
 
 /// Shared pointer, touch and keyboard interaction with visible focus.
 class AppPressable extends StatefulWidget {
@@ -80,7 +81,13 @@ class _AppPressableState extends State<AppPressable> {
                 borderRadius: widget.borderRadius ?? BorderRadius.circular(8),
                 border: _focus ? Border.all(color: c.labelPrimary) : null,
               ),
-              child: widget.child,
+              child: widget.borderRadius == null
+                  ? widget.child
+                  : PlushEdge.around(
+                      context,
+                      radius: widget.borderRadius!,
+                      child: widget.child,
+                    ),
             ),
           ),
         ),

@@ -4765,6 +4765,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newData => 'New data';
 
   @override
+  String get appearanceSkin => 'Skin';
+
+  @override
+  String get appearanceSkinStandard => 'Paper and Ink (default)';
+
+  @override
+  String get appearanceSkinWinterPlush => 'Winter Plush';
+
+  @override
   String get appearance => 'Appearance';
 
   @override

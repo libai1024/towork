@@ -2,6 +2,7 @@ import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
 import '../view_models/speech_capture_controller.dart';
 
@@ -122,7 +123,11 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
                 ? Border.all(color: AppColors.of(context).labelPrimary)
                 : null,
           ),
-          child: widget.child,
+          child: PlushEdge.around(
+            context,
+            radius: BorderRadius.circular(14),
+            child: widget.child,
+          ),
         ),
       ),
     ),

@@ -10,6 +10,7 @@ import 'shell/quick_assist_app.dart';
 import 'shell/quick_assist_panel.dart';
 
 import 'app/android_today_widget_entry_provider.dart';
+import 'app/appearance_skin_provider.dart';
 import 'app/bootstrap.dart';
 import 'app/free_workspace_bootstrap.dart';
 import 'app/maintenance_registration_provider.dart';
@@ -74,6 +75,7 @@ class ToWorkApp extends ConsumerWidget {
     ref.watch(androidTodayWidgetEntryProvider);
     // 外观设置（月之亮面/月之暗面/跟随系统）真实生效入口。
     final themeMode = ref.watch(themeModeProvider);
+    final skin = ref.watch(currentAppearanceSkinProvider);
     return MaterialApp.router(
       title: 'ToWork',
       debugShowCheckedModeBanner: false,
@@ -83,8 +85,8 @@ class ToWorkApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: appLocalizationDelegates,
       localeListResolutionCallback: resolveAppLocale,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
+      theme: AppTheme.lightFor(skin),
+      darkTheme: AppTheme.darkFor(skin),
       themeMode: themeMode,
       themeAnimationDuration: AppMotion.tabSwitch,
       themeAnimationCurve: Curves.easeOut,

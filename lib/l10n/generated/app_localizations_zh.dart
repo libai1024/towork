@@ -4500,6 +4500,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newData => '新增数据';
 
   @override
+  String get appearanceSkin => '皮肤';
+
+  @override
+  String get appearanceSkinStandard => '暖纸墨迹（默认）';
+
+  @override
+  String get appearanceSkinWinterPlush => '冬日软绒';
+
+  @override
   String get appearance => '外观';
 
   @override

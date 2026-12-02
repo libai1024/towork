@@ -4574,6 +4574,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get newData => '追加されたデータ';
 
   @override
+  String get appearanceSkin => 'スキン';
+
+  @override
+  String get appearanceSkinStandard => '紙とインク（標準）';
+
+  @override
+  String get appearanceSkinWinterPlush => '冬のふわふわ';
+
+  @override
   String get appearance => '外観';
 
   @override

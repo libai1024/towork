@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 
+import '../domain/settings/appearance_skin.dart';
 import 'app_colors.dart';
+import 'app_skin_theme.dart';
 import 'app_text_styles.dart';
 import 'app_system_ui.dart';
 
@@ -11,7 +13,11 @@ import 'app_system_ui.dart';
 class AppTheme {
   AppTheme._();
 
-  static ThemeData _build(AppColors colors, Brightness brightness) {
+  static ThemeData _build(
+    AppColors colors,
+    Brightness brightness, {
+    AppSkinTheme? skin,
+  }) {
     final scheme = ColorScheme(
       brightness: brightness,
       primary: colors.brand,
@@ -164,13 +170,26 @@ class AppTheme {
       highlightColor: Colors.transparent,
       hoverColor: colors.fill1,
       focusColor: colors.fill2,
-      extensions: [colors],
+      extensions: [colors, ?skin],
     );
   }
 
-  /// 月之亮面
-  static ThemeData get light => _build(AppColors.light, Brightness.light);
+  static final light = _build(AppColors.light, Brightness.light);
+  static final dark = _build(AppColors.dark, Brightness.dark);
+  static final _winterLight = _build(
+    AppColors.light,
+    Brightness.light,
+    skin: AppSkinTheme.winter,
+  );
+  static final _winterDark = _build(
+    AppColors.dark,
+    Brightness.dark,
+    skin: AppSkinTheme.winter,
+  );
 
-  /// 月之暗面
-  static ThemeData get dark => _build(AppColors.dark, Brightness.dark);
+  static ThemeData lightFor(AppearanceSkin skin) =>
+      skin == AppearanceSkin.winterPlush ? _winterLight : light;
+
+  static ThemeData darkFor(AppearanceSkin skin) =>
+      skin == AppearanceSkin.winterPlush ? _winterDark : dark;
 }

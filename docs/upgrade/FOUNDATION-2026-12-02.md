@@ -20,3 +20,12 @@
 - 8 个原生 XML 解析通过。改动的 8 个 Dart 文件使用 `flutter analyze --no-pub --fatal-infos` 检查，无问题。
 - `flutter test --no-pub --reporter expanded test/data/platform/android_today_widget_entry_test.dart test/routing_test.dart test/architecture`：21 PASS。工作区资料、真实启动器、编译安装和签名发行均未在本批测试。
 - P0 只是打开 App 的今日筛选，不显示实际任务、没有写入口，未实现 iOS/macOS WidgetKit、watchOS 或 Wear OS。
+
+## 冬日软绒（只改原有外沿）
+
+隔离分支保留两种亮度、原有色板、布局、圆角、填充、阴影、文字、按压和录音语义。可从「外观 → 皮肤」开关；高对比和辅助导航不绘制。没有重新着色或修改工作区数据库。
+
+- `flutter test --no-pub --reporter expanded test/appearance_skin_test.dart test/core/widgets/plush_edge_raster_test.dart test/app_localization_test.dart test/features/chat/chat_input_bar_voice_test.dart test/quick_assist_panel_test.dart test/architecture`：55 PASS；快问拖柄的两条非致命命中警告单列不当失败。
+- `flutter analyze --no-pub --fatal-infos`：波及的 15 个文件/目录无问题。`python3 tool/check_upgrade_docs.py`：17 份文档引用有效。
+- 实际 `AppButton` 合成场景对照：输出图 1860×258，每半 930×258；1,329/239,940（0.55%）像素不同，全部局限于原轮廓约 4 个逻辑像素邻域。按钮位置、尺寸、文字和有效点击区域一致；另验证切皮肤和开高对比保持编辑状态与语义。此为 Flutter 测试渲染，不是整机或各页视觉验收。`screenshots/foundation/winter-plush-comparison.png` 保存在本地，不进 Git。
+- [其余边缘设计](../design/EDGE-SKINS.md)仅草案，未开启；手表/Wear OS、桌面组件实际任务快照、真人语音和整机回归仍需后续验收。
