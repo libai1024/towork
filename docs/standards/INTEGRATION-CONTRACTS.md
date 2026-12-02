@@ -36,6 +36,12 @@ iPhone/iPad 的小尺寸桌面组件同样只有「在 ToWork 查看今日待办
 
 候选只要求打开 App，未接入锁屏详情、macOS 扩展、watchOS 或 Wear OS。硬件与发行检查见[伴侣端验收清单](../design/COMPANION-ROADMAP.md)。
 
+### 待接入的共享今日数量
+
+`todayCountSnapshotProvider` 从已有今日总览投影生成只读 v1 候选，只含 `schema_version`、`local_day`、`generated_at_utc`、`expires_at_utc`、`remaining_due_today`。计数只含今天到期且未完成的任务（含今天早些时候已逾期），不会把历史结转、已经完成、取消、无截止或未来待办算入。真实零用 0，下个本地午夜起拒绝当作今日新数据。没有 ID、标题、备注或本地凭据。
+
+这是 Dart 本地契约，没有订阅或接入宿主，没有共享目录、系统权限、可穿戴目标或额外 UI。独立宿主集成前仍需明确用户同意、锁屏默认策略、未就绪不展示为零、过期和时区变化清理、新旧版本兼容。见[伴侣端验收清单](../design/COMPANION-ROADMAP.md)。
+
 ## 记忆演进边界
 
 现有[本地记忆](../free/contracts/FC4-data-memory.md)及 [memory 工具](../../lib/agent/memory_agent_tools.dart)保持 SQLite 为权威来源，保留显式暂停、编辑、删除及版本/权限保护。如有检索痛点，先用合成语料对比现在的匹配和 SQLite FTS5，再记录命中、误召回、延时与删改一致性。通过真实基准并获得明确同意后再考虑在同一契约后接可关闭的自托管适配器；不能因为接入适配器就默认导出对话、待办或用户资料。本轮没有替换存储或开启联网记忆。

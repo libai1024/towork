@@ -43,3 +43,8 @@
 
 - `flutter test --no-pub --reporter expanded test/settings_notification_capability_test.dart test/settings_test.dart test/data/notifications/native_notification_service_test.dart test/app/notification_coordinator_test.dart test/architecture`：25 PASS；包含 iOS 未实现时不调用插件、隐藏开关且不更改已存偏好、已支持宿主保留开关和计划回归。
 - 变更所及 7 个分析目标无问题。不声称已启用 iOS 本地通知。
+
+## 全量普通回归与共享今日数量
+
+- `888ca9b` 上离线 `flutter test --no-pub --reporter expanded` 1,241 PASS，91 秒。是普通 Dart/Flutter 套件，不含物理设备/真实服务商。
+- 其后的共享今日数量改动仅增加本地 `TodayCountSnapshot` 与应用投影，无启动注册、平台 I/O、权限、组件 UI 或手表实现。`flutter test --no-pub --reporter expanded test/app/today_count_snapshot_test.dart test/daily_overview_test.dart test/architecture` 17 PASS，改动的 3 个目标静态分析无问题。固定夹具覆盖今天已逾期和未到期均计入、排除历史/未来/已完/取消、真实零、次日本地午夜失效和 wire 字段白名单。
