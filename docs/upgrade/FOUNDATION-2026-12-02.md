@@ -48,3 +48,9 @@
 
 - `888ca9b` 上离线 `flutter test --no-pub --reporter expanded` 1,241 PASS，91 秒。是普通 Dart/Flutter 套件，不含物理设备/真实服务商。
 - 其后的共享今日数量改动仅增加本地 `TodayCountSnapshot` 与应用投影，无启动注册、平台 I/O、权限、组件 UI 或手表实现。`flutter test --no-pub --reporter expanded test/app/today_count_snapshot_test.dart test/daily_overview_test.dart test/architecture` 17 PASS，改动的 3 个目标静态分析无问题。固定夹具覆盖今天已逾期和未到期均计入、排除历史/未来/已完/取消、真实零、次日本地午夜失效和 wire 字段白名单。
+
+## 原生运行验收边界
+
+尝试使用已安装的 iOS 26.5 创建独立 iPhone 17 Pro 夹具，未复用原有的授权测试、日语截图或任何真机。首次启动超过 3 分钟仍停在系统位置服务数据迁移，已确认只关闭新建夹具；安装未完成、冷/热 URL 未执行，记为 NOT_RUN，而不是 App 逻辑失败。仍需在独立已就绪的设备上分开验证固定 URL 打开与从系统桌面真实点击。Android 只验证离线原生编译、Dart 入口和路由；也未安装或点桌面。没有使用生产资料、签名凭据、真实服务商或商店发布。
+
+下一检查点：固定 URL 冷/热启动与桌面添加/点击（两个平台分开）；可选的数量显示先做宿主保护与用户同意（当前未接入）；Apple Watch/Wear 各自做配对只读快照、锁屏、过期与时区测试再开实现，不跳过验收。语音真实设备、日期与翻译显示一致性、底部浮层间距和其他边缘纹理也保持独立回归；不为这些任务重画当前界面。
