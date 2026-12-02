@@ -14,6 +14,10 @@ class PendingNotice {
 }
 
 abstract interface class NotificationService {
+  /// Whether this host implements local notification scheduling, regardless
+  /// of the user's current OS permission.
+  bool get supported;
+
   Future<void> initialize(void Function(String?) onOpen);
   Future<NotificationAccess> inspect();
   Future<void> requestPermission();

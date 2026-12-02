@@ -5,6 +5,7 @@ import '../../app/assist_provider.dart';
 import '../../app/backup_export.dart';
 import '../../app/exports.dart';
 import '../../app/model_settings_provider.dart';
+import '../../app/notification_provider.dart';
 import '../../app/routes.dart';
 import '../../app/update/update_provider.dart';
 
@@ -38,6 +39,7 @@ import 'widgets/speech_diagnostics_sheet.dart';
 import '../../core/notifications/notification_diagnostics_sheet.dart';
 
 part 'settings_morning_time.dart';
+part 'settings_notification_group.dart';
 part 'settings_appearance_group.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
@@ -132,10 +134,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final user = ref.watch(userProfileProvider);
     final writePermission = ref.watch(aiWritePermissionProvider);
     final memoryPaused = ref.watch(memoryPausedProvider);
-    final notifyDue = ref.watch(notifyDueEnabledProvider);
-    final notifyMorning = ref.watch(notifyMorningEnabledProvider);
-    final (morningH, morningM) = ref.watch(notifyMorningTimeProvider);
-    final notifyReport = ref.watch(notifyReportEnabledProvider);
     final lastExportAt = ref.watch(
       appPreferencesSnapshotProvider.select((p) => p.lastExportAt),
     );
@@ -146,9 +144,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ? context.strings.addKey
         : '${activeAccount.descriptor.shortLabel} '
               '${accountStatusLabel(activeAccount, DateTime.now().toUtc())}';
-
-    final morningTime =
-        '${morningH.toString().padLeft(2, '0')}:${morningM.toString().padLeft(2, '0')}';
 
     final sections = <Widget>[
       SettingsSectionTitle(label: context.strings.accountBuild, topGap: 8),
@@ -300,51 +295,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ],
       ),
       SettingsSectionTitle(label: context.strings.notifications),
-      SettingsGroupCard(
-        flat: true,
-        children: [
-          SettingsSwitchRow(
-            compact: true,
-            icon: LucideIcons.alarmClock,
-            title: context.strings.dueReminders,
-            value: notifyDue,
-            onChanged: (v) => savePreferences(context, ref, {'notify_due': v}),
-          ),
-          // 行点按 = 打开时间选择/开启，与开关切换是两个不同操作，
-          // 保持复合语义但开关播报名区分开，避免与行按钮完全重复。
-          SettingsRow(
-            compact: true,
-            icon: LucideIcons.sunrise,
-            title: context.strings.morningDigest,
-            value: notifyMorning ? morningTime : context.strings.off,
-            showChevron: notifyMorning,
-            onTap: notifyMorning
-                ? _pickMorningTime
-                : () => savePreferences(context, ref, {'notify_morning': true}),
-            trailing: SettingsSwitch(
-              value: notifyMorning,
-              onChanged: (v) =>
-                  savePreferences(context, ref, {'notify_morning': v}),
-              semanticLabel: context.strings.morningDigestSwitch,
-            ),
-          ),
-          SettingsSwitchRow(
-            compact: true,
-            icon: LucideIcons.fileText,
-            title: context.strings.reportReadyNotifications,
-            value: notifyReport,
-            onChanged: (v) =>
-                savePreferences(context, ref, {'notify_report': v}),
-          ),
-          SettingsRow(
-            compact: true,
-            icon: LucideIcons.circleHelp,
-            title: context.strings.notificationSettings,
-            showChevron: true,
-            onTap: () => showNotificationDiagnostics(context),
-          ),
-        ],
-      ),
+      _buildNotificationSettings(),
       SettingsSectionTitle(label: context.strings.appearance),
       _appearanceSettingsGroup(context, ref),
       SettingsSectionTitle(label: context.strings.dataBackup),

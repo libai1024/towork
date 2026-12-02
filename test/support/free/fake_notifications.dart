@@ -5,6 +5,9 @@ class FakeNotifications implements NotificationService {
     enabled: true,
     exact: false,
   );
+  @override
+  bool get supported => access.supported;
+
   final notices =
       <
         int,

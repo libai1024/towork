@@ -18,6 +18,7 @@ class NativeNotificationService implements NotificationService {
   final FlutterLocalNotificationsPlugin plugin;
   final bool background;
   static void Function(String?)? _foregroundOpen;
+  @override
   bool get supported =>
       !kIsWeb &&
       {

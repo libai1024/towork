@@ -36,3 +36,10 @@
 - `flutter analyze --no-pub --fatal-infos` 对入口 Dart 修改的 4 个目标无问题。`flutter test --no-pub --reporter expanded test/data/platform/today_widget_entry_test.dart test/routing_test.dart test/architecture`：25 PASS，包含双通道冷/热、旧宿主和非布尔值的替身测试，及已开页面转今日筛选。
 - `flutter build ios --simulator --debug --no-codesign --no-pub`：PASS，Xcode 用时 128.6 秒。验证宿主 `build/ios/iphonesimulator/Runner.app` 内实际存在 `PlugIns/ToWorkTodayWidget.appex`、其二进制和 Info.plist，嵌入扩展 Bundle ID 为 `com.towork.towork.today-widget`。这不是单独扩展 typecheck，也不是安装或点击。
 - 未安装到模拟器或真机，未验证系统组件库添加、实机冷/热点击、商店签名、上架、macOS、手表或任务快照。候选宿主只提供今日入口，按[伴侣端清单](../design/COMPANION-ROADMAP.md)分别验收。
+
+## 本地通知能力提示
+
+设置和诊断先查宿主是否实现本地通知。当前 iOS（以及其他未实现宿主）提示不支持，不再显示看似可用的开关或系统跳转。不会把已有开关重置或请求权限。支持宿主即使权限尚未开放，原提醒规则仍可配置。通知设置组拆为独立职责文件，设置主页低于 500 行后撤掉存量行数豁免。
+
+- `flutter test --no-pub --reporter expanded test/settings_notification_capability_test.dart test/settings_test.dart test/data/notifications/native_notification_service_test.dart test/app/notification_coordinator_test.dart test/architecture`：25 PASS；包含 iOS 未实现时不调用插件、隐藏开关且不更改已存偏好、已支持宿主保留开关和计划回归。
+- 变更所及 7 个分析目标无问题。不声称已启用 iOS 本地通知。
