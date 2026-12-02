@@ -5,16 +5,18 @@ import 'package:flutter/services.dart';
 import '../../../theme/app_colors.dart';
 import '../view_models/speech_capture_controller.dart';
 
-String voiceControlLabel(SpeechPhase? phase, {bool keyboardEntry = false}) =>
-    switch (phase) {
-      SpeechPhase.requesting ||
-      SpeechPhase.starting => strings.preparingMicrophone,
-      SpeechPhase.recording => strings.recording,
-      SpeechPhase.finalizing => strings.transcribingAudio,
-      SpeechPhase.pending => strings.voiceReadyToSend,
-      SpeechPhase.submitting => strings.sendingVoiceInput,
-      _ => keyboardEntry ? strings.typeAMessage : strings.holdToTalk,
-    };
+String voiceControlLabel(
+  AppLocalizations copy,
+  SpeechPhase? phase, {
+  bool keyboardEntry = false,
+}) => switch (phase) {
+  SpeechPhase.requesting || SpeechPhase.starting => copy.preparingMicrophone,
+  SpeechPhase.recording => copy.recording,
+  SpeechPhase.finalizing => copy.transcribingAudio,
+  SpeechPhase.pending => copy.voiceReadyToSend,
+  SpeechPhase.submitting => copy.sendingVoiceInput,
+  _ => keyboardEntry ? copy.typeAMessage : copy.holdToTalk,
+};
 
 /// Touch holds and keyboard Space share release/cancel semantics. Screen readers
 /// use an explicit toggle because their gestures don't expose a held pointer.
@@ -70,7 +72,11 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
     key: const ValueKey('voice-input'),
     button: true,
     enabled: widget.enabled && _canActivate,
-    label: voiceControlLabel(widget.phase, keyboardEntry: widget.keyboardEntry),
+    label: voiceControlLabel(
+      context.strings,
+      widget.phase,
+      keyboardEntry: widget.keyboardEntry,
+    ),
     hint: widget.phase == null
         ? (widget.keyboardEntry
               ? context.strings.tapToTypeHoldToTranscribe

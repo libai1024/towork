@@ -35,17 +35,17 @@ class VoiceRecordingPanel extends StatelessWidget {
   final VoidCallback onActivate;
   final VoidCallback? onCancel, onEdit;
 
-  String get _caption => switch (snapshot.phase) {
-    SpeechPhase.requesting || SpeechPhase.starting => strings.preparingToRecord,
-    SpeechPhase.submitting => strings.sending,
+  String _caption(AppLocalizations copy) => switch (snapshot.phase) {
+    SpeechPhase.requesting || SpeechPhase.starting => copy.preparingToRecord,
+    SpeechPhase.submitting => copy.sending,
     _ when holding => switch (zone) {
-      VoiceZone.cancel => strings.releaseToCancel,
-      VoiceZone.revise => strings.releaseToEdit,
-      VoiceZone.none => strings.releaseToSend,
+      VoiceZone.cancel => copy.releaseToCancel,
+      VoiceZone.revise => copy.releaseToEdit,
+      VoiceZone.none => copy.releaseToSend,
     },
-    SpeechPhase.finalizing => strings.transcribing,
-    SpeechPhase.pending => strings.sendingShortly,
-    _ => strings.endRecording,
+    SpeechPhase.finalizing => copy.transcribing,
+    SpeechPhase.pending => copy.sendingShortly,
+    _ => copy.endRecording,
   };
 
   @override
@@ -159,7 +159,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                           ),
                           SizedBox(height: small ? 8 : 11),
                           Text(
-                            _caption,
+                            _caption(context.strings),
                             key: const ValueKey('voice-inline-status'),
                             style: AppTextStyles.footnote.copyWith(
                               color: cancelling
@@ -196,7 +196,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                       container: true,
                       button: true,
                       enabled: listening,
-                      label: voiceControlLabel(snapshot.phase),
+                      label: voiceControlLabel(context.strings, snapshot.phase),
                       hint: listening
                           ? context.strings.activateToFinishRecordingAndSendThe
                           : context.strings.cancelVoiceInputOrSwitchToThe,

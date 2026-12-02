@@ -11,6 +11,7 @@ import 'package:towork/domain/speech/speech_input.dart';
 import 'package:towork/features/chat/widgets/chat_input_bar.dart';
 import 'package:towork/features/chat/widgets/voice_gesture_geometry.dart';
 import 'package:towork/features/settings/widgets/speech_diagnostics_sheet.dart';
+import 'package:towork/l10n/strings.dart';
 import 'package:towork/theme/app_theme.dart';
 import 'package:towork/theme/app_colors.dart';
 
@@ -38,6 +39,7 @@ void main() {
     bool online = true,
     bool accepted = true,
     ThemeMode themeMode = ThemeMode.light,
+    Widget Function(BuildContext, Widget)? composerScope,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
@@ -53,22 +55,30 @@ void main() {
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,
           themeMode: themeMode,
-          home: Scaffold(
-            body: Align(
-              alignment: Alignment.bottomCenter,
-              child: ChatInputBar(
-                controller: text,
-                focusNode: focus,
-                isGenerating: false,
-                onSend: () {},
-                onStop: () {},
-                mobile: true,
-                onVoiceSubmit: (value, id) async {
-                  sent.add((value, id));
-                  return accepted;
-                },
-              ),
-            ),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: Locale(composerScope == null ? 'zh' : 'en'),
+          home: Builder(
+            builder: (context) {
+              final composer = Scaffold(
+                body: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: ChatInputBar(
+                    controller: text,
+                    focusNode: focus,
+                    isGenerating: false,
+                    onSend: () {},
+                    onStop: () {},
+                    mobile: true,
+                    onVoiceSubmit: (value, id) async {
+                      sent.add((value, id));
+                      return accepted;
+                    },
+                  ),
+                ),
+              );
+              return composerScope?.call(context, composer) ?? composer;
+            },
           ),
         ),
       ),
@@ -97,6 +107,39 @@ void main() {
     expect(input.preparations, 0);
     expect(input.starts, isEmpty);
     expect(find.text('按住开始录音，松开发送'), findsOneWidget);
+  });
+
+  testWidgets('voice control and floating feedback inherit the route scope', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      composerScope: (context, child) => Localizations.override(
+        context: context,
+        locale: const Locale('ja'),
+        child: Theme(data: AppTheme.dark, child: child),
+      ),
+    );
+    final local = tester.element(find.byType(ChatInputBar)).strings;
+    expect(local.localeName, 'ja');
+    expect(find.bySemanticsLabel(local.holdToTalk), findsOneWidget);
+    final gesture = await tester.startGesture(tester.getCenter(voice));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const ValueKey('voice-live-panel'));
+    expect(panel, findsOneWidget);
+    expect(Theme.of(tester.element(panel)).brightness, Brightness.dark);
+    expect(find.text(local.releaseToSend), findsOneWidget);
+    expect(find.bySemanticsLabel(local.recording), findsOneWidget);
+    await gesture.moveTo(
+      tester.getCenter(find.byKey(const ValueKey('voice-target-cancel'))),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(local.releaseToCancel), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('recording and slide zones have one haptic per transition', (
