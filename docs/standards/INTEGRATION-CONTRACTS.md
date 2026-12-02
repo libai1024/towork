@@ -40,7 +40,7 @@ iPhone/iPad 的小尺寸桌面组件同样只有「在 ToWork 查看今日待办
 
 `todayCountSnapshotProvider` 从已有今日总览投影生成只读 v1 候选，只含 `schema_version`、`local_day`、`generated_at_utc`、`expires_at_utc`、`remaining_due_today`。计数只含今天到期且未完成的任务（含今天早些时候已逾期），不会把历史结转、已经完成、取消、无截止或未来待办算入。真实零用 0，下个本地午夜起拒绝当作今日新数据。没有 ID、标题、备注或本地凭据。
 
-这是 Dart 本地契约，没有订阅或接入宿主，没有共享目录、系统权限、可穿戴目标或额外 UI。独立宿主集成前仍需明确用户同意、锁屏默认策略、未就绪不展示为零、过期和时区变化清理、新旧版本兼容。见[伴侣端验收清单](../design/COMPANION-ROADMAP.md)。
+Dart 本地契约没有订阅或接入宿主。Android 新增未接线的纯 JVM 解码器：只接受恰好五个字段和正确类型，拒绝带标题、未来生成、过期、日期/时区不符及非本地午夜失效的载荷。解码失败返回不可用，不伪造零。用 `bash tool/test_android_widget_count.sh` 运行无设备、无 Gradle 依赖的 JDK 17 夹具。仍没有发布、缓存、共享目录、系统权限、可穿戴目标或额外 UI。宿主接入前需明确用户同意、锁屏默认和刷新/撤权语义。见[伴侣端验收清单](../design/COMPANION-ROADMAP.md)。
 
 ## 记忆演进边界
 

@@ -66,3 +66,11 @@
 以实际手机宽度，分别验证主列表、分类列表、主看板和分类看板。原固定 96 点在 4× 系统字号下配到 116 点的工具条，遮住末任务 20、19.5、12、12 点；标准字号无此问题。新布局按真实高度加原 24 点视觉留白，四种视图的末任务在标准与大字均可见、可触。验证看板仍可横扫换列，列表长按进入批量模式、隐藏工具条、退出后恢复，末项可打开详情；补跑键盘避让和分类搜索。
 
 `flutter test --no-pub --reporter expanded test/todo_dock_clearance_test.dart test/category_workspace_test.dart test/bottom_input_layout_test.dart test/todo_quick_filter_bar_test.dart test/architecture`：23 PASS。3 个受影响分析目标无问题，待办页旧行数上限从 1,232 收紧至 1,229。
+
+## Android 数量解码（未接线）
+
+仅新增纯 JVM 解码器和独立夹具，未改变桌面组件文字、权限、数据传输或缓存。解码器拒绝未知字段（含标题）、缺失或非整数数量、错误版本、未来或过期时间、日期/时区不符；0 与不可用分开。另用 25 小时的夏令时切换日验证过期以本地午夜为准。
+
+- `bash tool/test_android_widget_count.sh`：20 PASS，JDK 17，未装新依赖或接设备。
+- `flutter test --no-pub --reporter expanded test/app/today_count_snapshot_test.dart test/data/platform/today_widget_entry_test.dart test/architecture`：16 PASS。
+- Gradle 9.3.1 `--offline --no-daemon :app:compileDebugJavaWithJavac`：PASS，171 个任务；确认 Android 调试 Java 输出包含解码器 class。未装包、签名或变更设备。Android 小组件仍只打开应用内今日筛选；下次才讨论用户开关、缓存刷新、撤权和系统桌面内容。
