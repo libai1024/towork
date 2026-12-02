@@ -1,0 +1,14 @@
+# 语音与仓库基础整理验证
+
+基线：`319a1173cb90235ace92f529eb2000410bd97d5e`，ToWork 1.2.1+19。日期 2026-12-02 UTC。独立 Mac checkout，无签名、无真实模型或生产数据库。两份原工作区保留不动，本轮没有推送、合并或发布。
+
+| 检查 | 结果 |
+| --- | --- |
+| `bash tool/fetch_asr_models.sh` + `flutter pub get --offline --enforce-lockfile` | PASS；现有公开 SenseVoice 和 Silero VAD 文件 SHA-256 符合清单，本地缓存解析锁文件 |
+| 基线 `flutter test --no-pub test/app_localization_test.dart test/features/chat/chat_input_bar_voice_test.dart` | 25 PASS |
+| 修复前新增 `voice control and floating feedback inherit the route scope` | FAIL（预期），日语控件找不到日语读屏标签 |
+| `flutter test --no-pub --reporter expanded test/features/chat/chat_input_bar_voice_test.dart test/app_localization_test.dart test/quick_assist_panel_test.dart test/architecture` | 51 PASS；包括同一交互路径的局部语言/主题、按住与取消、快问遮罩范围。快问有两个非致命的拖柄测试点击位置警告 |
+| `flutter analyze --no-pub --fatal-infos lib/features/chat/widgets/chat_voice_control.dart lib/features/chat/widgets/chat_voice_feedback.dart lib/features/chat/widgets/chat_voice_overlay.dart test/features/chat/chat_input_bar_voice_test.dart test/architecture` | PASS，无报告问题 |
+| `python3 tool/check_upgrade_docs.py` 与 `git diff --check` | PASS；新导航和接口已纳入链接检查 |
+
+未跑全量质量门和真机。本轮未声称真人麦克风、系统权限、后台、不同尺寸手机、手表、发行渠道或独立语音语言已经验收。[页面与浮层清单](../design/UI-SURFACE-INVENTORY.md)列出后续验收。需要回退时，不合并该分支，或回退相应提交；无需变更 SQLite/schema。

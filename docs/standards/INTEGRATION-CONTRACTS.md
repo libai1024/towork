@@ -1,0 +1,29 @@
+# 应用内与平台接口索引
+
+这是维护接口的导航，不是对外 REST API。ToWork 的工作区由本地 SQLite 管理；模型服务是可配置的外部依赖。契约以源码、代表性测试和实际宿主为准，不从数据库表结构绕过授权或用例。
+
+| 边界 | 读写/参数约定 | 验证入口 |
+| --- | --- | --- |
+| 工作区命令 | [WorkspaceCommandStore](../../lib/domain/workspace/workspace_commands.dart) 提供 `load`、`watch`、`execute`、`undo`。带命令 ID 和预期版本；相同请求重试取原回执，变化的请求不得复用 ID。撤销引用原回执并重查受影响版本。运行时 UI 和 Agent 不直接写 SQLite。 | [命令存储](../../test/data/local/workspace_command_store_test.dart)、[迁移](../../test/data/local/mobile_migration_test.dart) |
+| 模型目录和对话 | [ModelGateway / ModelDirectory](../../lib/domain/ai/model_gateway.dart) 以事件流返回模型文本和完成状态，支持取消。外发策略由[装配点](../../lib/app/model_transmission.dart)注入；Apple 商店渠道按最终 HTTPS 来源授权。取消、拒绝或授权失败不能开启内容请求。日志不得输出 Key、会话原文或原始供应商错误。 | [兼容网关](../../test/data/ai/openai_compatible_http_test.dart)、[Apple 授权](../../test/data/ai/apple_consent_test.dart) |
+| 语音 | [SpeechInput](../../lib/domain/speech/speech_input.dart) 首先 `inspect(locale)` 或 `prepare(locale)`；只有明确录音动作才走授权/启动。用 `captureId` 串联 `start`、`stop`、`cancel` 和事件；`level`、`partial` 是反馈，不是可提交结果。晚到及其他 ID 的事件不可影响当前会话。页面将稳定状态与错误映射为当前语言的文案，绝不展示原始异常。 | [控制器](../../test/features/chat/speech_capture_controller_test.dart)、[真实 ASR WAV 回放](../../integration_test/asr_streaming_test.dart) |
+| Android 快问 | [AssistHost / AssistEntries / EnginePeers](../../lib/domain/assist/quick_assist.dart) 由 [towork/assist](../../lib/data/platform/assist_channel.dart) 适配。快捷语音进入听写，划词/分享只填入草稿；主引擎刷新后接收一次交接。宿主取消或缺能力时不假报成功。 | [通道测试](../../test/data/platform/assist_channel_test.dart)、[快问验证步骤](../upgrade/QUICK-ASSIST.md) |
+| Agent 工具 | [工具规范](AGENT-TOOLS.md) 定义查询、结构化回执及提案审批。写入前校验实体和版本，政策要求审批的操作在获准之后才进事务。对话显示的是已提交回执或明确标记的提案，不用模型描述代替状态。 | [Agent 测试](../../test/agent/)、[审批集成](../../integration_test/free_agent_approval_ui_test.dart) |
+| 路由与系统入口 | [AppRoutes](../../lib/app/routes.dart) 负责命名和编码，不能把业务内容、凭据或敏感参数塞进系统 Intent/deep link。快问、桌面组件或手表触发复用本地用例；原生层传受控意图，不复制数据库写入规则。平台目标未实现时，不在文档或界面误报已支持。 | [路由测试](../../test/routing_test.dart)、[工作区原生回归](TESTING.md#移动端重启与授权) |
+
+## 兼容性与协议细节
+
+- **SQLite**：当前 schema 为 13，生产工作区存放在应用支持目录。Android 主应用和快问持不同连接；迁移在写锁内重读版本，将数据和版本一同提交。迁移或重启验证用独立数据库和上一版结构夹具，不拿生产资料试跑。数据库 schema、应用版本、命令 schema 和补丁 schema 分开演进。
+- **工作区操作**：回复超时而事务结果未知时，原样重试同一操作 ID。`idempotencyMismatch` 表示请求内容变更或 ID 被复用，应停止；`versionConflict` 刷新后由用户决定是否重做；撤销不能覆盖后来编辑。内部命令示例是本地 JSON，不是 HTTP 请求：
+
+```json
+{"schema_version":1,"operation_id":"example_complete_01","source":"manual","actions":[{"action_id":"a_0","kind":"todo","entity_id":"example_task_01","mutation":"update","expected_version":4,"patch":{"status":"done"}}]}
+```
+
+- **上游模型**：OpenAI 兼容适配器使用 `POST …/chat/completions` 读取 SSE，用 `GET …/models` 拉取目录。文本增量可显示，不等于模型请求成功，未收到完整结束标记或工具参数不完整时不可进入业务写入。模型账户目录与额度只传所需凭据，不携带对话内容。外发同意、超时、取消、异常终止和额度应分别测试。[协议实现](../../lib/data/ai/openai_compatible_gateway.dart)
+- **原生宿主与更新**：通道方法、调用和错误码在 Dart 适配器和宿主成对维护。Android 现有 `towork/assist`、`towork/update` 和 `towork/code_update` 不因新增入口而改变既有消费方式。APK 清单、签名、ABI、差量和完整性依照[发布说明](../release/README.md)；官网发行历史只作展示，不用它推断是否已安装或更新安全。
+- **桌面组件/手表（规划，不是已发布 API）**：先给只读入口，再评估最小今日快照。锁屏默认不显示正文；扩展不读工作区数据库、模型凭据、聊天或记忆。若增加写入，手机只接受信任来源、有限动作与版本化请求，采用稳定操作 ID 和原工作区回执；收到消息不等于提交成功。验证冷启动、离线重试、版本冲突、权限回收和隐私后再上线，不能用模拟器替代设备行为。
+
+## 记忆演进边界
+
+现有[本地记忆](../free/contracts/FC4-data-memory.md)及 [memory 工具](../../lib/agent/memory_agent_tools.dart)保持 SQLite 为权威来源，保留显式暂停、编辑、删除及版本/权限保护。如有检索痛点，先用合成语料对比现在的匹配和 SQLite FTS5，再记录命中、误召回、延时与删改一致性。通过真实基准并获得明确同意后再考虑在同一契约后接可关闭的自托管适配器；不能因为接入适配器就默认导出对话、待办或用户资料。本轮没有替换存储或开启联网记忆。
