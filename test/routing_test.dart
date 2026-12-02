@@ -60,6 +60,41 @@ void main() {
     expect(find.text('摘要明日目标'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+  testWidgets('today widget opens Today and clears a warm search', (
+    tester,
+  ) async {
+    final (router, scope) = await mountRoute(tester, AppRoutes.todos);
+    final todos = scope.read(asyncTodoCommandsProvider);
+    await todos.delete(scope.read(todoListProvider).map((todo) => todo.id));
+    final now = DateTime.now();
+    await todos.create(
+      title: '组件今日示例',
+      dueAt: DateTime(now.year, now.month, now.day, 23),
+    );
+    await todos.create(
+      title: '组件明日示例',
+      dueAt: DateTime(now.year, now.month, now.day + 1, 12),
+    );
+    await tester.pumpAndSettle();
+    final search = find.byType(TextField);
+    await tester.enterText(search, '组件明日');
+    await tester.pumpAndSettle();
+    expect(find.text('组件今日示例'), findsNothing);
+    expect(find.text('组件明日示例'), findsOneWidget);
+
+    router.go(
+      Uri(
+        path: AppRoutes.todos,
+        queryParameters: {'todayEntry': 'widget-open-1'},
+      ).toString(),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    expect(find.text('组件今日示例'), findsOneWidget);
+    expect(find.text('组件明日示例'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   test(
     'route builders preserve reserved characters and reject empty segments',
     () {

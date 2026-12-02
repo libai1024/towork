@@ -35,6 +35,7 @@ import '../../core/widgets/workspace_scope_rail.dart';
 import '../../core/widgets/workspace_bottom_bar.dart';
 
 part 'todo_board_view.dart';
+part 'todo_entry_navigation.dart';
 
 /// 待办总览（02-todo-list.md）：列表/看板双视图 + 快速过滤 + 分组锚点 +
 /// 滑动操作 + 批量多选。支持 ?categoryId= 初始过滤（路由侧已注册，不改路由）。
@@ -45,11 +46,13 @@ class TodoListPage extends ConsumerStatefulWidget {
     this.notificationTodo,
     this.notificationToken,
     this.notificationKind,
+    this.todayEntryToken,
   });
 
   final String? categoryId;
   final String? notificationTodo, notificationToken;
   final String? notificationKind;
+  final String? todayEntryToken;
 
   @override
   ConsumerState<TodoListPage> createState() => _TodoListPageState();
@@ -82,6 +85,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     super.initState();
     _categoryFilterId = widget.categoryId;
     _openNotification();
+    _openTodayWidget();
   }
 
   @override
@@ -96,27 +100,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
       _selectedIds.clear();
       _selectionMode = false;
     }
-  }
-
-  void _openNotification() {
-    if (widget.notificationKind == 'morning') _filter = TodoQuickFilter.today;
-    final id = widget.notificationTodo;
-    if (id == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (ref.read(todoListProvider.notifier).byId(id) == null) {
-        AppToast.show(
-          context,
-          message: context.strings.theTaskForThisReminderNoLonger,
-        );
-      } else {
-        showTodoDetailSheet(
-          context,
-          id,
-          onDeleted: (todo) => _softDelete(todo),
-        );
-      }
-    });
+    if (oldWidget.todayEntryToken != widget.todayEntryToken) _openTodayWidget();
   }
 
   @override

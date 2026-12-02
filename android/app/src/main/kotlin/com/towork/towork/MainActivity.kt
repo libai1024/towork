@@ -2,6 +2,7 @@ package com.towork.towork
 
 import android.graphics.Color
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -16,6 +17,7 @@ class MainActivity : FlutterActivity() {
     private var assist: AssistBridge? = null
     private var updates: UpdateBridge? = null
     private var codeUpdates: CodeUpdateBridge? = null
+    private var todayWidgetEntry: TodayWidgetEntryBridge? = null
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         speech = SpeechBridge(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -23,6 +25,12 @@ class MainActivity : FlutterActivity() {
         assist = AssistBridge(this, flutterEngine.dartExecutor.binaryMessenger, ownsEngine = false)
         updates = UpdateBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         codeUpdates = CodeUpdateBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        todayWidgetEntry = TodayWidgetEntryBridge(flutterEngine.dartExecutor.binaryMessenger)
+        todayWidgetEntry?.signalPending()
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        todayWidgetEntry?.offer(intent)
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (speech?.permissionResult(requestCode) == true) return
@@ -46,11 +54,14 @@ class MainActivity : FlutterActivity() {
         updates = null
         codeUpdates?.dispose()
         codeUpdates = null
+        todayWidgetEntry?.dispose()
+        todayWidgetEntry = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) todayWidgetEntry?.offer(intent)
         QuickAskShortcuts.refreshPinned(this)
         // Flutter lays out controls with safe insets; the window background must
         // still extend behind punch holes on Android versions before API 35.

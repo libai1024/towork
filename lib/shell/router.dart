@@ -73,6 +73,7 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
             notificationTodo: state.uri.queryParameters['notificationTodo'],
             notificationToken: state.uri.queryParameters['notice'],
             notificationKind: state.uri.queryParameters['notificationKind'],
+            todayEntryToken: state.uri.queryParameters['todayEntry'],
             key: state.pageKey,
             categoryId: state.uri.queryParameters['categoryId'],
           ),

@@ -12,3 +12,11 @@
 | `python3 tool/check_upgrade_docs.py` 与 `git diff --check` | PASS；新导航和接口已纳入链接检查 |
 
 未跑全量质量门和真机。本轮未声称真人麦克风、系统权限、后台、不同尺寸手机、手表、发行渠道或独立语音语言已经验收。[页面与浮层清单](../design/UI-SURFACE-INVENTORY.md)列出后续验收。需要回退时，不合并该分支，或回退相应提交；无需变更 SQLite/schema。
+
+## Android 今日待办启动器入口
+
+原始候选补丁 SHA-256：`e994d503ce48ba33624175f08971a2a54d1d0be89b3472f83327453640bcc531`；隔离分支复核后调整色板、补充温启动路由测试，并将待办入口事件从大页面拆到独立职责文件。
+
+- 8 个原生 XML 解析通过。改动的 8 个 Dart 文件使用 `flutter analyze --no-pub --fatal-infos` 检查，无问题。
+- `flutter test --no-pub --reporter expanded test/data/platform/android_today_widget_entry_test.dart test/routing_test.dart test/architecture`：21 PASS。工作区资料、真实启动器、编译安装和签名发行均未在本批测试。
+- P0 只是打开 App 的今日筛选，不显示实际任务、没有写入口，未实现 iOS/macOS WidgetKit、watchOS 或 Wear OS。
