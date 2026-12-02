@@ -60,3 +60,9 @@
 旧固定 80 点配置用实际工具条在 4× 系统字号复现：高度 116 点，末项覆盖 36 点。新共享浮层按渲染高度留足，标准/大字均验证末行留 16 点、可点击，无浮层时无多余底部距离。保留原 UI 不改报告、日程或未迁移的页面。
 
 `flutter test --no-pub --reporter expanded test/core/widgets/workspace_dock_layer_test.dart test/settings_test.dart test/settings_notification_capability_test.dart test/architecture`：14 PASS。改动的 4 个分析目标无问题。
+
+## 待办页工具条续做
+
+以实际手机宽度，分别验证主列表、分类列表、主看板和分类看板。原固定 96 点在 4× 系统字号下配到 116 点的工具条，遮住末任务 20、19.5、12、12 点；标准字号无此问题。新布局按真实高度加原 24 点视觉留白，四种视图的末任务在标准与大字均可见、可触。验证看板仍可横扫换列，列表长按进入批量模式、隐藏工具条、退出后恢复，末项可打开详情；补跑键盘避让和分类搜索。
+
+`flutter test --no-pub --reporter expanded test/todo_dock_clearance_test.dart test/category_workspace_test.dart test/bottom_input_layout_test.dart test/todo_quick_filter_bar_test.dart test/architecture`：23 PASS。3 个受影响分析目标无问题，待办页旧行数上限从 1,232 收紧至 1,229。

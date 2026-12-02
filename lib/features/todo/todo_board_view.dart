@@ -1,7 +1,11 @@
 part of 'todo_list_page.dart';
 
 extension _TodoBoardView on _TodoListPageState {
-  Widget _buildBoardView(AppColors c, TodoOverview overview) {
+  Widget _buildBoardView(
+    AppColors c,
+    TodoOverview overview,
+    double bottomClearance,
+  ) {
     final now = overview.now;
     final columns = overview.columns;
     final statuses = columns.map((column) => column.status).toList();
@@ -66,7 +70,7 @@ extension _TodoBoardView on _TodoListPageState {
                       ),
                     )
                   : ListView.builder(
-                      padding: const EdgeInsets.only(bottom: 96),
+                      padding: EdgeInsets.only(bottom: bottomClearance),
                       itemCount: cards.length,
                       itemBuilder: (context, i) {
                         final todo = cards[i];
