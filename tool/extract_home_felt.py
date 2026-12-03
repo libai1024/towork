@@ -89,7 +89,7 @@ def main():
     prefix = "home_felt_light" if args.light else "home_felt"
     png(args.output / f"{prefix}_face.png", 154, 158, face)
     png(args.output / f"{prefix}_edge.png", 312, 32, fringe)
-    png(args.output / f"{prefix}_rail.png", 312, 32, lambda x, y: fringe(x, y, .49))
+    png(args.output / f"{prefix}_rail.png", 312, 32, lambda x, y: fringe(x, y, .84 if args.light else .65))
 
 
 if __name__ == "__main__":

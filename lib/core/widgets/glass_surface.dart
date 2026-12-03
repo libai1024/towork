@@ -113,7 +113,7 @@ class GlassSurface extends StatelessWidget {
                       matte,
                       c.labelPrimary,
                       homeMaterial
-                          ? (full ? .062 : .029)
+                          ? (full ? .044 : .033)
                           : (full ? .045 : .033),
                     )!,
                   matte,
@@ -154,7 +154,7 @@ class GlassSurface extends StatelessWidget {
                 )
               : reference == null
               ? null
-              : FeltFacePainter(reference.face),
+              : FeltFacePainter(reference.face, dark: dark, composer: full),
           child: Material(
             type: MaterialType.transparency,
             child: Padding(padding: padding, child: child),
@@ -165,12 +165,29 @@ class GlassSurface extends StatelessWidget {
     final clipped = DecoratedBox(
       decoration: ShapeDecoration(
         shape: outline,
-        shadows: elevated && !opaque
+        shadows: fringe && homeMaterial
             ? [
                 BoxShadow(
-                  color: homeMaterial && !dark
-                      ? palette.warmMarker.withValues(alpha: full ? .19 : .06)
-                      : Colors.black.withValues(alpha: dark ? .2 : .055),
+                  color: (dark ? Colors.black : palette.warmMarker).withValues(
+                    alpha: dark ? (full ? .34 : .27) : (full ? .25 : .15),
+                  ),
+                  blurRadius: full ? 17 : 9,
+                  spreadRadius: full ? -2 : -1,
+                  offset: Offset(0, full ? 7 : 4),
+                ),
+                BoxShadow(
+                  color: (dark ? Colors.black : palette.warmMarker).withValues(
+                    alpha: dark ? .14 : .13,
+                  ),
+                  blurRadius: 3,
+                  spreadRadius: -1,
+                  offset: const Offset(0, 2),
+                ),
+              ]
+            : elevated && !opaque
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: dark ? .2 : .055),
                   blurRadius: 22,
                   offset: const Offset(0, 8),
                 ),
@@ -206,7 +223,7 @@ class GlassSurface extends StatelessWidget {
       tone: homeMaterial
           ? palette.pile.withValues(alpha: full ? 1 : .76)
           : Color.lerp(matte, c.labelPrimary, full ? .30 : .24)!,
-      loft: homeMaterial ? (full ? 18 : 7.8) : (full ? 9.6 : 5.4),
+      loft: homeMaterial ? (full ? 18 : 9.2) : (full ? 9.6 : 5.4),
       texture: full ? reference?.edge : reference?.rail,
       outline: outline,
       corners: corners,
