@@ -122,8 +122,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     widget.controller.addListener(_changed);
     widget.focusNode.addListener(_changed);
     widget.voiceSignal?.addListener(_startVoice);
-    // Copy the bundled speech model to disk after first paint so the first
-    // tap on the mic doesn't wait for it.
+    // Cache bundled speech after first paint so the mic tap doesn't wait.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(prefetchOfflineSpeechProvider)();
     });
@@ -779,6 +778,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
             )
           : GlassSurface(
               key: const ValueKey('chat-composer'),
+              darkWinterFringe: true,
               radius: 24,
               blur: 16,
               opacity: Theme.of(context).brightness == Brightness.dark

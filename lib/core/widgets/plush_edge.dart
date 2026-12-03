@@ -36,6 +36,7 @@ class PlushEdge extends StatelessWidget {
   const PlushEdge._({
     required this.ink,
     required this.tipInk,
+    required this.materialInk,
     required this.outline,
     required this.placement,
     required this.interaction,
@@ -44,6 +45,7 @@ class PlushEdge extends StatelessWidget {
 
   final Color? ink;
   final Color tipInk;
+  final Color? materialInk;
   final ShapeBorder outline;
   final PlushPlacement placement;
   final PlushInteraction? interaction;
@@ -56,14 +58,17 @@ class PlushEdge extends StatelessWidget {
     ShapeBorder? outline,
     PlushPlacement placement = PlushPlacement.inside,
     PlushInteraction? interaction,
+    bool painted = true,
+    Color? materialInk,
   }) {
-    final skin = AppSkinTheme.edgeOf(context);
+    final skin = painted ? AppSkinTheme.edgeOf(context) : null;
     final colors = AppColors.of(context);
     return PlushEdge._(
       ink: skin == null
           ? null
           : colors.labelSecondary.withValues(alpha: skin.edgeOpacity),
       tipInk: colors.bgPrimary,
+      materialInk: materialInk,
       outline: outline ?? RoundedRectangleBorder(borderRadius: radius),
       placement: placement,
       interaction: skin != null && !MediaQuery.disableAnimationsOf(context)
@@ -82,6 +87,7 @@ class PlushEdge extends StatelessWidget {
         outline: outline,
         ink: color!,
         tipInk: tipInk,
+        materialInk: materialInk,
         interaction: interaction,
         outside: outside,
       );
@@ -120,6 +126,7 @@ class _PileLayer extends StatefulWidget {
     required this.outline,
     required this.ink,
     required this.tipInk,
+    required this.materialInk,
     required this.interaction,
     required this.outside,
   });
@@ -127,6 +134,7 @@ class _PileLayer extends StatefulWidget {
   final ShapeBorder outline;
   final bool outside;
   final Color ink, tipInk;
+  final Color? materialInk;
   final PlushInteraction? interaction;
 
   @override
@@ -192,6 +200,7 @@ class _PileLayerState extends State<_PileLayer>
         outline: widget.outline,
         ink: widget.ink,
         tipInk: widget.tipInk,
+        materialInk: widget.materialInk,
         outside: widget.outside,
         geometry: _geometry,
         interaction: widget.interaction,
@@ -276,6 +285,7 @@ class _PilePainter extends CustomPainter {
     required this.outline,
     required this.ink,
     required this.tipInk,
+    required this.materialInk,
     required this.outside,
     required this.geometry,
     required this.interaction,
@@ -285,6 +295,7 @@ class _PilePainter extends CustomPainter {
 
   final ShapeBorder outline;
   final Color ink, tipInk;
+  final Color? materialInk;
   final bool outside;
   final _PileGeometry geometry;
   final PlushInteraction? interaction;
@@ -305,16 +316,19 @@ class _PilePainter extends CustomPainter {
     canvas.save();
     // No soft clip coverage may blend this layer inside the original face.
     canvas.clipPath(geometry.band, doAntiAlias: !outside);
-    final haloInk = outside ? ink : tipInk;
+    final material = materialInk;
     final softTip = outside ? Color.lerp(ink, tipInk, .42)! : tipInk;
-    line
-      ..color = haloInk.withValues(alpha: ink.a * (outside ? .12 : .20))
-      ..strokeWidth = 2.15;
-    canvas.drawPath(geometry.halo, line);
-    line
-      ..color = haloInk.withValues(alpha: ink.a * (outside ? .055 : .12))
-      ..strokeWidth = 3.05;
-    canvas.drawPath(geometry.halo, line);
+    if (material == null) {
+      final haloInk = outside ? ink : tipInk;
+      line
+        ..color = haloInk.withValues(alpha: ink.a * (outside ? .12 : .20))
+        ..strokeWidth = 2.15;
+      canvas.drawPath(geometry.halo, line);
+      line
+        ..color = haloInk.withValues(alpha: ink.a * (outside ? .055 : .12))
+        ..strokeWidth = 3.05;
+      canvas.drawPath(geometry.halo, line);
+    }
     for (final fiber in geometry.fibers) {
       final tangent = fiber.tangent;
       final outward = Offset(tangent.dy, -tangent.dx);
@@ -326,7 +340,10 @@ class _PilePainter extends CustomPainter {
       final lean = (offset.dx * tangent.dx + offset.dy * tangent.dy)
           .clamp(-24.0, 24.0)
           .toDouble();
-      final length = fiber.extent * (1 - (outside ? .70 : .58) * yield);
+      final length =
+          fiber.extent *
+          (material == null ? 1 : .78) *
+          (1 - (outside ? .70 : .58) * yield);
       final drift =
           fiber.drift +
           yield * (fiber.curl * .5 + lean * (outside ? .092 : .055));
@@ -338,14 +355,18 @@ class _PilePainter extends CustomPainter {
         ..reset()
         ..moveTo(root.dx, root.dy)
         ..quadraticBezierTo(control.dx, control.dy, tip.dx, tip.dy);
-      final tint = fiber.pale ? softTip : ink;
+      final tint = material ?? (fiber.pale ? softTip : ink);
       line
-        ..color = tint.withValues(alpha: ink.a * fiber.strength * .33)
-        ..strokeWidth = fiber.width + 1.03;
+        ..color = tint.withValues(
+          alpha: fiber.strength * (material == null ? ink.a * .33 : .19),
+        )
+        ..strokeWidth = fiber.width + (material == null ? 1.03 : .72);
       canvas.drawPath(texture, line);
       line
         ..color = tint.withValues(
-          alpha: ink.a * fiber.strength * (outside ? 1.16 : .91),
+          alpha:
+              fiber.strength *
+              (material == null ? ink.a * (outside ? 1.16 : .91) : .69),
         )
         ..strokeWidth = fiber.width;
       canvas.drawPath(texture, line);
@@ -360,6 +381,7 @@ class _PilePainter extends CustomPainter {
   bool shouldRepaint(covariant _PilePainter oldDelegate) =>
       oldDelegate.ink != ink ||
       oldDelegate.tipInk != tipInk ||
+      oldDelegate.materialInk != materialInk ||
       oldDelegate.outline != outline ||
       oldDelegate.outside != outside ||
       oldDelegate.interaction?.contact != interaction?.contact ||

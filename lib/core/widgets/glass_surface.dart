@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_skin_theme.dart';
 import 'app_pressable.dart';
 import 'plush_edge.dart';
 
@@ -20,6 +21,7 @@ class GlassSurface extends StatelessWidget {
     this.blur = 12,
     this.opacity,
     this.elevated = true,
+    this.darkWinterFringe = false,
   });
 
   final Widget child;
@@ -28,6 +30,9 @@ class GlassSurface extends StatelessWidget {
   final double blur;
   final double? opacity;
   final bool elevated;
+
+  /// Opt-in for the homepage's two floating controls, not all glass surfaces.
+  final bool darkWinterFringe;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +43,11 @@ class GlassSurface extends StatelessWidget {
     final corners = BorderRadius.circular(radius);
     final outline = RoundedSuperellipseBorder(borderRadius: corners);
     final tint = dark ? c.bgTertiary : c.bgPrimary;
+    final fringe =
+        darkWinterFringe &&
+        dark &&
+        !opaque &&
+        AppSkinTheme.edgeOf(context) != null;
     final surface = DecoratedBox(
       decoration: ShapeDecoration(
         color: tint.withValues(
@@ -49,12 +59,14 @@ class GlassSurface extends StatelessWidget {
         position: DecorationPosition.foreground,
         decoration: ShapeDecoration(
           shape: outline.copyWith(
-            side: BorderSide(
-              color: opaque
-                  ? c.labelSecondary
-                  : Colors.white.withValues(alpha: dark ? .13 : .9),
-              width: opaque ? 1 : .8,
-            ),
+            side: fringe
+                ? BorderSide.none
+                : BorderSide(
+                    color: opaque
+                        ? c.labelSecondary
+                        : Colors.white.withValues(alpha: dark ? .13 : .9),
+                    width: opaque ? 1 : .8,
+                  ),
           ),
         ),
         child: Material(
@@ -63,7 +75,7 @@ class GlassSurface extends StatelessWidget {
         ),
       ),
     );
-    return DecoratedBox(
+    final clipped = DecoratedBox(
       decoration: ShapeDecoration(
         shape: outline,
         shadows: elevated && !opaque
@@ -93,9 +105,88 @@ class GlassSurface extends StatelessWidget {
                   context,
                   radius: corners,
                   outline: outline,
+                  painted: !fringe,
                   child: surface,
                 ),
         ),
+      ),
+    );
+    if (!darkWinterFringe) return clipped;
+    return _GlassMaterialFringe(
+      visible: fringe,
+      tone: Color.lerp(tint, c.labelPrimary, .16)!,
+      outline: outline,
+      corners: corners,
+      child: clipped,
+    );
+  }
+}
+
+/// Observes the existing toolbar/composer pointer path. It neither registers
+/// a recognizer nor adds an accessibility action or additional hit area.
+class _GlassMaterialFringe extends StatefulWidget {
+  const _GlassMaterialFringe({
+    required this.visible,
+    required this.tone,
+    required this.outline,
+    required this.corners,
+    required this.child,
+  });
+
+  final bool visible;
+  final Color tone;
+  final ShapeBorder outline;
+  final BorderRadius corners;
+  final Widget child;
+
+  @override
+  State<_GlassMaterialFringe> createState() => _GlassMaterialFringeState();
+}
+
+class _GlassMaterialFringeState extends State<_GlassMaterialFringe> {
+  int? _pointer;
+  Offset? _contact;
+  int _serial = 0;
+
+  void _release(PointerEvent event) {
+    if (event.pointer == _pointer) setState(() => _pointer = null);
+  }
+
+  @override
+  void didUpdateWidget(covariant _GlassMaterialFringe oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.visible) _pointer = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final listen = widget.visible && !MediaQuery.disableAnimationsOf(context);
+    return Listener(
+      onPointerDown: !listen
+          ? null
+          : (event) {
+              if (_pointer != null) return;
+              setState(() {
+                _pointer = event.pointer;
+                _contact = event.localPosition;
+                _serial++;
+              });
+            },
+      onPointerUp: listen ? _release : null,
+      onPointerCancel: listen ? _release : null,
+      child: PlushEdge.around(
+        context,
+        radius: widget.corners,
+        outline: widget.outline,
+        placement: PlushPlacement.outside,
+        materialInk: widget.tone,
+        painted: widget.visible,
+        interaction: PlushInteraction(
+          pressed: _pointer != null,
+          pressSerial: _serial,
+          contact: _contact,
+        ),
+        child: widget.child,
       ),
     );
   }
