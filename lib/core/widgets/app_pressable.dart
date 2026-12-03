@@ -16,6 +16,7 @@ class AppPressable extends StatefulWidget {
     this.behavior = HitTestBehavior.opaque,
     this.borderRadius,
     this.edgeOutline,
+    this.plushPlacement = PlushPlacement.inside,
     this.semanticLabel,
   });
   final Widget child;
@@ -28,6 +29,7 @@ class AppPressable extends StatefulWidget {
   final HitTestBehavior behavior;
   final BorderRadius? borderRadius;
   final ShapeBorder? edgeOutline;
+  final PlushPlacement? plushPlacement;
   final String? semanticLabel;
   @override
   State<AppPressable> createState() => _AppPressableState();
@@ -97,12 +99,14 @@ class _AppPressableState extends State<AppPressable> {
                 borderRadius: widget.borderRadius ?? BorderRadius.circular(8),
                 border: _focus ? Border.all(color: c.labelPrimary) : null,
               ),
-              child: widget.borderRadius == null
+              child:
+                  widget.borderRadius == null || widget.plushPlacement == null
                   ? widget.child
                   : PlushEdge.around(
                       context,
                       radius: widget.borderRadius!,
                       outline: widget.edgeOutline,
+                      placement: widget.plushPlacement!,
                       interaction: enabled
                           ? PlushInteraction(
                               pressed: _pressed,

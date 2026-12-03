@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import 'app_pressable.dart';
+import 'plush_edge.dart';
 
 enum AppButtonType { primary, secondary, ghost, destructive, chip }
 
@@ -67,6 +68,8 @@ class AppButton extends StatelessWidget {
         semanticLabel: label,
         borderRadius: radius,
         edgeOutline: shape,
+        // Text-only actions have no filled contour to grow fibers from.
+        plushPlacement: bg.a == 0 ? null : PlushPlacement.outside,
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),
           padding: EdgeInsets.symmetric(

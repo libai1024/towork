@@ -18,7 +18,7 @@ const _ratio = 3.0;
 void main() {
   for (final reduced in [false, true]) {
     testWidgets(
-      'matched button rasters isolate fleece motion (reduced: $reduced)',
+      'matched button states change only exterior pixels (reduced: $reduced)',
       (tester) async {
         const save = bool.fromEnvironment('TOWORK_CAPTURE_MOTION');
         if (save) {
@@ -28,7 +28,9 @@ void main() {
             await font.load();
           });
         }
-        final output = Directory('screenshots/foundation/winter-plush-motion');
+        final output = Directory(
+          'screenshots/foundation/winter-plush-outward-motion',
+        );
         if (save && !reduced) {
           await tester.runAsync(() => output.create(recursive: true));
         }
@@ -93,7 +95,44 @@ void main() {
 
         final boundary = tester.renderObject<RenderRepaintBoundary>(scene);
         final snapshots = <int, _Frame>{};
-        final sampled = {0, 15, 24, 32, _settled, _count - 1};
+        final sampled = {
+          0,
+          11,
+          15,
+          24,
+          28,
+          29,
+          30,
+          32,
+          34,
+          _settled,
+          _count - 1,
+        };
+        const contour = RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.all(Radius.circular(999)),
+        );
+        final outer = contour.getOuterPath(box.inflate(5.10));
+        final interior = contour.getOuterPath(box);
+        void assertExterior(_Frame frame, int index) {
+          var changes = 0;
+          frame.forEachSample((x, y, a, b) {
+            if (a == b) return;
+            changes++;
+            final at = Offset((x + .5) / _ratio, (y + .5) / _ratio);
+            if (interior.contains(at)) {
+              fail('A/B frame $index changed an inside pixel at $at');
+            }
+            if (!outer.contains(at)) {
+              fail('A/B frame $index changed a pixel beyond the rim at $at');
+            }
+          });
+          expect(
+            changes,
+            greaterThan(1200),
+            reason: 'Visible fur on frame $index',
+          );
+        }
+
         for (var i = 0; i < _count; i++) {
           if (i == _press) {
             for (final button in buttons) {
@@ -115,12 +154,12 @@ void main() {
           await tester.runAsync(() async {
             final image = await boundary.toImage(pixelRatio: _ratio);
             try {
-              if (sampled.contains(i)) {
-                final raw = (await image.toByteData(
-                  format: ui.ImageByteFormat.rawRgba,
-                ))!;
-                snapshots[i] = _Frame(raw, image.width, image.height);
-              }
+              final raw = (await image.toByteData(
+                format: ui.ImageByteFormat.rawRgba,
+              ))!;
+              final frame = _Frame(raw, image.width, image.height);
+              assertExterior(frame, i);
+              if (sampled.contains(i)) snapshots[i] = frame;
               if (capture) {
                 final png = (await image.toByteData(
                   format: ui.ImageByteFormat.png,
@@ -136,30 +175,18 @@ void main() {
         }
 
         expect(calls, [1, 1]);
+        for (final button in buttons) {
+          final target = tester.getRect(button);
+          await tester.tapAt(Offset(target.center.dx, target.top - 2));
+        }
+        await tester.pumpAndSettle();
+        expect(calls, [1, 1], reason: 'Visible fur cannot extend hit targets');
         expect(tester.getRect(base).shift(-sceneOrigin), box);
         expect(
           tester.getRect(winter).shift(-sceneOrigin),
           box.translate(half, 0),
         );
         expect(find.bySemanticsLabel(RegExp('Add task')), findsNWidgets(2));
-        const contour = RoundedSuperellipseBorder(
-          borderRadius: BorderRadius.all(Radius.circular(999)),
-        );
-        final outer = contour.getOuterPath(box.inflate(.85));
-        final inner = contour.getOuterPath(box.deflate(4.95));
-        for (final frame in snapshots.values) {
-          var changes = 0;
-          frame.forEachSample((x, y, a, b) {
-            if (a == b) return;
-            changes++;
-            final at = Offset((x + .5) / _ratio, (y + .5) / _ratio);
-            if (!outer.contains(at) || inner.contains(at)) {
-              fail('A/B changed a non-edge pixel at $at');
-            }
-          });
-          expect(changes, greaterThan(1200));
-        }
-
         // Reduced motion still draws the fleece but must not deform it. The
         // default press opacity is independent, so compare full-alpha frames
         // after its release animation or examine motion on actual contact.
