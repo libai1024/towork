@@ -14,24 +14,30 @@ import '../../l10n/strings.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../../theme/winter_home_palette.dart';
-import '../widgets/plush_edge.dart';
 import '../widgets/app_day_calendar.dart';
 import '../widgets/app_pressable.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/app_toast.dart';
+import '../widgets/plush_edge.dart';
 import '../widgets/workspace_bottom_bar.dart';
 import '../workspace_actions.dart';
 import 'create_todo_sheet.dart';
 import 'daily_overview_header.dart';
 import 'daily_overview_row.dart';
+import 'daily_overview_timed_row.dart';
 import 'todo_detail_sheet.dart';
 import 'todo_step_actions.dart';
 
 /// Date-scoped agenda shared by the right drawer and desktop panel.
 /// Local state holds only the selected scope, date and disclosure state.
 class DailyOverviewPanel extends ConsumerStatefulWidget {
-  const DailyOverviewPanel({super.key, required this.onClose});
+  const DailyOverviewPanel({
+    super.key,
+    required this.onClose,
+    this.showTimedPreview = false,
+  });
   final VoidCallback onClose;
+  final bool showTimedPreview;
 
   @override
   ConsumerState<DailyOverviewPanel> createState() => _DailyOverviewPanelState();
@@ -110,6 +116,9 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
       dailyOverviewProvider((day: _day, categoryId: categoryId)),
     );
     final model = ref.watch(asyncTodoCommandsProvider);
+    final (timed: timed, remaining: pending) = winter && widget.showTimedPreview
+        ? splitDailyTimedPreview(data.pending)
+        : (timed: <Todo>[], remaining: data.pending);
     final l = context.strings;
     void addTask() => AppSheet.show<void>(
       context,
@@ -118,36 +127,47 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
         dueAt: DateTime(data.day.year, data.day.month, data.day.day, 18),
       ),
     );
-    Widget tasks(List<Todo> todos) => SliverPadding(
-      padding: const EdgeInsets.only(left: 2, right: 14),
+    Widget tasks(List<Todo> todos, {bool inTimeline = false}) => SliverPadding(
+      padding: EdgeInsets.only(left: inTimeline ? 16 : 2, right: 14),
       sliver: SliverList.builder(
         itemCount: todos.length,
         itemBuilder: (context, index) {
           final todo = todos[index];
           final category = categories.byId(todo.categoryId);
-          return DailyOverviewRow(
-            key: ValueKey('overview-task-${todo.id}'),
-            todo: todo,
-            day: data.day,
-            now: data.now,
-            category: category?.id == categoryId ? null : category?.name,
-            onToggle: () async {
-              if (!await confirmRemainingSteps(context, [todo]) ||
-                  !context.mounted) {
-                return;
-              }
-              await _mutate(
-                () => model.toggleDone(todo.id),
-                todo.isActive ? l.completed : l.restored,
-              );
-            },
-            onOpen: () => showTodoDetailSheet(
-              context,
-              todo.id,
-              onDeleted: (deleted) =>
-                  _mutate(() => model.delete([deleted.id]), l.deleted),
-            ),
+          final key = ValueKey('overview-task-${todo.id}');
+          Future<void> toggle() async {
+            if (!await confirmRemainingSteps(context, [todo]) ||
+                !context.mounted) {
+              return;
+            }
+            await _mutate(
+              () => model.toggleDone(todo.id),
+              todo.isActive ? l.completed : l.restored,
+            );
+          }
+
+          void open() => showTodoDetailSheet(
+            context,
+            todo.id,
+            onDeleted: (deleted) =>
+                _mutate(() => model.delete([deleted.id]), l.deleted),
           );
+          return inTimeline
+              ? DailyOverviewTimedRow(
+                  key: key,
+                  todo: todo,
+                  onOpen: open,
+                  onToggle: toggle,
+                )
+              : DailyOverviewRow(
+                  key: key,
+                  todo: todo,
+                  day: data.day,
+                  now: data.now,
+                  category: category?.id == categoryId ? null : category?.name,
+                  onToggle: toggle,
+                  onOpen: open,
+                );
         },
       ),
     );
@@ -246,9 +266,24 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
                     heading(l.overdueBuild, data.overdue.length, overdue: true),
                     tasks(data.overdue),
                   ],
-                  if (data.pending.isNotEmpty) ...[
-                    heading(l.pendingLabel, data.pending.length),
-                    tasks(data.pending),
+                  if (timed.isNotEmpty) ...[
+                    SliverPadding(
+                      padding: const EdgeInsets.only(top: 13),
+                      sliver: tasks(timed, inTimeline: true),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Divider(
+                        height: 19,
+                        thickness: .5,
+                        indent: 16,
+                        endIndent: 14,
+                        color: WinterHomePalette.hairline,
+                      ),
+                    ),
+                  ],
+                  if (pending.isNotEmpty) ...[
+                    heading(l.pendingLabel, pending.length),
+                    tasks(pending),
                   ],
                   if (data.completed.isNotEmpty) ...[
                     heading(

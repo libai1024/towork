@@ -101,13 +101,13 @@ class GlassSurface extends StatelessWidget {
                   Color.lerp(
                     matte,
                     c.labelPrimary,
-                    homeMaterial ? (full ? .032 : .023) : (full ? .045 : .033),
+                    homeMaterial ? (full ? .062 : .029) : (full ? .045 : .033),
                   )!,
                   matte,
                   Color.lerp(matte, c.bgGround, .17)!,
                 ],
                 stops: homeMaterial
-                    ? const [0, .15, .66, 1]
+                    ? (full ? const [0, .25, .70, 1] : const [0, .15, .66, 1])
                     : const [0, .66, 1],
               ),
         shape: outline,

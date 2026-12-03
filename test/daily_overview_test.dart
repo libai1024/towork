@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/providers.dart';
+import 'package:towork/app/app_preferences_provider.dart';
+import 'package:towork/app/appearance_skin_provider.dart';
 import 'package:towork/app/workspace_clock.dart';
 import 'package:towork/data/repositories/todo_repository.dart';
 import 'package:towork/domain/models/models.dart';
 import 'package:towork/app/todo/daily_overview.dart';
 import 'package:towork/core/todo/daily_overview_panel.dart';
+import 'package:towork/core/todo/daily_overview_timed_row.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
+import 'package:towork/domain/settings/appearance_skin.dart';
 import 'package:towork/main.dart';
 
 final now = DateTime(2026, 9, 23, 12);
@@ -37,6 +42,7 @@ Future<ProviderContainer> mount(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   List<Todo>? todos,
+  bool winter = false,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -44,6 +50,12 @@ Future<ProviderContainer> mount(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (winter) ...[
+          appPreferencesSnapshotProvider.overrideWith(
+            (ref) => const AppPreferences(theme: 'dark', language: 'zh'),
+          ),
+          appearanceSkinStoreProvider.overrideWithValue(const _WinterStore()),
+        ],
         workspaceNowProvider.overrideWithValue(() => now),
         todoListProvider.overrideWith(
           (ref) => TodoRepository(initial: todos ?? fixtures, clock: () => now),
@@ -56,7 +68,70 @@ Future<ProviderContainer> mount(
   return ProviderScope.containerOf(tester.element(find.byType(ToWorkApp)));
 }
 
+class _WinterStore implements AppearanceSkinStore {
+  const _WinterStore();
+  @override
+  Future<AppearanceSkin> load() async => AppearanceSkin.winterPlush;
+  @override
+  Future<void> save(AppearanceSkin skin) async {}
+}
+
 void main() {
+  test('timed preview keeps date-only, undefined and later tasks in the original list', () {
+    final input = [
+      task('全天', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
+      task('无时刻', null),
+      task('第一条', 23),
+      task('第二条', 23),
+      task('第三条', 23),
+    ];
+    final result = splitDailyTimedPreview(input);
+    expect(result.timed.map((t) => t.id), ['第一条', '第二条']);
+    expect(result.remaining.map((t) => t.id), ['全天', '无时刻', '第三条']);
+  });
+
+  testWidgets(
+    'winter desktop timelines show real due times once and use the usual completion',
+    (tester) async {
+      final container = await mount(
+        tester,
+        size: const Size(1536, 1024),
+        winter: true,
+        todos: [
+          task('全天', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
+          task('上午已逾期', 23).copyWith(dueAt: DateTime(2026, 9, 23, 10)),
+          for (var i = 0; i < 3; i++)
+            task('任务 $i', 23).copyWith(dueAt: DateTime(2026, 9, 23, 13 + i)),
+          task('已完成', 23, status: TodoStatus.done),
+          task('明天不显示', 24),
+        ],
+      );
+      await tester.tap(find.byTooltip('打开今日总览'));
+      await tester.pumpAndSettle();
+      final timed = find.byType(DailyOverviewTimedRow);
+      expect(timed, findsNWidgets(2));
+      expect(find.textContaining('截止日期'), findsNWidgets(2));
+      for (final title in ['全天', '上午已逾期', '任务 0', '任务 1', '任务 2']) {
+        expect(find.text(title), findsOneWidget);
+      }
+      expect(find.text('明天不显示'), findsNothing);
+      expect(
+        find.text('· 1'),
+        findsNWidgets(2),
+      ); // pending below the preview and completed
+      await tester.tap(find.bySemanticsLabel('完成待办：任务 0'));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(todoListProvider.notifier).byId('任务 0')!.status,
+        TodoStatus.done,
+      );
+      expect(find.text('任务 0'), findsNothing);
+      expect(timed, findsNWidgets(2)); // next real deadline fills the preview
+      expect(find.bySemanticsLabel('已完成 2 项'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   test('day projection separates carryover, scopes children and excludes cancelled or undated', () {
     final today = DailyOverview.from(todos: fixtures, day: now, now: now);
     expect(today.overdue.map((t) => t.id), ['旧待办']);

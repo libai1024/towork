@@ -164,7 +164,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
           builder: (context, constraints) {
             final panel = SizedBox(
               width: overviewWidth,
-              child: DailyOverviewPanel(onClose: closeOverview),
+              child: DailyOverviewPanel(
+                onClose: closeOverview,
+                showTimedPreview: winter,
+              ),
             );
             if (constraints.maxWidth >= 850) {
               return Row(

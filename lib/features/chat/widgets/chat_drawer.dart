@@ -134,14 +134,14 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
         SidebarQuotaStrip(onOpen: () => _go(AppRoutes.modelAccounts)),
         GridView.count(
           key: const ValueKey('sidebar-feature-grid'),
-          padding: EdgeInsets.zero,
+          padding: winter ? const EdgeInsets.only(top: 12) : EdgeInsets.zero,
           crossAxisCount: 3,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 4,
+          mainAxisSpacing: winter ? 8 : 4,
           crossAxisSpacing: 4,
           mainAxisExtent:
-              (winter ? 36 : 40) +
+              (winter ? 44 : 40) +
               MediaQuery.textScalerOf(context).scale(12) * 2,
           children: [
             for (final (icon, label, path) in workspaceEntries)
@@ -303,7 +303,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
             ),
             if (widget.desktop)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 12, 12),
+                padding: EdgeInsets.fromLTRB(16, 2, 12, winter ? 38 : 12),
                 child: Row(
                   children: [
                     AppAvatar(
