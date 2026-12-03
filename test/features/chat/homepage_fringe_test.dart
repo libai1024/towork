@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/speech_provider.dart';
 import 'package:towork/core/widgets/felt_face.dart';
 import 'package:towork/core/widgets/plush_edge.dart';
+import 'package:towork/core/widgets/quick_assist_felt_face.dart';
 import 'package:towork/domain/models/chat.dart';
 import 'package:towork/domain/settings/appearance_skin.dart';
 import 'package:towork/features/chat/widgets/chat_header.dart';
@@ -45,6 +46,7 @@ void main() {
           bool dark = true,
           bool reduce = false,
           bool contrast = false,
+          bool home = true,
         }) async {
           await tester.pumpWidget(
             ProviderScope(
@@ -61,7 +63,7 @@ void main() {
                   data: MediaQuery.of(
                     context,
                   ).copyWith(disableAnimations: reduce, highContrast: contrast),
-                  child: PlushEdgeScope(quietInwardEdges: true, child: child!),
+                  child: PlushEdgeScope(quietInwardEdges: home, child: child!),
                 ),
                 home: Scaffold(
                   body: Column(
@@ -194,6 +196,23 @@ void main() {
         await mount(AppearanceSkin.winterPlush, contrast: true);
         expect(fringe(header).ink, isNull);
         expect(fringe(composer).ink, isNull);
+        await mount(AppearanceSkin.winterPlush, home: false);
+        expect(fabricOn(composer), isFalse);
+        expect(fringe(composer).materialTexture, isNull);
+        expect(fringe(composer).materialLoft, 9.6);
+        expect(generic, findsWidgets);
+        expect(
+          find.descendant(
+            of: composer,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is CustomPaint &&
+                  widget.painter is QuickAssistFeltFacePainter,
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(text.text, 'a live draft');
         await mount(AppearanceSkin.winterPlush, dark: false);
         expect(fabricOn(header), isFalse);
         expect(fabricOn(composer), isFalse);

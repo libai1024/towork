@@ -10,6 +10,7 @@ import '../../theme/winter_home_palette.dart';
 import 'app_pressable.dart';
 import 'felt_face.dart';
 import 'plush_edge.dart';
+import 'quick_assist_felt_face.dart';
 
 enum WinterSurface { rail, composer }
 
@@ -50,9 +51,7 @@ class GlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (winterSurface == null) return _surface(context, null);
-    final enabled =
-        Theme.of(context).brightness == Brightness.dark &&
-        AppSkinTheme.edgeOf(context) != null;
+    final enabled = PlushEdgeScope.darkHomeOf(context);
     return FutureBuilder<ReferenceFelt>(
       future: enabled ? ReferenceFelt.shared : null,
       builder: (context, snapshot) => _surface(
@@ -76,7 +75,10 @@ class GlassSurface extends StatelessWidget {
         !opaque &&
         AppSkinTheme.edgeOf(context) != null;
     final full = winterSurface == WinterSurface.composer;
-    final matte = full ? WinterHomePalette.composer : WinterHomePalette.rail;
+    final homeMaterial = PlushEdgeScope.darkHomeOf(context);
+    final matte = homeMaterial
+        ? (full ? WinterHomePalette.composer : WinterHomePalette.rail)
+        : Color.lerp(c.bgGround, tint, full ? .83 : .58)!;
     final surface = DecoratedBox(
       decoration: ShapeDecoration(
         color: fringe
@@ -90,12 +92,23 @@ class GlassSurface extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Color.lerp(matte, WinterHomePalette.pile, full ? .51 : .34)!,
-                  Color.lerp(matte, c.labelPrimary, full ? .032 : .023)!,
+                  if (homeMaterial)
+                    Color.lerp(
+                      matte,
+                      WinterHomePalette.pile,
+                      full ? .51 : .34,
+                    )!,
+                  Color.lerp(
+                    matte,
+                    c.labelPrimary,
+                    homeMaterial ? (full ? .032 : .023) : (full ? .045 : .033),
+                  )!,
                   matte,
                   Color.lerp(matte, c.bgGround, .17)!,
                 ],
-                stops: const [0, .15, .66, 1],
+                stops: homeMaterial
+                    ? const [0, .15, .66, 1]
+                    : const [0, .66, 1],
               ),
         shape: outline,
       ),
@@ -114,9 +127,17 @@ class GlassSurface extends StatelessWidget {
           ),
         ),
         child: CustomPaint(
-          painter: fringe && reference != null
-              ? FeltFacePainter(reference.face)
-              : null,
+          painter: !fringe
+              ? null
+              : !homeMaterial
+              ? QuickAssistFeltFacePainter(
+                  c.labelSecondary,
+                  full: full,
+                  outline: outline,
+                )
+              : reference == null
+              ? null
+              : FeltFacePainter(reference.face),
           child: Material(
             type: MaterialType.transparency,
             child: Padding(padding: padding, child: child),
@@ -163,8 +184,10 @@ class GlassSurface extends StatelessWidget {
     if (winterSurface == null) return clipped;
     return _GlassMaterialFringe(
       visible: fringe,
-      tone: WinterHomePalette.pile.withValues(alpha: full ? 1 : .76),
-      loft: full ? 23 : 10,
+      tone: homeMaterial
+          ? WinterHomePalette.pile.withValues(alpha: full ? 1 : .76)
+          : Color.lerp(matte, c.labelPrimary, full ? .30 : .24)!,
+      loft: homeMaterial ? (full ? 23 : 10) : (full ? 9.6 : 5.4),
       texture: full ? reference?.edge : reference?.rail,
       outline: outline,
       corners: corners,
