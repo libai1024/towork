@@ -22,6 +22,8 @@ import 'memory_persistence.dart';
 import 'sqlite_row_query.dart';
 import 'workspace_command_store.dart';
 
+part 'agent_memory_execution.dart';
+
 /// Network and user interaction stay outside SQLite transactions. All business
 /// effects and their tool messages are committed on the same database connection.
 class SqliteAgentToolExecutor
@@ -141,7 +143,9 @@ class SqliteAgentToolExecutor
     try {
       return await db.transaction(() async {
         final store = SqliteAgentRunStore(db);
-        if ((await store.read(run.id)).revision != run.revision) {
+        final persisted = await store.read(run.id);
+        if (persisted.revision != run.revision ||
+            persisted.memoryWriteEpoch != run.memoryWriteEpoch) {
           throw const AgentFailure(AgentFailureCode.conflict);
         }
         final commandStore = SqliteWorkspaceCommandStore(db);
@@ -251,79 +255,6 @@ class SqliteAgentToolExecutor
       });
     } on FormatException {
       throw const AgentFailure(AgentFailureCode.invalid);
-    }
-  }
-
-  Future<Map<String, Object?>> _memory(
-    String name,
-    Map<String, Object?> args,
-    AgentRun run,
-  ) async {
-    final memory = SqliteMemoryPersistence(db);
-    try {
-      switch (name) {
-        case 'memory_create':
-          final parsed = MemoryAgentTools.validate(args);
-          final write = await memory.remember(
-            content: parsed.content,
-            kindId: parsed.kindId,
-            source: MemoryPersistSource.ai,
-            sourceMessageId: run.inputId,
-          );
-          return MemoryAgentTools.writeResult(
-            memoryId: write.memoryId,
-            version: write.version,
-            epoch: write.epoch,
-          );
-        case 'memory_search':
-          final parsed = MemoryAgentTools.validateSearch(args);
-          final now = _clock().toUtc();
-          final found = parsed.query.isEmpty
-              ? await memory.list()
-              : await memory.search(parsed.query, limit: parsed.limit);
-          return {
-            'items': [
-              for (final item
-                  in found
-                      .where(
-                        (m) => m.expiresAt == null || m.expiresAt!.isAfter(now),
-                      )
-                      .take(parsed.limit))
-                MemoryAgentTools.item(
-                  id: item.id,
-                  version: item.version,
-                  kindId: item.kindId,
-                  content: item.content,
-                  updatedAt: item.updatedAt,
-                ),
-            ],
-            'match': parsed.query.isEmpty ? 'recent' : 'keyword',
-          };
-        default:
-          final parsed = MemoryAgentTools.validateUpdate(args);
-          final updated = await memory.update(
-            parsed.id,
-            content: parsed.content,
-            kindId: parsed.kindId,
-            expectedVersion: parsed.expectedVersion,
-          );
-          return MemoryAgentTools.writeResult(
-            memoryId: updated.id,
-            version: updated.version,
-            epoch: updated.epoch,
-          );
-      }
-    } on MemoryPersistenceFailure catch (failure) {
-      return switch (failure.code) {
-        MemoryPersistenceFailureCode.paused => MemoryAgentTools.pausedResult(),
-        MemoryPersistenceFailureCode.epochChanged =>
-          MemoryAgentTools.epochResult(),
-        MemoryPersistenceFailureCode.notFound =>
-          MemoryAgentTools.notFoundResult(),
-        MemoryPersistenceFailureCode.versionConflict =>
-          MemoryAgentTools.versionResult(),
-        _ => MemoryAgentTools.invalidContentResult(),
-      };
     }
   }
 

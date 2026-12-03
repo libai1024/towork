@@ -1,9 +1,14 @@
 part of 'chat_persistence.dart';
 
 extension _ChatPromptContext on ChatPersistence {
-  Future<void> _appendMemories(List<JsonObject> history, String text) async {
+  Future<int?> _attachMemoryContext(
+    List<JsonObject> history,
+    String text,
+  ) async {
+    final store = SqliteMemoryPersistence(db);
+    final writeEpoch = await store.agentWriteEpoch();
     try {
-      final memories = await SqliteMemoryPersistence(db).search(text, limit: 5);
+      final memories = await store.search(text, limit: 5);
       if (memories.isNotEmpty) {
         final lines = [
           for (final memory in memories)
@@ -18,6 +23,7 @@ extension _ChatPromptContext on ChatPersistence {
     } on MemoryPersistenceFailure {
       // Retrieval is best-effort; conversation continues without memory.
     }
+    return writeEpoch;
   }
 
   Future<AgentPromptContext> _promptContext(

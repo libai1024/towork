@@ -80,3 +80,9 @@
 旧版设置页只写应用偏好，与实际拦截 Agent 记忆写入的本地记忆表不同；现在设置和记忆页面都读写同一个暂停状态。若旧应用偏好已开启暂停，启动在同一事务里先保留暂停再消费旧标记。已有真实暂停、记忆和其他设置保留；旧的另一个进程快照不能在用户恢复后再暂停。升级无需变更数据库格式。暂停拒绝新增写入，已有内容依然可查看，不等于删除或安全擦除。
 
 `flutter analyze --no-pub --fatal-infos` 对 7 个分析目标无问题。 `flutter test --no-pub --reporter expanded test/data/local/app_preferences_store_test.dart test/data/local/memory_persistence_test.dart test/memory_pause_surfaces_test.dart test/features/memory/memory_page_production_test.dart test/memory_smoke_test.dart test/settings_test.dart test/architecture`：46 PASS；覆盖真实 SQLite AI 写入拒绝、双连接升级、原 App 设置/记忆路由互相同步。无需凭据或生产数据库。本次未改变已执行 Agent 请求的跨运行 epoch 约束。
+
+## 延迟的模型回复不能恢复旧记忆
+
+冻结演示基线 `b30d122` 后，在单独分支用实际 AgentRunner、两条 SQLite 连接和受控延迟网关复现：旧模型回复在暂停→恢复、清空后仍能新建；在暂停中发起的轮次恢复后也能新建；版本仍相同的条目仍能被旧回复编辑（四项 RED）。修复把本地写入 epoch 记录在运行的可选 JSON 字段，在同一提案事务拦住过期的新增/编辑。缺字段的旧 run 仍可读取，不补权限。暂停依然只停止写入；未改变记忆读取、页面、SQLite schema 或模型请求。
+
+`flutter test --no-pub --reporter expanded test/agent test/data/local test/memory_pause_surfaces_test.dart test/architecture`：362 PASS，含上述四项、单条删除、旧运行拒写和新轮正常创建。涉及的 9 项分析无问题。既有执行器文件上限 595 降至 526。独立夹具仅使用合成内容和本地库，无凭据或网络服务。

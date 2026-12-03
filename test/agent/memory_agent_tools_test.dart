@@ -79,12 +79,13 @@ void main() {
     AgentRunner runner,
     String inputId, {
     String content = '请记住这些信息',
-  }) => runner.start(
+  }) async => runner.start(
     AgentRun(
       id: 'run_$inputId',
       sessionId: 'conv_$inputId',
       inputId: inputId,
       profile: _profile,
+      memoryWriteEpoch: await SqliteMemoryPersistence(db).agentWriteEpoch(),
       history: [
         {'role': 'user', 'content': content},
       ],

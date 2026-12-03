@@ -106,6 +106,7 @@ class SqliteAgentRunStore implements AgentRunStore {
           old.sessionId != next.sessionId ||
           old.inputId != next.inputId ||
           old.historyOmittedTurns != next.historyOmittedTurns ||
+          old.memoryWriteEpoch != next.memoryWriteEpoch ||
           canonicalWorkspaceJson(old.toJson()['profile']) !=
               canonicalWorkspaceJson(next.toJson()['profile']) ||
           (old.isTerminal &&

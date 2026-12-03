@@ -40,6 +40,7 @@ class AgentRun {
     this.historyOmittedTurns = 0,
     this.requestOmittedTurns = 0,
     this.estimatedInputTokens,
+    this.memoryWriteEpoch,
   }) : history = List.unmodifiable(history.map(immutableJson)),
        proposal = proposal == null ? null : immutableJson(proposal),
        usage = List.unmodifiable(usage.map(immutableJson)),
@@ -53,6 +54,7 @@ class AgentRun {
         history.isEmpty ||
         historyOmittedTurns < 0 ||
         requestOmittedTurns < 0 ||
+        (memoryWriteEpoch != null && memoryWriteEpoch! < 0) ||
         (estimatedInputTokens != null && estimatedInputTokens! < 0)) {
       throw const AgentFailure(AgentFailureCode.invalid);
     }
@@ -80,6 +82,10 @@ class AgentRun {
 
   /// Local UTF-8 estimate, never a provider usage or remaining quota value.
   final int? estimatedInputTokens;
+
+  /// Local-only privacy epoch observed when the user started this turn.
+  /// Null (paused, no tools, or older record) grants no memory writes.
+  final int? memoryWriteEpoch;
   int get contextOmittedTurns => historyOmittedTurns + requestOmittedTurns;
 
   bool get isTerminal => {
@@ -117,6 +123,7 @@ class AgentRun {
     historyOmittedTurns: historyOmittedTurns,
     requestOmittedTurns: requestOmittedTurns ?? this.requestOmittedTurns,
     estimatedInputTokens: estimatedInputTokens ?? this.estimatedInputTokens,
+    memoryWriteEpoch: memoryWriteEpoch,
   );
 
   /// 把一次失败的运行改绑到另一个模型配置。输入、历史、回执原样保留，
@@ -142,6 +149,7 @@ class AgentRun {
       historyOmittedTurns: historyOmittedTurns,
       requestOmittedTurns: requestOmittedTurns,
       estimatedInputTokens: estimatedInputTokens,
+      memoryWriteEpoch: memoryWriteEpoch,
     );
   }
 
@@ -168,6 +176,7 @@ class AgentRun {
     'receipts': receipts,
     if (approvalChoices.isNotEmpty) 'approval_choices': approvalChoices,
     'failure_code': failureCode,
+    if (memoryWriteEpoch != null) 'memory_write_epoch': memoryWriteEpoch,
     if (historyOmittedTurns > 0) 'history_omitted_turns': historyOmittedTurns,
     if (requestOmittedTurns > 0) 'request_omitted_turns': requestOmittedTurns,
     if (estimatedInputTokens != null)
@@ -208,6 +217,7 @@ class AgentRun {
       historyOmittedTurns: json['history_omitted_turns'] as int? ?? 0,
       requestOmittedTurns: json['request_omitted_turns'] as int? ?? 0,
       estimatedInputTokens: json['estimated_input_tokens'] as int?,
+      memoryWriteEpoch: json['memory_write_epoch'] as int?,
     );
   }
 }

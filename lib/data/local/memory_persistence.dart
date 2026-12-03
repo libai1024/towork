@@ -49,6 +49,13 @@ class SqliteMemoryPersistence implements MemoryPersistence {
   @override
   Future<bool> paused() async => (await _state()).paused;
 
+  /// Returns no write epoch when paused. Read both fields in a single snapshot
+  /// so a turn originating during a pause never gains permission on resume.
+  Future<int?> agentWriteEpoch() async {
+    final state = await _state();
+    return state.paused ? null : state.epoch;
+  }
+
   String _validatedContent(String content) {
     final trimmed = content.trim();
     if (trimmed.isEmpty ||
