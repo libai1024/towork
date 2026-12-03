@@ -3,30 +3,39 @@ part of 'plush_edge.dart';
 /// Keeps the widened paint layer out of occupied layout without reserving room
 /// or escaping any ancestor clip. Runs at parent paint, not every pile tick.
 class _ExteriorClearance extends SingleChildRenderObjectWidget {
-  const _ExteriorClearance({required this.faceBox, required super.child});
+  const _ExteriorClearance({
+    required this.faceBox,
+    required this.bleed,
+    required super.child,
+  });
 
   final RenderBox Function() faceBox;
+  final double bleed;
 
   @override
   _RenderExteriorClearance createRenderObject(BuildContext context) =>
-      _RenderExteriorClearance(faceBox);
+      _RenderExteriorClearance(faceBox, bleed);
 
   @override
   void updateRenderObject(
     BuildContext context,
     _RenderExteriorClearance renderObject,
-  ) => renderObject.faceBox = faceBox;
+  ) {
+    renderObject.faceBox = faceBox;
+    renderObject.bleed = bleed;
+  }
 }
 
 class _RenderExteriorClearance extends RenderProxyBox {
-  _RenderExteriorClearance(this.faceBox);
+  _RenderExteriorClearance(this.faceBox, this.bleed);
 
   RenderBox Function() faceBox;
+  double bleed;
 
   @override
   void paint(PaintingContext context, Offset offset) {
     final bounds = Offset.zero & size;
-    final face = bounds.deflate(_exteriorExtent);
+    final face = bounds.deflate(bleed);
     Path? clearance;
     // Only local siblings can share the immediate gutter. Larger overlapping
     // Stack backgrounds (including the route surface) are not neighbors.

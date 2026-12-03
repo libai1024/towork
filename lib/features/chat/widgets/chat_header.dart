@@ -49,7 +49,7 @@ class ChatHeader extends StatelessWidget {
           const Spacer(),
           GlassSurface(
             key: const ValueKey('chat-header-glass'),
-            darkWinterFringe: true,
+            winterSurface: WinterSurface.rail,
             radius: 24,
             elevated: false,
             opacity: opacity,

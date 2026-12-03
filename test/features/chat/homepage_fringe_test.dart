@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/speech_provider.dart';
+import 'package:towork/core/widgets/felt_face.dart';
 import 'package:towork/core/widgets/plush_edge.dart';
 import 'package:towork/domain/models/chat.dart';
 import 'package:towork/domain/settings/appearance_skin.dart';
@@ -56,7 +57,7 @@ void main() {
                   data: MediaQuery.of(
                     context,
                   ).copyWith(disableAnimations: reduce, highContrast: contrast),
-                  child: child!,
+                  child: PlushEdgeScope(quietInwardEdges: true, child: child!),
                 ),
                 home: Scaffold(
                   body: Column(
@@ -109,7 +110,33 @@ void main() {
         for (final surface in [header, composer]) {
           expect(fringe(surface).ink, isNull);
         }
+        bool fabricOn(Finder surface) => find
+            .descendant(
+              of: surface,
+              matching: find.byWidgetPredicate(
+                (widget) =>
+                    widget is CustomPaint && widget.painter is FeltFacePainter,
+              ),
+            )
+            .evaluate()
+            .isNotEmpty;
+        final generic = find.byWidgetPredicate(
+          (widget) =>
+              widget is PlushEdge &&
+              widget.materialInk == null &&
+              widget.placement == PlushPlacement.inside &&
+              widget.ink != null,
+        );
+        expect(fabricOn(header), isFalse);
+        expect(fabricOn(composer), isFalse);
         await mount(AppearanceSkin.winterPlush);
+        expect(fabricOn(header), isTrue);
+        expect(fabricOn(composer), isTrue);
+        expect(
+          fringe(composer).materialLoft,
+          greaterThan(fringe(header).materialLoft),
+        );
+        expect(generic, findsNothing);
         expect(geometry(), original);
         expect(
           find.descendant(of: bubble, matching: find.byType(PlushEdge)),
@@ -151,6 +178,9 @@ void main() {
         expect(fringe(header).ink, isNull);
         expect(fringe(composer).ink, isNull);
         await mount(AppearanceSkin.winterPlush, dark: false);
+        expect(fabricOn(header), isFalse);
+        expect(fabricOn(composer), isFalse);
+        expect(generic, findsWidgets);
         expect(fringe(header).ink, isNull);
         expect(fringe(composer).ink, isNull);
         expect(text.text, 'a live draft');

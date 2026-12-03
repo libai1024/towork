@@ -778,7 +778,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
             )
           : GlassSurface(
               key: const ValueKey('chat-composer'),
-              darkWinterFringe: true,
+              winterSurface: WinterSurface.composer,
               radius: 24,
               blur: 16,
               opacity: Theme.of(context).brightness == Brightness.dark

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/widgets/app_empty_state.dart';
+import '../core/widgets/plush_edge.dart';
 import '../core/widgets/workspace_reading_pane.dart';
 import '../features/categories/categories_page.dart';
 import '../features/chat/chat_page.dart';
@@ -58,8 +59,10 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
   errorBuilder: (context, state) => const _RouteNotFoundPage(),
   routes: [
     ShellRoute(
-      builder: (context, state, child) =>
-          StartupUpdateNotice(child: WorkspaceShell(child: child)),
+      builder: (context, state, child) => PlushEdgeScope(
+        quietInwardEdges: state.uri.path == AppRoutes.home,
+        child: StartupUpdateNotice(child: WorkspaceShell(child: child)),
+      ),
       routes: [
         GoRoute(
           name: AppRouteNames.home,
