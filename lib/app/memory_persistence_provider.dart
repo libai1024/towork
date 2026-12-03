@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/local/memory_persistence.dart';
 import '../domain/models/memory.dart';
 import '../domain/repositories/memory_persistence.dart';
+import 'app_preferences_provider.dart';
 import 'local_database_provider.dart';
 import 'local_workspace_session.dart';
 import 'providers.dart';
@@ -102,9 +103,6 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
     await load();
     return count;
   }
-
-  Future<void> setPaused(bool value) => _persistence.setPaused(value);
-  Future<bool> paused() => _persistence.paused();
 }
 
 /// Null in demo mode — the page then keeps the in-memory repository.
@@ -120,9 +118,34 @@ final memoryVaultProvider = FutureProvider<MemoryVaultController?>((ref) async {
   return controller;
 });
 
-/// Production pause state for the page switch; demo keeps the preference.
+/// Both screens share the same vault state in production. The legacy
+/// preference is only used by the in-memory workspace without a vault.
 final memoryPausedViewProvider = FutureProvider<bool>((ref) async {
-  final persistence = ref.watch(memoryPersistenceProvider).valueOrNull;
-  if (persistence == null) return ref.watch(memoryPausedProvider);
-  return persistence.paused();
+  final legacy = ref.watch(memoryPausedProvider);
+  final persistence = await ref.watch(memoryPersistenceProvider.future);
+  return persistence == null ? legacy : persistence.paused();
+});
+
+final setMemoryPausedProvider = Provider<Future<void> Function(bool)>((ref) {
+  var pending = Future<void>.value();
+  var alive = true;
+  ref.onDispose(() => alive = false);
+  return (value) {
+    final stored = ref.read(memoryPersistenceProvider.future);
+    final preferences = ref.read(appPreferencesControllerProvider);
+    final operation = pending.then((_) async {
+      final persistence = await stored;
+      if (persistence == null) {
+        await preferences.save({'memory_paused': value});
+      } else {
+        await persistence.setPaused(value);
+      }
+      if (alive) ref.invalidate(memoryPausedViewProvider);
+    });
+    pending = operation.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace _) {},
+    );
+    return operation;
+  };
 });

@@ -50,6 +50,43 @@ class SqliteAppPreferencesStore implements AppPreferencesStore {
     }
   }
 
+  /// Older Settings saved pause in the application preference snapshot,
+  /// while the vault used its singleton. Preserve either recorded pause before
+  /// any production surface/Agent starts, then retire the legacy true bit.
+  Future<AppPreferences> adoptLegacyMemoryPause(AppPreferences loaded) async {
+    if (!loaded.memoryPaused) return loaded;
+    try {
+      return await db.transaction(() async {
+        // Start with a write statement: two engine startups must not both
+        // take a read snapshot before attempting to acquire the write lock.
+        // The predicate reads the live preference; a stale caller cannot
+        // restore a previously adopted pause once the user resumes.
+        await db.customStatement(
+          "INSERT INTO local_memory_state (id, epoch, paused, updated_at) "
+          "SELECT 1, 1, 1, ? FROM app_preference_rows WHERE singleton_id = 1 "
+          "AND json_extract(payload, ?) = 1 "
+          "ON CONFLICT(id) DO UPDATE SET epoch = local_memory_state.epoch + 1, "
+          "paused = 1, updated_at = excluded.updated_at "
+          "WHERE local_memory_state.paused = 0",
+          [DateTime.now().microsecondsSinceEpoch, r'$.memory_paused'],
+        );
+        final row = await _row();
+        if (row == null) {
+          throw const PreferenceFailure(PreferenceFailureCode.storage);
+        }
+        final current = _decode(row);
+        if (!current.memoryPaused) return current;
+        return update({
+          'memory_paused': false,
+        }, expectedVersion: current.version);
+      });
+    } on PreferenceFailure {
+      rethrow;
+    } catch (_) {
+      throw const PreferenceFailure(PreferenceFailureCode.storage);
+    }
+  }
+
   @override
   Future<AppPreferences> update(
     Map<String, Object?> changes, {

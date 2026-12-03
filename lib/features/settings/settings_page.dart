@@ -4,6 +4,7 @@ import '../../app/app_preferences_provider.dart';
 import '../../app/assist_provider.dart';
 import '../../app/backup_export.dart';
 import '../../app/exports.dart';
+import '../../app/memory_persistence_provider.dart';
 import '../../app/model_settings_provider.dart';
 import '../../app/notification_provider.dart';
 import '../../app/routes.dart';
@@ -118,10 +119,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   );
 
   Future<void> _toggleMemoryFreeze(bool value) async {
-    final saved = await savePreferences(context, ref, {'memory_paused': value});
-    if (!mounted || !saved) return;
-    if (value) {
-      AppToast.show(context, message: context.strings.memoryPaused);
+    try {
+      await ref.read(setMemoryPausedProvider)(value);
+      if (mounted && value) {
+        AppToast.show(context, message: context.strings.memoryPaused);
+      }
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(
+          context,
+          message: context.strings.couldntSaveSettingsTryAgain,
+        );
+      }
     }
   }
 
@@ -134,7 +143,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final c = AppColors.of(context);
     final user = ref.watch(userProfileProvider);
     final writePermission = ref.watch(aiWritePermissionProvider);
-    final memoryPaused = ref.watch(memoryPausedProvider);
+    final memoryPause = ref.watch(memoryPausedViewProvider);
     final lastExportAt = ref.watch(
       appPreferencesSnapshotProvider.select((p) => p.lastExportAt),
     );
@@ -215,7 +224,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             compact: true,
             icon: LucideIcons.shieldOff,
             title: context.strings.pauseMemoryBuild,
-            value: memoryPaused,
+            value: memoryPause.valueOrNull ?? false,
+            enabled: memoryPause.hasValue && !memoryPause.hasError,
             onChanged: _toggleMemoryFreeze,
           ),
         ],

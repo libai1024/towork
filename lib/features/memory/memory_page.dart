@@ -1,7 +1,6 @@
 import 'package:towork/l10n/repository_messages.dart';
 import 'package:towork/l10n/strings.dart';
 
-import '../../app/app_preferences_provider.dart';
 import '../../app/memory_persistence_provider.dart';
 
 import 'dart:async';
@@ -122,12 +121,12 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     return true;
   }
 
-  Future<bool> _productionPaused() async {
+  Future<bool> _memoryPaused() async {
     try {
       return await ref.read(memoryPausedViewProvider.future);
     } catch (_) {
-      // 读取失败时放行表单，真正的写入会被持久层以 paused 拒绝并提示。
-      return false;
+      // Fail closed if the workspace pause state cannot be read.
+      return true;
     }
   }
 
@@ -163,10 +162,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
   Future<void> _openEditor({MemoryEntry? existing}) async {
     final vault = _vault;
     if (existing == null) {
-      final blocked = vault == null
-          ? ref.read(memoryPausedProvider)
-          : await _productionPaused();
-      if (blocked) {
+      if (await _memoryPaused()) {
         if (mounted) {
           AppToast.show(
             context,
@@ -347,25 +343,14 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
       if (!confirmed || !mounted) return;
     }
     if (!mounted) return;
-    final vault = _vault;
-    if (vault == null) {
-      final saved = await savePreferences(context, ref, {
-        'memory_paused': !paused,
-      });
-      if (mounted && saved && paused) {
-        AppToast.show(context, message: context.strings.memoryRestored);
-      }
-      return;
-    }
     try {
-      await vault.setPaused(!paused);
-    } on MemoryPersistenceFailure catch (failure) {
+      await ref.read(setMemoryPausedProvider)(!paused);
+    } catch (_) {
       if (mounted) {
-        AppToast.show(context, message: _vaultFailureMessage(failure));
+        AppToast.show(context, message: context.strings.couldntSaveTryAgain);
       }
       return;
     }
-    ref.invalidate(memoryPausedViewProvider);
     if (mounted && paused) {
       AppToast.show(context, message: context.strings.memoryRestored);
     }
@@ -431,9 +416,8 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     final kinds = vault == null
         ? ref.watch(memoryTypesProvider)
         : MemoryKind.builtIn;
-    final paused = vault == null
-        ? ref.watch(memoryPausedProvider)
-        : ref.watch(memoryPausedViewProvider).valueOrNull ?? false;
+    final pauseView = ref.watch(memoryPausedViewProvider);
+    final paused = pauseView.valueOrNull ?? false;
     final library = MemoryLibrary(
       entries: all,
       kinds: kinds,
@@ -462,7 +446,9 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
                       paused ? context.strings.onLabel : context.strings.close,
                     ),
                     active: paused,
-                    onTap: ready ? () => _togglePaused(paused) : null,
+                    onTap: ready && pauseView.hasValue && !pauseView.hasError
+                        ? () => _togglePaused(paused)
+                        : null,
                   ),
                   WorkspaceToolbarAction(
                     icon: LucideIcons.ellipsis,

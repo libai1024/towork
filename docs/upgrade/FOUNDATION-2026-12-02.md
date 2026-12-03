@@ -74,3 +74,9 @@
 - `bash tool/test_android_widget_count.sh`：20 PASS，JDK 17，未装新依赖或接设备。
 - `flutter test --no-pub --reporter expanded test/app/today_count_snapshot_test.dart test/data/platform/today_widget_entry_test.dart test/architecture`：16 PASS。
 - Gradle 9.3.1 `--offline --no-daemon :app:compileDebugJavaWithJavac`：PASS，171 个任务；确认 Android 调试 Java 输出包含解码器 class。未装包、签名或变更设备。Android 小组件仍只打开应用内今日筛选；下次才讨论用户开关、缓存刷新、撤权和系统桌面内容。
+
+## 记忆隐私开关一致性
+
+旧版设置页只写应用偏好，与实际拦截 Agent 记忆写入的本地记忆表不同；现在设置和记忆页面都读写同一个暂停状态。若旧应用偏好已开启暂停，启动在同一事务里先保留暂停再消费旧标记。已有真实暂停、记忆和其他设置保留；旧的另一个进程快照不能在用户恢复后再暂停。升级无需变更数据库格式。暂停拒绝新增写入，已有内容依然可查看，不等于删除或安全擦除。
+
+`flutter analyze --no-pub --fatal-infos` 对 7 个分析目标无问题。 `flutter test --no-pub --reporter expanded test/data/local/app_preferences_store_test.dart test/data/local/memory_persistence_test.dart test/memory_pause_surfaces_test.dart test/features/memory/memory_page_production_test.dart test/memory_smoke_test.dart test/settings_test.dart test/architecture`：46 PASS；覆盖真实 SQLite AI 写入拒绝、双连接升级、原 App 设置/记忆路由互相同步。无需凭据或生产数据库。本次未改变已执行 Agent 请求的跨运行 epoch 约束。

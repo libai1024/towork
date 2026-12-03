@@ -12,7 +12,7 @@
   "lib/features/data_tables/widgets/field_management_sheet.dart": 552,
   "lib/features/data_tables/widgets/row_filter_sheet.dart": 625,
   "lib/features/data_tables/widgets/screenshot_flow_page.dart": 523,
-  "lib/features/memory/memory_page.dart": 540,
+  "lib/features/memory/memory_page.dart": 526,
   "lib/features/reports/widgets/production_report_detail_view.dart": 648,
   "lib/features/reports/widgets/report_markdown.dart": 601,
   "lib/features/todo/todo_list_page.dart": 1229
