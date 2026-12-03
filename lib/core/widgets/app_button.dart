@@ -58,6 +58,7 @@ class AppButton extends StatelessWidget {
     };
     final compact = type == AppButtonType.chip;
     final radius = BorderRadius.circular(999);
+    final shape = RoundedSuperellipseBorder(borderRadius: radius);
     return Semantics(
       liveRegion: loading,
       value: loading ? context.strings.processing : null,
@@ -65,16 +66,14 @@ class AppButton extends StatelessWidget {
         onTap: active ? onPressed : null,
         semanticLabel: label,
         borderRadius: radius,
+        edgeOutline: shape,
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),
           padding: EdgeInsets.symmetric(
             horizontal: compact ? 12 : 16,
             vertical: 8,
           ),
-          decoration: ShapeDecoration(
-            color: bg,
-            shape: RoundedSuperellipseBorder(borderRadius: radius),
-          ),
+          decoration: ShapeDecoration(color: bg, shape: shape),
           child: Row(
             mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,

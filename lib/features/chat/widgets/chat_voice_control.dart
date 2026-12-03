@@ -48,7 +48,9 @@ class ChatVoiceControl extends StatefulWidget {
 
 class _ChatVoiceControlState extends State<ChatVoiceControl> {
   Offset _pressOrigin = Offset.zero;
-  bool _keyHeld = false;
+  bool _keyHeld = false, _touchHeld = false;
+  Offset? _contact;
+  int _pressSerial = 0;
   bool _focused = false;
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
@@ -56,10 +58,14 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
       return KeyEventResult.ignored;
     }
     if (event is KeyDownEvent && !_keyHeld) {
-      _keyHeld = true;
+      setState(() {
+        _keyHeld = true;
+        _contact = null;
+        _pressSerial++;
+      });
       widget.onStart();
     } else if (event is KeyUpEvent && _keyHeld) {
-      _keyHeld = false;
+      setState(() => _keyHeld = false);
       widget.onEnd();
     }
     return KeyEventResult.handled;
@@ -95,15 +101,23 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
     child: Focus(
       onKeyEvent: _key,
       onFocusChange: (focused) {
-        setState(() => _focused = focused);
-        if (!focused && _keyHeld) {
-          _keyHeld = false;
-          widget.onCancel();
-        }
+        final cancel = !focused && _keyHeld;
+        setState(() {
+          _focused = focused;
+          if (cancel) _keyHeld = false;
+        });
+        if (cancel) widget.onCancel();
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.enabled ? widget.onTap : null,
+        onLongPressDown: widget.enabled
+            ? (details) => setState(() {
+                _touchHeld = true;
+                _contact = details.localPosition;
+                _pressSerial++;
+              })
+            : null,
         onLongPressStart: widget.enabled
             ? (details) {
                 final box = context.findRenderObject()! as RenderBox;
@@ -114,8 +128,18 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
         onLongPressMoveUpdate: widget.enabled
             ? (details) => widget.onMove(_pressOrigin, details.offsetFromOrigin)
             : null,
-        onLongPressEnd: widget.enabled ? (_) => widget.onEnd() : null,
-        onLongPressCancel: widget.enabled ? widget.onCancel : null,
+        onLongPressEnd: widget.enabled
+            ? (_) {
+                setState(() => _touchHeld = false);
+                widget.onEnd();
+              }
+            : null,
+        onLongPressCancel: widget.enabled
+            ? () {
+                if (_touchHeld) setState(() => _touchHeld = false);
+                widget.onCancel();
+              }
+            : null,
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
@@ -126,6 +150,14 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
           child: PlushEdge.around(
             context,
             radius: BorderRadius.circular(14),
+            interaction: widget.enabled
+                ? PlushInteraction(
+                    pressed: _keyHeld || _touchHeld,
+                    contact: _contact,
+                    pressSerial: _pressSerial,
+                    highlighted: _focused,
+                  )
+                : null,
             child: widget.child,
           ),
         ),

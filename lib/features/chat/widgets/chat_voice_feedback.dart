@@ -6,6 +6,7 @@ import 'dart:ui' as ui show Gradient;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../view_models/speech_capture_controller.dart';
@@ -70,6 +71,7 @@ class VoiceRecordingPanel extends StatelessWidget {
           final geometry = VoiceGestureGeometry(size);
           final small = size.height < 550;
           final font = small ? 17.0 : 20.0;
+          final bubbleRadius = BorderRadius.circular(small ? 18 : 22);
           final lineHeight =
               MediaQuery.textScalerOf(context).scale(font) * 1.38;
           return Semantics(
@@ -106,53 +108,61 @@ class VoiceRecordingPanel extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(
-                            constraints: BoxConstraints(
-                              maxWidth: math.min(size.width * .78, 460),
-                            ),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: small ? 17 : 23,
-                              vertical: small ? 10 : 14,
-                            ),
-                            decoration: BoxDecoration(
-                              color: bubble,
-                              borderRadius: BorderRadius.circular(
-                                small ? 18 : 22,
-                              ),
-                            ),
-                            child: ConstrainedBox(
+                          PlushEdge.around(
+                            context,
+                            radius: bubbleRadius,
+                            interaction: PlushInteraction(pressed: holding),
+                            child: Container(
                               constraints: BoxConstraints(
-                                maxHeight: math.min(
-                                  lineHeight * (small ? 2 : 4),
-                                  size.height * .28,
-                                ),
+                                maxWidth: math.min(size.width * .78, 460),
                               ),
-                              child: SingleChildScrollView(
-                                reverse: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    if (text.isEmpty && listening) ...[
-                                      _Wave(color: ink, levels: levels),
-                                      const SizedBox(width: 7),
-                                    ],
-                                    Flexible(
-                                      child: Text(
-                                        text.isEmpty
-                                            ? (listening
-                                                  ? context.strings.listening
-                                                  : context.strings.voiceInput)
-                                            : text,
-                                        key: const ValueKey('voice-live-text'),
-                                        style: AppTextStyles.chatInput.copyWith(
-                                          color: ink,
-                                          fontSize: font,
-                                          height: 1.38,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: small ? 17 : 23,
+                                vertical: small ? 10 : 14,
+                              ),
+                              decoration: BoxDecoration(
+                                color: bubble,
+                                borderRadius: bubbleRadius,
+                              ),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: math.min(
+                                    lineHeight * (small ? 2 : 4),
+                                    size.height * .28,
+                                  ),
+                                ),
+                                child: SingleChildScrollView(
+                                  reverse: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (text.isEmpty && listening) ...[
+                                        _Wave(color: ink, levels: levels),
+                                        const SizedBox(width: 7),
+                                      ],
+                                      Flexible(
+                                        child: Text(
+                                          text.isEmpty
+                                              ? (listening
+                                                    ? context.strings.listening
+                                                    : context
+                                                          .strings
+                                                          .voiceInput)
+                                              : text,
+                                          key: const ValueKey(
+                                            'voice-live-text',
+                                          ),
+                                          style: AppTextStyles.chatInput
+                                              .copyWith(
+                                                color: ink,
+                                                fontSize: font,
+                                                height: 1.38,
+                                              ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

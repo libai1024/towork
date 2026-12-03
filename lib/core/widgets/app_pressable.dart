@@ -15,6 +15,7 @@ class AppPressable extends StatefulWidget {
     this.compact = false,
     this.behavior = HitTestBehavior.opaque,
     this.borderRadius,
+    this.edgeOutline,
     this.semanticLabel,
   });
   final Widget child;
@@ -26,6 +27,7 @@ class AppPressable extends StatefulWidget {
   final bool compact;
   final HitTestBehavior behavior;
   final BorderRadius? borderRadius;
+  final ShapeBorder? edgeOutline;
   final String? semanticLabel;
   @override
   State<AppPressable> createState() => _AppPressableState();
@@ -33,6 +35,8 @@ class AppPressable extends StatefulWidget {
 
 class _AppPressableState extends State<AppPressable> {
   bool _pressed = false, _hover = false, _focus = false;
+  Offset? _contact;
+  int _pressSerial = 0;
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null || widget.onLongPress != null;
@@ -54,6 +58,12 @@ class _AppPressableState extends State<AppPressable> {
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
+              if (widget.onTap != null && widget.borderRadius != null) {
+                setState(() {
+                  _contact = null;
+                  _pressSerial++;
+                });
+              }
               widget.onTap?.call();
               return null;
             },
@@ -63,7 +73,13 @@ class _AppPressableState extends State<AppPressable> {
           behavior: widget.behavior,
           onTap: widget.onTap,
           onLongPress: widget.onLongPress,
-          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+          onTapDown: enabled
+              ? (details) => setState(() {
+                  _pressed = true;
+                  _contact = details.localPosition;
+                  _pressSerial++;
+                })
+              : null,
           onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
           onTapCancel: () => setState(() => _pressed = false),
           child: AnimatedOpacity(
@@ -86,6 +102,15 @@ class _AppPressableState extends State<AppPressable> {
                   : PlushEdge.around(
                       context,
                       radius: widget.borderRadius!,
+                      outline: widget.edgeOutline,
+                      interaction: enabled
+                          ? PlushInteraction(
+                              pressed: _pressed,
+                              pressSerial: _pressSerial,
+                              contact: _contact,
+                              highlighted: _hover || _focus,
+                            )
+                          : null,
                       child: widget.child,
                     ),
             ),

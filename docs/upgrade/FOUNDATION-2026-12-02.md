@@ -86,3 +86,10 @@
 冻结演示基线 `b30d122` 后，在单独分支用实际 AgentRunner、两条 SQLite 连接和受控延迟网关复现：旧模型回复在暂停→恢复、清空后仍能新建；在暂停中发起的轮次恢复后也能新建；版本仍相同的条目仍能被旧回复编辑（四项 RED）。修复把本地写入 epoch 记录在运行的可选 JSON 字段，在同一提案事务拦住过期的新增/编辑。缺字段的旧 run 仍可读取，不补权限。暂停依然只停止写入；未改变记忆读取、页面、SQLite schema 或模型请求。
 
 `flutter test --no-pub --reporter expanded test/agent test/data/local test/memory_pause_surfaces_test.dart test/architecture`：362 PASS，含上述四项、单条删除、旧运行拒写和新轮正常创建。涉及的 9 项分析无问题。既有执行器文件上限 595 降至 526。独立夹具仅使用合成内容和本地库，无凭据或网络服务。
+
+## 冬日软绒二版：互动外沿
+
+按反馈将初版细斜纹替换成不规则短绒和轻柔叠层，仅落在原外沿内；原有按钮填充、文字、尺寸、焦点线、触控范围和语音操作保留。按住时接触区域短绒被压短，放开 185ms 回弹，空闲无周期动画。系统减少动态效果使用静态绒边，高对比和辅助导航无绒边。录音主控和可见转写胶囊分别复用现有按住/松手状态，语音替身验证送出一次、取消不发送。玻璃表面和看板的既有接入仍为静态。
+
+- `flutter test --no-pub --reporter expanded test/core/widgets/plush_edge_motion_test.dart test/core/widgets/plush_edge_raster_test.dart test/features/chat/chat_input_bar_voice_test.dart test/appearance_skin_test.dart test/settings_switch_semantics_test.dart test/architecture`：36 PASS；同时开启两个截图开关复跑通过，8 项严格静态分析及 18 份文档检查通过。
+- 检查了正常尺寸和放大渲染；静态样本 15,411/239,940 个像素变化，均在既有外沿邻域，文字与内部无差异。标准版按压原透明度动作不变；回弹时只有软绒边缘多出位移，稳定后两边逐像素回到对应原位。53 帧原始 Flutter 渲染重复生成 SHA-256 一致，按压第 6 帧、松手第 28 帧、第 39 帧已稳定。对照及录制只用合成数据，不表示设备性能或麦克风验收。运行和缓存路径见[皮肤说明](../design/EDGE-SKINS.md)。

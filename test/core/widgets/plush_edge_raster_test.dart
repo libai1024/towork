@@ -74,11 +74,11 @@ void main() {
     final changedCount = await tester.runAsync(() async {
       final a = (await base.toByteData(format: ui.ImageByteFormat.rawRgba))!;
       final b = (await winter.toByteData(format: ui.ImageByteFormat.rawRgba))!;
-      const contour = RoundedRectangleBorder(
+      const contour = RoundedSuperellipseBorder(
         borderRadius: BorderRadius.all(Radius.circular(999)),
       );
       final outer = contour.getOuterPath(baseRect.inflate(1));
-      final inner = contour.getOuterPath(baseRect.deflate(4));
+      final inner = contour.getOuterPath(baseRect.deflate(5));
       var changed = 0;
       for (var y = 0; y < base.height; y++) {
         for (var x = 0; x < base.width; x++) {
@@ -103,7 +103,7 @@ void main() {
         try {
           final png = (await pair.toByteData(format: ui.ImageByteFormat.png))!;
           final output = File(
-            'screenshots/foundation/winter-plush-comparison.png',
+            'screenshots/foundation/winter-plush-revised-comparison.png',
           );
           await output.parent.create(recursive: true);
           await output.writeAsBytes(png.buffer.asUint8List());
@@ -116,6 +116,6 @@ void main() {
       return changed;
     });
     expect(changedCount, greaterThan(0));
-    expect(changedCount, lessThan(base.width * base.height * .025));
+    expect(changedCount, lessThan(base.width * base.height * .07));
   });
 }
