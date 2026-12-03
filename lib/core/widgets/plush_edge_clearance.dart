@@ -64,6 +64,7 @@ class _RenderExteriorClearance extends RenderProxyBox {
         if (identical(neighbor, branch) ||
             neighbor is! RenderBox ||
             !neighbor.hasSize ||
+            neighbor.paintBounds.isEmpty ||
             (neighbor is RenderOffstage && neighbor.offstage)) {
           return;
         }
