@@ -106,6 +106,10 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final winter = PlushEdgeScope.darkHomeOf(context);
+    final roomy =
+        winter &&
+        widget.showTimedPreview &&
+        MediaQuery.sizeOf(context).height >= 900;
     ref.watch(categoryListProvider);
     final categories = ref.read(categoryListProvider.notifier);
     final current = categories.byId(_category);
@@ -156,6 +160,7 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
               ? DailyOverviewTimedRow(
                   key: key,
                   todo: todo,
+                  roomy: roomy,
                   onOpen: open,
                   onToggle: toggle,
                 )
@@ -195,10 +200,11 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
             Flexible(
               child: Text(
                 label,
-                style: AppTextStyles.footnote.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
+                style:
+                    (roomy && !collapsible
+                            ? AppTextStyles.subhead
+                            : AppTextStyles.footnote)
+                        .copyWith(color: color, fontWeight: FontWeight.w600),
               ),
             ),
             const SizedBox(width: 6),
@@ -242,6 +248,7 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
           children: [
             DailyOverviewHeader(
               data: data,
+              roomy: roomy,
               categoryId: categoryId,
               roots: categories.roots,
               onDate: () => _pickDay(data),
@@ -268,12 +275,12 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
                   ],
                   if (timed.isNotEmpty) ...[
                     SliverPadding(
-                      padding: const EdgeInsets.only(top: 13),
+                      padding: EdgeInsets.only(top: roomy ? 23 : 13),
                       sliver: tasks(timed, inTimeline: true),
                     ),
                     SliverToBoxAdapter(
                       child: Divider(
-                        height: 19,
+                        height: roomy ? 36 : 19,
                         thickness: .5,
                         indent: 16,
                         endIndent: 14,

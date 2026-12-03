@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_skin_theme.dart';
+import '../../theme/app_text_styles.dart';
 import '../../theme/winter_home_palette.dart';
 import 'app_pressable.dart';
 import 'felt_face.dart';
@@ -21,6 +22,15 @@ EdgeInsets winterComposerPadding(BuildContext context, bool mobile) =>
 
 double winterComposerRadius(BuildContext context, bool mobile) =>
     !mobile && PlushEdgeScope.darkHomeOf(context) ? 43 : 24;
+
+TextStyle winterVoicePrompt(BuildContext context, bool mobile) =>
+    (!mobile && PlushEdgeScope.darkHomeOf(context)
+            ? AppTextStyles.title3
+            : AppTextStyles.body)
+        .copyWith(
+          color: AppColors.of(context).labelPrimary,
+          fontWeight: FontWeight.w500,
+        );
 
 /// Floating navigation and controls, not the material for content beneath them.
 ///
@@ -96,7 +106,7 @@ class GlassSurface extends StatelessWidget {
                     Color.lerp(
                       matte,
                       WinterHomePalette.pile,
-                      full ? .51 : .34,
+                      full ? .46 : .27,
                     )!,
                   Color.lerp(
                     matte,
@@ -187,7 +197,7 @@ class GlassSurface extends StatelessWidget {
       tone: homeMaterial
           ? WinterHomePalette.pile.withValues(alpha: full ? 1 : .76)
           : Color.lerp(matte, c.labelPrimary, full ? .30 : .24)!,
-      loft: homeMaterial ? (full ? 23 : 10) : (full ? 9.6 : 5.4),
+      loft: homeMaterial ? (full ? 18 : 7.8) : (full ? 9.6 : 5.4),
       texture: full ? reference?.edge : reference?.rail,
       outline: outline,
       corners: corners,

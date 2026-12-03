@@ -33,9 +33,11 @@ class DailyOverviewTimedRow extends StatelessWidget {
     required this.todo,
     required this.onOpen,
     required this.onToggle,
+    required this.roomy,
   });
 
   final Todo todo;
+  final bool roomy;
   final VoidCallback onOpen, onToggle;
 
   @override
@@ -49,7 +51,7 @@ class DailyOverviewTimedRow extends StatelessWidget {
             onTap: onOpen,
             child: Container(
               alignment: Alignment.centerLeft,
-              margin: const EdgeInsets.symmetric(vertical: 5),
+              margin: EdgeInsets.symmetric(vertical: roomy ? 10 : 5),
               padding: const EdgeInsetsDirectional.only(start: 11),
               decoration: const BoxDecoration(
                 border: BorderDirectional(
@@ -65,17 +67,25 @@ class DailyOverviewTimedRow extends StatelessWidget {
                 children: [
                   Text(
                     '${l.dueDate} $due',
-                    style: AppTextStyles.caption.copyWith(
-                      color: WinterHomePalette.secondary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                    style:
+                        (roomy ? AppTextStyles.footnote : AppTextStyles.caption)
+                            .copyWith(
+                              color: WinterHomePalette.secondary,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                   ),
                   Text(
                     todo.title,
-                    style: AppTextStyles.body.copyWith(
-                      color: c.labelPrimary,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style:
+                        (roomy
+                                ? AppTextStyles.controlTitle
+                                : AppTextStyles.body)
+                            .copyWith(
+                              color: c.labelPrimary,
+                              fontWeight: FontWeight.w500,
+                            ),
                   ),
                 ],
               ),

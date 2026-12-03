@@ -53,24 +53,35 @@ def main():
                     for dy in (-6, -3, 0, 3, 6)) / 25
         delta = luma(x, y) - local
         base = 180 if delta > 0 else 5
-        return (base, base, base, min(26, round(abs(delta) * (2.05 if delta > 0 else 3.12))))
+        return (base, base, base, min(21, round(abs(delta) * (1.72 if delta > 0 else 2.6))))
 
     # The outside is sampled above a straight section, away from the text,
     # symbols and rounded corner. At v=0, the material meets its actual face.
     bg = [statistics.median(luma(x, y) for y in range(845, 854))
           for x in range(498, 654)]
+    def source(x, y):
+        x = mirror(x % 312, 156)
+        return max(0, luma(498 + x, 879 - y) - bg[x] - 1.5)
+
+    # Comb across the sampled edge, then rebuild fine, parallel taper from
+    # the reference's column signal. Averaging along each fiber suppresses
+    # isolated bright clumps and intersecting strokes without drawing an outline.
+    strand = [sum(source(x, y) for y in range(5, 22)) / 17 for x in range(312)]
+
     def fringe(x, y, strength=1):
-        x = mirror(x, 156)
-        value = luma(498 + x, 879 - y) - bg[x]
-        fade = min(1, max(0, (31 - y) / 6))
-        # Sourced warmth, baked only into the material sample. Native Skia
-        # and Impeller then use the same pigment without a tinting pass.
-        alpha = max(0, min(179, round((value - 1.5) * 4.42 * fade * strength)))
+        lean = int(y * .12)
+        n = (x - lean) % 312
+        groomed = (source(n - 1, y) + 2 * source(n, y) + source(n + 1, y)) / 4
+        local = statistics.median(strand[(n + dx) % 312] for dx in range(-5, 6))
+        taper = max(0, 1 - abs(y - 10) / 14)
+        fiber = max(-1.6, min(2, strand[n] - local)) * taper
+        fade = min(1, max(0, (28 - y) / 12))
+        alpha = max(0, min(158, round((groomed * 3.86 + fiber * 5.4) * fade * strength)))
         return (100, 94, 92, alpha)
 
     png(args.output / "home_felt_face.png", 154, 158, face)
     png(args.output / "home_felt_edge.png", 312, 32, fringe)
-    png(args.output / "home_felt_rail.png", 312, 32, lambda x, y: fringe(x, y, .57))
+    png(args.output / "home_felt_rail.png", 312, 32, lambda x, y: fringe(x, y, .49))
 
 
 if __name__ == "__main__":

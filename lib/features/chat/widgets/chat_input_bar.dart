@@ -697,10 +697,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                           const SizedBox(width: 6),
                           Text(
                             context.strings.holdToTalk,
-                            style: AppTextStyles.body.copyWith(
-                              color: c.labelPrimary,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            style: winterVoicePrompt(context, widget.mobile),
                           ),
                         ],
                       ),

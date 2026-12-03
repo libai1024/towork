@@ -17,6 +17,7 @@ class DailyOverviewHeader extends StatelessWidget {
   const DailyOverviewHeader({
     super.key,
     required this.data,
+    this.roomy = false,
     required this.roots,
     required this.categoryId,
     required this.onCategory,
@@ -24,6 +25,7 @@ class DailyOverviewHeader extends StatelessWidget {
     required this.onClose,
   });
   final DailyOverview data;
+  final bool roomy;
   final List<Category> roots;
   final String? categoryId;
   final ValueChanged<String?> onCategory;
@@ -114,9 +116,11 @@ class DailyOverviewHeader extends StatelessWidget {
                       Flexible(
                         child: Text(
                           dayLabel,
-                          style: AppTextStyles.title3.copyWith(
-                            color: c.labelPrimary,
-                          ),
+                          style:
+                              (roomy
+                                      ? AppTextStyles.title1
+                                      : AppTextStyles.title3)
+                                  .copyWith(color: c.labelPrimary),
                         ),
                       ),
                       const SizedBox(width: 3),
@@ -127,12 +131,15 @@ class DailyOverviewHeader extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (roomy) const SizedBox(height: 4),
                   Text(
                     data.isToday
                         ? dates.formatMediumDate(data.day)
                         : DateFormat('EEEE', l.localeName).format(data.day),
                     style:
-                        (winter
+                        (roomy
+                                ? AppTextStyles.controlTitle
+                                : winter
                                 ? AppTextStyles.footnote
                                 : AppTextStyles.caption)
                             .copyWith(

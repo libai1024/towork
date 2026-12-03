@@ -13,6 +13,7 @@ void _paintFeltExterior(
 ) {
   final positions = <Offset>[];
   final uv = <Offset>[];
+  final shading = <Color>[];
   final indices = <int>[];
   for (final rim in geometry.feltRim.computeMetrics()) {
     final count = math.min(1150, (rim.length / 1.9).ceil());
@@ -33,9 +34,14 @@ void _paintFeltExterior(
         25.0,
       );
       final flatten = local * pressure;
-      // The brushed pile rises toward the lit shoulder; the lower side
-      // stays close to the textile so it does not become a second outline.
-      final brushedLoft = loft * (.76 + .24 * math.max(0, -n.dy));
+      // A single softly lit shoulder, not a ring: the sides and underside
+      // keep much shorter, darker nap than the upper edge.
+      final upper = math.max(0.0, -n.dy);
+      final brushedLoft = loft * (.62 + .38 * upper);
+      final light = Colors.white.withValues(alpha: .28 + .72 * upper);
+      shading
+        ..add(light)
+        ..add(light);
       positions
         ..add(at.position - n * .70)
         ..add(
@@ -68,9 +74,10 @@ void _paintFeltExterior(
       VertexMode.triangles,
       positions,
       textureCoordinates: uv,
+      colors: shading,
       indices: indices,
     ),
-    BlendMode.srcOver,
+    BlendMode.modulate,
     paint,
   );
   canvas.restore();

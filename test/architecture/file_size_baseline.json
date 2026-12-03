@@ -7,7 +7,7 @@
   "lib/data/repositories/data_table_repository.dart": 1005,
   "lib/features/categories/categories_page.dart": 911,
   "lib/features/chat/widgets/chat_drawer.dart": 594,
-  "lib/features/chat/widgets/chat_input_bar.dart": 830,
+  "lib/features/chat/widgets/chat_input_bar.dart": 827,
   "lib/features/data_tables/data_table_detail_page.dart": 1035,
   "lib/features/data_tables/widgets/field_management_sheet.dart": 552,
   "lib/features/data_tables/widgets/row_filter_sheet.dart": 625,
