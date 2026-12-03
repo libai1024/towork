@@ -15,6 +15,8 @@ import '../../../domain/chat/chat_question.dart';
 import '../../../core/widgets/reply_copy_button.dart';
 import '../../../domain/ai/agent_run.dart';
 import '../../../theme/app_colors.dart';
+import '../../../core/widgets/plush_edge.dart';
+import '../../../theme/winter_home_palette.dart';
 import '../../../theme/app_text_styles.dart';
 import '../chat_message_layout.dart';
 import '../chat_actions.dart';
@@ -272,7 +274,9 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                   child: Text(
                     _dateLabel(msg.createdAt),
                     style: AppTextStyles.caption.copyWith(
-                      color: c.labelTertiary,
+                      color: PlushEdgeScope.referenceHomeOf(context)
+                          ? WinterHomePalette.of(context).secondary
+                          : c.labelTertiary,
                     ),
                   ),
                 ),

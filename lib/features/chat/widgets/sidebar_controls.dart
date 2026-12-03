@@ -40,15 +40,17 @@ class SidebarHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final winter = desktop && PlushEdgeScope.darkHomeOf(context);
+    final winter = desktop && PlushEdgeScope.referenceHomeOf(context);
+    final darkWinter =
+        winter && Theme.of(context).brightness == Brightness.dark;
     final tint = _tint(context);
     return Row(
       children: [
         if (desktop) ...[
           WorkMark(
             size: winter ? 32 : 29,
-            backgroundColor: winter ? c.bgGround : null,
-            foregroundColor: winter ? c.labelPrimary : null,
+            backgroundColor: darkWinter ? c.bgGround : null,
+            foregroundColor: darkWinter ? c.labelPrimary : null,
           ),
           const SizedBox(width: 9),
           Expanded(

@@ -105,7 +105,8 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final winter = PlushEdgeScope.darkHomeOf(context);
+    final winter = PlushEdgeScope.referenceHomeOf(context);
+    final palette = WinterHomePalette.of(context);
     final roomy =
         winter &&
         widget.showTimedPreview &&
@@ -241,7 +242,7 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
 
     return Material(
       key: const ValueKey('daily-overview-panel'),
-      color: winter ? WinterHomePalette.today : c.bgGround,
+      color: winter ? palette.today : c.bgGround,
       child: SafeArea(
         minimum: EdgeInsets.symmetric(horizontal: winter ? 19 : 0),
         child: Column(
@@ -263,7 +264,7 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
               thickness: .5,
               indent: 16,
               endIndent: 14,
-              color: winter ? WinterHomePalette.hairline : c.separator,
+              color: winter ? palette.hairline : c.separator,
             ),
             Expanded(
               child: CustomScrollView(
@@ -275,16 +276,16 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
                   ],
                   if (timed.isNotEmpty) ...[
                     SliverPadding(
-                      padding: EdgeInsets.only(top: roomy ? 23 : 13),
+                      padding: EdgeInsets.only(top: roomy ? 26 : 13),
                       sliver: tasks(timed, inTimeline: true),
                     ),
                     SliverToBoxAdapter(
                       child: Divider(
-                        height: roomy ? 36 : 19,
+                        height: roomy ? 49 : 19,
                         thickness: .5,
                         indent: 16,
                         endIndent: 14,
-                        color: WinterHomePalette.hairline,
+                        color: palette.hairline,
                       ),
                     ),
                   ],

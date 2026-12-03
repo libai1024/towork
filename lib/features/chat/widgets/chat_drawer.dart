@@ -100,7 +100,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final winter = widget.desktop && PlushEdgeScope.darkHomeOf(context);
+    final winter = widget.desktop && PlushEdgeScope.referenceHomeOf(context);
     final user = ref.watch(userProfileProvider);
     final sessions = ref.watch(sessionListProvider);
     final route = GoRouterState.of(context).uri;
@@ -141,8 +141,8 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
           mainAxisSpacing: winter ? 8 : 4,
           crossAxisSpacing: 4,
           mainAxisExtent:
-              (winter ? 44 : 40) +
-              MediaQuery.textScalerOf(context).scale(12) * 2,
+              (winter ? 34 : 40) +
+              MediaQuery.textScalerOf(context).scale(winter ? 20 : 12) * 2,
           children: [
             for (final (icon, label, path) in workspaceEntries)
               _feature(c, icon, label, path, route.path.startsWith(path)),
@@ -218,7 +218,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
             onTap: () => CategoryEditSheet.showCreate(context),
           ),
         ],
-        const SizedBox(height: 10),
+        SizedBox(height: winter ? 22 : 10),
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
           child: Text(

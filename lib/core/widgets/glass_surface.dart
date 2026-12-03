@@ -16,15 +16,15 @@ import 'quick_assist_felt_face.dart';
 enum WinterSurface { rail, composer }
 
 EdgeInsets winterComposerPadding(BuildContext context, bool mobile) =>
-    !mobile && PlushEdgeScope.darkHomeOf(context)
+    !mobile && PlushEdgeScope.referenceHomeOf(context)
     ? const EdgeInsets.symmetric(horizontal: 12, vertical: 11)
     : const EdgeInsets.symmetric(horizontal: 6, vertical: 4);
 
 double winterComposerRadius(BuildContext context, bool mobile) =>
-    !mobile && PlushEdgeScope.darkHomeOf(context) ? 43 : 24;
+    !mobile && PlushEdgeScope.referenceHomeOf(context) ? 43 : 24;
 
 TextStyle winterVoicePrompt(BuildContext context, bool mobile) =>
-    (!mobile && PlushEdgeScope.darkHomeOf(context)
+    (!mobile && PlushEdgeScope.referenceHomeOf(context)
             ? AppTextStyles.title3
             : AppTextStyles.body)
         .copyWith(
@@ -61,12 +61,13 @@ class GlassSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (winterSurface == null) return _surface(context, null);
-    final enabled = PlushEdgeScope.darkHomeOf(context);
+    final brightness = Theme.of(context).brightness;
+    final enabled = PlushEdgeScope.referenceHomeOf(context);
     return FutureBuilder<ReferenceFelt>(
-      future: enabled ? ReferenceFelt.shared : null,
-      builder: (context, snapshot) => _surface(
+      future: enabled ? ReferenceFelt.forBrightness(brightness) : null,
+      builder: (context, _) => _surface(
         context,
-        enabled ? (snapshot.data ?? ReferenceFelt.ready) : null,
+        enabled ? ReferenceFelt.readyFor(brightness) : null,
       ),
     );
   }
@@ -79,15 +80,16 @@ class GlassSurface extends StatelessWidget {
     final corners = BorderRadius.circular(radius);
     final outline = RoundedSuperellipseBorder(borderRadius: corners);
     final tint = dark ? c.bgTertiary : c.bgPrimary;
+    final homeMaterial = PlushEdgeScope.referenceHomeOf(context);
     final fringe =
         winterSurface != null &&
-        dark &&
+        (homeMaterial || dark) &&
         !opaque &&
         AppSkinTheme.edgeOf(context) != null;
     final full = winterSurface == WinterSurface.composer;
-    final homeMaterial = PlushEdgeScope.darkHomeOf(context);
+    final palette = WinterHomePalette.of(context);
     final matte = homeMaterial
-        ? (full ? WinterHomePalette.composer : WinterHomePalette.rail)
+        ? (full ? palette.composer : palette.rail)
         : Color.lerp(c.bgGround, tint, full ? .83 : .58)!;
     final surface = DecoratedBox(
       decoration: ShapeDecoration(
@@ -103,18 +105,23 @@ class GlassSurface extends StatelessWidget {
                 end: Alignment.bottomCenter,
                 colors: [
                   if (homeMaterial)
+                    Color.lerp(matte, palette.pile, full ? .46 : .27)!,
+                  if (homeMaterial && !dark)
+                    Color.lerp(matte, palette.pile, full ? .17 : .06)!
+                  else
                     Color.lerp(
                       matte,
-                      WinterHomePalette.pile,
-                      full ? .46 : .27,
+                      c.labelPrimary,
+                      homeMaterial
+                          ? (full ? .062 : .029)
+                          : (full ? .045 : .033),
                     )!,
+                  matte,
                   Color.lerp(
                     matte,
-                    c.labelPrimary,
-                    homeMaterial ? (full ? .062 : .029) : (full ? .045 : .033),
+                    homeMaterial && !dark ? palette.bubbleLine : c.bgGround,
+                    homeMaterial && !dark ? .23 : .17,
                   )!,
-                  matte,
-                  Color.lerp(matte, c.bgGround, .17)!,
                 ],
                 stops: homeMaterial
                     ? (full ? const [0, .25, .70, 1] : const [0, .15, .66, 1])
@@ -161,7 +168,9 @@ class GlassSurface extends StatelessWidget {
         shadows: elevated && !opaque
             ? [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: dark ? .2 : .055),
+                  color: homeMaterial && !dark
+                      ? palette.warmMarker.withValues(alpha: full ? .19 : .06)
+                      : Colors.black.withValues(alpha: dark ? .2 : .055),
                   blurRadius: 22,
                   offset: const Offset(0, 8),
                 ),
@@ -195,7 +204,7 @@ class GlassSurface extends StatelessWidget {
     return _GlassMaterialFringe(
       visible: fringe,
       tone: homeMaterial
-          ? WinterHomePalette.pile.withValues(alpha: full ? 1 : .76)
+          ? palette.pile.withValues(alpha: full ? 1 : .76)
           : Color.lerp(matte, c.labelPrimary, full ? .30 : .24)!,
       loft: homeMaterial ? (full ? 18 : 7.8) : (full ? 9.6 : 5.4),
       texture: full ? reference?.edge : reference?.rail,

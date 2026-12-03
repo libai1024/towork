@@ -16,7 +16,7 @@ import 'package:towork/theme/app_theme.dart';
 void main() {
   for (final compact in [false, true]) {
     testWidgets(
-      'existing chat surfaces opt in only to dark Winter ($compact)',
+      'existing chat surfaces share measured styling in both Winter schemes ($compact)',
       (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = compact
@@ -25,9 +25,11 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         await tester.runAsync(() async {
-          await ReferenceFelt.shared;
+          await ReferenceFelt.forBrightness(Brightness.dark);
+          await ReferenceFelt.forBrightness(Brightness.light);
         });
-        expect(ReferenceFelt.ready, isNotNull);
+        expect(ReferenceFelt.readyFor(Brightness.dark), isNotNull);
+        expect(ReferenceFelt.readyFor(Brightness.light), isNotNull);
         final text = TextEditingController();
         final focus = FocusNode();
         addTearDown(text.dispose);
@@ -214,12 +216,27 @@ void main() {
         );
         expect(text.text, 'a live draft');
         await mount(AppearanceSkin.winterPlush, dark: false);
-        expect(fabricOn(header), isFalse);
-        expect(fabricOn(composer), isFalse);
-        expect(generic, findsWidgets);
-        expect(fringe(header).ink, isNull);
-        expect(fringe(composer).ink, isNull);
+        expect(fabricOn(header), isTrue);
+        expect(fabricOn(composer), isTrue);
+        expect(generic, findsNothing);
+        expect(
+          fringe(composer).materialTexture,
+          same(ReferenceFelt.readyFor(Brightness.light)!.edge),
+        );
+        expect(fringe(composer).ink, isNotNull);
+        expect(
+          tester.state<EditableTextState>(find.byType(EditableText)),
+          same(editable),
+        );
         expect(text.text, 'a live draft');
+        expect(
+          find.descendant(of: bubble, matching: find.byType(PlushEdge)),
+          findsNothing,
+        );
+        await mount(AppearanceSkin.winterPlush, dark: false, home: false);
+        expect(fabricOn(composer), isFalse);
+        expect(fringe(composer).ink, isNull);
+        expect(generic, findsWidgets);
       },
     );
   }

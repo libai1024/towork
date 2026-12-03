@@ -24,7 +24,7 @@ class ChatHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final winter = desktop && PlushEdgeScope.darkHomeOf(context);
+    final winter = desktop && PlushEdgeScope.referenceHomeOf(context);
     final target = winter ? 48.0 : 44.0;
     final opacity = Theme.of(context).brightness == Brightness.dark ? .45 : .62;
     Widget action(IconData icon, String label, VoidCallback onTap) =>

@@ -43,6 +43,7 @@ Future<ProviderContainer> mount(
   Size size = const Size(390, 844),
   List<Todo>? todos,
   bool winter = false,
+  bool dark = true,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -52,7 +53,8 @@ Future<ProviderContainer> mount(
       overrides: [
         if (winter) ...[
           appPreferencesSnapshotProvider.overrideWith(
-            (ref) => const AppPreferences(theme: 'dark', language: 'zh'),
+            (ref) =>
+                AppPreferences(theme: dark ? 'dark' : 'light', language: 'zh'),
           ),
           appearanceSkinStoreProvider.overrideWithValue(const _WinterStore()),
         ],
@@ -367,6 +369,29 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('今天已完成'));
       expect(find.text('今天已完成').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'light Winter shares the desktop agenda and stays usable with large text',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await mount(
+        tester,
+        size: const Size(1040, 720),
+        winter: true,
+        dark: false,
+      );
+      await tester.tap(find.byTooltip('打开今日总览'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DailyOverviewTimedRow), findsNWidgets(2));
+      final panel = find.byType(DailyOverviewPanel);
+      expect(tester.getRect(panel).right, lessThanOrEqualTo(1040));
+      expect(find.byTooltip('新建待办').hitTestable(), findsOneWidget);
+      await tester.ensureVisible(find.bySemanticsLabel('已完成 1 项'));
+      expect(find.bySemanticsLabel('已完成 1 项').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

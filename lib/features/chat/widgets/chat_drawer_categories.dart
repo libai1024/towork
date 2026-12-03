@@ -18,8 +18,8 @@ extension _ChatDrawerCategories on _ChatDrawerState {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: selected
-            ? (PlushEdgeScope.darkHomeOf(context)
-                  ? WinterHomePalette.selected
+            ? (PlushEdgeScope.referenceHomeOf(context)
+                  ? WinterHomePalette.of(context).selected
                   : c.fill1)
             : null,
         borderRadius: BorderRadius.circular(14),
@@ -72,7 +72,7 @@ extension _ChatDrawerCategories on _ChatDrawerState {
     String path,
     bool selected,
   ) {
-    final winter = widget.desktop && PlushEdgeScope.darkHomeOf(context);
+    final winter = widget.desktop && PlushEdgeScope.referenceHomeOf(context);
     return AppPressable(
       semanticLabel: label,
       borderRadius: BorderRadius.circular(10),
@@ -96,14 +96,15 @@ extension _ChatDrawerCategories on _ChatDrawerState {
               maxLines: 2,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.caption.copyWith(
-                color: selected
-                    ? c.labelPrimary
-                    : winter
-                    ? WinterHomePalette.secondary
-                    : c.labelSecondary,
-                fontWeight: winter ? FontWeight.w500 : null,
-              ),
+              style: (winter ? AppTextStyles.body : AppTextStyles.caption)
+                  .copyWith(
+                    color: selected
+                        ? c.labelPrimary
+                        : winter
+                        ? WinterHomePalette.of(context).secondary
+                        : c.labelSecondary,
+                    fontWeight: winter ? FontWeight.w500 : null,
+                  ),
             ),
           ],
         ),

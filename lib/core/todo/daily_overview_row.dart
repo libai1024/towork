@@ -31,7 +31,7 @@ class DailyOverviewRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context), s = context.strings;
-    final winter = PlushEdgeScope.darkHomeOf(context);
+    final winter = PlushEdgeScope.referenceHomeOf(context);
     final done = todo.status == TodoStatus.done;
     final due = todo.dueAt!.toLocal();
     final earlier = !DateUtils.isSameDay(due, day);
@@ -47,11 +47,12 @@ class DailyOverviewRow extends StatelessWidget {
     final caption = AppTextStyles.caption.copyWith(color: c.labelSecondary);
     final title = Text(
       todo.title,
-      style: AppTextStyles.body.copyWith(
-        color: done ? c.labelSecondary : c.labelPrimary,
-        decoration: done ? TextDecoration.lineThrough : null,
-        fontWeight: done ? FontWeight.w400 : FontWeight.w500,
-      ),
+      style: (winter ? AppTextStyles.controlTitle : AppTextStyles.body)
+          .copyWith(
+            color: done ? c.labelSecondary : c.labelPrimary,
+            decoration: done ? TextDecoration.lineThrough : null,
+            fontWeight: done ? FontWeight.w400 : FontWeight.w500,
+          ),
     );
     final stamp = [if (earlier) date, if (isTimed) timeLabel(due)].join(' ');
     final deadline = Text(
@@ -82,7 +83,9 @@ class DailyOverviewRow extends StatelessWidget {
                 border: Border(
                   bottom: BorderSide(
                     width: .5,
-                    color: winter ? WinterHomePalette.hairline : c.separator,
+                    color: winter
+                        ? WinterHomePalette.of(context).hairline
+                        : c.separator,
                   ),
                 ),
               ),

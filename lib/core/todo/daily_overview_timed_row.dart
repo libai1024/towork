@@ -43,6 +43,7 @@ class DailyOverviewTimedRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context), l = context.strings;
+    final palette = WinterHomePalette.of(context);
     final due = TimeOfDay.fromDateTime(todo.dueAt!.toLocal()).format(context);
     return Row(
       children: [
@@ -53,12 +54,9 @@ class DailyOverviewTimedRow extends StatelessWidget {
               alignment: Alignment.centerLeft,
               margin: EdgeInsets.symmetric(vertical: roomy ? 10 : 5),
               padding: const EdgeInsetsDirectional.only(start: 11),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: BorderDirectional(
-                  start: BorderSide(
-                    color: WinterHomePalette.warmMarker,
-                    width: 3,
-                  ),
+                  start: BorderSide(color: palette.warmMarker, width: 3),
                 ),
               ),
               child: Column(
@@ -70,7 +68,7 @@ class DailyOverviewTimedRow extends StatelessWidget {
                     style:
                         (roomy ? AppTextStyles.footnote : AppTextStyles.caption)
                             .copyWith(
-                              color: WinterHomePalette.secondary,
+                              color: palette.secondary,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],

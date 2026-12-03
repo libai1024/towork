@@ -25,7 +25,7 @@ class WorkspaceShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (MediaQuery.sizeOf(context).width < desktopBreakpoint) return child;
     final c = AppColors.of(context);
-    final winter = PlushEdgeScope.darkHomeOf(context);
+    final winter = PlushEdgeScope.referenceHomeOf(context);
     final railWidth = winter
         ? (MediaQuery.sizeOf(context).width * .2025).clamp(252.0, 345.0)
         : 276.0;

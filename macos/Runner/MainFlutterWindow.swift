@@ -24,9 +24,18 @@ class MainFlutterWindow: NSWindow {
     speech = SpeechBridge(messenger: flutterViewController.engine.binaryMessenger)
     FlutterMethodChannel(name: "towork/window-appearance", binaryMessenger: flutterViewController.engine.binaryMessenger)
       .setMethodCallHandler { [weak self] call, result in
-        guard call.method == "winterHome", let active = call.arguments as? Bool,
-              let window = self else { result(FlutterMethodNotImplemented); return }
-        window.setWinterTitleChrome(active)
+        guard call.method == "winterHome", let window = self else {
+          result(FlutterMethodNotImplemented); return
+        }
+        if let legacy = call.arguments as? Bool {
+          window.setWinterTitleChrome(legacy ? "dark" : nil)
+        } else if call.arguments == nil || call.arguments is NSNull {
+          window.setWinterTitleChrome(nil)
+        } else if let scheme = call.arguments as? String, scheme == "dark" || scheme == "light" {
+          window.setWinterTitleChrome(scheme)
+        } else {
+          result(FlutterMethodNotImplemented); return
+        }
         result(nil)
       }
 
@@ -45,14 +54,21 @@ class MainFlutterWindow: NSWindow {
 
   /// This affects only this window; keep the system appearance and the real
   /// window buttons. Restore all changed properties upon leaving the skin.
-  private func setWinterTitleChrome(_ active: Bool) {
-    if active {
-      if originalTitleChrome != nil { return }
-      originalTitleChrome = (appearance, backgroundColor ?? .windowBackgroundColor,
-                             titlebarAppearsTransparent)
-      appearance = NSAppearance(named: .darkAqua)
-      backgroundColor = NSColor(srgbRed: 33 / 255.0, green: 33 / 255.0,
-                                blue: 34 / 255.0, alpha: 1)
+  private func setWinterTitleChrome(_ scheme: String?) {
+    if let scheme = scheme {
+      if originalTitleChrome == nil {
+        originalTitleChrome = (appearance, backgroundColor ?? .windowBackgroundColor,
+                               titlebarAppearsTransparent)
+      }
+      if scheme == "dark" {
+        appearance = NSAppearance(named: .darkAqua)
+        backgroundColor = NSColor(srgbRed: 33 / 255.0, green: 33 / 255.0,
+                                  blue: 34 / 255.0, alpha: 1)
+      } else {
+        appearance = NSAppearance(named: .aqua)
+        backgroundColor = NSColor(srgbRed: 253 / 255.0, green: 251 / 255.0,
+                                  blue: 250 / 255.0, alpha: 1)
+      }
       titlebarAppearsTransparent = true
     } else if let original = originalTitleChrome {
       appearance = original.0

@@ -34,7 +34,7 @@ class DailyOverviewHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context), l = context.strings;
-    final winter = PlushEdgeScope.darkHomeOf(context);
+    final winter = PlushEdgeScope.referenceHomeOf(context);
     final categoryLabel = roots
         .where((c) => c.id == categoryId)
         .firstOrNull
@@ -144,7 +144,7 @@ class DailyOverviewHeader extends StatelessWidget {
                                 : AppTextStyles.caption)
                             .copyWith(
                               color: winter
-                                  ? WinterHomePalette.secondary
+                                  ? WinterHomePalette.of(context).secondary
                                   : c.labelSecondary,
                             ),
                   ),

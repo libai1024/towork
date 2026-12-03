@@ -151,7 +151,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       ),
     );
     if (desktop) {
-      final winter = PlushEdgeScope.darkHomeOf(context);
+      final winter = PlushEdgeScope.referenceHomeOf(context);
       final overviewWidth = winter
           ? (MediaQuery.sizeOf(context).width * .2375).clamp(306.0, 430.0)
           : 400.0;
@@ -385,7 +385,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   Widget _conversation(AppColors c, bool desktop) {
     final generation = ref.watch(chatViewModelProvider);
-    final winter = desktop && PlushEdgeScope.darkHomeOf(context);
+    final winter = desktop && PlushEdgeScope.referenceHomeOf(context);
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: winter ? 860 : 760),

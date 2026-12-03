@@ -33,10 +33,8 @@ class PlushEdgeScope extends InheritedWidget {
           ?.quietInwardEdges ??
       false;
 
-  static bool darkHomeOf(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark &&
-      AppSkinTheme.edgeOf(context) != null &&
-      _quietInwardEdges(context);
+  static bool referenceHomeOf(BuildContext context) =>
+      AppSkinTheme.edgeOf(context) != null && _quietInwardEdges(context);
 
   @override
   bool updateShouldNotify(PlushEdgeScope oldWidget) =>
@@ -100,8 +98,7 @@ class PlushEdge extends StatelessWidget {
   }) {
     final quiet =
         placement == PlushPlacement.inside &&
-        Theme.of(context).brightness == Brightness.dark &&
-        PlushEdgeScope._quietInwardEdges(context);
+        PlushEdgeScope.referenceHomeOf(context);
     final skin = painted && !quiet ? AppSkinTheme.edgeOf(context) : null;
     final colors = AppColors.of(context);
     return PlushEdge._(

@@ -28,6 +28,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("reference", type=pathlib.Path)
     parser.add_argument("output", type=pathlib.Path)
+    parser.add_argument("--light", action="store_true", help="sample the initial light design")
     args = parser.parse_args()
     dims = subprocess.check_output([
         "ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
@@ -52,6 +53,9 @@ def main():
         local = sum(luma(x + dx, y + dy) for dx in (-6, -3, 0, 3, 6)
                     for dy in (-6, -3, 0, 3, 6)) / 25
         delta = luma(x, y) - local
+        if args.light:
+            pigment = (255, 250, 244) if delta > 0 else (143, 119, 99)
+            return (*pigment, min(17, round(abs(delta) * 2.3)))
         base = 180 if delta > 0 else 5
         return (base, base, base, min(21, round(abs(delta) * (1.72 if delta > 0 else 2.6))))
 
@@ -61,7 +65,8 @@ def main():
           for x in range(498, 654)]
     def source(x, y):
         x = mirror(x % 312, 156)
-        return max(0, luma(498 + x, 879 - y) - bg[x] - 1.5)
+        delta = luma(498 + x, 879 - y) - bg[x]
+        return max(0, -delta - 1.0 if args.light else delta - 1.5)
 
     # Comb across the sampled edge, then rebuild fine, parallel taper from
     # the reference's column signal. Averaging along each fiber suppresses
@@ -76,12 +81,15 @@ def main():
         taper = max(0, 1 - abs(y - 10) / 14)
         fiber = max(-1.6, min(2, strand[n] - local)) * taper
         fade = min(1, max(0, (28 - y) / 12))
-        alpha = max(0, min(158, round((groomed * 3.86 + fiber * 5.4) * fade * strength)))
-        return (100, 94, 92, alpha)
+        alpha = (groomed * 3.86 + fiber * 5.4) * fade * strength
+        if args.light:
+            return (177, 147, 119, max(0, min(75, round(alpha * .73))))
+        return (100, 94, 92, max(0, min(158, round(alpha))))
 
-    png(args.output / "home_felt_face.png", 154, 158, face)
-    png(args.output / "home_felt_edge.png", 312, 32, fringe)
-    png(args.output / "home_felt_rail.png", 312, 32, lambda x, y: fringe(x, y, .49))
+    prefix = "home_felt_light" if args.light else "home_felt"
+    png(args.output / f"{prefix}_face.png", 154, 158, face)
+    png(args.output / f"{prefix}_edge.png", 312, 32, fringe)
+    png(args.output / f"{prefix}_rail.png", 312, 32, lambda x, y: fringe(x, y, .49))
 
 
 if __name__ == "__main__":

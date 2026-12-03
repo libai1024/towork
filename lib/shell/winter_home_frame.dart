@@ -20,12 +20,12 @@ class WinterHomeFrame extends StatefulWidget {
 
 class _WinterHomeFrameState extends State<WinterHomeFrame> {
   static const _chrome = MethodChannel('towork/window-appearance');
-  bool _styled = false;
+  Brightness? _styled;
 
-  Future<void> _updateNativeChrome(bool active) async {
+  Future<void> _updateNativeChrome(Brightness? appearance) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.macOS) return;
     try {
-      await _chrome.invokeMethod<void>('winterHome', active);
+      await _chrome.invokeMethod<void>('winterHome', appearance?.name);
     } on MissingPluginException {
       // Older hosts can still render the Flutter surface and retain chrome.
     } on PlatformException {
@@ -36,7 +36,9 @@ class _WinterHomeFrameState extends State<WinterHomeFrame> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final next = PlushEdgeScope.darkHomeOf(context);
+    final next = PlushEdgeScope.referenceHomeOf(context)
+        ? Theme.of(context).brightness
+        : null;
     if (next == _styled) return;
     _styled = next;
     unawaited(_updateNativeChrome(next));
@@ -44,7 +46,7 @@ class _WinterHomeFrameState extends State<WinterHomeFrame> {
 
   @override
   void dispose() {
-    if (_styled) unawaited(_updateNativeChrome(false));
+    if (_styled != null) unawaited(_updateNativeChrome(null));
     super.dispose();
   }
 
@@ -52,29 +54,32 @@ class _WinterHomeFrameState extends State<WinterHomeFrame> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = AppColors.of(context);
+    final palette = WinterHomePalette.of(context);
     final nativeInset =
-        _styled && !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;
+        _styled != null &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.macOS;
     return Theme(
-      data: !_styled
+      data: _styled == null
           ? theme
           : theme.copyWith(
               extensions: [
                 for (final value in theme.extensions.values)
                   if (value is! AppColors) value,
                 colors.copyWith(
-                  bgGround: WinterHomePalette.center,
-                  bgSecondary: WinterHomePalette.left,
-                  separator: WinterHomePalette.hairline,
+                  bgGround: palette.center,
+                  bgSecondary: palette.left,
+                  separator: palette.hairline,
                 ),
               ],
             ),
       child: Column(
         children: [
           if (nativeInset)
-            const SizedBox(
+            SizedBox(
               width: double.infinity,
               height: 8,
-              child: ColoredBox(color: WinterHomePalette.titlebar),
+              child: ColoredBox(color: palette.titlebar),
             ),
           Expanded(child: widget.child),
         ],

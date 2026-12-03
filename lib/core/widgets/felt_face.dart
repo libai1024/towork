@@ -8,16 +8,22 @@ import 'package:flutter/services.dart';
 class ReferenceFelt {
   const ReferenceFelt(this.face, this.edge, this.rail);
 
-  static Future<ReferenceFelt>? _loading;
-  static ReferenceFelt? _ready;
-  static Future<ReferenceFelt> get shared => _loading ??= _load();
-  static ReferenceFelt? get ready => _ready;
+  static final _loading = <Brightness, Future<ReferenceFelt>>{};
+  static final _ready = <Brightness, ReferenceFelt>{};
+
+  static Future<ReferenceFelt> forBrightness(Brightness brightness) =>
+      _loading.putIfAbsent(brightness, () => _load(brightness));
+
+  static ReferenceFelt? readyFor(Brightness brightness) => _ready[brightness];
 
   final ui.Image face, edge, rail;
 
-  static Future<ReferenceFelt> _load() async {
+  static Future<ReferenceFelt> _load(Brightness brightness) async {
+    final prefix = brightness == Brightness.light
+        ? 'home_felt_light'
+        : 'home_felt';
     Future<ui.Image> read(String name) async {
-      final bytes = await rootBundle.load('assets/skins/home_felt_$name.png');
+      final bytes = await rootBundle.load('assets/skins/${prefix}_$name.png');
       final codec = await ui.instantiateImageCodec(bytes.buffer.asUint8List());
       try {
         return (await codec.getNextFrame()).image;
@@ -31,7 +37,11 @@ class ReferenceFelt {
       read('edge'),
       read('rail'),
     ]);
-    return _ready = ReferenceFelt(textures[0], textures[1], textures[2]);
+    return _ready[brightness] = ReferenceFelt(
+      textures[0],
+      textures[1],
+      textures[2],
+    );
   }
 }
 
