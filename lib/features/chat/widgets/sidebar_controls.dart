@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/glass_surface.dart';
+import '../../../core/widgets/plush_edge.dart';
 import '../../../core/membership/membership_badge.dart';
 import '../../../core/widgets/work_mark.dart';
 import '../../../domain/models/settings.dart';
@@ -39,11 +40,16 @@ class SidebarHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final winter = desktop && PlushEdgeScope.darkHomeOf(context);
     final tint = _tint(context);
     return Row(
       children: [
         if (desktop) ...[
-          const WorkMark(size: 29),
+          WorkMark(
+            size: winter ? 32 : 29,
+            backgroundColor: winter ? c.bgGround : null,
+            foregroundColor: winter ? c.labelPrimary : null,
+          ),
           const SizedBox(width: 9),
           Expanded(
             child: Text(
@@ -136,17 +142,30 @@ class SidebarHeader extends StatelessWidget {
             ),
           ),
         const SizedBox(width: 8),
-        GlassIconButton(
-          key: const ValueKey('sidebar-new-conversation'),
-          icon: LucideIcons.messageCirclePlus,
-          label: context.strings.newChatBuild,
-          size: 44,
-          iconSize: 20,
-          opacity: tint,
-          blur: 18,
-          elevated: false,
-          onTap: onNew,
-        ),
+        if (winter)
+          IconButton(
+            key: const ValueKey('sidebar-new-conversation'),
+            tooltip: context.strings.newChatBuild,
+            onPressed: onNew,
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            icon: Icon(
+              LucideIcons.messageCirclePlus,
+              size: 21,
+              color: c.labelPrimary,
+            ),
+          )
+        else
+          GlassIconButton(
+            key: const ValueKey('sidebar-new-conversation'),
+            icon: LucideIcons.messageCirclePlus,
+            label: context.strings.newChatBuild,
+            size: 44,
+            iconSize: 20,
+            opacity: tint,
+            blur: 18,
+            elevated: false,
+            onTap: onNew,
+          ),
       ],
     );
   }

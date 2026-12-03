@@ -4,6 +4,7 @@ import FlutterMacOS
 class MainFlutterWindow: NSWindow {
   private var consentGeneration = 0
   private var speech: SpeechBridge?
+  private var originalTitleChrome: (NSAppearance?, NSColor, Bool)?
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
@@ -21,6 +22,13 @@ class MainFlutterWindow: NSWindow {
         window.handleStoreCall(call, result: result)
       }
     speech = SpeechBridge(messenger: flutterViewController.engine.binaryMessenger)
+    FlutterMethodChannel(name: "towork/window-appearance", binaryMessenger: flutterViewController.engine.binaryMessenger)
+      .setMethodCallHandler { [weak self] call, result in
+        guard call.method == "winterHome", let active = call.arguments as? Bool,
+              let window = self else { result(FlutterMethodNotImplemented); return }
+        window.setWinterTitleChrome(active)
+        result(nil)
+      }
 
     FlutterMethodChannel(name: "towork/update", binaryMessenger: flutterViewController.engine.binaryMessenger)
       .setMethodCallHandler { call, result in
@@ -33,6 +41,25 @@ class MainFlutterWindow: NSWindow {
       }
 
     super.awakeFromNib()
+  }
+
+  /// This affects only this window; keep the system appearance and the real
+  /// window buttons. Restore all changed properties upon leaving the skin.
+  private func setWinterTitleChrome(_ active: Bool) {
+    if active {
+      if originalTitleChrome != nil { return }
+      originalTitleChrome = (appearance, backgroundColor ?? .windowBackgroundColor,
+                             titlebarAppearsTransparent)
+      appearance = NSAppearance(named: .darkAqua)
+      backgroundColor = NSColor(srgbRed: 33 / 255.0, green: 33 / 255.0,
+                                blue: 34 / 255.0, alpha: 1)
+      titlebarAppearsTransparent = true
+    } else if let original = originalTitleChrome {
+      appearance = original.0
+      backgroundColor = original.1
+      titlebarAppearsTransparent = original.2
+      originalTitleChrome = nil
+    }
   }
 
   private func handleStoreCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {

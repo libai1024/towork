@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -29,6 +30,11 @@ class PlushEdgeScope extends InheritedWidget {
           .dependOnInheritedWidgetOfExactType<PlushEdgeScope>()
           ?.quietInwardEdges ??
       false;
+
+  static bool darkHomeOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark &&
+      AppSkinTheme.edgeOf(context) != null &&
+      _quietInwardEdges(context);
 
   @override
   bool updateShouldNotify(PlushEdgeScope oldWidget) =>
@@ -61,6 +67,7 @@ class PlushEdge extends StatelessWidget {
     required this.tipInk,
     required this.materialInk,
     required this.materialLoft,
+    required this.materialTexture,
     required this.outline,
     required this.placement,
     required this.interaction,
@@ -70,6 +77,7 @@ class PlushEdge extends StatelessWidget {
   final Color? ink;
   final Color tipInk;
   final Color? materialInk;
+  final ui.Image? materialTexture;
   final double materialLoft;
   final ShapeBorder outline;
   final PlushPlacement placement;
@@ -86,6 +94,7 @@ class PlushEdge extends StatelessWidget {
     bool painted = true,
     Color? materialInk,
     double materialLoft = 0,
+    ui.Image? materialTexture,
   }) {
     final quiet =
         placement == PlushPlacement.inside &&
@@ -100,6 +109,7 @@ class PlushEdge extends StatelessWidget {
       tipInk: colors.bgPrimary,
       materialInk: materialInk,
       materialLoft: materialLoft,
+      materialTexture: materialTexture,
       outline: outline ?? RoundedRectangleBorder(borderRadius: radius),
       placement: placement,
       interaction: skin != null && !MediaQuery.disableAnimationsOf(context)
@@ -123,6 +133,7 @@ class PlushEdge extends StatelessWidget {
         tipInk: tipInk,
         materialInk: materialInk,
         materialLoft: materialLoft,
+        materialTexture: materialTexture,
         bleed: bleed,
         interaction: interaction,
         outside: outside,
@@ -165,6 +176,7 @@ class _PileLayer extends StatefulWidget {
     required this.tipInk,
     required this.materialInk,
     required this.materialLoft,
+    required this.materialTexture,
     required this.bleed,
     required this.interaction,
     required this.outside,
@@ -174,6 +186,7 @@ class _PileLayer extends StatefulWidget {
   final bool outside;
   final Color ink, tipInk;
   final Color? materialInk;
+  final ui.Image? materialTexture;
   final double materialLoft, bleed;
   final PlushInteraction? interaction;
 
@@ -242,6 +255,7 @@ class _PileLayerState extends State<_PileLayer>
         tipInk: widget.tipInk,
         materialInk: widget.materialInk,
         materialLoft: widget.materialLoft,
+        materialTexture: widget.materialTexture,
         bleed: widget.bleed,
         outside: widget.outside,
         geometry: _geometry,
@@ -272,6 +286,7 @@ class _PileGeometry {
   bool? _outside;
   double? _bleed, _loft;
   late Path band;
+  late Path feltRim;
   late Path halo;
   final fibers = <_Fiber>[];
 
@@ -297,6 +312,7 @@ class _PileGeometry {
     final canvas = Offset.zero & size;
     final box = canvas.deflate(bleed);
     final rim = outline.getOuterPath(box);
+    feltRim = rim;
     band = Path.combine(
       PathOperation.difference,
       outside ? (Path()..addRect(canvas)) : rim,
@@ -308,12 +324,12 @@ class _PileGeometry {
     );
     halo = outline.getOuterPath(box.inflate(outside ? 1.05 : -1.05));
     fibers.clear();
+    if (loft > 0) return;
     final random = math.Random(562109);
-    final felt = loft > 0;
     for (final contour in rim.computeMetrics()) {
       final count = math.min(
-        (felt ? 1100 : 384) - fibers.length,
-        (contour.length / (felt ? 1.05 : 1.40)).ceil(),
+        384 - fibers.length,
+        (contour.length / 1.40).ceil(),
       );
       for (var i = 0; i < count; i++) {
         final at = (i + random.nextDouble()) * contour.length / count;
@@ -322,9 +338,7 @@ class _PileGeometry {
         final longer = random.nextDouble();
         final depth = 1.18 + 2.50 * longer;
         final spread = random.nextDouble();
-        final length = felt
-            ? loft * (.16 + .84 * math.pow(longer, 4)) * (.72 + .27 * spread)
-            : depth * (.56 + .53 * spread) + (outside ? .41 : 0);
+        final length = depth * (.56 + .53 * spread) + (outside ? .41 : 0);
         fibers.add((
           rim: tangent.position,
           tangent: tangent.vector,
@@ -348,6 +362,7 @@ class _PilePainter extends CustomPainter {
     required this.tipInk,
     required this.materialInk,
     required this.materialLoft,
+    required this.materialTexture,
     required this.bleed,
     required this.outside,
     required this.geometry,
@@ -359,6 +374,7 @@ class _PilePainter extends CustomPainter {
   final ShapeBorder outline;
   final Color ink, tipInk;
   final Color? materialInk;
+  final ui.Image? materialTexture;
   final double materialLoft, bleed;
   final bool outside;
   final _PileGeometry geometry;
@@ -369,14 +385,17 @@ class _PilePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.shortestSide < 16 + bleed * 2) return;
     geometry.update(size, outline, outside, bleed, materialLoft);
-    if (materialInk case final material? when materialLoft > 0) {
-      _paintFeltExterior(
-        canvas,
-        geometry,
-        material,
-        interaction?.contact,
-        interaction == null ? 0 : pressure(),
-      );
+    if (materialInk != null && materialLoft > 0) {
+      if (materialTexture case final texture?) {
+        _paintFeltExterior(
+          canvas,
+          geometry,
+          texture,
+          materialLoft,
+          interaction?.contact,
+          interaction == null ? 0 : pressure(),
+        );
+      }
       return;
     }
     final texture = Path();
@@ -455,6 +474,7 @@ class _PilePainter extends CustomPainter {
       oldDelegate.tipInk != tipInk ||
       oldDelegate.materialInk != materialInk ||
       oldDelegate.materialLoft != materialLoft ||
+      oldDelegate.materialTexture != materialTexture ||
       oldDelegate.bleed != bleed ||
       oldDelegate.outline != outline ||
       oldDelegate.outside != outside ||

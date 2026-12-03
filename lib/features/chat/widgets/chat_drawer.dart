@@ -14,6 +14,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_pressable.dart';
+import '../../../core/widgets/plush_edge.dart';
+import '../../../theme/winter_home_palette.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/membership/membership_badge.dart';
 import '../../../app/providers.dart';
@@ -30,7 +32,6 @@ import 'sidebar_controls.dart';
 import 'sidebar_quota_strip.dart';
 
 import 'package:flutter/services.dart';
-
 part 'chat_drawer_categories.dart';
 
 List<(IconData, String, String)> get workspaceEntries => [
@@ -99,6 +100,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final winter = widget.desktop && PlushEdgeScope.darkHomeOf(context);
     final user = ref.watch(userProfileProvider);
     final sessions = ref.watch(sessionListProvider);
     final route = GoRouterState.of(context).uri;
@@ -123,9 +125,9 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
     final content = ListView(
       key: const ValueKey('sidebar-list'),
       padding: EdgeInsets.fromLTRB(
-        12,
-        widget.desktop ? 4 : controlHeight + 14,
-        12,
+        winter ? 19 : 12,
+        widget.desktop ? (winter ? 7 : 4) : controlHeight + 14,
+        winter ? 14 : 12,
         controlHeight + 16,
       ),
       children: [
@@ -138,7 +140,9 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 4,
           crossAxisSpacing: 4,
-          mainAxisExtent: 40 + MediaQuery.textScalerOf(context).scale(12) * 2,
+          mainAxisExtent:
+              (winter ? 36 : 40) +
+              MediaQuery.textScalerOf(context).scale(12) * 2,
           children: [
             for (final (icon, label, path) in workspaceEntries)
               _feature(c, icon, label, path, route.path.startsWith(path)),
@@ -261,7 +265,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
           children: [
             if (widget.desktop)
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+                padding: EdgeInsets.fromLTRB(winter ? 19 : 14, 8, 14, 6),
                 child: header,
               ),
             Expanded(
@@ -357,44 +361,6 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
           : 'dark',
     });
   }
-
-  Widget _feature(
-    AppColors c,
-    IconData icon,
-    String label,
-    String path,
-    bool selected,
-  ) => AppPressable(
-    semanticLabel: label,
-    borderRadius: BorderRadius.circular(10),
-    onTap: () => _go(path),
-    child: Container(
-      decoration: BoxDecoration(
-        color: selected ? c.fill2 : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: 21,
-            color: selected ? c.labelPrimary : c.labelSecondary,
-          ),
-          const SizedBox(height: 7),
-          Text(
-            label,
-            maxLines: 2,
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.caption.copyWith(
-              color: selected ? c.labelPrimary : c.labelSecondary,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 
   Widget _categoryList(
     AppColors c,

@@ -59,6 +59,7 @@ flutter:
   assets:
     - website/changelog.json
     - assets/brands/
+    - assets/skins/
     - assets/membership/
     - assets/asr/sense-voice-int8/
     - assets/asr/silero-vad/

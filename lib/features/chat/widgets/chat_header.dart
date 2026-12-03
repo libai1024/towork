@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/widgets/glass_surface.dart';
+import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
 
 class ChatHeader extends StatelessWidget {
@@ -23,16 +24,18 @@ class ChatHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final winter = desktop && PlushEdgeScope.darkHomeOf(context);
+    final target = winter ? 48.0 : 44.0;
     final opacity = Theme.of(context).brightness == Brightness.dark ? .45 : .62;
     Widget action(IconData icon, String label, VoidCallback onTap) =>
         IconButton(
           tooltip: label,
           onPressed: onTap,
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          constraints: BoxConstraints(minWidth: target, minHeight: target),
           icon: Icon(icon, size: 19, color: colors.labelPrimary),
         );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: EdgeInsets.fromLTRB(16, winter ? 14 : 8, 16, 8),
       child: Row(
         children: [
           if (!desktop)
@@ -50,7 +53,10 @@ class ChatHeader extends StatelessWidget {
           GlassSurface(
             key: const ValueKey('chat-header-glass'),
             winterSurface: WinterSurface.rail,
-            radius: 24,
+            padding: winter
+                ? const EdgeInsets.symmetric(horizontal: 8, vertical: 3)
+                : EdgeInsets.zero,
+            radius: winter ? 26 : 24,
             elevated: false,
             opacity: opacity,
             blur: 18,

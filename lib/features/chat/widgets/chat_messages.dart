@@ -2,6 +2,8 @@ import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/reply_copy_button.dart';
+import '../../../core/widgets/plush_edge.dart';
+import '../../../theme/winter_home_palette.dart';
 
 import 'package:intl/intl.dart';
 
@@ -62,20 +64,30 @@ class UserBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final winter = PlushEdgeScope.darkHomeOf(context);
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: Alignment.centerRight,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.78),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            padding: EdgeInsets.symmetric(
+              horizontal: winter ? 17 : 14,
+              vertical: 7,
+            ),
             decoration: BoxDecoration(
-              color: c.fill1,
+              color: winter ? WinterHomePalette.bubble : c.fill1,
+              border: winter
+                  ? Border.all(color: WinterHomePalette.hairline)
+                  : null,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
               message.content,
-              style: AppTextStyles.chatBody.copyWith(color: c.labelPrimary),
+              style: AppTextStyles.chatBody.copyWith(
+                color: c.labelPrimary,
+                fontSize: winter ? 16.5 : null,
+              ),
             ),
           ),
         ),

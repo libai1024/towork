@@ -17,7 +17,11 @@ extension _ChatDrawerCategories on _ChatDrawerState {
       constraints: BoxConstraints(minHeight: widget.desktop ? 44 : 48),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: selected ? c.fill1 : null,
+        color: selected
+            ? (PlushEdgeScope.darkHomeOf(context)
+                  ? WinterHomePalette.selected
+                  : c.fill1)
+            : null,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -60,4 +64,42 @@ extension _ChatDrawerCategories on _ChatDrawerState {
         ? context.strings.lastDays
         : context.strings.earlier;
   }
+
+  Widget _feature(
+    AppColors c,
+    IconData icon,
+    String label,
+    String path,
+    bool selected,
+  ) => AppPressable(
+    semanticLabel: label,
+    borderRadius: BorderRadius.circular(10),
+    onTap: () => _go(path),
+    child: Container(
+      decoration: BoxDecoration(
+        color: selected ? c.fill2 : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            icon,
+            size: 21,
+            color: selected ? c.labelPrimary : c.labelSecondary,
+          ),
+          const SizedBox(height: 7),
+          Text(
+            label,
+            maxLines: 2,
+            textAlign: TextAlign.center,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.caption.copyWith(
+              color: selected ? c.labelPrimary : c.labelSecondary,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

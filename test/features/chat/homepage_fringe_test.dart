@@ -23,6 +23,10 @@ void main() {
             : const Size(1440, 850);
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.runAsync(() async {
+          await ReferenceFelt.shared;
+        });
+        expect(ReferenceFelt.ready, isNotNull);
         final text = TextEditingController();
         final focus = FocusNode();
         addTearDown(text.dispose);
@@ -137,7 +141,20 @@ void main() {
           greaterThan(fringe(header).materialLoft),
         );
         expect(generic, findsNothing);
-        expect(geometry(), original);
+        expect(
+          geometry().last.size.width,
+          greaterThanOrEqualTo(original.last.size.width),
+        );
+        if (!compact) {
+          expect(
+            tester.getSize(header).height,
+            greaterThan(original.first.height),
+          );
+          expect(
+            tester.getSize(composer).height,
+            greaterThan(original[1].height),
+          );
+        }
         expect(
           find.descendant(of: bubble, matching: find.byType(PlushEdge)),
           findsNothing,

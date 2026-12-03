@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:towork/l10n/strings.dart';
 
+import '../../core/widgets/plush_edge.dart';
 import '../../app/chat/chat_view_model.dart';
 import '../../app/local_chat_runtime.dart';
 import '../../app/providers.dart';
@@ -24,12 +25,13 @@ import 'widgets/chat_input_bar.dart';
 import 'widgets/chat_thread.dart';
 import 'widgets/workspace_search.dart';
 
+part 'chat_home_greeting.dart';
+
 /// 对话首页（01-chat-home.md）。
 /// 形态 A：空会话 = 问候 + 默认语音输入；
 /// 形态 B：对话中 = 消息流 + 底部输入框，工作与资料从侧栏进入。
 class ChatPage extends ConsumerStatefulWidget {
   const ChatPage({super.key});
-
   @override
   ConsumerState<ChatPage> createState() => _ChatPageState();
 }
@@ -41,7 +43,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   final _inputController = TextEditingController();
   final _focusNode = FocusNode();
   final _scrollController = ScrollController();
-
   String? get _currentSessionId => ref.read(currentSessionIdProvider);
   set _currentSessionId(String? value) =>
       ref.read(currentSessionIdProvider.notifier).state = value;
@@ -150,6 +151,10 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       ),
     );
     if (desktop) {
+      final winter = PlushEdgeScope.darkHomeOf(context);
+      final overviewWidth = winter
+          ? (MediaQuery.sizeOf(context).width * .2375).clamp(306.0, 430.0)
+          : 400.0;
       void closeOverview() => setState(() => _desktopOverviewOpen = false);
       return CallbackShortcuts(
         bindings: {
@@ -158,7 +163,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final panel = SizedBox(
-              width: 400,
+              width: overviewWidth,
               child: DailyOverviewPanel(onClose: closeOverview),
             );
             if (constraints.maxWidth >= 850) {
@@ -339,81 +344,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     Future.delayed(const Duration(milliseconds: 400), controller.dispose);
   }
 
-  Widget _emptyHome(AppColors c, bool desktop) {
-    final copy = context.strings;
-    final name = ref
-        .watch(userProfileProvider)
-        .displayName(copy.defaultNickname);
-    final greeting = copy.hiWhatsOnYourListToday(name);
-    if (!desktop) {
-      return Column(
-        children: [
-          Expanded(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const WorkMark(size: 28),
-                    const SizedBox(height: 12),
-                    Text(
-                      greeting,
-                      key: const ValueKey('home-greeting'),
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.display.copyWith(
-                        color: c.labelPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: _composer(true),
-          ),
-          const SizedBox(height: 10),
-        ],
-      );
-    }
-    return LayoutBuilder(
-      builder: (context, constraints) => Column(
-        children: [
-          Expanded(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(28, 16, 28, 32),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 768),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const WorkMark(size: 32),
-                      const SizedBox(height: 12),
-                      Text(
-                        greeting,
-                        key: const ValueKey('home-greeting'),
-                        textAlign: TextAlign.center,
-                        style: AppTextStyles.display.copyWith(
-                          color: c.labelPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      _composer(false),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-      ),
-    );
-  }
-
   Widget _composer(bool mobile) => ChatInputBar(
     key: ValueKey('composer-${_currentSessionId ?? 'new'}'),
     controller: _inputController,
@@ -452,16 +382,18 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   Widget _conversation(AppColors c, bool desktop) {
     final generation = ref.watch(chatViewModelProvider);
+    final winter = desktop && PlushEdgeScope.darkHomeOf(context);
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: BoxConstraints(maxWidth: winter ? 860 : 760),
         child: ChatComposerLayout(
           messages: (bottomPadding) => ChatThread(
             sessionId: _currentSessionId!,
             controller: _scrollController,
-            horizontalPadding: desktop ? 28 : 20,
+            horizontalPadding: winter ? 83 : (desktop ? 28 : 20),
+            rightPadding: winter ? 61 : null,
             bottomPadding: bottomPadding,
-            topPadding: 76,
+            topPadding: winter ? 98 : 76,
           ),
           composer: Column(
             mainAxisSize: MainAxisSize.min,
@@ -485,10 +417,12 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   ),
                 ),
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: desktop ? 28 : 16),
+                padding: EdgeInsets.symmetric(
+                  horizontal: winter ? 47 : (desktop ? 28 : 16),
+                ),
                 child: _composer(!desktop),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: winter ? 35 : 8),
             ],
           ),
         ),

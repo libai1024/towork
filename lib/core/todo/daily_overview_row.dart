@@ -4,6 +4,8 @@ import '../../domain/models/models.dart';
 import '../../l10n/strings.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/winter_home_palette.dart';
+import '../widgets/plush_edge.dart';
 import '../widgets/app_pressable.dart';
 import 'todo_checkbox.dart';
 import 'todo_summary.dart';
@@ -29,6 +31,7 @@ class DailyOverviewRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context), s = context.strings;
+    final winter = PlushEdgeScope.darkHomeOf(context);
     final done = todo.status == TodoStatus.done;
     final due = todo.dueAt!.toLocal();
     final earlier = !DateUtils.isSameDay(due, day);
@@ -62,7 +65,8 @@ class DailyOverviewRow extends StatelessWidget {
       children: [
         TodoCheckbox(
           checked: done,
-          size: 18,
+          size: winter ? 17 : 18,
+          cornerRadius: winter ? 3 : null,
           onTap: onToggle,
           semanticLabel: done
               ? s.restoreTask(todo.title)
@@ -72,11 +76,14 @@ class DailyOverviewRow extends StatelessWidget {
           child: AppPressable(
             onTap: onOpen,
             child: Container(
-              constraints: const BoxConstraints(minHeight: 48),
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              constraints: BoxConstraints(minHeight: winter ? 44 : 48),
+              padding: EdgeInsets.symmetric(vertical: winter ? 4 : 6),
               decoration: BoxDecoration(
                 border: Border(
-                  bottom: BorderSide(width: .5, color: c.separator),
+                  bottom: BorderSide(
+                    width: .5,
+                    color: winter ? WinterHomePalette.hairline : c.separator,
+                  ),
                 ),
               ),
               alignment: Alignment.centerLeft,

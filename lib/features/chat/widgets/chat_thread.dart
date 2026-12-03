@@ -37,6 +37,7 @@ class ChatThread extends ConsumerStatefulWidget {
     required this.sessionId,
     required this.controller,
     this.horizontalPadding = 20,
+    this.rightPadding,
     this.bottomPadding = 12,
     this.topPadding = 12,
     this.onContentAdded,
@@ -45,6 +46,7 @@ class ChatThread extends ConsumerStatefulWidget {
   final String sessionId;
   final ScrollController controller;
   final double horizontalPadding;
+  final double? rightPadding;
   final double bottomPadding;
   final double topPadding;
 
@@ -248,7 +250,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
         padding: EdgeInsets.fromLTRB(
           widget.horizontalPadding,
           widget.topPadding,
-          widget.horizontalPadding,
+          widget.rightPadding ?? widget.horizontalPadding,
           widget.bottomPadding,
         ),
         itemCount: rows.length,

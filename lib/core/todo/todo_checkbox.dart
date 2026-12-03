@@ -15,6 +15,7 @@ class TodoCheckbox extends StatefulWidget {
     this.checkedColor,
     this.semanticLabel,
     this.animateOnMount = false,
+    this.cornerRadius,
   });
 
   final bool checked;
@@ -23,6 +24,7 @@ class TodoCheckbox extends StatefulWidget {
   final Color? checkedColor;
   final String? semanticLabel;
   final bool animateOnMount;
+  final double? cornerRadius;
 
   @override
   State<TodoCheckbox> createState() => _TodoCheckboxState();
@@ -93,7 +95,12 @@ class _TodoCheckboxState extends State<TodoCheckbox>
               width: widget.size,
               height: widget.size,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
+                shape: widget.cornerRadius == null
+                    ? BoxShape.circle
+                    : BoxShape.rectangle,
+                borderRadius: widget.cornerRadius == null
+                    ? null
+                    : BorderRadius.circular(widget.cornerRadius!),
                 color: widget.checked ? fill : Colors.transparent,
                 border: Border.all(
                   color: widget.checked ? fill : c.labelQuaternary,

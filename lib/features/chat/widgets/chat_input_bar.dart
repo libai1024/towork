@@ -779,12 +779,12 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
           : GlassSurface(
               key: const ValueKey('chat-composer'),
               winterSurface: WinterSurface.composer,
-              radius: 24,
+              radius: winterComposerRadius(context, widget.mobile),
               blur: 16,
               opacity: Theme.of(context).brightness == Brightness.dark
                   ? .80
                   : .84,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              padding: winterComposerPadding(context, widget.mobile),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

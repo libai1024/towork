@@ -1,15 +1,25 @@
 import 'dart:math' as math;
 import 'dart:ui';
+import 'dart:ui' as ui show Image;
 
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_skin_theme.dart';
+import '../../theme/winter_home_palette.dart';
 import 'app_pressable.dart';
 import 'felt_face.dart';
 import 'plush_edge.dart';
 
 enum WinterSurface { rail, composer }
+
+EdgeInsets winterComposerPadding(BuildContext context, bool mobile) =>
+    !mobile && PlushEdgeScope.darkHomeOf(context)
+    ? const EdgeInsets.symmetric(horizontal: 12, vertical: 11)
+    : const EdgeInsets.symmetric(horizontal: 6, vertical: 4);
+
+double winterComposerRadius(BuildContext context, bool mobile) =>
+    !mobile && PlushEdgeScope.darkHomeOf(context) ? 43 : 24;
 
 /// Floating navigation and controls, not the material for content beneath them.
 ///
@@ -39,6 +49,20 @@ class GlassSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (winterSurface == null) return _surface(context, null);
+    final enabled =
+        Theme.of(context).brightness == Brightness.dark &&
+        AppSkinTheme.edgeOf(context) != null;
+    return FutureBuilder<ReferenceFelt>(
+      future: enabled ? ReferenceFelt.shared : null,
+      builder: (context, snapshot) => _surface(
+        context,
+        enabled ? (snapshot.data ?? ReferenceFelt.ready) : null,
+      ),
+    );
+  }
+
+  Widget _surface(BuildContext context, ReferenceFelt? reference) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final c = AppColors.of(context);
     final media = MediaQuery.of(context);
@@ -52,7 +76,7 @@ class GlassSurface extends StatelessWidget {
         !opaque &&
         AppSkinTheme.edgeOf(context) != null;
     final full = winterSurface == WinterSurface.composer;
-    final matte = Color.lerp(c.bgGround, tint, full ? .83 : .58)!;
+    final matte = full ? WinterHomePalette.composer : WinterHomePalette.rail;
     final surface = DecoratedBox(
       decoration: ShapeDecoration(
         color: fringe
@@ -66,11 +90,12 @@ class GlassSurface extends StatelessWidget {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Color.lerp(matte, c.labelPrimary, full ? .045 : .033)!,
+                  Color.lerp(matte, WinterHomePalette.pile, full ? .51 : .34)!,
+                  Color.lerp(matte, c.labelPrimary, full ? .032 : .023)!,
                   matte,
                   Color.lerp(matte, c.bgGround, .17)!,
                 ],
-                stops: const [0, .66, 1],
+                stops: const [0, .15, .66, 1],
               ),
         shape: outline,
       ),
@@ -89,9 +114,9 @@ class GlassSurface extends StatelessWidget {
           ),
         ),
         child: CustomPaint(
-          painter: !fringe
-              ? null
-              : FeltFacePainter(c.labelSecondary, full: full, outline: outline),
+          painter: fringe && reference != null
+              ? FeltFacePainter(reference.face)
+              : null,
           child: Material(
             type: MaterialType.transparency,
             child: Padding(padding: padding, child: child),
@@ -138,8 +163,9 @@ class GlassSurface extends StatelessWidget {
     if (winterSurface == null) return clipped;
     return _GlassMaterialFringe(
       visible: fringe,
-      tone: Color.lerp(matte, c.labelPrimary, full ? .30 : .24)!,
-      loft: full ? 9.6 : 5.4,
+      tone: WinterHomePalette.pile.withValues(alpha: full ? 1 : .76),
+      loft: full ? 23 : 10,
+      texture: full ? reference?.edge : reference?.rail,
       outline: outline,
       corners: corners,
       child: clipped,
@@ -154,6 +180,7 @@ class _GlassMaterialFringe extends StatefulWidget {
     required this.visible,
     required this.tone,
     required this.loft,
+    required this.texture,
     required this.outline,
     required this.corners,
     required this.child,
@@ -162,6 +189,7 @@ class _GlassMaterialFringe extends StatefulWidget {
   final bool visible;
   final Color tone;
   final double loft;
+  final ui.Image? texture;
   final ShapeBorder outline;
   final BorderRadius corners;
   final Widget child;
@@ -208,6 +236,7 @@ class _GlassMaterialFringeState extends State<_GlassMaterialFringe> {
         placement: PlushPlacement.outside,
         materialInk: widget.tone,
         materialLoft: widget.loft,
+        materialTexture: widget.texture,
         painted: widget.visible,
         interaction: PlushInteraction(
           pressed: _pointer != null,

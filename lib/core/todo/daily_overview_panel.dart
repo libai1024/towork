@@ -13,6 +13,8 @@ import '../../l10n/repository_messages.dart';
 import '../../l10n/strings.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/winter_home_palette.dart';
+import '../widgets/plush_edge.dart';
 import '../widgets/app_day_calendar.dart';
 import '../widgets/app_pressable.dart';
 import '../widgets/app_sheet.dart';
@@ -97,6 +99,7 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final winter = PlushEdgeScope.darkHomeOf(context);
     ref.watch(categoryListProvider);
     final categories = ref.read(categoryListProvider.notifier);
     final current = categories.byId(_category);
@@ -108,6 +111,13 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
     );
     final model = ref.watch(asyncTodoCommandsProvider);
     final l = context.strings;
+    void addTask() => AppSheet.show<void>(
+      context,
+      child: CreateTodoSheet(
+        categoryId: categoryId,
+        dueAt: DateTime(data.day.year, data.day.month, data.day.day, 18),
+      ),
+    );
     Widget tasks(List<Todo> todos) => SliverPadding(
       padding: const EdgeInsets.only(left: 2, right: 14),
       sliver: SliverList.builder(
@@ -148,13 +158,17 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
       bool overdue = false,
       bool collapsible = false,
     }) {
-      final color = overdue ? c.overdueForeground : c.labelSecondary;
+      final color = overdue
+          ? c.overdueForeground
+          : winter && !collapsible
+          ? c.labelPrimary
+          : c.labelSecondary;
       final line = Padding(
         padding: EdgeInsets.fromLTRB(
           16,
-          collapsible ? 0 : 12,
+          collapsible ? 0 : (winter ? 18 : 12),
           14,
-          collapsible ? 0 : 3,
+          collapsible ? 0 : (winter ? 6 : 3),
         ),
         child: Row(
           children: [
@@ -168,7 +182,10 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
               ),
             ),
             const SizedBox(width: 6),
-            Text('$count', style: AppTextStyles.caption.copyWith(color: color)),
+            Text(
+              winter ? '· $count' : '$count',
+              style: AppTextStyles.caption.copyWith(color: color),
+            ),
             if (collapsible) ...[
               const SizedBox(width: 4),
               Icon(
@@ -198,8 +215,9 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
 
     return Material(
       key: const ValueKey('daily-overview-panel'),
-      color: c.bgGround,
+      color: winter ? WinterHomePalette.today : c.bgGround,
       child: SafeArea(
+        minimum: EdgeInsets.symmetric(horizontal: winter ? 19 : 0),
         child: Column(
           children: [
             DailyOverviewHeader(
@@ -218,7 +236,7 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
               thickness: .5,
               indent: 16,
               endIndent: 14,
-              color: c.separator,
+              color: winter ? WinterHomePalette.hairline : c.separator,
             ),
             Expanded(
               child: CustomScrollView(
@@ -291,21 +309,23 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
                       ),
                     ),
                   ),
-                  WorkspaceAddButton(
-                    label: l.newTask,
-                    onTap: () => AppSheet.show<void>(
-                      context,
-                      child: CreateTodoSheet(
-                        categoryId: categoryId,
-                        dueAt: DateTime(
-                          data.day.year,
-                          data.day.month,
-                          data.day.day,
-                          18,
+                  if (winter)
+                    Tooltip(
+                      message: l.newTask,
+                      excludeFromSemantics: true,
+                      child: AppPressable(
+                        semanticLabel: l.newTask,
+                        onTap: addTask,
+                        borderRadius: BorderRadius.circular(22),
+                        child: Icon(
+                          LucideIcons.plus,
+                          size: 20,
+                          color: c.labelPrimary,
                         ),
                       ),
-                    ),
-                  ),
+                    )
+                  else
+                    WorkspaceAddButton(label: l.newTask, onTap: addTask),
                 ],
               ),
             ),

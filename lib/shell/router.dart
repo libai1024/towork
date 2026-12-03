@@ -31,6 +31,7 @@ import '../app/navigation_requests.dart';
 import '../app/routes.dart';
 import '../app/apple_distribution.dart';
 import 'workspace_shell.dart';
+import 'winter_home_frame.dart';
 import 'startup_update_notice.dart';
 
 /// Null preserves GoRouter's platform-provided initial location.
@@ -61,7 +62,9 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
     ShellRoute(
       builder: (context, state, child) => PlushEdgeScope(
         quietInwardEdges: state.uri.path == AppRoutes.home,
-        child: StartupUpdateNotice(child: WorkspaceShell(child: child)),
+        child: WinterHomeFrame(
+          child: StartupUpdateNotice(child: WorkspaceShell(child: child)),
+        ),
       ),
       routes: [
         GoRoute(

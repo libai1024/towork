@@ -7,6 +7,8 @@ import '../../domain/models/models.dart';
 import '../../l10n/strings.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/winter_home_palette.dart';
+import '../widgets/plush_edge.dart';
 import '../categories/category_catalog.dart';
 import '../widgets/app_pressable.dart';
 import '../widgets/app_sheet.dart';
@@ -30,6 +32,7 @@ class DailyOverviewHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context), l = context.strings;
+    final winter = PlushEdgeScope.darkHomeOf(context);
     final categoryLabel = roots
         .where((c) => c.id == categoryId)
         .firstOrNull
@@ -92,7 +95,7 @@ class DailyOverviewHeader extends StatelessWidget {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 4, 6),
+      padding: EdgeInsets.fromLTRB(16, winter ? 33 : 6, 4, winter ? 12 : 6),
       child: Row(
         children: [
           Expanded(
@@ -128,9 +131,15 @@ class DailyOverviewHeader extends StatelessWidget {
                     data.isToday
                         ? dates.formatMediumDate(data.day)
                         : DateFormat('EEEE', l.localeName).format(data.day),
-                    style: AppTextStyles.caption.copyWith(
-                      color: c.labelSecondary,
-                    ),
+                    style:
+                        (winter
+                                ? AppTextStyles.footnote
+                                : AppTextStyles.caption)
+                            .copyWith(
+                              color: winter
+                                  ? WinterHomePalette.secondary
+                                  : c.labelSecondary,
+                            ),
                   ),
                 ],
               ),
@@ -152,7 +161,7 @@ class DailyOverviewHeader extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: c.fill1,
+                      color: winter ? Colors.transparent : c.fill1,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
