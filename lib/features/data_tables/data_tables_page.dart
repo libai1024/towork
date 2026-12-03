@@ -16,6 +16,7 @@ import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/glass_surface.dart';
 import '../../core/widgets/workspace_bottom_bar.dart';
+import '../../core/widgets/workspace_dock_layer.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
 import '../../core/widgets/workspace_scope_rail.dart';
 import '../../domain/models/models.dart';
@@ -151,87 +152,76 @@ class _DataTablesPageState extends ConsumerState<DataTablesPage> {
               ],
             ),
             Expanded(
-              child: Stack(
-                children: [
-                  WorkspaceScopeLayout(
-                    items: [
-                      for (final type in library.types)
-                        WorkspaceScopeItem(
-                          id: type.id,
-                          label: type.name,
-                          count: type.count,
+              child: WorkspaceDockLayer(
+                content: (_, clearance) => WorkspaceScopeLayout(
+                  items: [
+                    for (final type in library.types)
+                      WorkspaceScopeItem(
+                        id: type.id,
+                        label: type.name,
+                        count: type.count,
+                      ),
+                  ],
+                  selectedId: library.selectedTypeId,
+                  onSelected: controller.selectType,
+                  onAdd: _createType,
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, clearance),
+                    children: [
+                      SizedBox(
+                        height: 36,
+                        child: Row(
+                          children: [
+                            Text(
+                              context.strings.tables(library.tables.length),
+                              style: AppTextStyles.caption.copyWith(
+                                color: c.labelSecondary,
+                              ),
+                            ),
+                            const Spacer(),
+                            Text(
+                              context.strings.recentlyUpdated,
+                              style: AppTextStyles.caption.copyWith(
+                                color: c.labelSecondary,
+                              ),
+                            ),
+                          ],
                         ),
-                    ],
-                    selectedId: library.selectedTypeId,
-                    onSelected: controller.selectType,
-                    onAdd: _createType,
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
-                      children: [
+                      ),
+                      if (library.tables.isEmpty)
                         SizedBox(
-                          height: 36,
-                          child: Row(
-                            children: [
-                              Text(
-                                context.strings.tables(library.tables.length),
-                                style: AppTextStyles.caption.copyWith(
-                                  color: c.labelSecondary,
-                                ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                context.strings.recentlyUpdated,
-                                style: AppTextStyles.caption.copyWith(
-                                  color: c.labelSecondary,
-                                ),
-                              ),
-                            ],
+                          height: 240,
+                          child: AppEmptyState(
+                            icon: filter.query.isNotEmpty
+                                ? LucideIcons.search
+                                : LucideIcons.table,
+                            title: filter.query.isNotEmpty
+                                ? context.strings.noMatchingTables
+                                : context.strings.noTablesYet,
+                            actionLabel: filter.query.isNotEmpty
+                                ? context.strings.clearSearch
+                                : null,
+                            onAction: filter.query.isNotEmpty
+                                ? _clearSearch
+                                : null,
                           ),
                         ),
-                        if (library.tables.isEmpty)
-                          SizedBox(
-                            height: 240,
-                            child: AppEmptyState(
-                              icon: filter.query.isNotEmpty
-                                  ? LucideIcons.search
-                                  : LucideIcons.table,
-                              title: filter.query.isNotEmpty
-                                  ? context.strings.noMatchingTables
-                                  : context.strings.noTablesYet,
-                              actionLabel: filter.query.isNotEmpty
-                                  ? context.strings.clearSearch
-                                  : null,
-                              onAction: filter.query.isNotEmpty
-                                  ? _clearSearch
-                                  : null,
-                            ),
-                          ),
-                        for (var i = 0; i < library.tables.length; i++) ...[
-                          if (i > 0)
-                            Divider(
-                              height: 1,
-                              thickness: .5,
-                              color: c.separator,
-                            ),
-                          _TableListTile(summary: library.tables[i]),
-                        ],
+                      for (var i = 0; i < library.tables.length; i++) ...[
+                        if (i > 0)
+                          Divider(height: 1, thickness: .5, color: c.separator),
+                        _TableListTile(summary: library.tables[i]),
                       ],
-                    ),
+                    ],
                   ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: WorkspaceBottomBar(
-                      searchController: _searchController,
-                      onSearchChanged: controller.search,
-                      onClear: _clearSearch,
-                      onAdd: () => _createTable(),
-                      addLabel: context.strings.newTable,
-                      hint: context.strings.searchTables,
-                    ),
-                  ),
-                ],
+                ),
+                dock: WorkspaceBottomBar(
+                  searchController: _searchController,
+                  onSearchChanged: controller.search,
+                  onClear: _clearSearch,
+                  onAdd: () => _createTable(),
+                  addLabel: context.strings.newTable,
+                  hint: context.strings.searchTables,
+                ),
               ),
             ),
           ],

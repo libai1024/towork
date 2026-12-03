@@ -21,6 +21,7 @@ import '../../core/widgets/app_pressable.dart';
 import '../../core/widgets/app_skeleton.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/workspace_bottom_bar.dart';
+import '../../core/widgets/workspace_dock_layer.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
 import '../../core/widgets/workspace_scope_rail.dart';
 import '../../domain/models/models.dart';
@@ -479,64 +480,59 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
       ),
       body: SafeArea(
         top: false,
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                if (paused) _pausedBanner(c),
-                Expanded(
-                  child: WorkspaceScopeLayout(
-                    items: [
+        child: WorkspaceDockLayer(
+          content: (_, clearance) => Column(
+            children: [
+              if (paused) _pausedBanner(c),
+              Expanded(
+                child: WorkspaceScopeLayout(
+                  items: [
+                    WorkspaceScopeItem(
+                      id: 'all',
+                      label: context.strings.allLabel,
+                      count: library.counts['all'],
+                    ),
+                    for (final kind in kinds)
                       WorkspaceScopeItem(
-                        id: 'all',
-                        label: context.strings.allLabel,
-                        count: library.counts['all'],
+                        id: kind.id,
+                        label: kind.isBuiltIn
+                            ? localizedBuiltin(kind.label)
+                            : kind.label,
+                        count: library.counts[kind.id],
                       ),
-                      for (final kind in kinds)
-                        WorkspaceScopeItem(
-                          id: kind.id,
-                          label: kind.isBuiltIn
-                              ? localizedBuiltin(kind.label)
-                              : kind.label,
-                          count: library.counts[kind.id],
-                        ),
-                    ],
-                    selectedId: _typeFilter,
-                    onSelected: (id) => setState(() => _typeFilter = id),
-                    onAdd: ready && vault == null ? _addType : null,
-                    child: vaultAsync.hasError
-                        ? AppEmptyState(
-                            icon: LucideIcons.cloudOff,
-                            title: context.strings.couldntLoadMemories,
-                            actionLabel: context.strings.retry,
-                            onAction: () => ref.invalidate(memoryVaultProvider),
-                          )
-                        : !vaultAsync.hasValue
-                        ? _skeleton()
-                        : _list(library, all.isEmpty),
-                  ),
+                  ],
+                  selectedId: _typeFilter,
+                  onSelected: (id) => setState(() => _typeFilter = id),
+                  onAdd: ready && vault == null ? _addType : null,
+                  child: vaultAsync.hasError
+                      ? AppEmptyState(
+                          icon: LucideIcons.cloudOff,
+                          title: context.strings.couldntLoadMemories,
+                          actionLabel: context.strings.retry,
+                          onAction: () => ref.invalidate(memoryVaultProvider),
+                        )
+                      : !vaultAsync.hasValue
+                      ? _skeleton(clearance)
+                      : _list(library, all.isEmpty, clearance),
                 ),
-              ],
-            ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: WorkspaceBottomBar(
-                searchController: _searchController,
-                focusNode: _searchFocus,
-                hint: context.strings.searchMemories,
-                addLabel: context.strings.newMemory,
-                onAdd: ready ? _openEditor : null,
-                onClear: _clearSearch,
-                onSearchChanged: (value) {
-                  setState(() {});
-                  _debounce?.cancel();
-                  _debounce = Timer(const Duration(milliseconds: 250), () {
-                    if (mounted) setState(() => _query = value);
-                  });
-                },
               ),
-            ),
-          ],
+            ],
+          ),
+          dock: WorkspaceBottomBar(
+            searchController: _searchController,
+            focusNode: _searchFocus,
+            hint: context.strings.searchMemories,
+            addLabel: context.strings.newMemory,
+            onAdd: ready ? _openEditor : null,
+            onClear: _clearSearch,
+            onSearchChanged: (value) {
+              setState(() {});
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 250), () {
+                if (mounted) setState(() => _query = value);
+              });
+            },
+          ),
         ),
       ),
     );
