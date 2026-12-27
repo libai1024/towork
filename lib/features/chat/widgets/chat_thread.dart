@@ -215,15 +215,27 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
     }
     // Result cards belong to the reply body. Its run controls follow them once.
     final expanded = <ChatMessage>[];
-    final runsWithCards = {
-      for (final message in messages)
-        if ((message.todoPanel != null || message.businessPanel != null) &&
-            message.runId != null)
-          message.runId!,
-    };
+    final runsWithCards = <String>{};
+    final displayedTodos = <String, Set<String>>{};
+    for (final message in messages) {
+      final runId = message.runId;
+      if (runId == null) continue;
+      final panel = message.todoPanel;
+      if (panel != null || message.businessPanel != null) {
+        runsWithCards.add(runId);
+      }
+      if (panel != null) {
+        (displayedTodos[runId] ??= {}).addAll(
+          panel.sections.expand((section) => section.todoIds),
+        );
+      }
+    }
     for (final msg in messages) {
       if (msg.type == ChatMessageType.agentRun && msg.runId != null) {
-        final cards = _todoResultCards(msg).toList();
+        final cards = _todoResultCards(
+          msg,
+          displayedTodos[msg.runId] ?? const {},
+        );
         if (cards.isNotEmpty) runsWithCards.add(msg.runId!);
         expanded.addAll(cards);
       }
@@ -312,17 +324,16 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
   /// 把某次运行中成功创建或完成的待办映射成内容卡消息。
   /// id 来自投影自带的操作回执（workspace_operations）；此处按待办
   /// 仍存在过滤（被删除/撤销后卡片自动消失）。
-  Iterable<ChatMessage> _todoResultCards(ChatMessage runMsg) {
+  List<ChatMessage> _todoResultCards(
+    ChatMessage runMsg,
+    Set<String> displayed,
+  ) {
     final runtime = ref.read(localChatRuntimeProvider);
     final turn = runtime?.projection.turn(runMsg.runId!);
     if (runtime == null || turn == null || turn.undoneAt != null) {
       return const [];
     }
     final todos = ref.read(todoListProvider.notifier);
-    final displayed = <String>{
-      for (final message in turn.messages)
-        ...?message.todoPanel?.sections.expand((section) => section.todoIds),
-    };
     final cards = <ChatMessage>[];
     for (final id in {...turn.createdTodoIds, ...turn.completedTodoIds}) {
       final todo = todos.byId(id);

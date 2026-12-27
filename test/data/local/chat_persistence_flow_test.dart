@@ -223,6 +223,37 @@ void main() {
     expect(loaded.createdTodoIds, ['todo_a'], reason: '创建的待办计入；编辑与业务行不计入');
   });
 
+  test(
+    'a long receipt history preserves results across query batches',
+    () async {
+      final turn = await firstTurn('long_receipts');
+      final ids = List.generate(1517, (index) => 'step_$index');
+      await advance(turn.run, [
+        AgentRunStatus.generating,
+        AgentRunStatus.succeeded,
+      ], receipts: ids);
+      for (final index in [0, 499, 500, 1500, 1516]) {
+        await seedReceipt(
+          ids[index],
+          jsonEncode([
+            {
+              'before': null,
+              'after': {'kind': 'todo', 'id': 'todo_$index'},
+            },
+          ]),
+        );
+      }
+      final result = (await persistence.load()).turns.single;
+      expect(result.createdTodoIds, [
+        'todo_0',
+        'todo_499',
+        'todo_500',
+        'todo_1500',
+        'todo_1516',
+      ]);
+    },
+  );
+
   test('completion results use net receipt state, deduplicate and disappear after undo', () async {
     final turn = await firstTurn('i1');
     await advance(

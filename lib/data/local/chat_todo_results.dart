@@ -8,23 +8,35 @@ Future<LocalChatSnapshot> withChatTodoResults(
   AppDatabase db,
   LocalChatSnapshot snapshot,
 ) async {
-  final receiptIds = {for (final turn in snapshot.turns) ...turn.run.receipts};
+  final receiptIds = {
+    for (final turn in snapshot.turns)
+      if (turn.undoneAt == null) ...turn.run.receipts,
+  }.toList();
   if (receiptIds.isEmpty) return snapshot;
-  final operations = await (db.select(
-    db.workspaceOperations,
-  )..where((row) => row.operationId.isIn(receiptIds))).get();
   final changesByReceipt = <String, List<Map<Object?, Object?>>>{};
-  for (final operation in operations) {
-    try {
-      changesByReceipt[operation.operationId] = (jsonDecode(
-        operation.changes,
-      ) as List).cast<Map<Object?, Object?>>().toList();
-    } catch (_) {
-      // Historical corrupt receipts must not prevent conversations loading.
+  // A long-lived workspace can exceed the SQLite bind limit in a single IN.
+  // Load only change data and combine it in each run's original receipt order.
+  const batchSize = 500;
+  final table = db.workspaceOperations;
+  for (var i = 0; i < receiptIds.length; i += batchSize) {
+    final chunk = receiptIds.skip(i).take(batchSize);
+    final query = db.selectOnly(table)
+      ..addColumns([table.operationId, table.changes])
+      ..where(table.operationId.isIn(chunk));
+    for (final row in await query.get()) {
+      try {
+        final changes = jsonDecode(row.read(table.changes)!) as List;
+        changesByReceipt[row.read(table.operationId)!] = changes
+            .cast<Map<Object?, Object?>>()
+            .toList();
+      } catch (_) {
+        // Historical corrupt receipts must not prevent conversations loading.
+      }
     }
   }
   return LocalChatSnapshot(snapshot.conversations, [
-    for (final turn in snapshot.turns) _withResults(turn, changesByReceipt),
+    for (final turn in snapshot.turns)
+      turn.run.receipts.isEmpty ? turn : _withResults(turn, changesByReceipt),
   ]);
 }
 

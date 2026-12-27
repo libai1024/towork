@@ -33,62 +33,94 @@ final liveChatConfigurationProvider = StreamProvider<ModelConfiguration>((ref) {
 class LocalChatProjection extends ChatStore {
   LocalChatProjection() : super([]);
   LocalChatSnapshot data = LocalChatSnapshot([], []);
-  final Map<String, List<ChatMessage>> _messages = {};
+  final _messages = <String, List<ChatMessage>>{};
+  final _sessions = <String, ChatSession>{};
+  final _messageIndex = <String, ChatMessage>{};
+  final _runs = <String, LocalChatTurn>{};
+  final _conversations = <String, LocalConversation>{};
+  final _turns = <String, LocalChatTurn>{};
+
   @override
   List<ChatMessage> messagesOf(String sessionId) =>
-      List.unmodifiable(_messages[sessionId] ?? []);
+      _messages[sessionId] ?? const [];
   @override
-  ChatSession? sessionById(String? id) =>
-      state.where((s) => s.id == id).firstOrNull;
+  ChatSession? sessionById(String? id) => _sessions[id];
   @override
-  ChatMessage? messageById(String? id) =>
-      _messages.values.expand((m) => m).where((m) => m.id == id).firstOrNull;
-  LocalChatTurn? turn(String runId) =>
-      data.turns.where((t) => t.run.id == runId).firstOrNull;
-  LocalConversation? conversation(String id) =>
-      data.conversations.where((s) => s.id == id).firstOrNull;
+  ChatMessage? messageById(String? id) => _messageIndex[id];
+  LocalChatTurn? turn(String runId) => _runs[runId];
+  LocalConversation? conversation(String id) => _conversations[id];
+
   void accept(LocalChatSnapshot value) {
     if (!mounted) return;
-    final sessions = {for (final s in data.conversations) s.id: s};
-    final turns = {for (final t in data.turns) t.inputId: t};
+    final dirty = <String>{};
     for (final s in value.conversations) {
-      if ((sessions[s.id]?.revision ?? 0) <= s.revision) sessions[s.id] = s;
+      final old = _conversations[s.id];
+      if (old == null ||
+          old.revision < s.revision ||
+          (old.revision == s.revision && old.deletedAt == null)) {
+        _conversations[s.id] = s;
+      }
     }
     for (final t in value.turns) {
-      final old = turns[t.inputId];
+      final old = _turns[t.inputId];
       if (old == null ||
           t.run.revision > old.run.revision ||
           (t.run.revision == old.run.revision &&
               (old.undoneAt == null || t.undoneAt != null))) {
-        turns[t.inputId] = t;
+        _turns[t.inputId] = t;
+        // Undo and result receipts update the controls, not the projected
+        // message text. The UI still receives a fresh list of sessions.
+        if (old == null ||
+            !identical(old.run, t.run) ||
+            old.sessionId != t.sessionId ||
+            old.content != t.content ||
+            old.historyStart != t.historyStart ||
+            old.position != t.position ||
+            old.createdAt != t.createdAt) {
+          dirty.add(t.sessionId);
+          if (old != null) dirty.add(old.sessionId);
+        }
       }
     }
-    data = LocalChatSnapshot(sessions.values, turns.values);
-    _messages.clear();
-    final projected = <ChatSession>[];
-    for (final s in sessions.values.where((s) => s.deletedAt == null)) {
-      final ordered = turns.values.where((t) => t.sessionId == s.id).toList()
-        ..sort((a, b) => a.position.compareTo(b.position));
-      final messages = ordered.expand((t) => t.messages).toList();
-      _messages[s.id] = messages;
-      projected.add(
-        ChatSession(
-          id: s.id,
-          title: s.title,
-          createdAt: s.createdAt,
-          updatedAt: s.updatedAt,
-          modelId: ordered.lastOrNull?.run.profile.model ?? '',
-          lastMessagePreview:
-              messages
-                  .where((m) => m.type == ChatMessageType.text)
-                  .lastOrNull
-                  ?.content ??
-              '',
-        ),
+    data = LocalChatSnapshot(_conversations.values, _turns.values);
+    final grouped = <String, List<LocalChatTurn>>{};
+    _runs.clear();
+    for (final turn in _turns.values) {
+      (grouped[turn.sessionId] ??= []).add(turn);
+      _runs[turn.run.id] = turn;
+    }
+    _sessions.clear();
+    _messageIndex.clear();
+    for (final s in _conversations.values) {
+      if (s.deletedAt != null) {
+        _messages.remove(s.id);
+        continue;
+      }
+      final ordered = grouped[s.id] ?? [];
+      ordered.sort((a, b) => a.position.compareTo(b.position));
+      if (dirty.contains(s.id) || !_messages.containsKey(s.id)) {
+        _messages[s.id] = List.unmodifiable(ordered.expand((t) => t.messages));
+      }
+      final messages = _messages[s.id]!;
+      for (final message in messages) {
+        _messageIndex[message.id] = message;
+      }
+      _sessions[s.id] = ChatSession(
+        id: s.id,
+        title: s.title,
+        createdAt: s.createdAt,
+        updatedAt: s.updatedAt,
+        modelId: ordered.lastOrNull?.run.profile.model ?? '',
+        lastMessagePreview:
+            messages.reversed
+                .where((m) => m.type == ChatMessageType.text)
+                .firstOrNull
+                ?.content ??
+            '',
       );
     }
-    projected.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    state = projected;
+    state = _sessions.values.toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
   Never _readonly() => throw StateError('Use awaited chat commands');

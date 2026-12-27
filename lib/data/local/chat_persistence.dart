@@ -21,6 +21,7 @@ import 'memory_persistence.dart';
 import 'workspace_command_store.dart';
 
 part 'chat_prompt_context.dart';
+part 'chat_row_decoder.dart';
 
 class ChatPersistence {
   ChatPersistence(
@@ -60,77 +61,10 @@ class ChatPersistence {
     readsFrom: {db.chatConversations, db.chatTurns, db.agentRunRows},
   );
 
-  LocalChatSnapshot _decode(
-    List<QueryRow> rows, {
-    void Function(String inputId, Object error)? onCorruptTurn,
-  }) {
-    final conversations = <String, LocalConversation>{};
-    final turns = <LocalChatTurn>[];
-    DateTime date(QueryRow row, String key) =>
-        DateTime.fromMicrosecondsSinceEpoch(
-          row.read<int>(key),
-          isUtc: true,
-        ).toLocal();
-    for (final row in rows) {
-      final sessionId = row.read<String>('session_id');
-      // 单行损坏（payload 非法、一致性断裂）只跳过该轮，不让整个
-      // 聊天加载失败——启动链路依赖 load()，整体失败会卡死聊天功能。
-      try {
-        conversations[sessionId] = LocalConversation(
-          id: sessionId,
-          title: row.read<String>('title'),
-          revision: row.read<int>('revision'),
-          createdAt: date(row, 'session_created'),
-          updatedAt: date(row, 'updated_at'),
-          deletedAt: row.readNullable<int>('deleted_at') == null
-              ? null
-              : date(row, 'deleted_at'),
-        );
-        final inputId = row.readNullable<String>('input_id');
-        if (inputId == null) continue;
-        final run = AgentRun.fromJson(
-          (jsonDecode(row.read<String>('run_payload')) as Map)
-              .cast<String, Object?>(),
-        );
-        if (run.inputId != inputId || run.sessionId != sessionId) {
-          throw const AgentFailure(AgentFailureCode.storage);
-        }
-        final start = row.read<int>('history_start');
-        if (start < 0 ||
-            start >= run.history.length ||
-            run.history[start]['role'] != 'user' ||
-            run.history[start]['content'] != row.read<String>('content')) {
-          throw const AgentFailure(AgentFailureCode.storage);
-        }
-        turns.add(
-          LocalChatTurn(
-            inputId: run.inputId,
-            sessionId: sessionId,
-            content: row.read<String>('content'),
-            position: row.read<int>('position'),
-            historyStart: start,
-            createdAt: date(row, 'input_created'),
-            agentEnabled: row.read<int>('agent_enabled') == 1,
-            run: run,
-            undoneAt: row.readNullable<int>('undone_at') == null
-                ? null
-                : date(row, 'undone_at'),
-          ),
-        );
-      } catch (error) {
-        final inputId = row.readNullable<String>('input_id') ?? sessionId;
-        if (onCorruptTurn != null) {
-          onCorruptTurn(inputId, error);
-        } else {
-          rethrow;
-        }
-      }
-    }
-    return LocalChatSnapshot(conversations.values, turns);
-  }
+  final _decoder = _ChatRowDecoder();
 
   Future<LocalChatSnapshot> load() => _guard(() async {
-    final snapshot = _decode(await _query().get(), onCorruptTurn: (_, _) {});
+    final snapshot = _decoder.decode(await _query().get());
     return withChatTodoResults(db, snapshot);
   });
 
@@ -148,7 +82,7 @@ class ChatPersistence {
           pending = pending.then((_) async {
             if (closed) return;
             try {
-              final snapshot = _decode(rows, onCorruptTurn: (_, _) {});
+              final snapshot = _decoder.decode(rows);
               controller.add(await withChatTodoResults(db, snapshot));
               failures = 0;
             } catch (_) {

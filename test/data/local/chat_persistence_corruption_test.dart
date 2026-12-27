@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Variable;
@@ -42,6 +43,38 @@ void main() {
         variables: [Variable(payload), Variable(inputId)],
         updates: {db.agentRunRows},
       );
+
+  test(
+    'unchanged runs can be shared but row data must still be checked',
+    () async {
+      await seedTurn('cached', '原始用户消息');
+      final initial = (await persistence.load()).turns.single;
+      final repeated = (await persistence.load()).turns.single;
+      expect(repeated.run, same(initial.run));
+
+      // A same-revision payload change or a damaged joined row cannot be
+      // hidden by an earlier successful decode.
+      final edited = initial.run.toJson();
+      edited['history'] = [
+        ...initial.run.history,
+        {'role': 'assistant', 'content': '新回复'},
+      ];
+      await corruptPayload('cached', jsonEncode(edited));
+      final changed = (await persistence.load()).turns.single;
+      expect(changed.run, isNot(same(initial.run)));
+      expect(changed.run.history.last['content'], '新回复');
+      await db.customUpdate(
+        "UPDATE chat_turns SET content='不一致的内容' WHERE input_id='cached'",
+        updates: {db.chatTurns},
+      );
+      expect((await persistence.load()).turns, isEmpty);
+      await db.customUpdate(
+        "UPDATE chat_turns SET content='原始用户消息' WHERE input_id='cached'",
+        updates: {db.chatTurns},
+      );
+      expect((await persistence.load()).turns.single.content, '原始用户消息');
+    },
+  );
 
   test('run payload 损坏：跳过该轮，其余轮次与发送不受影响', () async {
     final first = await seedTurn('good', '正常的一轮');
