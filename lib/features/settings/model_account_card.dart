@@ -60,8 +60,8 @@ class _AccountCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       semanticLabel:
-          '$providerName，$model'
-          '${context.strings.priorityBuild(active ? context.strings.inUseBuild : '', priority, accountStatusLabel(account, now))}',
+          '$providerName / $model'
+          '${context.strings.priorityBuild(active ? context.strings.inUseBuild : '', priority, account.descriptor.accessLabel)}',
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 0, 3, 7),
         decoration: BoxDecoration(
@@ -78,39 +78,42 @@ class _AccountCard extends StatelessWidget {
                 BrandLogo(brand: account.iconFor(), size: 18),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    child: Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      runSpacing: 2,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: ModelIdentityLabel(
-                                provider: providerName,
-                                style: AppTextStyles.footnote.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: c.labelPrimary,
+                  child: ExcludeSemantics(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      child: Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        runSpacing: 2,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: ModelIdentityLabel(
+                                  provider: providerName,
+                                  style: AppTextStyles.footnote.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: c.labelPrimary,
+                                  ),
                                 ),
                               ),
-                            ),
-                            BillingMark(descriptor: account.descriptor),
-                          ],
-                        ),
-                        ModelIdentityLabel(
-                          model: model,
-                          style: AppTextStyles.caption.copyWith(
-                            color: c.labelSecondary,
+                              BillingMark(descriptor: account.descriptor),
+                            ],
                           ),
-                        ),
-                      ],
+                          ModelIdentityLabel(
+                            model: model,
+                            style: AppTextStyles.caption.copyWith(
+                              color: c.labelSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
                 if (active)
                   Tooltip(
+                    excludeFromSemantics: true,
                     message: context.strings.inUseBuild2,
                     child: Icon(
                       LucideIcons.check,
@@ -192,6 +195,7 @@ class _IconAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Tooltip(
+      excludeFromSemantics: true,
       message: label,
       child: AppPressable(
         onTap: onTap,

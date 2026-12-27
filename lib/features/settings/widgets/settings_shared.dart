@@ -185,7 +185,7 @@ class SettingsRow extends StatelessWidget {
         return AppPressable(
           onTap: enabled ? onTap : null,
           behavior: HitTestBehavior.opaque,
-          semanticLabel: semanticLabel ?? title,
+          semanticLabel: semanticLabel,
           child: Container(
             constraints: BoxConstraints(minHeight: compact ? 44 : 48),
             padding: EdgeInsets.symmetric(
@@ -379,8 +379,6 @@ class SheetOptionRow extends StatelessWidget {
         onTap: locked ? null : onTap,
         onLongPress: locked ? null : onLongPress,
         behavior: HitTestBehavior.opaque,
-        semanticLabel:
-            '$title${selected ? context.strings.current : ''}${locked ? context.strings.locked : ''}',
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -404,6 +402,8 @@ class SheetOptionRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
+                      semanticsLabel:
+                          '$title${selected ? context.strings.current : ''}${locked ? context.strings.locked : ''}',
                       style: AppTextStyles.body.copyWith(
                         color: fg,
                         fontWeight: FontWeight.w500,

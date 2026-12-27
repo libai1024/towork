@@ -153,7 +153,13 @@ void main() {
           tester.getSemantics(card).label,
           contains('$name (${index + 1})'),
         );
-        expect(tester.getSemantics(card).label, contains(model));
+        final label = tester.getSemantics(card).label;
+        expect(model.allMatches(label), hasLength(1), reason: label);
+        expect(
+          '$name (${index + 1})'.allMatches(label),
+          hasLength(1),
+          reason: label,
+        );
       }
       expect(tester.takeException(), isNull);
     },

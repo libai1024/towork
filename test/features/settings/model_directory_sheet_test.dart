@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/core/ai/brand_logos.dart';
+import 'package:towork/core/widgets/app_pressable.dart';
 import 'package:towork/core/widgets/workspace_nav_bar.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/features/settings/widgets/model_name_field.dart';
@@ -173,6 +174,56 @@ void main() {
     await tester.tap(generic);
     await tester.pumpAndSettle();
     expect(icons, {'Team/V1': 'compatible'});
+  });
+
+  testWidgets('读屏只读一次模型名称、当前状态及自动识别的品牌', (tester) async {
+    await mount(tester);
+    await browse(tester);
+    final selected = find.widgetWithText(SheetOptionRow, ids.first);
+    final entry = tester.getSemantics(selected);
+    expect(
+      ids.first.allMatches(entry.label),
+      hasLength(1),
+      reason: entry.label,
+    );
+    expect(entry, containsSemantics(isSelected: true, hasTapAction: true));
+    await tester.tap(selected);
+    await tester.pumpAndSettle();
+    await tester.enterText(field, 'team/openai:gpt-4.1');
+    await tester.pumpAndSettle();
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    final automatic = tester.getSemantics(
+      find.byKey(const ValueKey('model-icon-auto')),
+    );
+    expect(
+      '自动识别'.allMatches(automatic.label),
+      hasLength(1),
+      reason: automatic.label,
+    );
+    expect(automatic.label, contains('OpenAI'));
+    expect(automatic.label, contains('team/openai:gpt-4.1'));
+    expect(automatic, containsSemantics(isSelected: true, hasTapAction: true));
+    final other = find.byKey(const ValueKey('model-icon-claude'));
+    expect(
+      tester.getSemantics(other),
+      containsSemantics(label: 'Claude', isSelected: false, hasTapAction: true),
+    );
+  });
+
+  testWidgets('设置项保留右侧状态并且只播报一次标题', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: SettingsRow(title: '模型', value: 'Qwen', onTap: () {}),
+        ),
+      ),
+    );
+    final entry = tester.getSemantics(find.byType(AppPressable));
+    expect('模型'.allMatches(entry.label), hasLength(1), reason: entry.label);
+    expect('Qwen'.allMatches(entry.label), hasLength(1));
+    expect(entry, containsSemantics(hasTapAction: true));
   });
 
   for (final screen in [const Size(844, 390), const Size(320, 540)]) {
