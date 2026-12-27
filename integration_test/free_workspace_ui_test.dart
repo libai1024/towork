@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:towork/app/free_workspace_bootstrap.dart';
 import 'package:towork/app/chat/chat_view_model.dart';
 import 'package:towork/app/local_database_provider.dart';
+import 'package:towork/app/memory_persistence_provider.dart';
 import 'package:towork/app/model_settings_provider.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
@@ -151,9 +152,14 @@ void main() {
             container!.read(aiWritePermissionProvider) ==
             AiWritePermission.askAll,
       );
+      await awaitCommitted(
+        () => container!.read(memoryPausedViewProvider).valueOrNull == false,
+      );
       await tester.ensureVisible(find.text('免记忆模式'));
       await tester.tap(find.text('免记忆模式'));
-      await awaitCommitted(() => container!.read(memoryPausedProvider));
+      await awaitCommitted(
+        () => container!.read(memoryPausedViewProvider).valueOrNull == true,
+      );
       await tester.ensureVisible(find.text('默认输入方式'));
       await tester.tap(find.text('默认输入方式'));
       await tester.pumpAndSettle();
@@ -166,13 +172,19 @@ void main() {
         container!.read(aiWritePermissionProvider),
         AiWritePermission.askAll,
       );
-      expect(container!.read(memoryPausedProvider), isTrue);
+      expect(await container!.read(memoryPausedViewProvider.future), isTrue);
       expect(container!.read(defaultInputModeProvider), ChatInputMode.keyboard);
       await close();
       await open();
       final saved = container!.read(appPreferencesSnapshotProvider);
       expect(saved.permission, AiWritePermission.askAll);
-      expect(saved.memoryPaused, isTrue);
+      // Production pause state lives in the memory vault, including after reopen.
+      final memoryVault = await container!.read(
+        memoryPersistenceProvider.future,
+      );
+      expect(await memoryVault!.paused(), isTrue);
+      expect(await container!.read(memoryPausedViewProvider.future), isTrue);
+      expect(saved.memoryPaused, isFalse);
       expect(saved.inputMode, 'keyboard');
       expect(container!.read(defaultInputModeProvider), ChatInputMode.keyboard);
       if (Platform.isAndroid) {
