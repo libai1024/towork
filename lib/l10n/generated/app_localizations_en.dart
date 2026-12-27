@@ -668,6 +668,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Secure storage is unavailable. Unlock the device and try again.';
 
   @override
+  String get modelAccountsChanged =>
+      'Accounts changed. Nothing was applied. Choose again.';
+
+  @override
   String get settingsChangedReloadAndTryAgain =>
       'Settings changed. Reload and try again.';
 

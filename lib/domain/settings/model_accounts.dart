@@ -133,6 +133,49 @@ class ModelAccountsSnapshot {
     return null;
   }
 
+  /// 比较用户在菜单里看到的列表。后台刷新的冷却和额度不影响确认。
+  void requireUnchanged(ModelAccountsSnapshot expected) {
+    if (configuration.version != expected.configuration.version ||
+        activeId != expected.activeId ||
+        accounts.length != expected.accounts.length) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    for (var i = 0; i < accounts.length; i++) {
+      if (!accounts[i].matchesRow(expected.accounts[i])) {
+        throw const SettingsFailure(SettingsFailureCode.conflict);
+      }
+    }
+  }
+
+  /// 允许只列出一部分，剩余账户保持相对顺序。重复和失效的 ID
+  /// 都不能悄悄影响其他账户的优先级。
+  List<ModelAccount> orderedBy(List<String> ids) {
+    if (ids.toSet().length != ids.length) {
+      throw const SettingsFailure(SettingsFailureCode.validation);
+    }
+    final rest = {for (final account in accounts) account.id: account};
+    final result = <ModelAccount>[];
+    for (final id in ids) {
+      final row = rest.remove(id);
+      if (row == null) {
+        throw const SettingsFailure(SettingsFailureCode.conflict);
+      }
+      result.add(row);
+    }
+    return [...result, ...rest.values];
+  }
+
+  /// 删除最后一个账户时也清空自定义端点，避免旧网址留在当前配置。
+  ModelConfiguration configurationFor(ModelAccount? account) {
+    final version = configuration.version + 1;
+    final profile = account?.profile ?? ModelConfiguration.empty().profile;
+    return ModelConfiguration(
+      profile: profile.copyWith(revision: version),
+      credentialRef: account?.credentialRef,
+      version: version,
+    );
+  }
+
   ModelAccount? byId(String id) {
     for (final account in accounts) {
       if (account.id == id) return account;
@@ -158,10 +201,16 @@ abstract interface class ModelAccountStore {
     bool updateDisplay = false,
   });
 
-  /// 删除账户。删的是当前账户时，当前配置变为未配置 Key。
+  /// 只更新优先级，整个列表同时生效。
+  Future<ModelAccountsSnapshot> reorderAccounts(
+    List<String> ids, {
+    required ModelAccountsSnapshot expected,
+  });
+
+  /// 同一事务内删除、重新编号，并在必要时切换到第一个有 Key 的账户。
   Future<ModelAccountsSnapshot> removeAccount(
     String id, {
-    required int expectedVersion,
+    required ModelAccountsSnapshot expected,
   });
 
   /// 冷却与额度是观测数据，不改变配置版本。

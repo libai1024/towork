@@ -362,6 +362,7 @@
   "otherOpenaiCompatible": "Other (OpenAI-compatible)",
   "enterAValidKeyWithoutSpacesOr": "Enter a valid key without spaces or line breaks",
   "secureStorageIsUnavailableUnlockTheDevice": "Secure storage is unavailable. Unlock the device and try again.",
+  "modelAccountsChanged": "Accounts changed. Nothing was applied. Choose again.",
   "settingsChangedReloadAndTryAgain": "Settings changed. Reload and try again.",
   "enterAKeyForTheSelectedProvider": "Enter a key for the selected provider and region",
   "couldntReadOrSaveLocalSettingsTry": "Couldn’t read or save local settings. Try again.",

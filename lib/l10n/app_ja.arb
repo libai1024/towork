@@ -180,6 +180,7 @@
   "otherOpenaiCompatible": "その他（OpenAI形式）",
   "enterAValidKeyWithoutSpacesOr": "有効なキーを入力してください。空白と改行は使用できません",
   "secureStorageIsUnavailableUnlockTheDevice": "安全なストレージを利用できません。デバイスのロックを解除して再試行してください",
+  "modelAccountsChanged": "アカウント情報が変わったため、操作は反映されませんでした。もう一度選択してください。",
   "settingsChangedReloadAndTryAgain": "設定が変更されました。再読み込みしてください",
   "enterAKeyForTheSelectedProvider": "選択したプロバイダと地域のキーを入力してください",
   "couldntReadOrSaveLocalSettingsTry": "設定を読み書きできません。もう一度お試しください",

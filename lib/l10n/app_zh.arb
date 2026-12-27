@@ -180,6 +180,7 @@
   "otherOpenaiCompatible": "其他（OpenAI 格式）",
   "enterAValidKeyWithoutSpacesOr": "请输入有效的 Key，不要包含空格或换行",
   "secureStorageIsUnavailableUnlockTheDevice": "系统安全存储暂不可用，请解锁设备后重试",
+  "modelAccountsChanged": "账户信息已变化，本次操作未生效，请重新选择",
   "settingsChangedReloadAndTryAgain": "配置已变化，请重新载入后再操作",
   "enterAKeyForTheSelectedProvider": "请为所选服务商和区域填写 Key",
   "couldntReadOrSaveLocalSettingsTry": "本地配置暂时无法读取或保存，请重试",

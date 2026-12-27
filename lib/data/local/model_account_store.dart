@@ -106,19 +106,25 @@ class SqliteModelAccountStore implements ModelAccountStore {
     }
     final activeId = await db.activeAccountId();
     final profile = account.profile;
+    final sameConnection =
+        previous != null &&
+        _decode(previous).matchesConnection(profile, account.credentialRef);
     if (profile.product == ProviderKind.custom && updateDisplay) {
       await ModelDisplayStore(db).put(account.id, account.display);
-      // A rename or icon edit must not invalidate an in-flight generation.
       if (!activate &&
-          previous != null &&
-          previous.autoRoute == account.autoRoute &&
-          _decode(previous).matchesConnection(profile, account.credentialRef)) {
+          sameConnection &&
+          previous.autoRoute == account.autoRoute) {
         return _readAccounts();
       }
     } else if (previous?.product == ProviderKind.custom.wireId &&
         profile.product != ProviderKind.custom) {
       await ModelDisplayStore(db).put(account.id, const ModelDisplay.empty());
     }
+    // 新增可能等待系统存储。以事务里的列表为准，顺便整理旧版本留下的空位和同位。
+    final position =
+        previous?.position ?? await _compact((await _readAccounts()).accounts);
+    final keepStatus =
+        previous != null && previous.credentialRef == account.credentialRef;
     await db
         .into(db.providerAccounts)
         .insertOnConflictUpdate(
@@ -132,33 +138,20 @@ class SqliteModelAccountStore implements ModelAccountStore {
             ),
             disableThinking: profile.disableThinking,
             credentialRef: Value(account.credentialRef),
-            position: account.position,
+            position: position,
             autoRoute: account.autoRoute,
-            cooldownUntil: Value(
-              account.cooldownUntil?.toUtc().millisecondsSinceEpoch,
-            ),
-            cooldownReason: Value(account.cooldownReason),
-            quotaPayload: Value(
-              account.quota == null
-                  ? null
-                  : jsonEncode(account.quota!.toJson()),
-            ),
+            // 观察数据由后台独立更新，不允许切换账户时用旧快照覆盖。
+            cooldownUntil: Value(keepStatus ? previous.cooldownUntil : null),
+            cooldownReason: Value(keepStatus ? previous.cooldownReason : null),
+            quotaPayload: Value(keepStatus ? previous.quotaPayload : null),
           ),
         );
-    // 当前账户被修改，或要求切换到它：当前配置跟着变，版本 +1，
-    // 正在执行的对话据此发现配置已变化。
-    if (activate || activeId == account.id) {
+    // 名称、图标和路由资格不改变对话正在使用的配置。
+    if (activeId == account.id ? !sameConnection : activate) {
       final next = expectedVersion + 1;
       await db.writeActiveConfiguration(
         ModelConfiguration(
-          profile: ModelProfile(
-            model: profile.model,
-            product: profile.product,
-            region: profile.region,
-            revision: next,
-            disableThinking: profile.disableThinking,
-            baseUrl: profile.baseUrl,
-          ),
+          profile: profile.copyWith(revision: next),
           credentialRef: account.credentialRef,
           version: next,
         ),
@@ -177,34 +170,47 @@ class SqliteModelAccountStore implements ModelAccountStore {
     return _readAccounts();
   });
 
+  Future<int> _compact(List<ModelAccount> ordered) async {
+    for (var i = 0; i < ordered.length; i++) {
+      final row = ordered[i];
+      if (row.position == i) continue;
+      await (db.update(db.providerAccounts)..where((r) => r.id.equals(row.id)))
+          .write(ProviderAccountsCompanion(position: Value(i)));
+    }
+    return ordered.length;
+  }
+
+  @override
+  Future<ModelAccountsSnapshot> reorderAccounts(
+    List<String> ids, {
+    required ModelAccountsSnapshot expected,
+  }) => db.transaction(() async {
+    final before = await _readAccounts();
+    before.requireUnchanged(expected);
+    await _compact(before.orderedBy(ids));
+    return _readAccounts();
+  });
+
   @override
   Future<ModelAccountsSnapshot> removeAccount(
     String id, {
-    required int expectedVersion,
+    required ModelAccountsSnapshot expected,
   }) => db.transaction(() async {
-    final config = await db.readConfiguration();
-    if (config.version != expectedVersion) {
+    final before = await _readAccounts();
+    before.requireUnchanged(expected);
+    final row = before.byId(id);
+    if (row == null) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
-    final row = await _row(id);
-    if (row == null) return _readAccounts();
+    final rest = before.accounts.where((r) => r.id != id).toList();
     await (db.delete(db.providerAccounts)..where((r) => r.id.equals(id))).go();
     await ModelDisplayStore(db).put(id, const ModelDisplay.empty());
-    if (await db.activeAccountId() == id) {
-      final next = expectedVersion + 1;
+    await _compact(rest);
+    if (before.activeId == id) {
+      final fallback = rest.where((r) => r.hasCredential).firstOrNull;
       await db.writeActiveConfiguration(
-        ModelConfiguration(
-          profile: ModelProfile(
-            model: config.profile.model,
-            product: config.profile.product,
-            region: config.profile.region,
-            revision: next,
-            disableThinking: config.profile.disableThinking,
-            baseUrl: config.profile.baseUrl,
-          ),
-          version: next,
-        ),
-        accountId: null,
+        before.configurationFor(fallback),
+        accountId: fallback?.id,
       );
     }
     await db.releaseCredential(row.credentialRef);

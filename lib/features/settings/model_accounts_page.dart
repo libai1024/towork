@@ -20,6 +20,7 @@ import '../../core/widgets/app_toast.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/settings/model_account_service.dart';
 import '../../domain/settings/model_accounts.dart';
+import '../../domain/settings/model_settings.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
@@ -112,9 +113,17 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
       if (mounted && done != null) AppToast.show(context, message: done);
     } catch (error) {
       if (mounted) {
+        final stale =
+            error is SettingsFailure &&
+            error.code == SettingsFailureCode.conflict;
+        if (stale || error is ModelSelectionRestoreFailure) {
+          ref.invalidate(modelAccountsProvider);
+        }
         AppToast.show(
           context,
-          message: error is ModelSelectionRestoreFailure
+          message: stale
+              ? context.strings.modelAccountsChanged
+              : error is ModelSelectionRestoreFailure
               ? context.strings.couldntSwitchModelsTurnAutomaticFallbackBack
               : describeModelSettingsError(error),
         );
@@ -130,15 +139,19 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
     if (target < 0 || target >= ids.length) return Future.value();
     final id = ids.removeAt(index);
     ids.insert(target, id);
-    return _run((service) => service.reorder(ids));
+    return _run((service) => service.reorder(ids, expected: snapshot));
   }
 
-  Future<void> _confirmRemove(ModelAccount account, String providerName) async {
+  Future<void> _confirmRemove(
+    ModelAccountsSnapshot snapshot,
+    ModelAccount account,
+  ) async {
+    final providerName = snapshot.providerName(account);
     final c = AppColors.of(context);
     final confirmed = await AppSheet.show<bool>(
       context,
       title: context.strings.deleteThisAccount,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(22, 0, 22, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -156,7 +169,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                 label: context.strings.deleteAccount,
                 type: AppButtonType.destructive,
                 expand: true,
-                onPressed: () => Navigator.of(sheet).pop(true),
+                onPressed: () => AppSheet.finish(sheet, true),
               ),
             ),
           ],
@@ -165,7 +178,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
     );
     if (confirmed != true || !mounted) return;
     await _run(
-      (service) => service.remove(account.id),
+      (service) => service.remove(account.id, expected: snapshot),
       done: context.strings.accountDeleted,
     );
   }
@@ -268,8 +281,11 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                   onTap: () {
                     close();
                     _run(
-                      (service) =>
-                          service.setAutoRoute(account.id, !account.autoRoute),
+                      (service) => service.setAutoRoute(
+                        account.id,
+                        !account.autoRoute,
+                        expectedAccount: account,
+                      ),
                     );
                   },
                 ),
@@ -296,7 +312,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                   title: context.strings.deleteAccount,
                   onTap: () {
                     close();
-                    _confirmRemove(account, providerName);
+                    _confirmRemove(snapshot, account);
                   },
                 ),
               ],

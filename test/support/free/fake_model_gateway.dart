@@ -159,26 +159,22 @@ class FakeKimiConfigurationStore
         : !saved.matchesRow(expectedAccount)) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
-    if (updateDisplay &&
-        !activate &&
+    final sameConnection =
         saved != null &&
-        saved.autoRoute == account.autoRoute &&
-        saved.matchesConnection(account.profile, account.credentialRef)) {
-      accounts[account.id] = saved.copyWith(display: account.display);
-      _notify();
-      return _snapshot;
-    }
+        saved.matchesConnection(account.profile, account.credentialRef);
     final previous = saved?.credentialRef;
     final old = configuration.credentialRef;
-    accounts[account.id] = account;
-    if (activate || activeId == account.id) {
-      final next = expectedVersion + 1;
+    if (saved == null) _compact(_snapshot.accounts);
+    accounts[account.id] = previous != null && previous == account.credentialRef
+        ? saved!.copyWith(
+            profile: account.profile,
+            display: updateDisplay ? account.display : saved.display,
+            autoRoute: account.autoRoute,
+          )
+        : account.copyWith(position: saved?.position ?? accounts.length);
+    if (activeId == account.id ? !sameConnection : activate) {
+      configuration = _snapshot.configurationFor(account);
       activeId = account.id;
-      configuration = ModelConfiguration(
-        profile: account.profile.copyWith(revision: next),
-        credentialRef: account.credentialRef,
-        version: next,
-      );
     }
     cleanup.remove(account.credentialRef);
     _release(previous);
@@ -187,23 +183,42 @@ class FakeKimiConfigurationStore
     return _snapshot;
   }
 
+  void _compact(List<ModelAccount> ordered) {
+    for (var i = 0; i < ordered.length; i++) {
+      final row = ordered[i];
+      accounts[row.id] = row.copyWith(position: i);
+    }
+  }
+
+  @override
+  Future<ModelAccountsSnapshot> reorderAccounts(
+    List<String> ids, {
+    required ModelAccountsSnapshot expected,
+  }) async {
+    final before = _snapshot;
+    before.requireUnchanged(expected);
+    _compact(before.orderedBy(ids));
+    _notify();
+    return _snapshot;
+  }
+
   @override
   Future<ModelAccountsSnapshot> removeAccount(
     String id, {
-    required int expectedVersion,
+    required ModelAccountsSnapshot expected,
   }) async {
-    if (configuration.version != expectedVersion) {
+    final before = _snapshot;
+    before.requireUnchanged(expected);
+    final removed = accounts.remove(id);
+    if (removed == null) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
-    final removed = accounts.remove(id);
-    if (removed == null) return _snapshot;
+    final rest = _snapshot.accounts;
+    _compact(rest);
     if (activeId == id) {
-      final next = expectedVersion + 1;
-      activeId = null;
-      configuration = ModelConfiguration(
-        profile: configuration.profile.copyWith(revision: next),
-        version: next,
-      );
+      final fallback = rest.where((r) => r.hasCredential).firstOrNull;
+      configuration = before.configurationFor(fallback);
+      activeId = fallback?.id;
     }
     _release(removed.credentialRef);
     _notify();

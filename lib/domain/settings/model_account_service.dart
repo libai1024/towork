@@ -153,59 +153,51 @@ class ModelAccountService {
     );
   }
 
-  Future<ModelAccountsSnapshot> setAutoRoute(String id, bool enabled) =>
-      settings.exclusive(() async {
-        final before = await store.readAccounts();
-        final account = before.byId(id);
-        if (account == null) {
-          throw const SettingsFailure(SettingsFailureCode.conflict);
-        }
-        return store.saveAccount(
-          account.copyWith(autoRoute: enabled),
-          expectedAccount: account,
-          activate: false,
-          expectedVersion: before.configuration.version,
-        );
-      });
+  Future<ModelAccountsSnapshot> setAutoRoute(
+    String id,
+    bool enabled, {
+    ModelAccount? expectedAccount,
+  }) => settings.exclusive(() async {
+    final before = await store.readAccounts();
+    final account = before.byId(id);
+    if (account == null ||
+        (expectedAccount != null && !account.matchesRow(expectedAccount))) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    if (account.autoRoute == enabled) return before;
+    return store.saveAccount(
+      account.copyWith(autoRoute: enabled),
+      expectedAccount: account,
+      activate: false,
+      expectedVersion: before.configuration.version,
+    );
+  });
 
-  /// 按给定顺序重排优先级。未列出的账户保持相对顺序排在后面。
-  Future<ModelAccountsSnapshot> reorder(List<String> ids) =>
-      settings.exclusive(() async {
-        var snapshot = await store.readAccounts();
-        final ordered = [
-          for (final id in ids) ?snapshot.byId(id),
-          for (final account in snapshot.accounts)
-            if (!ids.contains(account.id)) account,
-        ];
-        for (var index = 0; index < ordered.length; index++) {
-          if (ordered[index].position == index) continue;
-          snapshot = await store.saveAccount(
-            ordered[index].copyWith(position: index),
-            expectedAccount: ordered[index],
-            activate: false,
-            expectedVersion: snapshot.configuration.version,
-          );
-        }
-        return snapshot;
-      });
+  /// 按给定顺序重排优先级。进入写入队列前就固定调用者选定的顺序。
+  Future<ModelAccountsSnapshot> reorder(
+    List<String> ids, {
+    ModelAccountsSnapshot? expected,
+  }) {
+    final order = List<String>.unmodifiable(ids);
+    return settings.exclusive(
+      () async => store.reorderAccounts(
+        order,
+        expected: expected ?? await store.readAccounts(),
+      ),
+    );
+  }
 
-  /// 删除账户及其 Key。删掉当前账户后，自动改用下一个有 Key 的账户。
-  Future<ModelAccountsSnapshot> remove(String id) =>
-      settings.exclusive(() async {
-        final before = await store.readAccounts();
-        var after = await store.removeAccount(
-          id,
-          expectedVersion: before.configuration.version,
-        );
-        if (after.active == null) {
-          final fallback = after.accounts
-              .where((account) => account.hasCredential)
-              .firstOrNull;
-          if (fallback != null) after = await _activate(fallback.id);
-        }
-        await settings.sweepCredentials();
-        return after;
-      });
+  Future<ModelAccountsSnapshot> remove(
+    String id, {
+    ModelAccountsSnapshot? expected,
+  }) => settings.exclusive(() async {
+    final after = await store.removeAccount(
+      id,
+      expected: expected ?? await store.readAccounts(),
+    );
+    await settings.sweepCredentials();
+    return after;
+  });
 
   Future<String> _secret(ModelAccount account) async {
     final reference = account.credentialRef;

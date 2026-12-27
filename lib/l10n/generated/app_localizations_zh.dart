@@ -605,6 +605,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get secureStorageIsUnavailableUnlockTheDevice => '系统安全存储暂不可用，请解锁设备后重试';
 
   @override
+  String get modelAccountsChanged => '账户信息已变化，本次操作未生效，请重新选择';
+
+  @override
   String get settingsChangedReloadAndTryAgain => '配置已变化，请重新载入后再操作';
 
   @override

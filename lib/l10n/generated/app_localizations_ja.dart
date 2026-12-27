@@ -631,6 +631,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '安全なストレージを利用できません。デバイスのロックを解除して再試行してください';
 
   @override
+  String get modelAccountsChanged =>
+      'アカウント情報が変わったため、操作は反映されませんでした。もう一度選択してください。';
+
+  @override
   String get settingsChangedReloadAndTryAgain => '設定が変更されました。再読み込みしてください';
 
   @override

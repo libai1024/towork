@@ -1180,6 +1180,12 @@ abstract class AppLocalizations {
   /// **'Secure storage is unavailable. Unlock the device and try again.'**
   String get secureStorageIsUnavailableUnlockTheDevice;
 
+  /// No description provided for @modelAccountsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts changed. Nothing was applied. Choose again.'**
+  String get modelAccountsChanged;
+
   /// No description provided for @settingsChangedReloadAndTryAgain.
   ///
   /// In en, this message translates to:
