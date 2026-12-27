@@ -64,8 +64,16 @@ class NativeSpeechInput implements SpeechInput {
   Future<SpeechCapabilities> inspect(String locale) =>
       _capabilities('inspect', locale);
   @override
-  Future<SpeechCapabilities> prepare(String locale) =>
-      _capabilities('prepare', locale);
+  Future<SpeechCapabilities> prepare(
+    String locale, {
+    bool Function()? isCurrent,
+  }) async {
+    if (isCurrent?.call() == false) {
+      throw const SpeechFailure(SpeechFailureCode.interrupted);
+    }
+    return _capabilities('prepare', locale);
+  }
+
   @override
   Future<void> start(
     String captureId, {

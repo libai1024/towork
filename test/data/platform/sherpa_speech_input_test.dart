@@ -21,16 +21,23 @@ class _Store extends OfflineAsrModelStore {
 class _Recorder implements AsrRecorder {
   final chunks = StreamController<Uint8List>.broadcast();
   final permissions = <bool>[];
-  int stops = 0, disposals = 0;
+  int starts = 0, stops = 0, disposals = 0;
+  Completer<bool>? permissionGate;
+  Completer<void>? startGate;
   bool closeOnStop = false;
   @override
   Future<bool> hasPermission({bool request = true}) async {
     permissions.add(request);
-    return true;
+    return permissionGate == null ? true : await permissionGate!.future;
   }
 
   @override
-  Future<Stream<Uint8List>> startPcm() async => chunks.stream;
+  Future<Stream<Uint8List>> startPcm() async {
+    starts++;
+    await startGate?.future;
+    return chunks.stream;
+  }
+
   @override
   Future<void> stopPcm() async {
     stops++;
@@ -44,7 +51,8 @@ class _Recorder implements AsrRecorder {
 }
 
 class _Decoder implements AsrDecoder {
-  int decodes = 0, feeds = 0, finishes = 0;
+  int decodes = 0, feeds = 0, finishes = 0, begins = 0, warmUps = 0;
+  Completer<void>? warmGate;
   Completer<String>? gate;
 
   /// Simulates a loaded VAD: each feed returns the scripted stream state.
@@ -55,7 +63,11 @@ class _Decoder implements AsrDecoder {
   String finished = '明天开会。';
   bool feedError = false;
   @override
-  Future<void> warmUp(AsrEngineConfig config) async {}
+  Future<void> warmUp(AsrEngineConfig config) async {
+    warmUps++;
+    await warmGate?.future;
+  }
+
   @override
   Future<String> decode(Float32List samples) async {
     decodes++;
@@ -63,7 +75,11 @@ class _Decoder implements AsrDecoder {
   }
 
   @override
-  Future<bool> beginStream() async => streaming;
+  Future<bool> beginStream() async {
+    begins++;
+    return streaming;
+  }
+
   @override
   Future<AsrStreamState> feedStream(Float32List samples) async {
     feeds++;
@@ -112,6 +128,116 @@ void main() {
     recorder.chunks.add(Uint8List(32000));
     await Future<void>.delayed(Duration.zero);
   }
+
+  test(
+    'cancel during model loading frees the slot before any recorder opens',
+    () async {
+      final slowLoad = Completer<AsrEngineConfig?>();
+      final engine = SherpaSpeechInput.engineOf(_Store());
+      var loads = 0;
+      var recorders = 0;
+      final slow = SherpaSpeechInput(
+        loadEngine: () async => ++loads == 1 ? slowLoad.future : engine,
+        recorderFactory: () async {
+          recorders++;
+          return recorder;
+        },
+        decoder: decoder,
+      );
+      addTearDown(slow.dispose);
+      final first = slow.start('old', locale: 'zh-CN', onDevice: true);
+      await slow.cancel('old');
+      final retry = slow.start('new', locale: 'zh-CN', onDevice: true);
+      slowLoad.complete(engine);
+      await Future.wait([first, retry]);
+      expect(recorders, 1);
+      expect(recorder.starts, 1);
+      await slow.cancel('new');
+      expect(recorder.disposals, 1);
+    },
+  );
+
+  test(
+    'a late permission check cannot open the microphone after release',
+    () async {
+      final gate = recorder.permissionGate = Completer<bool>();
+      final start = input.start('one', locale: 'zh-CN', onDevice: true);
+      await Future<void>.delayed(Duration.zero);
+      expect(recorder.permissions, [false]);
+      await input.cancel('one');
+      gate.complete(true);
+      await start;
+      expect(recorder.starts, 0);
+      expect(recorder.disposals, 1);
+      expect(decoder.warmUps, 0);
+      expect(events, isEmpty);
+    },
+  );
+
+  test('a cancelled in-flight PCM start cannot block a clean retry', () async {
+    final gate = recorder.startGate = Completer<void>();
+    final first = input.start('one', locale: 'zh-CN', onDevice: true);
+    await Future<void>.delayed(Duration.zero);
+    expect(recorder.starts, 1);
+    await input.cancel('one');
+    recorder.startGate = null;
+    final retry = input.start('two', locale: 'zh-CN', onDevice: true);
+    gate.complete();
+    await Future.wait([first, retry]);
+    expect(recorder.disposals, 1);
+    expect(recorder.stops, 1);
+    expect(events.single.captureId, 'two');
+    await input.cancel('two');
+    expect(recorder.disposals, 2);
+  });
+
+  test(
+    'cancelling while warming up never resets the next speech stream',
+    () async {
+      final gate = decoder.warmGate = Completer<void>();
+      await record();
+      await input.cancel('one');
+      gate.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(decoder.begins, 0);
+      expect(recorder.disposals, 1);
+    },
+  );
+
+  test(
+    'leaving during engine lookup never requests microphone permission',
+    () async {
+      var active = true;
+      final preparing = input.prepare('zh-CN', isCurrent: () => active);
+      active = false;
+      await expectLater(preparing, throwsA(isA<SpeechFailure>()));
+      expect(recorder.permissions, isEmpty);
+      expect(recorder.disposals, 0);
+    },
+  );
+
+  test(
+    'recording and streaming only resolve the selected model once',
+    () async {
+      var loads = 0;
+      final fixed = SherpaSpeechInput(
+        loadEngine: () async {
+          loads++;
+          return SherpaSpeechInput.engineOf(_Store());
+        },
+        recorderFactory: () async => recorder,
+        decoder: decoder,
+      );
+      addTearDown(fixed.dispose);
+      await fixed.start('one', locale: 'zh-CN', onDevice: true);
+      recorder.chunks.add(Uint8List(32000));
+      await Future<void>.delayed(Duration.zero);
+      await fixed.stop('one');
+      expect(loads, 1);
+      expect(decoder.warmUps, 1);
+      expect(decoder.decodes, 1);
+    },
+  );
 
   test('Linux reports the offline recognizer unavailable without opening a recorder', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;

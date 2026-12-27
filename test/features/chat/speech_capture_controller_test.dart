@@ -120,6 +120,124 @@ void main() {
     });
   });
 
+  test('a stuck start is cancelled at timeout and cannot block a retry', () {
+    run((clock) {
+      input.startListening = false;
+      final late = input.startGate = Completer<void>();
+      var completed = false;
+      unawaited(vm.start().then((_) => completed = true));
+      clock.flushMicrotasks();
+      expect(vm.snapshot.phase, SpeechPhase.starting);
+      clock.elapse(const Duration(seconds: 8));
+      expect(vm.snapshot.phase, SpeechPhase.draft);
+      expect(input.cancels, ['capture_1']);
+      expect(completed, isTrue);
+
+      input.startGate = null;
+      input.startListening = true;
+      start(clock);
+      expect(input.starts, ['capture_1', 'capture_2']);
+      expect(vm.snapshot.phase, SpeechPhase.recording);
+      late.completeError(StateError('late start failure'));
+      clock.flushMicrotasks();
+      expect(vm.snapshot.captureId, 'capture_2');
+      expect(vm.snapshot.phase, SpeechPhase.recording);
+      expect(submissions, isEmpty);
+    });
+  });
+
+  test('a quick release interrupts startup before listening', () {
+    run((clock) {
+      input.startListening = false;
+      final late = input.startGate = Completer<void>();
+      start(clock);
+      unawaited(vm.stop());
+      clock.flushMicrotasks();
+      expect(vm.snapshot.phase, SpeechPhase.cancelled);
+      expect(input.cancels, ['capture_1']);
+      late.complete();
+      input.emit('capture_1', SpeechEventKind.listening);
+      finalResult('capture_1');
+      clock.elapse(const Duration(seconds: 60));
+      expect(input.stops, isEmpty);
+      expect(submissions, isEmpty);
+    }, held: true);
+  });
+
+  test('a hung stop does not delay a timeout, cancellation or retry', () {
+    run((clock) {
+      final late = input.stopGate = Completer<void>();
+      start(clock);
+      unawaited(vm.stop());
+      clock.flushMicrotasks();
+      expect(input.stops, ['capture_1']);
+      clock.elapse(const Duration(seconds: 5));
+      expect(input.cancels, ['capture_1']);
+      expect(vm.snapshot.phase, SpeechPhase.draft);
+      start(clock);
+      expect(vm.snapshot.phase, SpeechPhase.recording);
+      late.complete();
+      finalResult('capture_1');
+      clock.elapse(const Duration(seconds: 3));
+      expect(submissions, isEmpty);
+    });
+  });
+
+  test(
+    'cancelled permission and cleanup do not hold a new capture hostage',
+    () {
+      run((clock) {
+        final late = input.prepareGate = Completer<SpeechCapabilities>();
+        final delayedCancel = input.cancelGate = Completer<void>();
+        start(clock);
+        vm.cancel();
+        input.prepareGate = null;
+        start(clock);
+        expect(input.starts, ['capture_2']);
+        expect(vm.snapshot.phase, SpeechPhase.recording);
+        late.complete(input.capabilities);
+        delayedCancel.completeError(StateError('platform cancel failed'));
+        clock.flushMicrotasks();
+        expect(input.starts, ['capture_2']);
+        expect(submissions, isEmpty);
+      });
+    },
+  );
+
+  test('an interruption while entering finalization cannot revive timers', () {
+    run((clock) {
+      vm.addListener((snapshot) {
+        if (snapshot.phase == SpeechPhase.finalizing) {
+          vm.cancel(keepDraft: true);
+        }
+      });
+      start(clock);
+      input.emit('capture_1', SpeechEventKind.partial, text: '保留这行');
+      unawaited(vm.stop());
+      clock.flushMicrotasks();
+      expect(vm.snapshot.phase, SpeechPhase.draft);
+      expect(vm.snapshot.text, '保留这行');
+      expect(input.stops, isEmpty);
+      expect(clock.nonPeriodicTimerCount, 0);
+    });
+  });
+
+  test('an immediate recording interruption cannot stop the next capture', () {
+    run((clock) {
+      final remove = vm.addListener((snapshot) {
+        if (snapshot.phase == SpeechPhase.recording) vm.cancel();
+      });
+      start(clock);
+      remove();
+      expect(clock.nonPeriodicTimerCount, 0);
+      clock.elapse(const Duration(seconds: 2));
+      start(clock);
+      clock.elapse(const Duration(seconds: 58));
+      expect(vm.snapshot.phase, SpeechPhase.recording);
+      expect(input.stops, isEmpty);
+    });
+  });
+
   test('identical partial results do not rebuild the full transcript', () {
     run((clock) {
       start(clock);

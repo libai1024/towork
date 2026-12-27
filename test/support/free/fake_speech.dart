@@ -7,7 +7,8 @@ class FakeSpeechInput implements SpeechInput {
   final starts = <String>[], stops = <String>[], cancels = <String>[];
   bool startListening = true;
   int inspections = 0, preparations = 0;
-  Completer<SpeechCapabilities>? prepareGate;
+  Completer<SpeechCapabilities>? prepareGate, inspectGate;
+  Completer<void>? startGate, stopGate, cancelGate;
   SpeechCapabilities capabilities = SpeechCapabilities(
     available: true,
     authorized: true,
@@ -25,11 +26,14 @@ class FakeSpeechInput implements SpeechInput {
   @override
   Future<SpeechCapabilities> inspect(String locale) async {
     inspections++;
-    return capabilities;
+    return inspectGate == null ? capabilities : await inspectGate!.future;
   }
 
   @override
-  Future<SpeechCapabilities> prepare(String locale) async {
+  Future<SpeechCapabilities> prepare(
+    String locale, {
+    bool Function()? isCurrent,
+  }) async {
     preparations++;
     return prepareGate == null ? capabilities : await prepareGate!.future;
   }
@@ -42,16 +46,19 @@ class FakeSpeechInput implements SpeechInput {
   }) async {
     starts.add(id);
     if (startListening) emit(id, SpeechEventKind.listening);
+    await startGate?.future;
   }
 
   @override
   Future<void> stop(String id) async {
     stops.add(id);
+    await stopGate?.future;
   }
 
   @override
   Future<void> cancel(String id) async {
     cancels.add(id);
+    await cancelGate?.future;
   }
 
   @override
