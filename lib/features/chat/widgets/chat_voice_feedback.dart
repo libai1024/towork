@@ -19,6 +19,8 @@ import 'winter_recording.dart';
 
 export 'voice_gesture_geometry.dart' show VoiceZone, voiceZoneAt;
 
+part 'voice_transcript.dart';
+
 class VoiceRecordingPanel extends StatelessWidget {
   const VoiceRecordingPanel({
     super.key,
@@ -58,36 +60,14 @@ class VoiceRecordingPanel extends StatelessWidget {
     final colors = AppColors.of(context);
     final cancelling = zone == VoiceZone.cancel;
     final white = colors.whitePreview;
-    final strongEdge =
-        MediaQuery.highContrastOf(context) ||
-        MediaQuery.accessibleNavigationOf(context);
     final editing = white && zone == VoiceZone.revise;
     final cueInk = cancelling
         ? colors.overdueForeground
         : editing
         ? colors.accentText
         : colors.labelSecondary;
-    final text = snapshot.text.trim();
     final felt = PlushEdgeScope.referenceHomeOf(context);
     final palette = WinterHomePalette.of(context);
-    final (bubble, ink) = switch ((
-      cancelling,
-      felt,
-      Theme.of(context).brightness,
-    )) {
-      (true, _, _) => (colors.overdueSurface, colors.overdueForeground),
-      (_, false, _) when white => (
-        colors.bgPrimary,
-        text.isEmpty ? colors.labelSecondary : colors.labelPrimary,
-      ),
-      (_, false, _) => (colors.brand, colors.onBrand),
-      (_, true, Brightness.dark) => (palette.rail, colors.labelPrimary),
-      // Shade the same oatmeal as the composer and use its voice prompt ink.
-      (_, true, Brightness.light) => (
-        Color.lerp(palette.composer, palette.warmMarker, .25)!,
-        Color.lerp(colors.labelPrimary, palette.secondary, .4)!,
-      ),
-    };
     final veil = Color.lerp(
       colors.bgGround,
       colors.fill2,
@@ -126,11 +106,17 @@ class VoiceRecordingPanel extends StatelessWidget {
         builder: (context, constraints) {
           final size = constraints.biggest;
           final geometry = VoiceGestureGeometry(size);
+          final limit = geometry.transcriptLimit;
+          final compact = size.height < 240;
           final small = size.height < 550;
-          final font = small ? 17.0 : 20.0;
-          final bubbleRadius = BorderRadius.circular(small ? 18 : 22);
-          final lineHeight =
-              MediaQuery.textScalerOf(context).scale(font) * 1.38;
+          final gap = math.min(
+            limit,
+            compact
+                ? 4.0
+                : small
+                ? 8.0
+                : 11.0,
+          );
           return Semantics(
             scopesRoute: true,
             namesRoute: true,
@@ -163,119 +149,53 @@ class VoiceRecordingPanel extends StatelessWidget {
                     ColoredBox(color: white ? colors.bgGround : veil),
                     CustomPaint(painter: _VoiceArcPainter(zone, colors)),
                   ],
-                  Align(
-                    alignment: const Alignment(0, -.07),
+                  CustomSingleChildLayout(
+                    delegate: VoiceTranscriptPosition(limit),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        IgnorePointer(
-                          child: RecordingSurface(
-                            radius: bubbleRadius,
-                            color: bubble,
-                            interaction: PlushInteraction(pressed: holding),
-                            child: Container(
-                              constraints: BoxConstraints(
-                                maxWidth: math.min(size.width * .78, 460),
-                              ),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: small ? 17 : 23,
-                                vertical: small ? 10 : 14,
-                              ),
-                              decoration: BoxDecoration(
-                                color: felt ? null : bubble,
-                                borderRadius: bubbleRadius,
-                                border: white
-                                    ? Border.all(
-                                        color: strongEdge
-                                            ? cueInk
-                                            : cancelling
-                                            ? WhiteLightSurfaces.cancelBorder
-                                            : editing
-                                            ? WhiteLightSurfaces.editBorder
-                                            : colors.separator,
-                                        strokeAlign:
-                                            BorderSide.strokeAlignOutside,
-                                      )
-                                    : null,
-                                boxShadow: white && !strongEdge
-                                    ? WhiteLightSurfaces.transcriptShadows
-                                    : null,
-                              ),
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxHeight: math.min(
-                                    lineHeight * (small ? 2 : 4),
-                                    size.height * .28,
-                                  ),
-                                ),
-                                child: SingleChildScrollView(
-                                  reverse: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (!felt &&
-                                          !white &&
-                                          text.isEmpty &&
-                                          listening) ...[
-                                        _Wave(color: ink, levels: levels),
-                                        const SizedBox(width: 7),
-                                      ],
-                                      Flexible(
-                                        child: Text(
-                                          text.isEmpty
-                                              ? (listening
-                                                    ? context.strings.listening
-                                                    : context
-                                                          .strings
-                                                          .voiceInput)
-                                              : text,
-                                          key: const ValueKey(
-                                            'voice-live-text',
-                                          ),
-                                          style: AppTextStyles.chatInput
-                                              .copyWith(
-                                                color: ink,
-                                                fontSize: font,
-                                                height: 1.38,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
+                        Flexible(
+                          child: _VoiceTranscript(
+                            snapshot: snapshot,
+                            levels: levels,
+                            zone: zone,
+                            holding: holding,
+                            size: size,
                           ),
                         ),
-                        SizedBox(height: small ? 8 : 11),
-                        if (canFinish)
-                          voiceAction(
-                            _FinishRecording(
-                              onTap: onActivate,
-                              surface: felt
-                                  ? palette.composer
-                                  : colors.bgPrimary,
-                            ),
-                          )
-                        else
-                          Text(
-                            _caption(copy),
-                            key: const ValueKey('voice-inline-status'),
-                            style: AppTextStyles.footnote.copyWith(
-                              color: cueInk,
-                              fontSize: small ? 13 : 14,
-                            ),
-                          ),
+                        SizedBox(height: gap),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxHeight: limit - gap),
+                          child: canFinish
+                              ? voiceAction(
+                                  _FinishRecording(
+                                    onTap: onActivate,
+                                    surface: felt
+                                        ? palette.composer
+                                        : colors.bgPrimary,
+                                  ),
+                                )
+                              : Text(
+                                  _caption(copy),
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  key: const ValueKey('voice-inline-status'),
+                                  style: AppTextStyles.footnote.copyWith(
+                                    color: cueInk,
+                                    fontSize: small ? 13 : 14,
+                                  ),
+                                ),
+                        ),
                       ],
                     ),
                   ),
                   for (final left in [true, false])
                     Positioned(
                       left: geometry.labelX(left) - size.width * .16,
-                      top: geometry.labelY - 22,
+                      top: geometry.actionTop,
                       width: size.width * .32,
-                      height: 44,
+                      height: VoiceGestureGeometry.actionHeight,
                       child: _WingLabel(
                         left: left,
                         selected: left
