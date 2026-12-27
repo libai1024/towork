@@ -81,6 +81,17 @@ class SqliteReportStore implements ReportDocumentStore {
     return [for (final row in rows) _document(row)];
   }
 
+  /// Refresh every visible list and detail when this database commits, even
+  /// if the page that started a summary has already been popped.
+  Stream<List<ReportDocument>> watch() {
+    final query = _db.select(_db.localReports)
+      ..orderBy([
+        (r) => OrderingTerm.desc(r.startAt),
+        (r) => OrderingTerm.desc(r.id),
+      ]);
+    return query.watch().map((rows) => rows.map(_document).toList());
+  }
+
   @override
   Future<ReportDocument> saveSummary(
     String id, {

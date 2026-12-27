@@ -68,27 +68,37 @@ class _ProductionReportDetailViewState
     }
   }
 
-  Future<void> _summarize() async {
+  Future<void> _summarize(ReportDocument report) async {
     if (_summarizing) return;
-    // .value 在 provider 重载间隙会是 null 而静默放弃；等待 future。
-    final service = await ref.read(reportGenerationProvider.future);
-    final report = await ref.read(
-      productionReportProvider(widget.reportId).future,
-    );
-    if (report == null || service == null) return;
+    final route = ModalRoute.of(context);
+    bool current() => widget.reportId == report.id && route?.isCurrent != false;
     setState(() => _summarizing = true);
+    ReportGenerationService? service;
     try {
-      await service.summarize(report);
-    } on Object {
-      if (mounted) {
+      final state = ref.read(reportGenerationProvider);
+      if (!state.isLoading && state.valueOrNull == null) {
+        ref.invalidate(reportGenerationProvider);
+      }
+      service = await ref.read(reportGenerationProvider.future);
+      if (!mounted || !current()) return;
+      if (service == null) {
         AppToast.show(
           context,
-          message: context.strings.summaryFailedYouCanRetry,
+          message: context.strings.reportServiceUnavailable,
+        );
+        return;
+      }
+      await service.summarize(report);
+    } on Object {
+      if (mounted && current()) {
+        AppToast.show(
+          context,
+          message: service == null
+              ? context.strings.reportServiceUnavailable
+              : context.strings.summaryFailedYouCanRetry,
         );
       }
     } finally {
-      // 列表 provider 是详情 provider 的依赖，失效后两者一并刷新。
-      ref.invalidate(productionReportListProvider);
       if (mounted) setState(() => _summarizing = false);
     }
   }
@@ -102,22 +112,12 @@ class _ProductionReportDetailViewState
       body: SafeArea(
         child: reportAsync.when(
           skipLoadingOnReload: true,
-          loading: () => Column(
-            children: [
-              WorkspaceNavBar(
-                title: context.strings.report,
-                onBack: () => context.canPop()
-                    ? context.pop()
-                    : context.go(AppRoutes.reports),
-              ),
-              const Expanded(
-                child: Center(child: CircularProgressIndicator.adaptive()),
-              ),
-            ],
+          loading: () => _statusScreen(
+            const Center(child: CircularProgressIndicator.adaptive()),
           ),
-          error: (_, _) => _buildLoadError(c),
+          error: (_, _) => _buildLoadError(),
           data: (report) =>
-              report == null ? _buildNotFound(c) : _buildContent(c, report),
+              report == null ? _buildNotFound() : _buildContent(c, report),
         ),
       ),
     );
@@ -125,54 +125,40 @@ class _ProductionReportDetailViewState
 
   /// 读取失败 ≠ 报告不存在：provider 出错时快照数据仍在本地，
   /// 给重试出口而不是误导用户以为报告被删了。
-  Widget _buildLoadError(AppColors c) {
-    return Column(
-      children: [
-        WorkspaceNavBar(
-          title: context.strings.report,
-          onBack: () => context.go(AppRoutes.reports),
-        ),
-        Expanded(
-          child: AppEmptyState(
-            icon: LucideIcons.cloudOff,
-            title: context.strings.couldntReadReport,
-            message: context.strings.localSnapshotRetained,
-            actionLabel: context.strings.retry,
-            onAction: () => ref.invalidate(productionReportListProvider),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildLoadError() => _statusScreen(
+    AppEmptyState(
+      icon: LucideIcons.cloudOff,
+      title: context.strings.couldntReadReport,
+      message: context.strings.localSnapshotRetained,
+      actionLabel: context.strings.retry,
+      onAction: () => ref.invalidate(productionReportListProvider),
+    ),
+  );
 
-  Widget _buildNotFound(AppColors c) {
-    return Column(
-      children: [
-        WorkspaceNavBar(
-          title: context.strings.report,
-          onBack: () => context.go(AppRoutes.reports),
-        ),
-        Expanded(
-          child: AppEmptyState(
-            icon: LucideIcons.cloudOff,
-            title: context.strings.reportNotFound,
-            actionLabel: context.strings.backToList,
-            onAction: () => context.go(AppRoutes.reports),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildNotFound() => _statusScreen(
+    AppEmptyState(
+      icon: LucideIcons.cloudOff,
+      title: context.strings.reportNotFound,
+      actionLabel: context.strings.backToList,
+      onAction: _back,
+    ),
+  );
+
+  void _back() =>
+      context.canPop() ? context.pop() : context.go(AppRoutes.reports);
+
+  Widget _statusScreen(Widget child) => Column(
+    children: [
+      WorkspaceNavBar(title: context.strings.report, onBack: _back),
+      Expanded(child: child),
+    ],
+  );
 
   Widget _buildContent(AppColors c, ReportDocument report) {
     final m = report.metrics;
     return Column(
       children: [
-        WorkspaceNavBar(
-          title: productionNavTitle(report),
-          onBack: () =>
-              context.canPop() ? context.pop() : context.go(AppRoutes.reports),
-        ),
+        WorkspaceNavBar(title: productionNavTitle(report), onBack: _back),
         Expanded(
           child: ListView(
             key: const ValueKey('production-report-detail'),
@@ -605,7 +591,7 @@ class _ProductionReportDetailViewState
                           ? context.strings.retrySummary
                           : context.strings.generatingSummary,
                       type: AppButtonType.secondary,
-                      onPressed: _summarize,
+                      onPressed: () => _summarize(report),
                       loading: _summarizing,
                     ),
                   ],

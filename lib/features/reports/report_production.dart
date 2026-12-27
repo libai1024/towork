@@ -1,13 +1,12 @@
 import 'package:towork/l10n/strings.dart';
 
-import 'dart:convert';
-
-import 'package:drift/drift.dart' show QueryRow;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/local_database_provider.dart';
+import '../../app/report_generation.dart';
 import '../../domain/recurrence/recurrence_schedule.dart';
 import '../../domain/reports/report_documents.dart';
+
+export '../../app/report_generation.dart' show productionReportListProvider;
 
 /// 报告周期使用的时区。项目内暂无全局「用户时区」设置（重复规则的时区也是
 /// 每条待办单独选择、默认 Asia/Shanghai），因此报告统一按 Asia/Shanghai
@@ -15,54 +14,16 @@ import '../../domain/reports/report_documents.dart';
 /// 在不同平台返回值不稳定，不作为依据。
 const String kProductionReportTimezone = 'Asia/Shanghai';
 
-/// 生产模式的报告列表（新→旧）。读取走 [localDatabaseProvider] 的同一连接，
-/// 解码口径与 SqliteReportStore 一致；行映射放在 provider 闭包内以推断
-/// AppDatabase 类型（架构规则禁止 features 直接 import data 层）。
-final productionReportListProvider = FutureProvider<List<ReportDocument>>((
-  ref,
-) async {
-  final db = await ref.watch(localDatabaseProvider.future);
-  final rows = await db
-      .customSelect(
-        'SELECT id, kind, start_at, end_at, timezone, snapshot, status, '
-        'summary, template_id, created_at, updated_at FROM local_reports '
-        'ORDER BY start_at DESC, id DESC',
-      )
-      .get();
-  return [for (final row in rows) _decodeReportRow(row)];
-});
-
-/// 生产模式的单份报告；依赖列表 provider，列表失效时自动刷新。
-final productionReportProvider = FutureProvider.family<ReportDocument?, String>(
-  (ref, id) async {
-    final reports = await ref.watch(productionReportListProvider.future);
-    for (final report in reports) {
-      if (report.id == id) return report;
-    }
-    return null;
-  },
-);
-
-ReportDocument _decodeReportRow(QueryRow row) {
-  final snapshot = (jsonDecode(row.read<String>('snapshot')) as Map)
-      .cast<String, Object?>();
-  return ReportDocument(
-    id: row.read<String>('id'),
-    kind: ReportPeriodKind.values.byName(row.read<String>('kind')),
-    startAt: row.read<int>('start_at'),
-    endAt: row.read<int>('end_at'),
-    timezone: row.read<String>('timezone'),
-    status: ReportDocumentStatus.values.byName(row.read<String>('status')),
-    summary: row.readNullable<String>('summary'),
-    templateId: row.readNullable<String>('template_id'),
-    snapshotId: reportSnapshotId(snapshot),
-    metrics: ReportMetrics.fromJson(
-      (snapshot['metrics']! as Map).cast<String, Object?>(),
-    ),
-    createdAt: row.read<int>('created_at'),
-    updatedAt: row.read<int>('updated_at'),
-  );
-}
+/// 详情与列表使用同一份归档，切换页面无需重新读取或手动刷新。
+final productionReportProvider = Provider.autoDispose
+    .family<AsyncValue<ReportDocument?>, String>((ref, id) {
+      return ref.watch(productionReportListProvider).whenData((reports) {
+        for (final report in reports) {
+          if (report.id == id) return report;
+        }
+        return null;
+      });
+    });
 
 // ---------------------------------------------------------------------------
 // 周期与状态文案（全部按报告自身 timezone 的墙上时间换算）

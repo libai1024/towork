@@ -228,3 +228,9 @@ final reportGenerationProvider = FutureProvider<ReportGenerationService?>((
   final settings = await ref.watch(modelSettingsServiceProvider.future);
   return ReportGenerationService(db, settings);
 });
+
+final productionReportListProvider =
+    StreamProvider.autoDispose<List<ReportDocument>>((ref) async* {
+      final db = await ref.watch(localDatabaseProvider.future);
+      yield* SqliteReportStore(db).watch();
+    });

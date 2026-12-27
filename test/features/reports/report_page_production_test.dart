@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart' show NativeDatabase;
@@ -12,6 +13,7 @@ import 'package:towork/app/providers.dart'
     show categoryListProvider, todoListProvider;
 import 'package:towork/app/report_generation.dart';
 import 'package:towork/app/model_transmission.dart';
+import 'package:towork/core/widgets/app_button.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/report_store.dart';
 import 'package:towork/data/local/workspace_command_store.dart';
@@ -33,6 +35,7 @@ class _ScriptedSummaryGateway implements ModelGateway {
   final String text;
   int calls = 0;
   bool failNext = false;
+  Completer<void>? waitForReply;
 
   @override
   Stream<ModelEvent> stream(
@@ -41,6 +44,7 @@ class _ScriptedSummaryGateway implements ModelGateway {
     ModelCancellation? cancellation,
   }) async* {
     calls++;
+    if (waitForReply case final pending?) await pending.future;
     if (failNext) {
       failNext = false;
       throw const ModelFailure(ModelFailureCode.network);
@@ -68,6 +72,7 @@ class _Harness {
   final ModelSettingsService settings;
   final ReportGenerationService service;
   final _ScriptedSummaryGateway gateway;
+  ProviderContainer? container;
 }
 
 /// 真库 + 真 session + 真生成服务（仅总结网关为假）。
@@ -77,7 +82,6 @@ Future<_Harness> _createHarness(
   WidgetTester tester, {
   bool seedTodos = false,
 }) async {
-  late final _Harness harness;
   // Real IO (file creation) needs the real zone; everything the widget tree
   // will await must be created in the FakeAsync zone so its futures settle
   // under pump(). The sync NativeDatabase executor makes drift usable here.
@@ -151,7 +155,7 @@ Future<_Harness> _createHarness(
     gateway: gateway,
     clock: () => DateTime.utc(2026, 9, 25, 3),
   );
-  harness = _Harness(
+  return _Harness(
     directory: directory,
     db: db,
     session: session,
@@ -159,13 +163,6 @@ Future<_Harness> _createHarness(
     service: service,
     gateway: gateway,
   );
-  addTearDown(() async {
-    await tester.runAsync(() async {
-      await harness.db.close();
-      await harness.directory.delete(recursive: true);
-    });
-  });
-  return harness;
 }
 
 Future<ProviderContainer> _pump(
@@ -173,6 +170,7 @@ Future<ProviderContainer> _pump(
   _Harness harness, {
   String initialLocation = '/reports',
   Future<List<ReportDocument>> Function(Ref ref)? listOverride,
+  Future<ReportGenerationService?> Function(Ref ref)? serviceOverride,
 }) async {
   final router = GoRouter(
     initialLocation: initialLocation,
@@ -202,12 +200,16 @@ Future<ProviderContainer> _pump(
         (ref) async => harness.settings,
       ),
       localWorkspaceSessionProvider.overrideWith((ref) => harness.session),
-      reportGenerationProvider.overrideWith((ref) async => harness.service),
+      reportGenerationProvider.overrideWith(
+        serviceOverride ?? (ref) async => harness.service,
+      ),
       if (listOverride != null)
-        productionReportListProvider.overrideWith(listOverride),
+        productionReportListProvider.overrideWith(
+          (ref) => Stream.fromFuture(listOverride(ref)),
+        ),
     ],
   );
-  addTearDown(container.dispose);
+  harness.container = container;
   // 与生产装配一致：登记两个投影的所有权。
   container.read(todoListProvider);
   container.read(categoryListProvider);
@@ -255,9 +257,115 @@ Future<void> _scrollDetailTo(WidgetTester tester, Finder finder) async {
   expect(finder.evaluate(), isNotEmpty);
 }
 
+Future<ProviderContainer> _openSummary(
+  WidgetTester tester,
+  _Harness harness, {
+  Future<ReportGenerationService?> Function(Ref ref)? serviceOverride,
+}) async {
+  final doc = await harness.service.generate(
+    kind: ReportPeriodKind.weekly,
+    timezone: kProductionReportTimezone,
+  );
+  final container = await _pump(
+    tester,
+    harness,
+    initialLocation: '/reports/${doc.id}',
+    serviceOverride: serviceOverride,
+  );
+  await _scrollDetailTo(tester, find.text('生成总结'));
+  await tester.ensureVisible(find.text('生成总结').last);
+  await tester.pump();
+  return container;
+}
+
+void _reportTest(
+  String name,
+  Future<void> Function(WidgetTester, _Harness) run, {
+  bool seedTodos = false,
+}) {
+  testWidgets(name, (tester) async {
+    final harness = await _createHarness(tester, seedTodos: seedTodos);
+    try {
+      await run(tester, harness);
+    } finally {
+      // Release both subscriptions in the same fake clock used for listening.
+      await tester.pumpWidget(const SizedBox.shrink());
+      harness.container?.dispose();
+      final cleanup = harness.session.dispose().then((_) => harness.db.close());
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 16));
+      await cleanup;
+      await tester.runAsync(() => harness.directory.delete(recursive: true));
+    }
+  });
+}
+
 void main() {
-  testWidgets('生成本周周报：空态 → 卡片 → 详情；同周期重跑幂等', (tester) async {
-    final harness = await _createHarness(tester);
+  _reportTest('打开报告后离开，再收到总结时自动刷新列表', (tester, harness) async {
+    final pending = harness.gateway.waitForReply = Completer<void>();
+    final container = await _openSummary(tester, harness);
+    await tester.tap(find.text('生成总结').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(harness.gateway.calls, 1);
+    await _goBackToList(tester);
+    expect(find.text('待总结'), findsOneWidget);
+    pending.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('已总结'), findsOneWidget);
+    expect(
+      container.read(productionReportListProvider).value!.single.summary,
+      harness.gateway.text,
+    );
+  });
+
+  _reportTest('等待服务时立即显示忙碌，退出后不会再请求模型', (tester, harness) async {
+    final pending = Completer<ReportGenerationService?>();
+    await _openSummary(tester, harness, serviceOverride: (_) => pending.future);
+    final button = find.widgetWithText(AppButton, '生成总结').last;
+    final press = tester.widget<AppButton>(button).onPressed!;
+    press();
+    press();
+    await tester.pump();
+    expect(tester.widget<AppButton>(button).loading, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    pending.complete(harness.service);
+    await tester.pumpAndSettle();
+    expect(harness.gateway.calls, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  _reportTest('总结服务暂不可用时有提示，点同一按钮可以重试', (tester, harness) async {
+    var available = false;
+    await _openSummary(
+      tester,
+      harness,
+      serviceOverride: (_) async {
+        if (!available) throw StateError('private details');
+        return harness.service;
+      },
+    );
+    await tester.tap(find.text('生成总结').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('报告服务不可用'), findsOneWidget);
+    expect(find.textContaining('private details'), findsNothing);
+    expect(harness.gateway.calls, 0);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 3));
+    available = true;
+    await tester.tap(find.text('生成总结').last);
+    await tester.pumpAndSettle();
+    expect(harness.gateway.calls, 1);
+    expect(
+      _inDetail(find.byKey(const ValueKey('report-summary'))),
+      findsOneWidget,
+    );
+  });
+
+  _reportTest('生成本周周报：空态 → 卡片 → 详情；同周期重跑幂等', (tester, harness) async {
     final container = await _pump(tester, harness);
 
     // 空态保留现有风格，并给出两个生成入口。
@@ -317,8 +425,7 @@ void main() {
     expect(reports.single.id, firstId);
   });
 
-  testWidgets('详情大数字与比率来自快照：两条待办 → 完成率 50%（1/2）', (tester) async {
-    final harness = await _createHarness(tester, seedTodos: true);
+  _reportTest('详情大数字与比率来自快照：两条待办 → 完成率 50%（1/2）', (tester, harness) async {
     await _pump(tester, harness);
 
     await tester.tap(find.byTooltip('生成报告'));
@@ -344,10 +451,9 @@ void main() {
     await _scrollDetailTo(tester, find.text('数据行 共 0 条'));
     expect(_inDetail(find.text('本期新增 0 条')), findsOneWidget);
     expect(_inDetail(find.textContaining('已冻结')), findsNothing);
-  });
+  }, seedTodos: true);
 
-  testWidgets('生成总结：主动触发后显示固定文本，且不重复调用模型', (tester) async {
-    final harness = await _createHarness(tester, seedTodos: true);
+  _reportTest('生成总结：主动触发后显示固定文本，且不重复调用模型', (tester, harness) async {
     await _pump(tester, harness);
 
     await tester.tap(find.byTooltip('生成报告'));
@@ -376,10 +482,9 @@ void main() {
       find.descendant(of: listFinder, matching: find.text('已总结')),
       findsOneWidget,
     );
-  });
+  }, seedTodos: true);
 
-  testWidgets('总结失败：toast 提示并给出重试入口，重试后成功', (tester) async {
-    final harness = await _createHarness(tester, seedTodos: true);
+  _reportTest('总结失败：toast 提示并给出重试入口，重试后成功', (tester, harness) async {
     harness.gateway.failNext = true;
     await _pump(tester, harness);
 
@@ -409,7 +514,7 @@ void main() {
     await _scrollDetailTo(tester, summary);
     expect(tester.widget<Text>(summary).data, contains('进展：完成一项'));
     expect(harness.gateway.calls, 2);
-  });
+  }, seedTodos: true);
 
   testWidgets('演示模式回归：无本地工作区时仍是原演示列表', (tester) async {
     final router = GoRouter(
@@ -444,8 +549,7 @@ void main() {
     expect(find.byKey(const ValueKey('production-report-list')), findsNothing);
   });
 
-  testWidgets('列表读取失败：错误态带重试，重试成功后恢复列表', (tester) async {
-    final harness = await _createHarness(tester);
+  _reportTest('列表读取失败：错误态带重试，重试成功后恢复列表', (tester, harness) async {
     final doc = await harness.service.generate(
       kind: ReportPeriodKind.weekly,
       timezone: kProductionReportTimezone,
@@ -479,8 +583,7 @@ void main() {
     expect(find.textContaining('9月第4周'), findsWidgets);
   });
 
-  testWidgets('详情读取失败：区别于不存在，可重试到正文', (tester) async {
-    final harness = await _createHarness(tester);
+  _reportTest('详情读取失败：区别于不存在，可重试到正文', (tester, harness) async {
     final doc = await harness.service.generate(
       kind: ReportPeriodKind.weekly,
       timezone: kProductionReportTimezone,
@@ -516,8 +619,7 @@ void main() {
     expect(find.text('报告读取失败'), findsNothing);
   });
 
-  testWidgets('详情报告不存在：提示返回列表，不误报读取失败', (tester) async {
-    final harness = await _createHarness(tester);
+  _reportTest('详情报告不存在：提示返回列表，不误报读取失败', (tester, harness) async {
     await _pump(tester, harness, initialLocation: '/reports/r_missing');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));

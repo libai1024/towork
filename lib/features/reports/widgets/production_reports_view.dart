@@ -35,17 +35,18 @@ class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
 
   Future<void> _generate(ReportPeriodKind kind) async {
     if (_busy) return;
-    final service = ref.read(reportGenerationProvider).value;
-    if (service == null) return;
+    final service = ref.read(reportGenerationProvider).valueOrNull;
+    if (service == null) {
+      AppToast.show(context, message: context.strings.reportServiceUnavailable);
+      return;
+    }
     setState(() => _generating = kind);
     try {
       final report = await service.generate(
         kind: kind,
         timezone: kProductionReportTimezone,
       );
-      ref.invalidate(productionReportListProvider);
-      await ref.read(productionReportListProvider.future);
-      if (!mounted) return;
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
       context.push(AppRoutes.report(report.id));
     } on Object {
       if (mounted) {
@@ -60,8 +61,12 @@ class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
   }
 
   Future<void> _refresh() async {
-    ref.invalidate(productionReportListProvider);
-    await ref.read(productionReportListProvider.future);
+    try {
+      ref.invalidate(productionReportListProvider);
+      await ref.read(productionReportListProvider.future);
+    } on Object {
+      // The list's error state already offers a retry button.
+    }
   }
 
   @override
@@ -70,7 +75,7 @@ class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
     // 生成服务就绪前不渲染操作区（session 非空时它必然解析为服务）。
     // 服务 provider 失败时给出明确错误态，避免停留成无限加载。
     final generation = ref.watch(reportGenerationProvider);
-    if (generation.isLoading || generation.hasError) {
+    if (generation.isLoading || generation.valueOrNull == null) {
       return Scaffold(
         backgroundColor: c.bgGround,
         body: SafeArea(
@@ -83,7 +88,7 @@ class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
                     : context.go(AppRoutes.home),
               ),
               Expanded(
-                child: generation.hasError
+                child: !generation.isLoading
                     ? AppEmptyState(
                         icon: LucideIcons.cloudOff,
                         title: context.strings.reportServiceUnavailable,
