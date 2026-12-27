@@ -118,6 +118,50 @@ void main() {
       expect(session.todos.snapshot, hasLength(1));
     },
   );
+  test(
+    'clearing a deadline drops only relative rules in one undoable write',
+    () async {
+      final due = DateTime(2026, 11, 20, 18);
+      final fixed = DateTime(2026, 11, 20, 8);
+      final task = await todos.create(
+        title: '核对库存',
+        dueAt: due,
+        remindRules: [
+          const RemindRule(id: 'due', offsetMinutes: 0),
+          RemindRule(id: 'fixed', absoluteAt: fixed),
+          const RemindRule(id: 'before', offsetMinutes: 15),
+        ],
+      );
+      final next = DateTime(2026, 11, 21);
+      await todos.setDue([task.id], next);
+      final scheduled = session.todos.byId(task.id)!;
+      expect(scheduled.dueAt, next);
+      expect(scheduled.remindRules, hasLength(3));
+      const clear = TodoFieldEdit.reschedule(null);
+      final change = await commands.editTodoFields([task.id], clear);
+      final saved = session.todos.byId(task.id)!;
+      final draft = clear.applyTo(scheduled, fixed);
+      for (final result in [saved, draft]) {
+        expect(result.dueAt, isNull);
+        expect(result.remindRules.map((rule) => rule.id), ['fixed']);
+        expect(result.remindRules.single.absoluteAt, fixed);
+      }
+      expect(saved.version, scheduled.version + 1);
+      await change.undo();
+      final restored = session.todos.byId(task.id)!;
+      expect(restored.dueAt, next);
+      expect(restored.remindRules.map((rule) => rule.id), [
+        'due',
+        'fixed',
+        'before',
+      ]);
+      await close();
+      db = AppDatabase.background(File('${dir.path}/db.sqlite'));
+      await attach();
+      expect(session.todos.byId(task.id)!.remindRules, hasLength(3));
+    },
+  );
+
   test('field commands deduplicate ids, skip unchanged writes and undo only the addressed task', () async {
     final task = await todos.create(title: '改期', note: '原备注');
     final other = await todos.create(title: '保持原样');

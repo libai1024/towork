@@ -313,7 +313,7 @@ class TodoViewModel extends TodoQueries {
   int setDue(Iterable<String> ids, DateTime? dueAt) {
     final targets = _targets(ids);
     for (final todo in targets) {
-      _todos.updateTodo(todo.copyWith(dueAt: dueAt));
+      _todos.updateTodo(todo.rescheduled(dueAt));
     }
     return targets.length;
   }

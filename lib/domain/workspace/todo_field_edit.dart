@@ -24,11 +24,17 @@ class TodoFieldEdit {
       : TodoStatus.done;
 
   Map<String, Object?> patch(Todo todo) => _operation == _Operation.reschedule
-      ? {'due_at': dueAt?.toUtc().toIso8601String()}
+      ? {
+          'due_at': dueAt?.toUtc().toIso8601String(),
+          if (dueAt == null && todo.hasRelativeReminders)
+            'remind_rules': [
+              for (final rule in todo.absoluteReminders) rule.toJson(),
+            ],
+        }
       : {'status': _status(todo).name};
 
   Todo applyTo(Todo todo, DateTime now) => _operation == _Operation.reschedule
-      ? todo.copyWith(dueAt: dueAt)
+      ? todo.rescheduled(dueAt)
       : todo.copyWith(
           status: _status(todo),
           completedAt: _status(todo) == TodoStatus.done ? now : null,

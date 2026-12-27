@@ -11,14 +11,7 @@ Map<String, Object?> todoWorkspaceData(Todo todo) => {
   'priority': todo.priority.name,
   'due_at': todo.dueAt?.toUtc().toIso8601String(),
   'remind_at': todo.remindAt?.toUtc().toIso8601String(),
-  'remind_rules': [
-    for (final r in todo.remindRules)
-      {
-        'id': r.id,
-        'offset_minutes': r.offsetMinutes,
-        'absolute_at': r.absoluteAt?.toUtc().toIso8601String(),
-      },
-  ],
+  'remind_rules': [for (final rule in todo.remindRules) rule.toJson()],
   'repeat_rule': todo.repeatRule,
   'repeat_timezone': todo.repeatTimezone,
   'series_id': todo.seriesId,

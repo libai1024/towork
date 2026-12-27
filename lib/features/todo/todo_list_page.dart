@@ -217,12 +217,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
               onTap: () async {
                 Navigator.of(context).pop();
                 if (todo.seriesId != null) {
-                  await saveTodoEdit(
-                    context,
-                    ref,
-                    todo,
-                    todo.copyWith(dueAt: due),
-                  );
+                  await saveTodoEdit(context, ref, todo, todo.rescheduled(due));
                   return;
                 }
                 final saved = await workspaceUi(

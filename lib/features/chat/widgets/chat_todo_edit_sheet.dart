@@ -130,11 +130,10 @@ class ChatTodoEditSheetState extends State<ChatTodoEditSheet> {
             onPressed: () {
               final title = _titleController.text.trim();
               widget.onSave(
-                widget.todo.copyWith(
-                  title: title,
-                  dueAt: _dueAt,
-                  categoryId: _categoryId,
-                ),
+                (widget.todo.dueAt == _dueAt
+                        ? widget.todo
+                        : widget.todo.rescheduled(_dueAt))
+                    .copyWith(title: title, categoryId: _categoryId),
               );
             },
           ),

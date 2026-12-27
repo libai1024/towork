@@ -86,6 +86,19 @@ class Todo {
   bool isOverdue(DateTime now) =>
       isActive && dueAt != null && dueAt!.isBefore(now);
 
+  bool get hasRelativeReminders =>
+      remindRules.any((rule) => rule.offsetMinutes != null);
+
+  Iterable<RemindRule> get absoluteReminders =>
+      remindRules.where((rule) => rule.absoluteAt != null);
+
+  /// Explicitly clearing a deadline also removes the rules that depended on it.
+  /// Retain absolute alerts, including the original legacy reminder.
+  Todo rescheduled(DateTime? deadline) => copyWith(
+    dueAt: deadline,
+    remindRules: deadline == null ? absoluteReminders.toList() : remindRules,
+  );
+
   Todo copyWith({
     String? title,
     Object? note = _keep,
@@ -164,4 +177,10 @@ class RemindRule {
   final String id;
   final int? offsetMinutes;
   final DateTime? absoluteAt;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'offset_minutes': offsetMinutes,
+    'absolute_at': absoluteAt?.toUtc().toIso8601String(),
+  };
 }

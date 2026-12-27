@@ -57,7 +57,7 @@ extension _TodoDetailFields on _TodoDetailSheetState {
           editor: TodoDueEditor(
             todo: todo,
             onChanged: (dueAt) =>
-                _update(todo, (item) => item.copyWith(dueAt: dueAt)),
+                _update(todo, (item) => item.rescheduled(dueAt)),
           ),
         ),
         TodoFieldRow(

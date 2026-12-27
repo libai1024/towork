@@ -32,14 +32,7 @@ class AppendTodo extends WorkspaceMutation {
                ? 'done'
                : status.name,
            if (steps.isNotEmpty) 'steps': [for (final s in steps) s.toJson()],
-           'remind_rules': [
-             for (final rule in remindRules)
-               {
-                 'id': rule.id,
-                 'offset_minutes': rule.offsetMinutes,
-                 'absolute_at': rule.absoluteAt?.toUtc().toIso8601String(),
-               },
-           ],
+           'remind_rules': [for (final rule in remindRules) rule.toJson()],
            'due_at': dueAt?.toUtc().toIso8601String(),
            'category_id': categoryId,
            'source': source.name,
