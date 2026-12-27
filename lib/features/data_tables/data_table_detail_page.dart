@@ -9,6 +9,7 @@ import '../../app/routes.dart';
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart' hide DataRow;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,11 +24,13 @@ import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
 import '../../app/providers.dart';
 import '../../domain/models/models.dart';
+import '../../domain/data_tables/business_queries.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radii.dart';
 import '../../theme/app_text_styles.dart';
 import 'widgets/add_row_sheet.dart';
 import 'application/ai_write_policy.dart';
+import 'application/record_projection.dart';
 import 'widgets/ai_confirm_sheet.dart';
 import 'widgets/ai_write_feedback.dart';
 import 'widgets/badges.dart';
@@ -43,6 +46,7 @@ import 'widgets/data_table_type_sheet.dart';
 import 'data_table_export.dart';
 
 part 'data_table_record_card.dart';
+part 'data_table_filtered_records.dart';
 
 /// 表格视图页（07-data-tables.md §3.2，移动端 = 卡片式记录流）。
 class DataTableDetailPage extends ConsumerStatefulWidget {
@@ -55,28 +59,19 @@ class DataTableDetailPage extends ConsumerStatefulWidget {
       _DataTableDetailPageState();
 }
 
-enum _SortMode { recent, firstAsc, firstDesc }
-
-enum _SourceFilter { all, manual, ai }
-
 class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
   final _searchController = TextEditingController();
   final Set<String> _highlighted = {};
   final List<Timer> _timers = [];
 
   String _query = '';
-  _SortMode _sort = _SortMode.recent;
-  _SourceFilter _filter = _SourceFilter.all;
+  RowOrder _sort = RowOrder.recent;
+  DataChangeSource? _filter;
   bool _pushShown = false;
 
   // SQL 结果模式（已应用行筛选条件时启用）。
   List<RowFilterCondition> _filters = const [];
-  bool _searching = false;
-  List<Map<String, Object?>> _sqlItems = const [];
-  int _sqlTotal = 0;
-  String? _sqlNextToken;
-  String? _sqlStamp;
-  int _sqlSeq = 0;
+  final _projection = RecordProjection();
 
   @override
   void initState() {
@@ -438,9 +433,9 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final (mode, label) in [
-            (_SourceFilter.all, context.strings.allLabel),
-            (_SourceFilter.manual, context.strings.addedByMe),
-            (_SourceFilter.ai, context.strings.addedByAi),
+            (null, context.strings.allLabel),
+            (DataChangeSource.manual, context.strings.addedByMe),
+            (DataChangeSource.ai, context.strings.addedByAi),
           ])
             _optionRow(label, _filter == mode, () {
               setState(() => _filter = mode);
@@ -462,33 +457,38 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
   }
 
   void _applyRowFilters(List<RowFilterCondition> conditions) {
+    if (!mounted) return;
     setState(() {
       _filters = List.unmodifiable(conditions);
-      if (conditions.isNotEmpty) {
-        // 条件走 SQL 查询，来源筛选不可组合，重置为全部。
-        _filter = _SourceFilter.all;
-      } else {
-        _resetSqlState();
-      }
-    });
-    if (conditions.isNotEmpty) {
-      _refreshSqlResults();
-    }
-  }
-
-  void _clearRowFilters() {
-    setState(() {
-      _filters = const [];
-      _resetSqlState();
+      // The SQL filter sheet and the local source menu are mutually exclusive.
+      if (conditions.isNotEmpty) _filter = null;
     });
   }
 
-  void _resetSqlState() {
-    _sqlItems = const [];
-    _sqlTotal = 0;
-    _sqlNextToken = null;
-    _sqlStamp = null;
-    _sqlSeq++;
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
+
+  Widget _noMatches() {
+    final strings = context.strings;
+    final word = _query.characters.take(42).toString();
+    return AppEmptyState(
+      icon: LucideIcons.search,
+      title: _query.isEmpty
+          ? strings.noMatchingRecords
+          : strings.noResultsFor(
+              word.length == _query.length ? word : '$word…',
+            ),
+      message: strings.adjustTheFiltersOrTryAnotherKeyword,
+      actionLabel: _query.isEmpty ? strings.clearFilters : strings.clearSearch,
+      onAction: _query.isNotEmpty
+          ? _clearSearch
+          : () => setState(() {
+              _filters = const [];
+              _filter = null;
+            }),
+    );
   }
 
   void _openSortSheet() {
@@ -499,17 +499,13 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final (mode, label) in [
-            (_SortMode.recent, context.strings.recentlyUpdatedFirst),
-            (_SortMode.firstAsc, context.strings.firstFieldAZ),
-            (_SortMode.firstDesc, context.strings.firstFieldZA),
+            (RowOrder.recent, context.strings.recentlyUpdatedFirst),
+            (RowOrder.firstAsc, context.strings.firstFieldAZ),
+            (RowOrder.firstDesc, context.strings.firstFieldZA),
           ])
             _optionRow(label, _sort == mode, () {
               setState(() => _sort = mode);
               Navigator.of(context).pop();
-              // SQL 模式下排序映射为首字段升/降序；recent 用查询默认顺序。
-              if (_filters.isNotEmpty) {
-                _refreshSqlResults();
-              }
             }),
           const SizedBox(height: 8),
         ],
@@ -541,210 +537,6 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
       ),
     );
   }
-
-  List<DataRow> _visibleRows(DataTableStore repo, DataTableDef table) {
-    var rows = repo.rowsOf(table.id);
-    if (_query.isNotEmpty) {
-      rows = rows
-          .where(
-            (r) => r.values.values.any((v) => v.toLowerCase().contains(_query)),
-          )
-          .toList();
-    }
-    if (_filter != _SourceFilter.all) {
-      final source = _filter == _SourceFilter.ai
-          ? DataChangeSource.ai
-          : DataChangeSource.manual;
-      rows = rows.where((r) => r.source == source).toList();
-    }
-    if (_sort != _SortMode.recent && table.columns.isNotEmpty) {
-      final first = table.columns.first.name;
-      rows.sort(
-        (a, b) => _sort == _SortMode.firstAsc
-            ? (a.values[first] ?? '').compareTo(b.values[first] ?? '')
-            : (b.values[first] ?? '').compareTo(a.values[first] ?? ''),
-      );
-    }
-    return rows;
-  }
-
-  // -------------------------------------------------------------------------
-  // SQL 结果模式（businessRowSearchProvider）
-  // -------------------------------------------------------------------------
-
-  BusinessRowSearch? _currentSearch() {
-    if (ref.read(localWorkspaceSessionProvider) == null) return null;
-    return ref.read(businessRowSearchProvider).valueOrNull;
-  }
-
-  Map<String, Object?> _buildSearchArgs(
-    DataTableDef table, {
-    String? pageToken,
-  }) {
-    final fieldIds = [
-      for (final column in table.columns)
-        if (column.id != null) column.id!,
-    ].take(8).toList();
-    final firstId = _sort == _SortMode.recent || table.columns.isEmpty
-        ? null
-        : table.columns.first.id;
-    return {
-      'table_id': table.id,
-      if (fieldIds.isNotEmpty) 'field_ids': fieldIds,
-      if (_filters.isNotEmpty)
-        'filters': [
-          for (final filter in _filters)
-            {
-              'field_id': filter.fieldId,
-              'op': filter.op,
-              'value': filter.value,
-            },
-        ],
-      if (_query.isNotEmpty) 'query': _query,
-      if (firstId != null) ...{
-        'sort_field_id': firstId,
-        'sort_desc': _sort == _SortMode.firstDesc,
-      },
-      'limit': 20,
-      'page_token': ?pageToken,
-    };
-  }
-
-  Future<void> _refreshSqlResults() async {
-    if (_filters.isEmpty || _searching) return;
-    final search = _currentSearch();
-    if (search == null) return;
-    final table = ref
-        .read(dataTableProvider.notifier)
-        .tableById(widget.tableId);
-    if (table == null) return;
-    final seq = ++_sqlSeq;
-    setState(() => _searching = true);
-    await runDataCommand(context, () async {
-      final result = await search.rows(_buildSearchArgs(table));
-      if (!mounted || seq != _sqlSeq) return;
-      _applySqlResult(result);
-    });
-    if (!mounted) return;
-    if (seq == _sqlSeq) setState(() => _searching = false);
-  }
-
-  Future<void> _loadMoreSqlResults() async {
-    if (_searching || _sqlNextToken == null) return;
-    final search = _currentSearch();
-    if (search == null) return;
-    final table = ref
-        .read(dataTableProvider.notifier)
-        .tableById(widget.tableId);
-    if (table == null) return;
-    final seq = ++_sqlSeq;
-    setState(() => _searching = true);
-    await runDataCommand(context, () async {
-      final result = await search.rows(
-        _buildSearchArgs(table, pageToken: _sqlNextToken),
-      );
-      if (!mounted || seq != _sqlSeq) return;
-      if (result['error'] == 'cursor_stale') {
-        // 数据在翻页间隙变化：静默重置到第一页重查一次。
-        final fresh = await search.rows(_buildSearchArgs(table));
-        if (!mounted || seq != _sqlSeq) return;
-        _applySqlResult(fresh);
-        return;
-      }
-      final items = (result['items'] as List).cast<Map<String, Object?>>();
-      setState(() {
-        _sqlItems = [..._sqlItems, ...items];
-        _sqlTotal = result['total'] as int? ?? _sqlTotal;
-        _sqlNextToken = result['next_page_token'] as String?;
-      });
-    });
-    if (!mounted) return;
-    if (seq == _sqlSeq) setState(() => _searching = false);
-  }
-
-  void _applySqlResult(Map<String, Object?> result) {
-    setState(() {
-      _sqlItems = (result['items'] as List)
-          .cast<Map<String, Object?>>()
-          .toList();
-      _sqlTotal = result['total'] as int? ?? 0;
-      _sqlNextToken = result['next_page_token'] as String?;
-    });
-  }
-
-  /// SQL 预览值（字段 ID → 原始值）转展示值（列名 → 字符串），
-  /// bool 用 'true'/'false' 以复用 formatCellValue。
-  Map<String, String> _sqlDisplayValues(
-    DataTableDef table,
-    Map<String, Object?> values,
-  ) => {
-    for (final column in table.columns)
-      if (column.id != null && values[column.id] != null)
-        column.name: values[column.id!] is bool
-            ? boolRaw(values[column.id!] as bool)
-            : values[column.id!].toString(),
-  };
-
-  Widget _buildSqlBody(AppColors c, DataTableDef table) {
-    if (_searching && _sqlItems.isEmpty) {
-      return const Center(child: CupertinoActivityIndicator());
-    }
-    if (_sqlItems.isEmpty) {
-      return AppEmptyState(
-        icon: LucideIcons.search,
-        title: _query.isEmpty
-            ? context.strings.noMatchingRecords
-            : context.strings.noResultsFor(_query),
-        message: context.strings.adjustTheFiltersOrTryAnotherKeyword,
-        actionLabel: context.strings.clearFilters,
-        onAction: _clearRowFilters,
-      );
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      itemCount: _sqlItems.length + 2,
-      itemBuilder: (context, i) {
-        if (i == 0) {
-          return Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 8),
-            child: Text(
-              context.strings.results(_sqlTotal),
-              style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-            ),
-          );
-        }
-        if (i == _sqlItems.length + 1) {
-          if (_sqlNextToken == null) return const SizedBox(height: 4);
-          return Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: AppButton(
-              label: context.strings.loadMore,
-              type: AppButtonType.secondary,
-              expand: true,
-              loading: _searching,
-              onPressed: _loadMoreSqlResults,
-            ),
-          );
-        }
-        final item = _sqlItems[i - 1];
-        final rowId = item['id'] as String;
-        return _RecordCard(
-          table: table,
-          values: _sqlDisplayValues(
-            table,
-            (item['values'] as Map).cast<String, Object?>(),
-          ),
-          highlighted: _highlighted.contains(rowId),
-          fromAi: item['source'] == 'ai',
-          onTap: () => context.push(AppRoutes.dataRow(table.id, rowId)),
-        );
-      },
-    );
-  }
-
-  // -------------------------------------------------------------------------
-  // 构建
-  // -------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
@@ -778,32 +570,13 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
       );
     }
 
-    final allRows = repo.rowsOf(table.id);
-    final rows = _visibleRows(repo, table);
+    final allRows = _projection.read(repo, table.id);
     final pending = repo.pendingCountOf(table.id);
-
-    // SQL 结果模式：已应用行筛选条件。演示模式（无本地库）不进入。
     final session = ref.watch(localWorkspaceSessionProvider);
-    // 条件监视：演示模式短路，不触发 localDatabaseProvider（测试环境无插件）。
-    final sqlCapable =
-        session != null &&
-        ref.watch(businessRowSearchProvider).valueOrNull != null;
+    final search = session == null
+        ? null
+        : ref.watch(businessRowSearchProvider);
     final sqlMode = _filters.isNotEmpty;
-    if (sqlMode) {
-      // 数据变化（增删改、AI 写入）后自动重查第一页。
-      final stamp =
-          '${table.version}:'
-          '${allRows.length}:'
-          '${allRows.fold<int>(0, (sum, row) => sum + row.version)}';
-      if (stamp != _sqlStamp) {
-        _sqlStamp = stamp;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _filters.isNotEmpty && !_searching) {
-            _refreshSqlResults();
-          }
-        });
-      }
-    }
 
     return Scaffold(
       backgroundColor: c.bgGround,
@@ -835,11 +608,7 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
                 ),
               ],
             ),
-            Expanded(
-              child: sqlMode
-                  ? _buildSqlBody(c, table)
-                  : _buildBody(c, table, rows, allRows.length),
-            ),
+            Expanded(child: _buildBody(table, allRows, search)),
             // 状态条为待确认入口保留 44 点触控区。
             Container(
               height: pending > 0 ? 44 : 24,
@@ -877,15 +646,9 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
                     child: WorkspaceSearchField(
                       controller: _searchController,
                       hint: context.strings.searchRows,
-                      onChanged: (value) {
-                        setState(() => _query = value.trim().toLowerCase());
-                        if (_filters.isNotEmpty) _refreshSqlResults();
-                      },
-                      onClear: () {
-                        _searchController.clear();
-                        setState(() => _query = '');
-                        if (_filters.isNotEmpty) _refreshSqlResults();
-                      },
+                      onChanged: (value) =>
+                          setState(() => _query = value.trim()),
+                      onClear: _clearSearch,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -895,10 +658,10 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
                         WorkspaceToolbarAction(
                           icon: LucideIcons.slidersHorizontal,
                           label: context.strings.source,
-                          active: _filter != _SourceFilter.all,
+                          active: _filter != null,
                           onTap: _openSourceSheet,
                         ),
-                      if (sqlCapable)
+                      if (search?.valueOrNull != null)
                         WorkspaceToolbarAction(
                           icon: LucideIcons.filter,
                           label: context.strings.filter,
@@ -908,7 +671,7 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
                       WorkspaceToolbarAction(
                         icon: LucideIcons.arrowUpDown,
                         label: context.strings.reorder,
-                        active: _sort != _SortMode.recent,
+                        active: _sort != RowOrder.recent,
                         onTap: _openSortSheet,
                       ),
                     ],
@@ -923,12 +686,36 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
   }
 
   Widget _buildBody(
-    AppColors c,
     DataTableDef table,
-    List<DataRow> rows,
-    int total,
+    List<DataRow> allRows,
+    AsyncValue<BusinessRowSearch?>? source,
   ) {
-    if (total == 0) {
+    if (_filters.isNotEmpty) {
+      final search = source?.valueOrNull;
+      if (search != null) {
+        return _FilteredRecords(
+          search: search,
+          table: table,
+          rows: allRows,
+          query: _query,
+          sort: _sort,
+          filters: _filters,
+          highlighted: _highlighted,
+          empty: _noMatches,
+          onClear: _clearSearch,
+        );
+      }
+      if (source?.isLoading == true) {
+        return const Center(child: CupertinoActivityIndicator());
+      }
+      return AppEmptyState(
+        icon: LucideIcons.search,
+        title: context.strings.couldntLoadRecords,
+        actionLabel: context.strings.clearFilters,
+        onAction: () => _applyRowFilters(const []),
+      );
+    }
+    if (allRows.isEmpty) {
       return AppEmptyState(
         icon: LucideIcons.table,
         title: context.strings.noDataYet,
@@ -936,20 +723,14 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
         onAction: () => _openAddRow(table),
       );
     }
-    if (rows.isEmpty) {
-      return AppEmptyState(
-        icon: LucideIcons.search,
-        title: context.strings.noResultsFor(_query),
-        actionLabel: context.strings.clearSearch,
-        onAction: () {
-          _searchController.clear();
-          setState(() {
-            _query = '';
-            _filter = _SourceFilter.all;
-          });
-        },
-      );
-    }
+    final rows = RecordProjection.visible(
+      allRows,
+      table,
+      query: _query,
+      order: _sort,
+      source: _filter,
+    );
+    if (rows.isEmpty) return _noMatches();
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       itemCount: rows.length,

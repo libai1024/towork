@@ -166,6 +166,50 @@ void main() {
     },
   );
 
+  test('recent table pages do not reuse ID-ordered chat cursors', () async {
+    await commit([
+      WorkspaceMutation(
+        actionId: 'recent',
+        kind: WorkspaceEntityKind.dataRow,
+        entityId: 'row_987',
+        mutation: WorkspaceMutationKind.update,
+        expectedVersion: 1,
+        patch: {
+          'values': {titleId: '最新记录', stageId: '已完成'},
+        },
+      ),
+    ], 100);
+    final tables = await store.loadTables();
+    final args = {
+      'table_id': tableId,
+      'limit': 1,
+      'filters': [
+        {'field_id': stageId, 'op': 'eq', 'value': '已完成'},
+      ],
+    };
+    final recent = await SqliteRowQuery.rows(
+      db,
+      tables,
+      args,
+      recentFirst: true,
+    );
+    final byId = await rows(args);
+    String id(Map<String, Object?> result) =>
+        ((result['items'] as List).single as Map)['id'] as String;
+    expect(id(recent), 'row_987');
+    expect(id(byId), 'row_1');
+    final next = {...args, 'page_token': recent['next_page_token']};
+    expect((await rows(next))['error'], 'cursor_stale');
+    final second = await SqliteRowQuery.rows(
+      db,
+      tables,
+      next,
+      recentFirst: true,
+    );
+    expect(id(second), isNot('row_987'));
+    expect(second['total'], rowCount ~/ 2);
+  });
+
   test(
     'typed filters push down: money scale, numeric range, enum, boolean, date',
     () async {

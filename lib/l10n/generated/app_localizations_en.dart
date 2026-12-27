@@ -3182,6 +3182,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get firstFieldZA => 'First field Z–A';
 
   @override
+  String get couldntLoadRecords => 'Couldn’t load records';
+
+  @override
+  String get shortenRecordQuery => 'Try a shorter search term';
+
+  @override
   String get noMatchingRecords => 'No matching records';
 
   @override

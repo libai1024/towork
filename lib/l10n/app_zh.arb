@@ -878,6 +878,8 @@
   "recentlyUpdatedFirst": "最近更新优先",
   "firstFieldAZ": "首字段 A → Z",
   "firstFieldZA": "首字段 Z → A",
+  "couldntLoadRecords": "暂时无法读取记录",
+  "shortenRecordQuery": "请缩短搜索关键词",
   "noMatchingRecords": "没有匹配的记录",
   "noResultsFor": "没有找到「{v0}」",
   "adjustTheFiltersOrTryAnotherKeyword": "调整筛选条件，或换个关键词",

@@ -2151,6 +2151,8 @@
   "recentlyUpdatedFirst": "Recently updated first",
   "firstFieldAZ": "First field A–Z",
   "firstFieldZA": "First field Z–A",
+  "couldntLoadRecords": "Couldn’t load records",
+  "shortenRecordQuery": "Try a shorter search term",
   "noMatchingRecords": "No matching records",
   "noResultsFor": "No results for “{v0}”",
   "@noResultsFor": {

@@ -2982,6 +2982,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get firstFieldZA => '首字段 Z → A';
 
   @override
+  String get couldntLoadRecords => '暂时无法读取记录';
+
+  @override
+  String get shortenRecordQuery => '请缩短搜索关键词';
+
+  @override
   String get noMatchingRecords => '没有匹配的记录';
 
   @override

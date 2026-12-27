@@ -3044,6 +3044,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get firstFieldZA => '最初のフィールドの降順';
 
   @override
+  String get couldntLoadRecords => '記録を読み込めませんでした';
+
+  @override
+  String get shortenRecordQuery => '検索キーワードを短くしてください';
+
+  @override
   String get noMatchingRecords => '一致する記録はありません';
 
   @override

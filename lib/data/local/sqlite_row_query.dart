@@ -105,6 +105,7 @@ class SqliteRowQuery {
     WorkspaceSnapshot tables,
     Map<String, Object?> args, {
     int? displayPage,
+    bool recentFirst = false,
   }) async {
     BusinessQueries.keys(
       args,
@@ -145,7 +146,12 @@ class SqliteRowQuery {
     final variables = <Variable>[Variable.withString(table.id)];
     _applyFilters(args, fieldById, conditions, variables);
     _applySearch(query, fields, conditions, variables);
-    final order = _orderClause(args, fieldById);
+    // The table screen promises newest edits first. Agent calls and linked
+    // chat panels keep their stable ID order and cursor contract.
+    final byUpdate = recentFirst && args['sort_field_id'] == null;
+    final order = byUpdate
+        ? 'updated_at DESC, id ASC'
+        : _orderClause(args, fieldById);
 
     final where = conditions.join(' AND ');
     final stampRow = await db
@@ -166,6 +172,7 @@ class SqliteRowQuery {
       total,
       stampRow.read<int>('vsum'),
       stampRow.read<int>('vmax'),
+      if (byUpdate) 'recent',
     ]);
 
     final limit = BusinessQueries.integer(args['limit'], 10, 1, 20);

@@ -878,6 +878,8 @@
   "recentlyUpdatedFirst": "更新が新しい順",
   "firstFieldAZ": "最初のフィールドの昇順",
   "firstFieldZA": "最初のフィールドの降順",
+  "couldntLoadRecords": "記録を読み込めませんでした",
+  "shortenRecordQuery": "検索キーワードを短くしてください",
   "noMatchingRecords": "一致する記録はありません",
   "noResultsFor": "「{v0}」が見つかりません",
   "adjustTheFiltersOrTryAnotherKeyword": "絞り込み条件かキーワードを変更してください",

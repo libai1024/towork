@@ -5368,6 +5368,18 @@ abstract class AppLocalizations {
   /// **'First field Z–A'**
   String get firstFieldZA;
 
+  /// No description provided for @couldntLoadRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load records'**
+  String get couldntLoadRecords;
+
+  /// No description provided for @shortenRecordQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a shorter search term'**
+  String get shortenRecordQuery;
+
   /// No description provided for @noMatchingRecords.
   ///
   /// In en, this message translates to:

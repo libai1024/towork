@@ -14,9 +14,16 @@ class BusinessRowSearch {
   Future<Map<String, Object?>> rows(
     Map<String, Object?> args, {
     int? displayPage,
+    bool recentFirst = false,
   }) async {
     final tables = await SqliteWorkspaceCommandStore(_db).loadTables();
-    return SqliteRowQuery.rows(_db, tables, args, displayPage: displayPage);
+    return SqliteRowQuery.rows(
+      _db,
+      tables,
+      args,
+      displayPage: displayPage,
+      recentFirst: recentFirst,
+    );
   }
 }
 
