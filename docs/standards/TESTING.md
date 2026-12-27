@@ -34,6 +34,18 @@ flutter test test/data/local
 
 快问原生双引擎 fixture、ADB 入口与设置检查见 [快捷唤醒说明](../upgrade/QUICK-ASSIST.md)。测试包标签为「towork 自动化测试」，完成后用 `lib/main.dart` 重新构建覆盖安装。
 
+## 自定义供应商与模型图标
+
+在独立测试设备运行 `flutter test --no-pub -d <设备标识> integration_test/model_account_identity_test.dart`。Android 模拟器、iPhone 模拟器和 macOS 使用同一用例。可将下面的设备标识和输出目录替换为本轮路径，保留六个关键状态的截图。
+
+```sh
+TOWORK_SCREENSHOT_DIR="$PWD/build/model-identity/android" flutter drive --no-pub -d emulator-5556 \
+  --driver=test_driver/capture.dart --target=integration_test/model_account_identity_test.dart \
+  --dart-define=TOWORK_CAPTURE_MODEL_ACCOUNT=true
+```
+
+用例在临时 SQLite 文件里创建两个同名自定义账户，使用相同的模型 ID。给第一个账户手动换图标，刷新目录，切换模型和账户后关闭数据库并重新打开，核对两边图标与凭据引用。恢复自动识别后改名，核对同名编号已消失。目录与凭据库由测试替身提供，不访问真实模型服务。进程终止后重开工作区的验证见下文。
+
 ## 原生语音与构建
 
 ```sh
