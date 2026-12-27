@@ -13,6 +13,7 @@ import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import 'formatters.dart';
 import 'repository_command.dart';
+import 'table_form_guard.dart';
 
 List<(String, String)> get _typeChoices => [
   (strings.text, 'text'),
@@ -192,12 +193,18 @@ class _TableFieldFormState extends State<TableFieldForm> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: !_saving,
-      child: AbsorbPointer(
-        absorbing: _saving,
-        child: _buildAddForm(AppColors.of(context)),
-      ),
+    return TableFormGuard(
+      isSaving: () => _saving,
+      hasChanges: () =>
+          _name.text.isNotEmpty ||
+          _type != 'text' ||
+          _required ||
+          _options.text.isNotEmpty ||
+          _unit.text.isNotEmpty ||
+          _backfill.text.isNotEmpty ||
+          _scale != 2,
+      onClose: widget.onCancel,
+      child: _buildAddForm(AppColors.of(context)),
     );
   }
 
@@ -410,7 +417,9 @@ class _TableFieldFormState extends State<TableFieldForm> {
                 child: AppButton(
                   label: context.strings.cancel,
                   type: AppButtonType.ghost,
-                  onPressed: _saving ? null : widget.onCancel,
+                  onPressed: _saving
+                      ? null
+                      : () => Navigator.of(context).maybePop(),
                 ),
               ),
               const SizedBox(width: 8),

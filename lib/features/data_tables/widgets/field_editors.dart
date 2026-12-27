@@ -15,6 +15,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import 'formatters.dart';
 import 'repository_command.dart';
+import 'table_form_guard.dart';
 
 /// 按字段类型分派的单元格编辑器（07-data-tables.md §3.3）。
 /// 返回值：null = 取消；'' = 清除该字段；其他 = 新值（原始字符串）。
@@ -48,6 +49,7 @@ Future<String?> showFieldEditor(
   return AppSheet.show<String>(
     context,
     title: column.name,
+    guarded: true,
     compactForKeyboard: true,
     child: _SavingEditor(child: SingleChildScrollView(child: editor)),
   );
@@ -62,11 +64,12 @@ class _SavingEditor extends StatefulWidget {
 
 class _SavingEditorState extends State<_SavingEditor> {
   bool busy = false;
+  bool edited = false;
   Future<void> save(
     String value,
     FutureOr<void> Function(String)? callback,
   ) async {
-    if (busy) return;
+    if (busy || ModalRoute.of(context)?.isCurrent != true) return;
     setState(() => busy = true);
     final saved = await runDataCommand(context, () async {
       await callback?.call(value);
@@ -77,17 +80,15 @@ class _SavingEditorState extends State<_SavingEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: AbsorbPointer(
-      absorbing: busy,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (busy) const LinearProgressIndicator(),
-          Flexible(child: widget.child),
-        ],
-      ),
+  Widget build(BuildContext context) => TableFormGuard(
+    isSaving: () => busy,
+    hasChanges: () => edited,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (busy) const LinearProgressIndicator(),
+        Flexible(child: widget.child),
+      ],
     ),
   );
 }
@@ -128,6 +129,8 @@ class _TextEditorSheetState extends State<_TextEditorSheet> {
           TextField(
             controller: _controller,
             autofocus: true,
+            onChanged: (value) =>
+                _markChanged(context, value != (widget.current ?? '')),
             minLines: 2,
             maxLines: 5,
             style: AppTextStyles.body.copyWith(color: c.labelPrimary),
@@ -140,7 +143,7 @@ class _TextEditorSheetState extends State<_TextEditorSheet> {
               AppButton(
                 label: context.strings.cancel,
                 type: AppButtonType.ghost,
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => Navigator.of(context).maybePop(),
               ),
               const Spacer(),
               AppButton(
@@ -228,7 +231,8 @@ class _NumberEditorSheetState extends State<_NumberEditorSheet> {
               errorText: _error,
               errorMaxLines: 3,
             ),
-            onChanged: (_) {
+            onChanged: (value) {
+              _markChanged(context, value != (widget.current ?? ''));
               if (_error != null) setState(() => _error = null);
             },
             onSubmitted: (_) => _save(),
@@ -239,7 +243,7 @@ class _NumberEditorSheetState extends State<_NumberEditorSheet> {
               AppButton(
                 label: context.strings.cancel,
                 type: AppButtonType.ghost,
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => Navigator.of(context).maybePop(),
               ),
               const Spacer(),
               AppButton(label: context.strings.save, onPressed: _save),
@@ -267,7 +271,12 @@ class _DateEditorSheet extends StatefulWidget {
 }
 
 class _DateEditorSheetState extends State<_DateEditorSheet> {
-  late DateTime _selected = _parse(widget.current) ?? DateTime.now();
+  late final DateTime _initial = _parse(widget.current) ?? DateTime.now();
+  late DateTime _selected = _initial;
+  void _select(DateTime value) {
+    _selected = value;
+    _markChanged(context, value != _initial);
+  }
 
   static DateTime? _parse(String? raw) {
     if (raw == null || raw.isEmpty) return null;
@@ -303,12 +312,14 @@ class _DateEditorSheetState extends State<_DateEditorSheet> {
                     child: AppChip(
                       label: label,
                       onTap: () => setState(
-                        () => _selected = DateTime(
-                          day.year,
-                          day.month,
-                          day.day,
-                          _selected.hour,
-                          _selected.minute,
+                        () => _select(
+                          DateTime(
+                            day.year,
+                            day.month,
+                            day.day,
+                            _selected.hour,
+                            _selected.minute,
+                          ),
                         ),
                       ),
                     ),
@@ -328,7 +339,7 @@ class _DateEditorSheetState extends State<_DateEditorSheet> {
                   : CupertinoDatePickerMode.date,
               initialDateTime: _selected,
               use24hFormat: true,
-              onDateTimeChanged: (v) => _selected = v,
+              onDateTimeChanged: _select,
             ),
           ),
           const SizedBox(height: 8),
@@ -337,7 +348,7 @@ class _DateEditorSheetState extends State<_DateEditorSheet> {
               AppButton(
                 label: context.strings.cancel,
                 type: AppButtonType.ghost,
-                onPressed: () => Navigator.of(context).pop(),
+                onPressed: () => Navigator.of(context).maybePop(),
               ),
               const Spacer(),
               AppButton(
@@ -444,6 +455,10 @@ class _EnumEditorSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+void _markChanged(BuildContext context, bool changed) {
+  context.findAncestorStateOfType<_SavingEditorState>()!.edited = changed;
 }
 
 Future<void> _saveField(

@@ -1670,6 +1670,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get stepName => 'Step name';
 
   @override
+  String get discardTableEditsTitle => 'Discard these edits?';
+
+  @override
+  String get discardTableEditsNote =>
+      'Closing will discard your unsaved changes.';
+
+  @override
+  String get continueTableEditing => 'Keep editing';
+
+  @override
   String get discardEdits => 'Discard edits';
 
   @override

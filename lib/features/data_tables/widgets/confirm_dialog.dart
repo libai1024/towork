@@ -13,6 +13,7 @@ Future<bool> showAppConfirmDialog(
   required String title,
   required String message,
   String? confirmLabel,
+  String? cancelLabel,
   bool destructive = false,
 }) async {
   final c = AppColors.of(context);
@@ -24,7 +25,8 @@ Future<bool> showAppConfirmDialog(
         backgroundColor: c.bgPrimary,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brXl),
-        child: Padding(
+        constraints: const BoxConstraints(maxWidth: 430),
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -40,15 +42,17 @@ Future<bool> showAppConfirmDialog(
                 style: AppTextStyles.body.copyWith(color: c.labelSecondary),
               ),
               const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                overflowAlignment: OverflowBarAlignment.end,
+                spacing: 8,
+                overflowSpacing: 4,
                 children: [
                   AppButton(
-                    label: context.strings.cancel,
+                    label: cancelLabel ?? context.strings.cancel,
                     type: AppButtonType.ghost,
                     onPressed: () => Navigator.of(dialogContext).pop(false),
                   ),
-                  const SizedBox(width: 8),
                   AppButton(
                     label: confirmLabel ?? context.strings.confirm,
                     type: destructive

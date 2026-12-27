@@ -22,6 +22,7 @@ class AppSheet {
     bool isScrollControlled = true,
     bool dismissible = true,
     bool compactForKeyboard = false,
+    bool guarded = false,
   }) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -72,7 +73,8 @@ class AppSheet {
       useRootNavigator: false,
       useSafeArea: true,
       isDismissible: dismissible,
-      enableDrag: dismissible,
+      // Flutter's native sheet drag calls pop directly, bypassing PopScope.
+      enableDrag: dismissible && !guarded,
       isScrollControlled: isScrollControlled,
       backgroundColor: Colors.transparent,
       barrierColor: barrier,
@@ -82,7 +84,7 @@ class AppSheet {
       constraints: const BoxConstraints(maxWidth: 640),
       builder: (sheetContext) {
         final media = MediaQuery.of(sheetContext);
-        return Padding(
+        final sheet = Padding(
           padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
           child: SafeArea(
             top: false,
@@ -114,7 +116,53 @@ class AppSheet {
             ),
           ),
         );
+        return guarded && dismissible ? _GuardedSheetDrag(child: sheet) : sheet;
       },
+    );
+  }
+}
+
+/// Allow the header to follow a pull without committing to a dismissal until
+/// the route has checked active saves and unsaved drafts.
+class _GuardedSheetDrag extends StatefulWidget {
+  const _GuardedSheetDrag({required this.child});
+  final Widget child;
+
+  @override
+  State<_GuardedSheetDrag> createState() => _GuardedSheetDragState();
+}
+
+class _GuardedSheetDragState extends State<_GuardedSheetDrag> {
+  double _drag = 0;
+
+  void _reset() => setState(() => _drag = 0);
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return GestureDetector(
+      excludeFromSemantics: true,
+      onVerticalDragUpdate: (event) =>
+          setState(() => _drag = math.max(0, _drag + event.delta.dy)),
+      onVerticalDragCancel: _reset,
+      onVerticalDragEnd: (event) {
+        final dismiss =
+            _drag > 72 || (_drag > 0 && (event.primaryVelocity ?? 0) > 700);
+        _reset();
+        if (dismiss) Navigator.of(context).maybePop();
+      },
+      child: AnimatedContainer(
+        duration: reduced || _drag > 0
+            ? Duration.zero
+            : const Duration(milliseconds: 170),
+        curve: Curves.easeOut,
+        transform: Matrix4.translationValues(
+          0,
+          reduced ? 0 : 72 * _drag / (72 + _drag),
+          0,
+        ),
+        child: widget.child,
+      ),
     );
   }
 }
@@ -141,7 +189,7 @@ class _SheetSurface extends StatelessWidget {
       child: AppPressable(
         semanticLabel: context.strings.close,
         borderRadius: BorderRadius.circular(999),
-        onTap: () => Navigator.of(context).pop(),
+        onTap: () => Navigator.of(context).maybePop(),
         child: Center(
           widthFactor: 1,
           heightFactor: 1,

@@ -149,9 +149,10 @@ class _RenameFieldDialogState extends State<_RenameFieldDialog> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return AbsorbPointer(
-      absorbing: _saving,
-      child: Padding(
+    return TableFormGuard(
+      isSaving: () => _saving,
+      hasChanges: () => _controller.text != widget.column.name,
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -177,15 +178,17 @@ class _RenameFieldDialogState extends State<_RenameFieldDialog> {
               ),
             ),
             const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              overflowAlignment: OverflowBarAlignment.end,
+              spacing: 8,
+              overflowSpacing: 4,
               children: [
                 AppButton(
                   label: context.strings.cancel,
                   type: AppButtonType.ghost,
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () => Navigator.of(context).maybePop(),
                 ),
-                const SizedBox(width: 8),
                 AppButton(
                   label: context.strings.save,
                   loading: _saving,

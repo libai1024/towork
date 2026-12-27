@@ -19,6 +19,7 @@ import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../domain/workspace/workspace_commands.dart';
 import 'table_field_form.dart';
+import 'table_form_guard.dart';
 import 'confirm_dialog.dart';
 import 'repository_command.dart';
 
@@ -34,6 +35,7 @@ void showFieldManagementSheet(
   AppSheet.show<void>(
     context,
     title: context.strings.manageFields,
+    guarded: true,
     compactForKeyboard: true,
     child: ConstrainedBox(
       constraints: BoxConstraints(

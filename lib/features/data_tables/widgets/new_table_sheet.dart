@@ -2,6 +2,7 @@ import 'package:towork/l10n/strings.dart';
 
 import '../../../app/business_ui_commands.dart';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -17,6 +18,7 @@ import '../../../theme/app_text_styles.dart';
 import 'formatters.dart';
 import 'table_field_form.dart';
 import 'repository_command.dart';
+import 'table_form_guard.dart';
 import 'data_table_type_sheet.dart';
 
 /// 从模板/空白新建表（07-data-tables.md §5.1）：预填表名 + 字段预览（可删可加）。
@@ -29,6 +31,7 @@ Future<DataTableDef?> showNewTableSheet(
   return AppSheet.show<DataTableDef>(
     context,
     title: context.strings.newTable,
+    guarded: true,
     compactForKeyboard: true,
     child: ConstrainedBox(
       constraints: BoxConstraints(
@@ -53,7 +56,7 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
   late final TextEditingController _nameController = TextEditingController(
     text: widget.template?.name ?? '',
   );
-  late final List<DataColumnDef> _columns = List.of(
+  late final List<DataColumnDef> _initialColumns = List.of(
     widget.template?.columns ??
         [
           DataColumnDef(
@@ -64,6 +67,7 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
           DataColumnDef(name: strings.notes, type: 'text'),
         ],
   );
+  late final _columns = List.of(_initialColumns);
   String? _nameError;
   final _nameFocus = FocusNode();
   bool _saving = false;
@@ -110,6 +114,7 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
     final column = await AppSheet.show<DataColumnDef>(
       context,
       title: context.strings.addFieldBuildfieldlist,
+      guarded: true,
       compactForKeyboard: true,
       child: Builder(
         builder: (sheetContext) => TableFieldForm(
@@ -127,8 +132,12 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return AbsorbPointer(
-      absorbing: _saving,
+    return TableFormGuard(
+      isSaving: () => _saving,
+      hasChanges: () =>
+          _nameController.text != (widget.template?.name ?? '') ||
+          _typeId != widget.initialTypeId ||
+          !listEquals(_initialColumns, _columns),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

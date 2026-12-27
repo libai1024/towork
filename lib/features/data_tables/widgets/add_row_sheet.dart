@@ -2,6 +2,7 @@ import 'package:towork/l10n/strings.dart';
 
 import '../../../app/business_ui_commands.dart';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart' hide DataRow;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,7 @@ import 'field_editors.dart';
 import 'formatters.dart';
 import 'optional_boolean_field.dart';
 import 'repository_command.dart';
+import 'table_form_guard.dart';
 
 /// 新增行底部 Sheet（07-data-tables.md §3.2）：字段表单，
 /// 点按字段按类型弹编辑器，保存时校验必填。
@@ -25,6 +27,7 @@ Future<DataRow?> showAddRowSheet(BuildContext context, DataTableDef table) {
   return AppSheet.show<DataRow>(
     context,
     title: context.strings.addRow,
+    guarded: true,
     child: ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * .85,
@@ -44,18 +47,14 @@ class _AddRowSheet extends ConsumerStatefulWidget {
 }
 
 class _AddRowSheetState extends ConsumerState<_AddRowSheet> {
-  final Map<String, String> _values = {};
+  late final _initial = {
+    for (final field in widget.table.columns)
+      if (field.fieldType == DataFieldType.boolean && field.isRequired)
+        field.name: 'false',
+  };
+  late final Map<String, String> _values = Map.of(_initial);
   final Set<String> _errors = {};
   bool _saving = false;
-  @override
-  void initState() {
-    super.initState();
-    for (final field in widget.table.columns) {
-      if (field.fieldType == DataFieldType.boolean && field.isRequired) {
-        _values[field.name] = 'false';
-      }
-    }
-  }
 
   Future<void> _editField(DataColumnDef column) async {
     final result = await showFieldEditor(
@@ -106,8 +105,9 @@ class _AddRowSheetState extends ConsumerState<_AddRowSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return AbsorbPointer(
-      absorbing: _saving,
+    return TableFormGuard(
+      isSaving: () => _saving,
+      hasChanges: () => !mapEquals(_initial, _values),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
