@@ -30,9 +30,10 @@ class QuickAssistSheet extends StatefulWidget {
   /// 用户点了卡片外、按了返回键，或把卡片拖了下去。
   final VoidCallback onDismiss;
 
-  /// 半屏时卡片高度占窗口的比例。
+  /// 录音层跟随卡片内边界，不覆盖外侧的宿主界面。
   final GlobalKey? contentKey;
 
+  /// 半屏时卡片高度占窗口的比例。
   static const halfFraction = .56;
 
   @override
@@ -139,6 +140,48 @@ class QuickAssistSheetState extends State<QuickAssistSheet>
     });
   }
 
+  Widget _header(AppColors c) {
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      button: true,
+      expanded: _expanded,
+      label: _expanded
+          ? context.strings.collapseQuickAsk
+          : context.strings.expandQuickAsk,
+      onTap: _toggleHeight,
+      child: GestureDetector(
+        key: const ValueKey('quick-assist-handle'),
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: _toggleHeight,
+        onVerticalDragStart: (_) => setState(() => _dragging = true),
+        onVerticalDragUpdate: (details) =>
+            setState(() => _drag += details.delta.dy),
+        onVerticalDragEnd: _dragEnd,
+        onVerticalDragCancel: () => setState(() {
+          _dragging = false;
+          _drag = 0;
+        }),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 32,
+              height: 4,
+              margin: const EdgeInsets.only(top: 8),
+              decoration: BoxDecoration(
+                color: c.fill3,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            widget.header,
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
@@ -238,45 +281,7 @@ class QuickAssistSheetState extends State<QuickAssistSheet>
                             label: context.strings.quickAsk,
                             child: Column(
                               children: [
-                                GestureDetector(
-                                  key: const ValueKey('quick-assist-handle'),
-                                  behavior: HitTestBehavior.translucent,
-                                  excludeFromSemantics: true,
-                                  onTap: _toggleHeight,
-                                  onVerticalDragStart: (_) =>
-                                      setState(() => _dragging = true),
-                                  onVerticalDragUpdate: (details) =>
-                                      setState(() => _drag += details.delta.dy),
-                                  onVerticalDragEnd: _dragEnd,
-                                  onVerticalDragCancel: () => setState(() {
-                                    _dragging = false;
-                                    _drag = 0;
-                                  }),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Semantics(
-                                        button: true,
-                                        label: _expanded
-                                            ? context.strings.collapseQuickAsk
-                                            : context.strings.expandQuickAsk,
-                                        onTap: _toggleHeight,
-                                        child: Container(
-                                          width: 32,
-                                          height: 4,
-                                          margin: const EdgeInsets.only(top: 8),
-                                          decoration: BoxDecoration(
-                                            color: c.fill3,
-                                            borderRadius: BorderRadius.circular(
-                                              2,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      widget.header,
-                                    ],
-                                  ),
-                                ),
+                                _header(c),
                                 Expanded(child: widget.body),
                               ],
                             ),

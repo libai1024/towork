@@ -50,8 +50,8 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
   late final AppNavigationRequests _requests;
   StreamSubscription<AssistLaunch>? _relaunches;
 
-  /// 分享或划词带进来的原文，决定空白页给出哪些建议。
-  String _shared = '';
+  /// 建议只记住输入来源。发送时始终从输入框读取用户最后编辑的文字。
+  bool _fromShare = false;
 
   /// 面板正在离场，或已经收到后台。
   bool _leaving = false;
@@ -68,7 +68,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
     _requests.attach(_navigate);
     _input.addListener(_inputChanged);
     _relaunches = _host.relaunches.listen(_relaunch);
-    unawaited(_host.launch().then(_apply));
+    unawaited(_initialLaunch());
   }
 
   @override
@@ -83,24 +83,40 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
   }
 
   void _inputChanged() {
-    if (_shared.isNotEmpty && _input.text.isEmpty) {
-      setState(() => _shared = '');
+    if (_fromShare && _input.text.trim().isEmpty) {
+      setState(() => _fromShare = false);
     }
   }
 
+  Future<void> _initialLaunch() async {
+    final epoch = _epoch;
+    final launch = await _host.launch();
+    if (!mounted ||
+        epoch != _epoch ||
+        _input.text.isNotEmpty ||
+        ref.read(currentSessionIdProvider) != null) {
+      return;
+    }
+    _apply(launch);
+  }
+
   void _apply(AssistLaunch launch) {
-    if (!mounted) return;
+    if (!mounted || _leaving) return;
     if (launch.text.isNotEmpty) {
-      setState(() => _shared = launch.text);
+      setState(() => _fromShare = true);
       _input.value = TextEditingValue(
         text: launch.text,
         selection: TextSelection.collapsed(offset: launch.text.length),
       );
     } else if (launch.voice) {
-      // 输入条要先挂上监听。
+      // 输入条要先挂上监听。后一次唤起或用户已经打字时不再启动录音。
+      final epoch = _epoch;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _voice.fire();
+        if (mounted && !_leaving && epoch == _epoch && _input.text.isEmpty) {
+          _voice.fire();
+        }
       });
+      WidgetsBinding.instance.ensureVisualUpdate();
     } else if (ref.read(defaultInputModeProvider) == ChatInputMode.keyboard) {
       _focus.requestFocus();
     }
@@ -108,9 +124,9 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
 
   void _relaunch(AssistLaunch launch) {
     if (!mounted) return;
+    setState(() => _epoch++);
     if (_leaving) {
       // 面板收在后台等回复时又被唤起：重新亮出来，接着这段对话。
-      _epoch++;
       _leaving = false;
     } else if (!ref.read(chatViewModelProvider).isGenerating) {
       _newConversation();
@@ -138,17 +154,24 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
   }
 
   Future<void> _send() async {
+    final epoch = _epoch;
     final text = _input.text;
     final sent = await _sendMessage(text);
-    if (mounted && sent && _input.text == text) _input.clear();
+    if (mounted && epoch == _epoch && sent && _input.text == text) {
+      _input.clear();
+    }
   }
 
-  /// 建议项：直接发出一句话。针对带入文字的建议已经把原文带上了，
-  /// 输入框里那份随之清掉。
+  /// 只清除随本次建议发送的内容。其他唤起带来的同一段文字也应保留。
   Future<void> _ask(String text) async {
-    final shared = _shared;
+    final epoch = _epoch;
+    final shared = _fromShare ? _input.text : null;
     final sent = await _sendMessage(text);
-    if (mounted && sent && shared.isNotEmpty && _input.text == shared) {
+    if (mounted &&
+        sent &&
+        epoch == _epoch &&
+        shared != null &&
+        _input.text == shared) {
       _input.clear();
     }
   }
@@ -166,7 +189,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
   void _newConversation() {
     _stop();
     _input.clear();
-    setState(() => _shared = '');
+    setState(() => _fromShare = false);
     ref.read(currentSessionIdProvider.notifier).state = null;
   }
 
@@ -235,6 +258,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final epoch = _epoch;
     final sessionId = ref.watch(currentSessionIdProvider);
     ref.watch(sessionListProvider);
     final generation = ref.watch(chatViewModelProvider);
@@ -263,6 +287,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
               child: ChatInputBar(
+                key: ValueKey(epoch),
                 voiceBounds: _voiceBounds,
                 controller: _input,
                 focusNode: _focus,
@@ -278,13 +303,17 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
                 ),
                 onStop: _stop,
                 onVoiceSubmit: (text, inputId) async {
+                  if (_leaving || epoch != _epoch) return false;
                   _input.text = text;
                   final accepted = await _sendMessage(
                     text,
                     inputId: inputId,
                     fromVoice: true,
                   );
-                  if (mounted && accepted && _input.text == text) {
+                  if (mounted &&
+                      epoch == _epoch &&
+                      accepted &&
+                      _input.text == text) {
                     _input.clear();
                   }
                   return accepted;
@@ -348,8 +377,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
   }
 
   Widget _empty(AppColors c) {
-    final shared = _shared;
-    final suggestions = shared.isEmpty
+    final suggestions = !_fromShare
         ? <(String, VoidCallback)>[
             (
               context.strings.whatsLeftToday,
@@ -367,11 +395,11 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
         : <(String, VoidCallback)>[
             (
               context.strings.saveAsTask,
-              () => _ask(context.strings.turnThisIntoATask(shared)),
+              () => _ask(context.strings.turnThisIntoATask(_input.text)),
             ),
             (
               context.strings.summarize,
-              () => _ask(context.strings.summarizeTheseKeyPoints(shared)),
+              () => _ask(context.strings.summarizeTheseKeyPoints(_input.text)),
             ),
           ];
     return Center(
@@ -383,7 +411,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
             const WorkMark(size: 26),
             const SizedBox(height: 8),
             Text(
-              shared.isEmpty
+              !_fromShare
                   ? context.strings.quickAsk
                   : context.strings.workWithThisText,
               key: const ValueKey('quick-assist-greeting'),

@@ -21,6 +21,7 @@ class _Host implements AssistHost {
   _Host([this.initial = const AssistLaunch()]);
 
   final AssistLaunch initial;
+  Completer<AssistLaunch>? pending;
   final again = StreamController<AssistLaunch>.broadcast(sync: true);
   final events = <String>[];
   AssistHandoff? handoff;
@@ -28,7 +29,7 @@ class _Host implements AssistHost {
   String? notice;
 
   @override
-  Future<AssistLaunch> launch() async => initial;
+  Future<AssistLaunch> launch() async => pending?.future ?? initial;
 
   @override
   Stream<AssistLaunch> get relaunches => again.stream;
@@ -144,10 +145,15 @@ void main() {
     final host = _Host();
     await mount(tester, host);
     final half = tester.getRect(find.byKey(card)).height;
-    await tester.tap(find.bySemanticsLabel('展开快问面板'));
+    final expand = find.bySemanticsLabel('展开快问面板');
+    expect(expand.hitTestable(), findsOneWidget);
+    expect(tester.getSize(expand).height, greaterThanOrEqualTo(48));
+    await tester.tap(expand);
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byKey(card)).height, greaterThan(half));
-    await tester.tap(find.bySemanticsLabel('收起快问面板'));
+    final collapse = find.bySemanticsLabel('收起快问面板');
+    expect(collapse.hitTestable(), findsOneWidget);
+    await tester.tap(collapse);
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byKey(card)).height, half);
 
@@ -241,6 +247,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(suggestion('记成待办'), findsNothing);
     expect(suggestion('记一条待办'), findsOneWidget);
+  });
+
+  for (final label in ['记成待办', '总结要点']) {
+    testWidgets('编辑分享内容后「$label」只发送当前可见的文字', (tester) async {
+      final host = _Host(
+        const AssistLaunch(source: AssistSource.share, text: '会议记录（内部备注）'),
+      );
+      await mount(tester, host);
+      await tester.enterText(find.byKey(input), '会议记录（已修订）');
+      await tester.pump();
+      await tester.tap(suggestion(label));
+      await tester.pump();
+      expect(find.textContaining('内部备注'), findsNothing);
+      expect(find.textContaining('已修订'), findsOneWidget);
+      expect(text(tester), isEmpty);
+      await finish(tester);
+    });
+  }
+
+  testWidgets('首次唤起迟到不能覆盖较新的分享或启动旧听写', (tester) async {
+    final pending = Completer<AssistLaunch>();
+    final host = _Host()..pending = pending;
+    await mount(tester, host);
+    host.again.add(
+      const AssistLaunch(source: AssistSource.share, text: '最新材料'),
+    );
+    await tester.pumpAndSettle();
+    pending.complete(
+      const AssistLaunch(source: AssistSource.voice, voice: true),
+    );
+    await tester.pumpAndSettle();
+    expect(text(tester), '最新材料');
+    expect(speech.starts, isEmpty);
+  });
+
+  testWidgets('用户先开始输入时迟到的分享不会覆盖草稿', (tester) async {
+    final pending = Completer<AssistLaunch>();
+    final host = _Host()..pending = pending;
+    await mount(tester, host);
+    await tester.enterText(find.byKey(input), '刚写的草稿');
+    pending.complete(
+      const AssistLaunch(source: AssistSource.share, text: '过时的内容'),
+    );
+    await tester.pumpAndSettle();
+    expect(text(tester), '刚写的草稿');
+  });
+
+  testWidgets('连续唤起时旧听写不能跑到下一张分享卡片', (tester) async {
+    final host = _Host();
+    await mount(tester, host);
+    host.again.add(const AssistLaunch(source: AssistSource.voice, voice: true));
+    host.again.add(const AssistLaunch(source: AssistSource.share, text: '新材料'));
+    await tester.pumpAndSettle();
+    expect(speech.starts, isEmpty);
+    expect(text(tester), '新材料');
+  });
+
+  testWidgets('收到新分享会结束上次录音，保留新带入的内容', (tester) async {
+    final host = _Host(
+      const AssistLaunch(source: AssistSource.voice, voice: true),
+    );
+    await mount(tester, host, mode: ChatInputMode.voice);
+    final id = speech.starts.single;
+    host.again.add(
+      const AssistLaunch(source: AssistSource.share, text: '换个话题'),
+    );
+    await tester.pumpAndSettle();
+    expect(speech.cancels, contains(id));
+    expect(text(tester), '换个话题');
+    expect(find.byKey(const ValueKey('voice-live-panel')), findsNothing);
   });
 
   testWidgets('语音唤起直接开始听写', (tester) async {
