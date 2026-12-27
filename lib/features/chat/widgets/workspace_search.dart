@@ -14,7 +14,6 @@ import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_inline_input.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/glass_surface.dart';
-import '../../../app/providers.dart';
 import '../../../core/workspace_actions.dart';
 import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
@@ -32,7 +31,7 @@ part 'workspace_search_row.dart';
 Future<void> showWorkspaceSearch(BuildContext context) async {
   final router = GoRouter.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
-  final sessionId = await showGeneralDialog<String>(
+  final location = await showGeneralDialog<ChatLocation>(
     context: context,
     barrierDismissible: true,
     barrierLabel: context.strings.closeSearch,
@@ -59,8 +58,8 @@ Future<void> showWorkspaceSearch(BuildContext context) async {
       );
     },
   );
-  if (sessionId == null) return;
-  container.read(currentSessionIdProvider.notifier).state = sessionId;
+  if (location == null) return;
+  location.select(container);
   router.go(AppRoutes.home);
 }
 
@@ -108,8 +107,8 @@ class _WorkspaceSearchState extends ConsumerState<_WorkspaceSearch> {
     showTodoDetailSheet(
       context,
       todo.id,
-      onOpenSession: (id) {
-        if (mounted) Navigator.of(context).pop(id);
+      onOpenSession: (location) {
+        if (mounted) Navigator.of(context).pop(location);
       },
       onDeleted: (deleted) async {
         final change = await workspaceUi(
@@ -212,7 +211,9 @@ class _WorkspaceSearchState extends ConsumerState<_WorkspaceSearch> {
                             ? const []
                             : [formatRelative(session.updatedAt)],
                         desktop: desktop,
-                        onTap: () => Navigator.of(context).pop(session.id),
+                        onTap: () =>
+                            Navigator.of(context)
+                                .pop(ChatLocation(session.id, hit.messageId)),
                       );
                     },
                   ),

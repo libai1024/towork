@@ -1,5 +1,33 @@
 part of 'todo_detail_sheet.dart';
 
+/// Resolve again at activation: the original message may have been removed
+/// since the task was displayed. A nested search owns the outer route.
+void openTodoSource(
+  BuildContext context,
+  WidgetRef ref,
+  Todo todo, {
+  bool closeDetail = false,
+  ValueChanged<ChatLocation>? onOpenSession,
+}) {
+  final chat = ref.read(sessionListProvider.notifier);
+  final source = chat.messageById(todo.sourceMessageId);
+  if (source == null || chat.sessionById(source.sessionId) == null) {
+    AppToast.show(context, message: context.strings.originalChatUnavailable);
+    return;
+  }
+  final location = ChatLocation(source.sessionId, source.id);
+  final navigation = ref.read(appNavigationRequestsProvider);
+  final scope = ProviderScope.containerOf(context, listen: false);
+  if (closeDetail) Navigator.of(context).pop();
+  if (onOpenSession != null) {
+    onOpenSession(location);
+    return;
+  }
+  // In Quick Ask the host hands the session to the main application.
+  location.select(scope);
+  navigation.go(AppRoutes.home);
+}
+
 extension _TodoDetailSource on _TodoDetailSheetState {
   Widget _buildTraceCard(AppColors c, Todo todo) {
     final chatRepo = ref.read(sessionListProvider.notifier);
@@ -47,28 +75,13 @@ extension _TodoDetailSource on _TodoDetailSheetState {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: AppPressable(
         onTap: () => _afterDraft((current) {
-          final chat = ref.read(sessionListProvider.notifier);
-          final source = chat.messageById(current.sourceMessageId);
-          final currentSession = chat.sessionById(source?.sessionId);
-          if (currentSession == null) {
-            AppToast.show(
-              context,
-              message: context.strings.originalChatUnavailable,
-            );
-            return;
-          }
-          final returnSession = widget.onOpenSession;
-          if (returnSession != null) {
-            Navigator.of(context).pop();
-            returnSession(currentSession.id);
-            return;
-          }
-          // Quick Ask runs in a separate engine without a GoRouter. Its host
-          // forwards the same navigation request to the main application.
-          final navigation = ref.read(appNavigationRequestsProvider);
-          ref.read(currentSessionIdProvider.notifier).state = currentSession.id;
-          Navigator.of(context).pop();
-          navigation.go(AppRoutes.home);
+          openTodoSource(
+            context,
+            ref,
+            current,
+            closeDetail: true,
+            onOpenSession: widget.onOpenSession,
+          );
         }),
         behavior: HitTestBehavior.opaque,
         borderRadius: AppRadii.brXl,

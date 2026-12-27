@@ -892,20 +892,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
               _selectedIds.add(todo.id);
             }
           }),
-          onAiSourceTap: () {
-            final chats = ref.read(sessionListProvider.notifier);
-            final source = chats.messageById(todo.sourceMessageId);
-            final session = chats.sessionById(source?.sessionId);
-            if (session == null) {
-              AppToast.show(
-                context,
-                message: context.strings.originalChatUnavailable,
-              );
-              return;
-            }
-            ref.read(currentSessionIdProvider.notifier).state = session.id;
-            context.go(AppRoutes.home);
-          },
+          onAiSourceTap: () => openTodoSource(context, ref, todo),
         );
         return TodoSwipeRow(
           enabled: !_selectionMode,

@@ -5,6 +5,25 @@ import 'local_chat_runtime.dart';
 
 /// UI-only state shared by the desktop shell and the mobile conversation.
 final currentSessionIdProvider = StateProvider<String?>((ref) => null);
+
+/// A one-time request, including when the destination is already open.
+/// Changing conversations also discards any unconsumed request.
+final chatLocationProvider = StateProvider<ChatLocation?>((ref) {
+  ref.watch(currentSessionIdProvider);
+  return null;
+});
+
+class ChatLocation {
+  const ChatLocation(this.sessionId, [this.messageId]);
+  final String sessionId;
+  final String? messageId;
+
+  void select(ProviderContainer scope) {
+    scope.read(currentSessionIdProvider.notifier).state = sessionId;
+    scope.read(chatLocationProvider.notifier).state = this;
+  }
+}
+
 final sidebarExpandedProvider = StateProvider<bool>((ref) => true);
 final chatModelProvider = StateProvider<String>((ref) {
   final runtime = ref.watch(localChatRuntimeProvider);

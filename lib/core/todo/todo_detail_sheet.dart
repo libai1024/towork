@@ -44,7 +44,7 @@ Future<void> showTodoDetailSheet(
   BuildContext context,
   String todoId, {
   required ValueChanged<Todo> onDeleted,
-  ValueChanged<String>? onOpenSession,
+  ValueChanged<ChatLocation>? onOpenSession,
 }) {
   final height = MediaQuery.of(context).size.height * 0.92 - 20;
   return AppSheet.show<void>(
@@ -75,7 +75,7 @@ class TodoDetailSheet extends ConsumerStatefulWidget {
   final ValueChanged<Todo> onDeleted;
 
   /// Lets a containing search route return the session through its own result.
-  final ValueChanged<String>? onOpenSession;
+  final ValueChanged<ChatLocation>? onOpenSession;
 
   @override
   ConsumerState<TodoDetailSheet> createState() => _TodoDetailSheetState();

@@ -30,7 +30,7 @@ import '../../../core/todo/todo_detail_sheet.dart';
 import '../../../core/todo/todo_step_actions.dart';
 import 'ai_todo_panel.dart';
 import 'ai_question_card.dart';
-import 'chat_auto_scroll.dart';
+import 'chat_history_viewport.dart';
 
 /// 一个会话的消息流：用户与助手消息、流式回复、运行卡和新建的待办卡。
 class ChatThread extends ConsumerStatefulWidget {
@@ -238,84 +238,73 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       expanded,
       todoExists: (id) => todos.byId(id) != null,
     );
-    return ChatAutoScroll(
-      bottomInset: widget.bottomPadding,
+    return ChatHistoryViewport(
+      key: ValueKey(widget.sessionId),
+      rows: rows,
       controller: widget.controller,
       sessionId: widget.sessionId,
       latestUserId: messages
           .where((m) => m.role == ChatRole.user)
           .lastOrNull
           ?.id,
-      child: ListView.builder(
-        key: const ValueKey('chat-message-list'),
-        controller: widget.controller,
-        padding: EdgeInsets.fromLTRB(
-          widget.horizontalPadding,
-          widget.topPadding,
-          widget.rightPadding ?? widget.horizontalPadding,
-          widget.bottomPadding,
-        ),
-        itemCount: rows.length,
-        findChildIndexCallback: (key) {
-          final index = rows.indexWhere(
-            (row) => ValueKey(row.message.id) == key,
-          );
-          return index < 0 ? null : index;
-        },
-        itemBuilder: (context, index) {
-          final row = rows[index];
-          final msg = row.message;
-          return Column(
-            key: ValueKey(msg.id),
-            children: [
-              if (row.showDate)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4, bottom: 4),
-                  child: Text(
-                    _dateLabel(msg.createdAt),
-                    style: AppTextStyles.caption.copyWith(
-                      color: PlushEdgeScope.referenceHomeOf(context)
-                          ? WinterHomePalette.of(context).secondary
-                          : c.labelTertiary,
-                    ),
+      padding: EdgeInsets.fromLTRB(
+        widget.horizontalPadding,
+        widget.topPadding,
+        widget.rightPadding ?? widget.horizontalPadding,
+        widget.bottomPadding,
+      ),
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        final msg = row.message;
+        return Column(
+          children: [
+            if (row.showDate)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 4),
+                child: Text(
+                  _dateLabel(msg.createdAt),
+                  style: AppTextStyles.caption.copyWith(
+                    color: PlushEdgeScope.referenceHomeOf(context)
+                        ? WinterHomePalette.of(context).secondary
+                        : c.labelTertiary,
                   ),
                 ),
-              Padding(
-                padding: EdgeInsets.only(
-                  top: row.followsReply ? 0 : 6,
-                  bottom: row.continuesReply ? 6 : 8,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildMessage(
-                      msg,
-                      replyText: row.replyText,
-                      hasResultCards: runsWithCards.contains(msg.runId),
-                    ),
-                    if (row.replyText != null &&
-                        row.replyText!.isNotEmpty &&
-                        msg.type != ChatMessageType.agentRun &&
-                        msg.id != generation.messageId)
-                      Row(
-                        children: [
-                          ReplyCopyButton(text: row.replyText!),
-                          if (row.stopped)
-                            Text(
-                              context.strings.stopped,
-                              style: AppTextStyles.caption.copyWith(
-                                color: c.labelSecondary,
-                              ),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
               ),
-            ],
-          );
-        },
-      ),
+            Padding(
+              padding: EdgeInsets.only(
+                top: row.followsReply ? 0 : 6,
+                bottom: row.continuesReply ? 6 : 8,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildMessage(
+                    msg,
+                    replyText: row.replyText,
+                    hasResultCards: runsWithCards.contains(msg.runId),
+                  ),
+                  if (row.replyText != null &&
+                      row.replyText!.isNotEmpty &&
+                      msg.type != ChatMessageType.agentRun &&
+                      msg.id != generation.messageId)
+                    Row(
+                      children: [
+                        ReplyCopyButton(text: row.replyText!),
+                        if (row.stopped)
+                          Text(
+                            context.strings.stopped,
+                            style: AppTextStyles.caption.copyWith(
+                              color: c.labelSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 

@@ -46,6 +46,18 @@ void main() {
       update(() => count += 15);
       await tester.pumpAndSettle();
       expect(controller.position.extentAfter, lessThan(1));
+      // Reading just one line above the latest reply is still intentional.
+      await tester.drag(find.byType(ListView), const Offset(0, 42));
+      await tester.pumpAndSettle();
+      final oneLineUp = controller.offset;
+      expect(controller.position.extentAfter, inExclusiveRange(1, 80));
+      update(() => count++);
+      await tester.pumpAndSettle();
+      expect(controller.offset, closeTo(oneLineUp, 1));
+      await tester.drag(find.byType(ListView), const Offset(0, -140));
+      await tester.pumpAndSettle();
+      expect(controller.position.extentAfter, lessThan(1));
+      expect(find.byKey(const ValueKey('chat-jump-latest')), findsNothing);
       await tester.drag(find.byType(ListView), const Offset(0, 230));
       await tester.pumpAndSettle();
       final held = controller.offset;

@@ -15,23 +15,36 @@ class ChatAutoScroll extends StatefulWidget {
     required this.latestUserId,
     required this.child,
     this.bottomInset = 8,
+    this.initiallyFollow = true,
   });
   final ScrollController controller;
   final String sessionId;
   final String? latestUserId;
   final Widget child;
   final double bottomInset;
+  final bool initiallyFollow;
 
   @override
   State<ChatAutoScroll> createState() => _ChatAutoScrollState();
 }
 
 class _ChatAutoScrollState extends State<ChatAutoScroll> {
+  static const _atEnd = 1.0;
   bool _following = true, _scheduled = false, _applying = false;
 
   @override
   void initState() {
     super.initState();
+    _following = widget.initiallyFollow;
+    if (!_following) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !widget.controller.hasClients) return;
+        final position = widget.controller.position;
+        if (position.hasContentDimensions && position.extentAfter < _atEnd) {
+          setState(() => _following = true);
+        }
+      });
+    }
     _schedule();
   }
 
@@ -62,13 +75,22 @@ class _ChatAutoScrollState extends State<ChatAutoScroll> {
 
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth != 0 || _applying) return false;
-    if (notification is UserScrollNotification) {
-      final following =
-          notification.direction == ScrollDirection.idle &&
-          notification.metrics.extentAfter < 80;
-      if (_following != following) setState(() => _following = following);
-      _schedule();
+    // A small deliberate scroll still means "let me read". Keyboard and
+    // scrollbar movement can emit updates without a user direction event.
+    final idle =
+        notification is ScrollEndNotification ||
+        (notification is UserScrollNotification &&
+            notification.direction == ScrollDirection.idle);
+    if (!idle &&
+        notification is! UserScrollNotification &&
+        notification is! ScrollUpdateNotification &&
+        !(notification is ScrollStartNotification &&
+            notification.dragDetails != null)) {
+      return false;
     }
+    final following = idle && notification.metrics.extentAfter < _atEnd;
+    if (_following != following) setState(() => _following = following);
+    _schedule();
     return false;
   }
 
