@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
+import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/app/engine_sync.dart';
 import 'package:towork/data/local/agent_run_store.dart';
 import 'package:towork/data/local/app_database.dart';
@@ -11,6 +12,7 @@ import 'package:towork/data/local/chat_persistence.dart';
 import 'package:towork/domain/ai/agent_run.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/assist/quick_assist.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
 
 class _Peers implements EnginePeers {
   bool others = false;
@@ -144,6 +146,115 @@ void main() {
           .single,
       13,
     );
+  });
+
+  test('偏好版本冲突后读回对端的选择，下一次编辑不需要重启', () async {
+    final main = SqliteAppPreferencesStore(db);
+    final panel = SqliteAppPreferencesStore(other);
+    var snapshot = await main.loadOrCreate();
+    final controller = AppPreferencesController(
+      current: () => snapshot,
+      store: () => main,
+      publish: (value) => snapshot = value,
+    );
+    final peer = await panel.update({
+      'auto_route': true,
+      'permission': 'askAll',
+    }, expectedVersion: snapshot.version);
+    await expectLater(
+      controller.save({'auto_route': false, 'permission': 'auto'}),
+      throwsA(
+        isA<PreferenceFailure>().having(
+          (e) => e.code,
+          'code',
+          PreferenceFailureCode.conflict,
+        ),
+      ),
+    );
+    expect(snapshot.version, peer.version);
+    expect(snapshot.autoRoute, isTrue);
+    expect(snapshot.permission, peer.permission);
+    await controller.save({'auto_route': false});
+    final stored = await panel.loadOrCreate();
+    expect(stored.autoRoute, isFalse);
+    expect(stored.permission, peer.permission);
+    expect(stored.version, peer.version + 1);
+  });
+
+  test('主窗口在首次同步和对端修改后读取偏好，其他轮询跳过重载', () async {
+    final main = SqliteAppPreferencesStore(db);
+    final panel = SqliteAppPreferencesStore(other);
+    var snapshot = await main.loadOrCreate();
+    final controller = AppPreferencesController(
+      current: () => snapshot,
+      store: () => main,
+      publish: (next) => snapshot = next,
+    );
+    var reads = 0;
+    final seenByChat = <bool>[];
+    sync.dispose();
+    sync = EngineSync(
+      db: db,
+      peers: peers..others = true,
+      refreshPreferences: () async {
+        reads++;
+        await controller.refresh();
+      },
+      refresh: () async => seenByChat.add(snapshot.autoRoute),
+      busy: () => false,
+      onHandoff: handoffs.add,
+    );
+    final first = await panel.update({
+      'auto_route': true,
+    }, expectedVersion: snapshot.version);
+    await sync.check();
+    expect(snapshot.autoRoute, isTrue);
+    await sync.check();
+    expect(reads, 1);
+    final next = await panel.update({
+      'auto_route': false,
+      'font_scale': 1.2,
+    }, expectedVersion: first.version);
+    await sync.check();
+    await sync.check();
+    expect(reads, 2);
+    expect(snapshot.version, next.version);
+    expect(snapshot.fontScale, 1.2);
+    expect(seenByChat, [false]);
+  });
+
+  test('读取对端偏好失败，不把旧快照当成已同步', () async {
+    final main = SqliteAppPreferencesStore(db);
+    final panel = SqliteAppPreferencesStore(other);
+    var snapshot = await main.loadOrCreate();
+    var failOnce = false;
+    sync.dispose();
+    sync = EngineSync(
+      db: db,
+      peers: peers..others = true,
+      refreshPreferences: () async {
+        if (failOnce) {
+          failOnce = false;
+          throw const PreferenceFailure(PreferenceFailureCode.storage);
+        }
+        snapshot = await main.loadOrCreate();
+      },
+      refresh: () async => refreshed++,
+      busy: () => false,
+      onHandoff: handoffs.add,
+    );
+    await sync.check();
+    final next = await panel.update({
+      'auto_route': true,
+    }, expectedVersion: snapshot.version);
+    failOnce = true;
+    await sync.check();
+    expect(refreshed, 0);
+    expect(snapshot.autoRoute, isFalse);
+    await sync.check();
+    expect(refreshed, 1);
+    expect(snapshot.version, next.version);
+    expect(snapshot.autoRoute, isTrue);
   });
 
   test('另一条连接提交后，监听查询重跑并重读会话', () async {

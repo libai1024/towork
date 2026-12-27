@@ -14,9 +14,11 @@ Future<void> selectChatModel({
   required String accountId,
   required String model,
 }) async {
-  final before = preferences.current();
+  final before = await preferences.refresh();
   final disabled = before.autoRoute
-      ? await preferences.save({'auto_route': false})
+      ? await preferences.save({
+          'auto_route': false,
+        }, expectedVersion: before.version)
       : before;
   try {
     await accounts.activate(accountId, model: model);

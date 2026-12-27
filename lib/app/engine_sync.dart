@@ -18,6 +18,7 @@ class EngineSync {
     required this.db,
     required this.peers,
     required this.refresh,
+    this.refreshPreferences,
     required this.busy,
     required this.onHandoff,
     this.interval = const Duration(seconds: 2),
@@ -28,6 +29,9 @@ class EngineSync {
 
   /// 重读会话投影。待办和分类由监听查询自己更新。
   final Future<void> Function() refresh;
+
+  /// 偏好是内存快照，唤醒监听查询时还要单独重读。
+  final Future<void> Function()? refreshPreferences;
 
   /// 本引擎是否正在生成或等待用户确认。此时不清理「生成中」的运行。
   final bool Function() busy;
@@ -79,6 +83,11 @@ class EngineSync {
         }
         if (_disposed) return;
         _needsRefresh = _needsRefresh || changed || recovered > 0;
+        // The other engine can commit between bootstrap and our first check.
+        if (_seen == null || changed) {
+          await refreshPreferences?.call();
+          if (_disposed) return;
+        }
         if (_needsRefresh) {
           db.markTablesUpdated(db.allTables);
           await refresh();

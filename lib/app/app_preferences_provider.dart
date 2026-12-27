@@ -1,6 +1,6 @@
-import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:towork/l10n/strings.dart';
 
 import '../core/widgets/app_toast.dart';
 import '../data/local/app_preferences_store.dart';
@@ -46,12 +46,34 @@ class AppPreferencesController {
   final void Function(AppPreferences) publish;
   Future<void> _pending = Future.value();
 
+  Future<AppPreferences> _ordered(Future<AppPreferences> Function() work) {
+    final result = _pending.then((_) => work());
+    _pending = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return result;
+  }
+
+  /// The main activity and Quick Ask own different Flutter engines. Order
+  /// external reads with our own saves so a late read cannot undo a save.
+  Future<AppPreferences> refresh() => _ordered(_reload);
+
+  Future<bool> readAutoRoute() async => (await refresh()).autoRoute;
+
+  Future<AppPreferences> _reload() async {
+    final before = current();
+    final storage = store();
+    if (storage == null) return before;
+    final latest = await storage.loadOrCreate();
+    if (latest.version == before.version) return before;
+    publish(latest);
+    return latest;
+  }
+
   Future<AppPreferences> save(
     Map<String, Object?> changes, {
     int? expectedVersion,
   }) {
     final patch = Map<String, Object?>.unmodifiable(changes);
-    final result = _pending.then((_) async {
+    return _ordered(() async {
       final before = current();
       if (expectedVersion != null && before.version != expectedVersion) {
         throw const PreferenceFailure(PreferenceFailureCode.conflict);
@@ -62,13 +84,18 @@ class AppPreferencesController {
         // Isolated UI fixtures only. Production bootstrap always binds a store.
         after = before.patch(patch, nextVersion: before.version + 1);
       } else {
-        after = await storage.update(patch, expectedVersion: before.version);
+        try {
+          after = await storage.update(patch, expectedVersion: before.version);
+        } on PreferenceFailure catch (error) {
+          // Expose the peer's current settings for a deliberate retry. Never
+          // replay the rejected edit, which may contain a permission change.
+          if (error.code == PreferenceFailureCode.conflict) await _reload();
+          rethrow;
+        }
       }
       publish(after);
       return after;
     });
-    _pending = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
-    return result;
   }
 }
 

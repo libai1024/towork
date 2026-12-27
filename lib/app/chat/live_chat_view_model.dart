@@ -1,18 +1,18 @@
+import 'dart:async';
+
 import 'package:towork/domain/chat/record_target.dart';
 import 'package:towork/l10n/strings.dart';
 
-import 'dart:async';
-
-import '../local_chat_runtime.dart';
-import '../local_workspace_session.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/ai/model_router.dart';
 import '../../domain/chat/local_chat.dart';
-import '../../domain/repositories/chat_gateway.dart';
 import '../../domain/models/chat_reply.dart';
+import '../../domain/repositories/chat_gateway.dart';
 import '../../domain/settings/model_settings.dart';
 import '../../domain/workspace/workspace_commands.dart';
+import '../local_chat_runtime.dart';
+import '../local_workspace_session.dart';
 import 'chat_view_model.dart';
 
 class LiveChatViewModel extends ChatViewModel {
@@ -34,13 +34,21 @@ class LiveChatViewModel extends ChatViewModel {
   final LocalWorkspaceSession? localWorkspace;
 
   /// 用户是否选了「自动」模型。为空或返回 false 时绝不自动换账户。
-  final bool Function()? autoRoute;
-  bool get _auto => autoRoute?.call() ?? false;
+  final FutureOr<bool> Function()? autoRoute;
+  FutureOr<bool> get _auto => autoRoute?.call() ?? false;
 
   /// 自动模式下按优先级选一个可用账户；没有候选时退回当前配置，
   /// 让真实的失败原因照常暴露。
-  Future<ModelRuntimeCredential> _acquire({required bool needsVision}) async {
-    if (_auto) {
+  Future<ModelRuntimeCredential> _acquire(
+    ModelCancellation signal, {
+    required bool needsVision,
+  }) async {
+    // A peer can select a fixed account before the next engine sync tick.
+    final automatic = await _auto;
+    if (signal.isCancelled || !mounted) {
+      throw const ModelFailure(ModelFailureCode.cancelled);
+    }
+    if (automatic) {
       final routed = await runtime.accounts.route(needsVision: needsVision);
       if (routed != null) return routed.credential;
     }
@@ -88,7 +96,10 @@ class LiveChatViewModel extends ChatViewModel {
     );
     var accepted = false;
     try {
-      final credential = await _acquire(needsVision: attachmentId != null);
+      final credential = await _acquire(
+        signal,
+        needsVision: attachmentId != null,
+      );
       _activeVersion = credential.configuration.version;
       if (signal.isCancelled) {
         throw const ModelFailure(ModelFailureCode.cancelled);
@@ -256,12 +267,16 @@ class LiveChatViewModel extends ChatViewModel {
     ModelCancellation signal,
     Set<String> tried,
   ) async {
-    if (!_auto || signal.isCancelled || ended.status != AgentRunStatus.failed) {
+    if (signal.isCancelled || ended.status != AgentRunStatus.failed) {
       return null;
     }
     final advice = ModelRouter.adviceForRunFailure(ended.failureCode);
-    if (advice == null) return null;
+    if (advice == null || !await _auto || signal.isCancelled) return null;
     final before = await runtime.accounts.load();
+    if (signal.isCancelled ||
+        before.configuration.version != ended.profile.revision) {
+      return null;
+    }
     final failed = before.active;
     if (failed != null) {
       tried.add(failed.id);
@@ -327,6 +342,7 @@ class LiveChatViewModel extends ChatViewModel {
         // 重试用的是「现在选中的模型」：失败后换了模型或账户，把这次运行
         // 改绑过去再继续，不必重新输入。
         credential = await _acquire(
+          signal,
           needsVision: turn.run.history.any(
             (message) => message['_towork_attachment_id'] != null,
           ),

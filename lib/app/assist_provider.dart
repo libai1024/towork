@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/platform/assist_channel.dart';
 import '../domain/assist/quick_assist.dart';
+import 'app_preferences_provider.dart';
 import 'engine_sync.dart';
 import 'local_chat_runtime.dart';
 import 'local_database_provider.dart';
@@ -47,6 +48,7 @@ final engineSyncProvider = Provider<EngineSync?>((ref) {
     db: db,
     peers: ref.watch(enginePeersProvider),
     refresh: chat.refresh,
+    refreshPreferences: ref.watch(appPreferencesControllerProvider).refresh,
     busy: () => workspace.automaticWorkHeld,
     onHandoff: (handoff) {
       final session = handoff.sessionId;

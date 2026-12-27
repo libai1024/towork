@@ -1,21 +1,20 @@
-import 'package:towork/l10n/strings.dart';
-
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:towork/l10n/strings.dart';
 
-import '../app_preferences_provider.dart';
-import '../dependencies.dart';
-import '../workspace_state.dart';
-import '../providers.dart';
-import '../workspace_ui_commands.dart';
-import '../local_chat_runtime.dart';
-import '../local_workspace_session.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/chat/record_target.dart';
-import 'live_chat_view_model.dart';
-import '../../domain/repositories/chat_gateway.dart';
 import '../../domain/models/models.dart';
+import '../../domain/repositories/chat_gateway.dart';
+import '../app_preferences_provider.dart';
+import '../dependencies.dart';
+import '../local_chat_runtime.dart';
+import '../local_workspace_session.dart';
+import '../providers.dart';
+import '../workspace_state.dart';
+import '../workspace_ui_commands.dart';
+import 'live_chat_view_model.dart';
 
 class ChatGenerationState {
   const ChatGenerationState({
@@ -84,8 +83,9 @@ final chatViewModelProvider =
           : LiveChatViewModel(
               runtime: runtime,
               localWorkspace: ref.watch(localWorkspaceSessionProvider),
-              autoRoute: () =>
-                  ref.read(appPreferencesSnapshotProvider).autoRoute,
+              autoRoute: ref
+                  .watch(appPreferencesControllerProvider)
+                  .readAutoRoute,
               todos: ref.watch(todoListProvider.notifier),
               currentSession: () => ref.read(currentSessionIdProvider),
               selectSession: (id) =>

@@ -1,6 +1,9 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/app_preferences_provider.dart';
+import 'package:towork/app/chat/chat_view_model.dart';
 import 'package:towork/app/local_chat_runtime.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/app_preferences_store.dart';
@@ -114,6 +117,37 @@ void main() {
   });
 
   AgentRun lastRun() => runtime.projection.data.turns.last.run;
+
+  test('主窗口还没轮询时，消息也只能发给快问已手选的账户', () async {
+    final preferences = SqliteAppPreferencesStore(db);
+    final stale = await preferences.update({
+      'auto_route': true,
+    }, expectedVersion: 1);
+    final scope = ProviderContainer();
+    addTearDown(scope.dispose);
+    scope.read(localChatRuntimeProvider.notifier).state = runtime;
+    scope.read(activePreferencesStoreProvider.notifier).state = preferences;
+    scope.read(appPreferencesSnapshotProvider.notifier).state = stale;
+    final main =
+        scope.read(chatViewModelProvider.notifier) as LiveChatViewModel;
+    await preferences.update({
+      'auto_route': false,
+    }, expectedVersion: stale.version);
+    await runtime.accounts.activate(dsId);
+    expect(scope.read(appPreferencesSnapshotProvider).autoRoute, isTrue);
+    expect(
+      await main.sendPersisted(
+        '只发给选中的账户',
+        model: 'manual',
+        agentEnabled: false,
+      ),
+      isTrue,
+    );
+    await _idle(main);
+    expect(model.calls, ['ds-key:deepseek-flash']);
+    expect(scope.read(appPreferencesSnapshotProvider).autoRoute, isFalse);
+    expect((await runtime.accounts.load()).activeId, dsId);
+  });
 
   test('exhausted account fails over to the next and tells the user', () async {
     model.failures['kimi-key'] = ModelFailureCode.quota;
