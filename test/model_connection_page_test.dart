@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/model_settings_provider.dart';
 import 'package:towork/app/routes.dart';
+import 'package:towork/core/ai/brand_logos.dart';
+import 'package:towork/features/settings/widgets/settings_shared.dart';
 import 'package:towork/main.dart';
 import 'package:towork/shell/router.dart';
 import 'package:towork/features/settings/widgets/model_action_button.dart';
@@ -236,6 +238,97 @@ void main() {
   });
 
   testWidgets(
+    'compatible model artwork previews, survives refresh, cancels and resets',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(360, 780);
+      addTearDown(tester.view.reset);
+      await mountAccounts(tester);
+      Finder key(String id) => find.byKey(ValueKey(id));
+      Future<void> tap(String id) async {
+        await tester.ensureVisible(key(id));
+        await tester.tap(key(id));
+        await tester.pumpAndSettle();
+      }
+
+      AiBrand logo(Finder parent) => tester
+          .widget<BrandLogo>(
+            find.descendant(of: parent, matching: find.byType(BrandLogo)),
+          )
+          .brand;
+      AiBrand preview() => logo(key('model-icon-picker'));
+      await tap('account-add');
+      expect(key('custom-provider-name'), findsNothing);
+      expect(key('model-icon-picker'), findsNothing);
+      await tap('provider-field');
+      await tap('provider-custom');
+      await tester.enterText(key('custom-provider-name'), '  公司网关  ');
+      await tester.enterText(
+        key('custom-base-url-input'),
+        'https://office.test/v1',
+      );
+      await tester.enterText(key('model-key-input'), 'test-key');
+      await tester.enterText(key('model-name-input'), 'team/DeepSeek-chat');
+      await tester.pumpAndSettle();
+      expect(preview(), AiBrand.deepseek);
+      expect(find.byTooltip('更换模型图标'), findsOneWidget);
+      await tap('model-icon-picker');
+      await tap('model-icon-claude');
+      expect(preview(), AiBrand.claude);
+      await tester.enterText(key('model-name-input'), 'first-model');
+      await tester.pumpAndSettle();
+      expect(preview(), AiBrand.compatible);
+      await tap('model-icon-picker');
+      await tap('model-icon-qwen');
+      expect(preview(), AiBrand.qwen);
+      await tap('model-fetch');
+      await tester.tap(find.byTooltip('刷新模型列表'));
+      await tester.pumpAndSettle();
+      expect(
+        logo(find.widgetWithText(SheetOptionRow, 'first-model')),
+        AiBrand.qwen,
+      );
+      expect(
+        logo(find.widgetWithText(SheetOptionRow, 'second-model')),
+        AiBrand.compatible,
+      );
+      await tester.tap(find.widgetWithText(SheetOptionRow, 'first-model'));
+      await tester.pumpAndSettle();
+      await tap('model-save');
+      final saved = (await accounts.load()).active!;
+      expect(saved.display.name, '公司网关');
+      expect(saved.display.icons, {
+        'first-model': 'qwen',
+        'team/DeepSeek-chat': 'claude',
+      });
+      expect(saved.profile.model, 'first-model');
+      expect(find.text('公司网关'), findsOneWidget);
+      expect(logo(key('account-${saved.id}')), AiBrand.qwen);
+      await tap('account-${saved.id}');
+      await tap('model-icon-picker');
+      expect(find.text('恢复自动识别'), findsOneWidget);
+      await tap('model-icon-compatible');
+      expect(preview(), AiBrand.compatible);
+      await tester.tapAt(const Offset(32, 100));
+      await tester.pumpAndSettle();
+      await tap('account-${saved.id}');
+      expect(preview(), AiBrand.qwen);
+      await tap('model-icon-picker');
+      await tap('model-icon-auto');
+      expect(preview(), AiBrand.compatible);
+      await tester.enterText(key('custom-provider-name'), '  ');
+      await tester.pump();
+      await tap('model-save');
+      final reset = (await accounts.load()).active!;
+      expect(reset.display.name, isEmpty);
+      expect(reset.display.icons, {'team/DeepSeek-chat': 'claude'});
+      expect(reset.credentialRef, saved.credentialRef);
+      expect(reset.profile.model, saved.profile.model);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'fetch, search and select a model using the unsaved endpoint; reopen uses cache',
     (tester) async {
       await mount(tester);
@@ -283,6 +376,58 @@ void main() {
   );
 
   testWidgets(
+    'custom local loopback HTTP endpoint enables fetch, test and save while remote HTTP stays disabled',
+    (tester) async {
+      await mount(tester);
+      await tester.tap(find.byKey(const ValueKey('provider-field')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('provider-custom')));
+      await tester.pumpAndSettle();
+      final address = find.byKey(const ValueKey('custom-base-url-input'));
+      final key = find.byKey(const ValueKey('model-key-input'));
+      await tester.enterText(address, 'http://relay.example.com/v1');
+      await tester.enterText(key, 'fixture-key');
+      await tester.pump();
+      expect(
+        tester
+            .widget<ModelActionButton>(
+              find.byKey(const ValueKey('model-fetch')),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      await tester.enterText(address, 'http://127.0.0.1:8000/v1');
+      await tester.enterText(key, 'sk-local-fixture');
+      await tester.pump();
+      expect(
+        tester
+            .widget<ModelActionButton>(
+              find.byKey(const ValueKey('model-fetch')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      await tester.tap(find.byTooltip('获取模型列表'));
+      await tester.pumpAndSettle();
+      expect(
+        gateway.directoryUri.toString(),
+        'http://127.0.0.1:8000/v1/models',
+      );
+      await tester.tap(find.widgetWithText(SheetOptionRow, 'first-model'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('model-test')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('连接成功（未保存）'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('model-save')));
+      await tester.pumpAndSettle();
+      final saved = (await accounts.load()).active!;
+      expect(saved.profile.baseUrl, 'http://127.0.0.1:8000/v1');
+      expect(saved.profile.model, 'first-model');
+    },
+  );
+
+  testWidgets(
     'directory failure can be retried and changing endpoint drops cached results and the draft key',
     (tester) async {
       await mount(tester);
@@ -305,7 +450,7 @@ void main() {
       gateway.failure = null;
       await tester.tap(find.byTooltip('刷新模型列表'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('first-model'));
+      await tester.tap(find.widgetWithText(SheetOptionRow, 'first-model'));
       await tester.pumpAndSettle();
       await tester.enterText(address, 'https://second.example/v1');
       await tester.pump();

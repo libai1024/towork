@@ -28,6 +28,7 @@ class DailyOverview {
   DailyOverview._(
     this.day,
     this.now,
+    this.total,
     List<Todo> overdue,
     List<Todo> pending,
     List<Todo> completed,
@@ -45,6 +46,7 @@ class DailyOverview {
     final end = DateTime(day.year, day.month, day.day + 1);
     final today = DateTime(now.year, now.month, now.day);
     final overdue = <Todo>[], pending = <Todo>[], completed = <Todo>[];
+    var total = 0;
     for (final todo in todos) {
       if (categoryIds != null && !categoryIds.contains(todo.categoryId)) {
         continue;
@@ -52,8 +54,14 @@ class DailyOverview {
       final due = todo.dueAt?.toLocal();
       if (due == null || todo.status == TodoStatus.cancelled) continue;
       if (!due.isBefore(date) && due.isBefore(end)) {
-        if (todo.isActive) pending.add(todo);
-        if (todo.status == TodoStatus.done) completed.add(todo);
+        total++;
+        if (todo.status == TodoStatus.done) {
+          completed.add(todo);
+        } else if (todo.isOverdue(now)) {
+          overdue.add(todo);
+        } else {
+          pending.add(todo);
+        }
       } else if (date == today && due.isBefore(date) && todo.isActive) {
         overdue.add(todo);
       }
@@ -66,12 +74,14 @@ class DailyOverview {
     overdue.sort(order);
     pending.sort(order);
     completed.sort(order);
-    return DailyOverview._(date, now, overdue, pending, completed);
+    return DailyOverview._(date, now, total, overdue, pending, completed);
   }
 
   final DateTime day, now;
   final List<Todo> overdue, pending, completed;
-  int get total => pending.length + completed.length;
+
+  /// Tasks due on the selected day. Carried-over deadlines are excluded.
+  final int total;
   double get progress => total == 0 ? 0 : completed.length / total;
   bool get isToday => day == DateTime(now.year, now.month, now.day);
 }

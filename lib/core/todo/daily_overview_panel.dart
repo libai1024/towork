@@ -1,41 +1,43 @@
-import 'package:towork/l10n/repository_messages.dart';
-import 'package:towork/l10n/strings.dart';
-
-import 'todo_step_actions.dart';
-
 import 'package:flutter/material.dart';
-
-import '../workspace_actions.dart';
-import '../../app/todo/async_todo_commands.dart';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/providers.dart';
 import '../../app/routes.dart';
+import '../../app/todo/async_todo_commands.dart';
+import '../../app/todo/daily_overview.dart';
+import '../../app/todo/todo_view_model.dart';
+import '../../domain/models/models.dart';
+import '../../l10n/repository_messages.dart';
+import '../../l10n/strings.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_text_styles.dart';
+import '../../theme/winter_home_palette.dart';
 import '../widgets/app_day_calendar.dart';
-import '../widgets/app_button.dart';
 import '../widgets/app_pressable.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/app_toast.dart';
-import '../widgets/glass_surface.dart';
+import '../widgets/plush_edge.dart';
 import '../widgets/workspace_bottom_bar.dart';
-import '../../domain/models/models.dart';
-import '../../theme/app_colors.dart';
-import '../../theme/app_text_styles.dart';
-import '../categories/category_catalog.dart';
+import '../workspace_actions.dart';
 import 'create_todo_sheet.dart';
-import '../../app/todo/daily_overview.dart';
-import '../../app/todo/todo_view_model.dart';
+import 'daily_overview_header.dart';
+import 'daily_overview_row.dart';
+import 'daily_overview_timed_row.dart';
 import 'todo_detail_sheet.dart';
-import 'todo_item.dart';
+import 'todo_step_actions.dart';
 
-/// Scheme A: compact day sections with a persistent category rail.
+/// Date-scoped agenda shared by the right drawer and desktop panel.
 /// Local state holds only the selected scope, date and disclosure state.
 class DailyOverviewPanel extends ConsumerStatefulWidget {
-  const DailyOverviewPanel({super.key, required this.onClose});
+  const DailyOverviewPanel({
+    super.key,
+    required this.onClose,
+    this.showTimedPreview = false,
+  });
   final VoidCallback onClose;
+  final bool showTimedPreview;
 
   @override
   ConsumerState<DailyOverviewPanel> createState() => _DailyOverviewPanelState();
@@ -103,6 +105,12 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final winter = PlushEdgeScope.referenceHomeOf(context);
+    final palette = WinterHomePalette.of(context);
+    final roomy =
+        winter &&
+        widget.showTimedPreview &&
+        MediaQuery.sizeOf(context).height >= 900;
     ref.watch(categoryListProvider);
     final categories = ref.read(categoryListProvider.notifier);
     final current = categories.byId(_category);
@@ -113,317 +121,221 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
       dailyOverviewProvider((day: _day, categoryId: categoryId)),
     );
     final model = ref.watch(asyncTodoCommandsProvider);
-    final dayLabel = data.isToday
-        ? context.strings.today
-        : context.strings.formattedValue(data.day.month, data.day.day);
-
-    Widget task(Todo todo) {
-      final category = categories.byId(todo.categoryId);
-      return TodoListItem(
-        key: ValueKey('overview-task-${todo.id}'),
-        todo: todo,
-        now: data.now,
-        categoryLabel: category?.id == categoryId ? null : category?.name,
-        categoryColor: category?.color,
-        onToggleDone: () async {
-          if (!await confirmRemainingSteps(context, [todo]) ||
-              !context.mounted) {
-            return;
+    final (timed: timed, remaining: pending) = winter && widget.showTimedPreview
+        ? splitDailyTimedPreview(data.pending)
+        : (timed: <Todo>[], remaining: data.pending);
+    final l = context.strings;
+    void addTask() => AppSheet.show<void>(
+      context,
+      child: CreateTodoSheet(
+        categoryId: categoryId,
+        dueAt: DateTime(data.day.year, data.day.month, data.day.day, 18),
+      ),
+    );
+    Widget tasks(List<Todo> todos, {bool inTimeline = false}) => SliverPadding(
+      padding: EdgeInsets.only(left: inTimeline ? 16 : 2, right: 14),
+      sliver: SliverList.builder(
+        itemCount: todos.length,
+        itemBuilder: (context, index) {
+          final todo = todos[index];
+          final category = categories.byId(todo.categoryId);
+          final key = ValueKey('overview-task-${todo.id}');
+          Future<void> toggle() async {
+            if (!await confirmRemainingSteps(context, [todo]) ||
+                !context.mounted) {
+              return;
+            }
+            await _mutate(
+              () => model.toggleDone(todo.id),
+              todo.isActive ? l.completed : l.restored,
+            );
           }
-          await _mutate(
-            () => model.toggleDone(todo.id),
-            todo.isActive
-                ? context.strings.completed
-                : context.strings.restored,
-          );
-        },
-        onTap: () => showTodoDetailSheet(
-          context,
-          todo.id,
-          onDeleted: (deleted) => _mutate(
-            () => model.delete([deleted.id]),
-            context.strings.deleted,
-          ),
-        ),
-      );
-    }
 
-    Widget section(String title, int count, {bool overdue = false}) => Padding(
-      padding: const EdgeInsets.fromLTRB(8, 10, 8, 2),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: AppTextStyles.caption.copyWith(
-                color: overdue ? c.overdueForeground : c.labelSecondary,
-              ),
-            ),
-          ),
-          Text(
-            '$count',
-            style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
-          ),
-        ],
+          void open() => showTodoDetailSheet(
+            context,
+            todo.id,
+            onDeleted: (deleted) =>
+                _mutate(() => model.delete([deleted.id]), l.deleted),
+          );
+          return inTimeline
+              ? DailyOverviewTimedRow(
+                  key: key,
+                  todo: todo,
+                  roomy: roomy,
+                  onOpen: open,
+                  onToggle: toggle,
+                )
+              : DailyOverviewRow(
+                  key: key,
+                  todo: todo,
+                  day: data.day,
+                  now: data.now,
+                  category: category?.id == categoryId ? null : category?.name,
+                  onToggle: toggle,
+                  onOpen: open,
+                );
+        },
       ),
     );
 
-    Widget filter(String label, String? id, {Category? category}) {
-      final selected = categoryId == id;
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-        child: Semantics(
-          selected: selected,
-          child: AppPressable(
-            key: ValueKey('overview-category-${id ?? 'all'}'),
-            semanticLabel: context.strings.filterCategory(label),
-            onTap: () => setState(() => _category = id),
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              decoration: BoxDecoration(
-                color: selected ? c.bgPrimary : Colors.transparent,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ...[
-                    Icon(
-                      category == null
-                          ? LucideIcons.listFilter
-                          : categoryIconFor(category.iconKey),
-                      size: 17,
-                      color: c.labelSecondary,
-                    ),
-                    const SizedBox(height: 4),
-                  ],
-                  Text(
-                    label,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.caption.copyWith(
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                      color: selected ? c.labelPrimary : c.labelSecondary,
-                    ),
-                  ),
-                ],
+    Widget heading(
+      String label,
+      int count, {
+      bool overdue = false,
+      bool collapsible = false,
+    }) {
+      final color = overdue
+          ? c.overdueForeground
+          : winter && !collapsible
+          ? c.labelPrimary
+          : c.labelSecondary;
+      final line = Padding(
+        padding: EdgeInsets.fromLTRB(
+          16,
+          collapsible ? 0 : (winter ? 18 : 12),
+          14,
+          collapsible ? 0 : (winter ? 6 : 3),
+        ),
+        child: Row(
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                style:
+                    (roomy && !collapsible
+                            ? AppTextStyles.subhead
+                            : AppTextStyles.footnote)
+                        .copyWith(color: color, fontWeight: FontWeight.w600),
               ),
             ),
-          ),
+            const SizedBox(width: 6),
+            Text(
+              '$count',
+              style:
+                  (winter && !collapsible
+                          ? (roomy
+                                ? AppTextStyles.subhead
+                                : AppTextStyles.footnote)
+                          : AppTextStyles.caption)
+                      .copyWith(
+                        color: color,
+                        fontWeight: winter && !collapsible
+                            ? FontWeight.w600
+                            : null,
+                      ),
+            ),
+            if (collapsible) ...[
+              const SizedBox(width: 4),
+              Icon(
+                _completedOpen
+                    ? LucideIcons.chevronDown
+                    : LucideIcons.chevronRight,
+                size: 13,
+                color: color,
+              ),
+            ],
+          ],
         ),
+      );
+      return SliverToBoxAdapter(
+        child: collapsible
+            ? Semantics(
+                expanded: _completedOpen,
+                child: AppPressable(
+                  semanticLabel: l.completedBuild(count),
+                  onTap: () => setState(() => _completedOpen = !_completedOpen),
+                  child: ExcludeSemantics(child: line),
+                ),
+              )
+            : Semantics(header: true, child: line),
       );
     }
 
     return Material(
       key: const ValueKey('daily-overview-panel'),
-      color: c.bgSecondary,
+      color: winter ? palette.today : c.bgGround,
       child: SafeArea(
+        minimum: EdgeInsets.symmetric(horizontal: winter ? 19 : 0),
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 8, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: AppPressable(
-                            key: const ValueKey('overview-date'),
-                            semanticLabel: context.strings.chooseDateBuild(
-                              dayLabel,
-                            ),
-                            onTap: () => _pickDay(data),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    dayLabel,
-                                    style: AppTextStyles.title1.copyWith(
-                                      color: c.labelPrimary,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  LucideIcons.chevronDown,
-                                  size: 17,
-                                  color: c.labelSecondary,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      GlassIconButton(
-                        icon: LucideIcons.chevronRight,
-                        label: context.strings.collapseDailyOverview,
-                        onTap: widget.onClose,
-                      ),
-                    ],
-                  ),
-                  Text(
-                    context.strings.formattedValueBuild(
-                      data.day.year,
-                      data.day.month,
-                      data.day.day,
-                      context.strings.mtwtfss[data.day.weekday - 1],
+            DailyOverviewHeader(
+              data: data,
+              roomy: roomy,
+              categoryId: categoryId,
+              roots: categories.roots,
+              onDate: () => _pickDay(data),
+              onClose: widget.onClose,
+              onCategory: (id) => setState(() {
+                _category = id;
+                _completedOpen = false;
+              }),
+            ),
+            if (!winter)
+              Divider(
+                height: 1,
+                thickness: .5,
+                indent: 16,
+                endIndent: 14,
+                color: c.separator,
+              ),
+            Expanded(
+              child: CustomScrollView(
+                key: ValueKey('overview-list-${data.day}-$categoryId'),
+                slivers: [
+                  if (data.overdue.isNotEmpty) ...[
+                    heading(l.overdueBuild, data.overdue.length, overdue: true),
+                    tasks(data.overdue),
+                  ],
+                  if (timed.isNotEmpty) ...[
+                    SliverPadding(
+                      padding: EdgeInsets.only(top: roomy ? 26 : 13),
+                      sliver: tasks(timed, inTimeline: true),
                     ),
-                    style: AppTextStyles.caption.copyWith(
-                      color: c.labelSecondary,
+                    SliverToBoxAdapter(
+                      child: Divider(
+                        height: roomy ? 49 : 19,
+                        thickness: .5,
+                        indent: 16,
+                        endIndent: 14,
+                        color: palette.hairline,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
+                  ],
+                  if (pending.isNotEmpty) ...[
+                    heading(l.pendingLabel, pending.length),
+                    tasks(pending),
+                  ],
+                  if (data.completed.isNotEmpty) ...[
+                    heading(
+                      l.completed,
+                      data.completed.length,
+                      collapsible: true,
+                    ),
+                    if (_completedOpen) tasks(data.completed),
+                  ],
+                  if (data.overdue.isEmpty && data.total == 0)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
                         child: Text(
-                          // 与列表区头一致（今天/当天）：逾期只出现在今天视图，
-                          // 计数口径分别标注，避免"0 项待完成却有逾期"的矛盾。
-                          '${context.strings.pending(data.isToday ? context.strings.today : context.strings.thatDay, data.pending.length)}'
-                          '${data.overdue.isEmpty ? '' : context.strings.overdue(data.overdue.length)}',
-                          style: AppTextStyles.caption.copyWith(
+                          l.noTasks,
+                          style: AppTextStyles.body.copyWith(
                             color: c.labelSecondary,
                           ),
                         ),
                       ),
-                      Text(
-                        '${data.completed.length} / ${data.total}',
-                        key: const ValueKey('overview-progress-count'),
-                        style: AppTextStyles.caption.copyWith(
-                          color: c.labelSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  LinearProgressIndicator(
-                    value: data.progress,
-                    minHeight: 3,
-                    borderRadius: BorderRadius.circular(4),
-                    backgroundColor: c.fill2,
-                    color: c.labelPrimary,
-                    semanticsLabel: context.strings.completion(dayLabel),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 60,
-                    child: ListView(
-                      key: const ValueKey('overview-category-rail'),
-                      children: [
-                        filter(context.strings.allLabel, null),
-                        for (final root in categories.roots)
-                          filter(root.name, root.id, category: root),
-                      ],
                     ),
-                  ),
-                  Expanded(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: c.bgGround,
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(18),
-                        ),
-                      ),
-                      child: ListView(
-                        key: ValueKey('overview-list-${data.day}-$categoryId'),
-                        padding: const EdgeInsets.only(top: 3, bottom: 14),
-                        children: [
-                          if (data.overdue.isNotEmpty) ...[
-                            section(
-                              context.strings.overdueBuild,
-                              data.overdue.length,
-                              overdue: true,
-                            ),
-                            ...data.overdue.map(task),
-                          ],
-                          section(
-                            data.isToday
-                                ? context.strings.today
-                                : context.strings.thatDay,
-                            data.pending.length,
-                          ),
-                          if (data.pending.isEmpty)
-                            Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Text(
-                                context.strings.noTasks,
-                                style: AppTextStyles.body.copyWith(
-                                  color: c.labelSecondary,
-                                ),
-                              ),
-                            ),
-                          ...data.pending.map(task),
-                          AppPressable(
-                            semanticLabel: context.strings.completedBuild(
-                              data.completed.length,
-                            ),
-                            onTap: () => setState(
-                              () => _completedOpen = !_completedOpen,
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    _completedOpen
-                                        ? LucideIcons.chevronDown
-                                        : LucideIcons.chevronRight,
-                                    size: 15,
-                                    color: c.labelSecondary,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      context.strings.completed,
-                                      style: AppTextStyles.caption.copyWith(
-                                        color: c.labelSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${data.completed.length}',
-                                    style: AppTextStyles.caption.copyWith(
-                                      color: c.labelSecondary,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (_completedOpen) ...data.completed.map(task),
-                        ],
-                      ),
-                    ),
-                  ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 12, 10),
+              padding: const EdgeInsets.fromLTRB(16, 4, 12, 10),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Flexible(
-                    child: AppButton(
-                      label: context.strings.allTasks,
-                      type: AppButtonType.ghost,
-                      icon: LucideIcons.listTodo,
-                      onPressed: () {
+                    child: AppPressable(
+                      onTap: () {
                         widget.onClose();
                         context.push(
                           categoryId == null
@@ -431,24 +343,44 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
                               : AppRoutes.todosForCategory(categoryId),
                         );
                       },
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  WorkspaceAddButton(
-                    label: context.strings.newTask,
-                    onTap: () => AppSheet.show<void>(
-                      context,
-                      child: CreateTodoSheet(
-                        categoryId: categoryId,
-                        dueAt: DateTime(
-                          data.day.year,
-                          data.day.month,
-                          data.day.day,
-                          18,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              l.allTasks,
+                              style: AppTextStyles.footnote.copyWith(
+                                color: c.labelSecondary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          Icon(
+                            LucideIcons.arrowUpRight,
+                            size: 14,
+                            color: c.labelSecondary,
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                  if (winter)
+                    Tooltip(
+                      message: l.newTask,
+                      excludeFromSemantics: true,
+                      child: AppPressable(
+                        semanticLabel: l.newTask,
+                        onTap: addTask,
+                        borderRadius: BorderRadius.circular(22),
+                        child: Icon(
+                          LucideIcons.plus,
+                          size: 20,
+                          color: c.labelPrimary,
+                        ),
+                      ),
+                    )
+                  else
+                    WorkspaceAddButton(label: l.newTask, onTap: addTask),
                 ],
               ),
             ),

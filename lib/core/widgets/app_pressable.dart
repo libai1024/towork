@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
+import 'plush_edge.dart';
 
 /// Shared pointer, touch and keyboard interaction with visible focus.
 class AppPressable extends StatefulWidget {
@@ -14,6 +15,8 @@ class AppPressable extends StatefulWidget {
     this.compact = false,
     this.behavior = HitTestBehavior.opaque,
     this.borderRadius,
+    this.edgeOutline,
+    this.plushPlacement = PlushPlacement.inside,
     this.semanticLabel,
   });
   final Widget child;
@@ -25,6 +28,8 @@ class AppPressable extends StatefulWidget {
   final bool compact;
   final HitTestBehavior behavior;
   final BorderRadius? borderRadius;
+  final ShapeBorder? edgeOutline;
+  final PlushPlacement? plushPlacement;
   final String? semanticLabel;
   @override
   State<AppPressable> createState() => _AppPressableState();
@@ -32,6 +37,8 @@ class AppPressable extends StatefulWidget {
 
 class _AppPressableState extends State<AppPressable> {
   bool _pressed = false, _hover = false, _focus = false;
+  Offset? _contact;
+  int _pressSerial = 0;
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null || widget.onLongPress != null;
@@ -53,6 +60,12 @@ class _AppPressableState extends State<AppPressable> {
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
+              if (widget.onTap != null && widget.borderRadius != null) {
+                setState(() {
+                  _contact = null;
+                  _pressSerial++;
+                });
+              }
               widget.onTap?.call();
               return null;
             },
@@ -62,7 +75,13 @@ class _AppPressableState extends State<AppPressable> {
           behavior: widget.behavior,
           onTap: widget.onTap,
           onLongPress: widget.onLongPress,
-          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+          onTapDown: enabled
+              ? (details) => setState(() {
+                  _pressed = true;
+                  _contact = details.localPosition;
+                  _pressSerial++;
+                })
+              : null,
           onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
           onTapCancel: () => setState(() => _pressed = false),
           child: AnimatedOpacity(
@@ -80,7 +99,24 @@ class _AppPressableState extends State<AppPressable> {
                 borderRadius: widget.borderRadius ?? BorderRadius.circular(8),
                 border: _focus ? Border.all(color: c.labelPrimary) : null,
               ),
-              child: widget.child,
+              child:
+                  widget.borderRadius == null || widget.plushPlacement == null
+                  ? widget.child
+                  : PlushEdge.around(
+                      context,
+                      radius: widget.borderRadius!,
+                      outline: widget.edgeOutline,
+                      placement: widget.plushPlacement!,
+                      interaction: enabled
+                          ? PlushInteraction(
+                              pressed: _pressed,
+                              pressSerial: _pressSerial,
+                              contact: _contact,
+                              highlighted: _hover || _focus,
+                            )
+                          : null,
+                      child: widget.child,
+                    ),
             ),
           ),
         ),

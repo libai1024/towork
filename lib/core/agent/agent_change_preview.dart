@@ -9,6 +9,7 @@ import '../../domain/workspace/workspace_commands.dart';
 import '../../theme/app_text_styles.dart';
 import '../todo/todo_utils.dart';
 import 'agent_table_preview.dart';
+import 'agent_row_preview.dart';
 
 /// 审批卡里一组提醒规则的读法：「准时、提前 30 分钟、11-15 14:30」。
 String reminderRulesLabel(Object? value) {
@@ -52,46 +53,8 @@ class AgentChangePreview extends ConsumerWidget {
       'delete' => context.strings.deleteLabel,
       _ => context.strings.change,
     };
-    final table = change['business_table'];
-    if (table is JsonObject) {
-      final oldValues = (before['values'] as Map?) ?? {};
-      final newValues = (after['values'] as Map?) ?? {};
-      String cell(Map<Object?, Object?> values, String id) =>
-          !values.containsKey(id)
-          ? context.strings.notSet
-          : values[id] == null
-          ? context.strings.cleared
-          : values[id] == true
-          ? context.strings.yes
-          : values[id] == false
-          ? context.strings.no
-          : values[id].toString();
-      final rowId = (change['mutation']! as Map)['entity_id'];
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('$operation ${table['name']}', style: AppTextStyles.subhead),
-            Text(
-              context.strings.record(rowId.toString()),
-              style: AppTextStyles.caption,
-            ),
-            if ((change['uncertain_field_ids'] as List?)?.isNotEmpty == true)
-              Text(
-                context.strings.someFieldsAreUncertainCheckThemAgainst,
-                style: AppTextStyles.footnote,
-              ),
-            for (final field in (table['fields']! as List).cast<JsonObject>())
-              if (cell(oldValues, field['id']! as String) !=
-                  cell(newValues, field['id']! as String))
-                SelectableText(
-                  '${field['name']}${field['unit'] == null ? '' : '（${field['unit']}）'}：${cell(oldValues, field['id']! as String)} → ${cell(newValues, field['id']! as String)}',
-                  style: AppTextStyles.footnote,
-                ),
-          ],
-        ),
-      );
+    if (change['business_table'] is JsonObject) {
+      return AgentRowPreview(change: change, operation: operation);
     }
     final labels = {
       'title': context.strings.title,
@@ -109,7 +72,10 @@ class AgentChangePreview extends ConsumerWidget {
     };
     String show(Object? value, String key) {
       if (key == 'steps') {
-        return (value as List? ?? const []).indexed
+        if (value == null || (value as List).isEmpty) {
+          return context.strings.noneLabel;
+        }
+        return value.indexed
             .map((pair) {
               final step = pair.$2 as Map;
               return '${pair.$1 + 1}. ${step['title']}${step['done'] == true ? ' ✓' : ''}';
@@ -131,6 +97,7 @@ class AgentChangePreview extends ConsumerWidget {
       if (value is List) {
         return value.isEmpty ? context.strings.noneLabel : value.join('、');
       }
+      if (key != 'priority' && key != 'status') return value.toString();
       return switch (value) {
         'done' => context.strings.completed,
         'pending' => context.strings.task,
@@ -145,32 +112,69 @@ class AgentChangePreview extends ConsumerWidget {
       };
     }
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$operation ${after['title'] ?? before['title'] ?? context.strings.task}',
-            style: AppTextStyles.subhead,
+    bool emptyField(String key, Object? value) =>
+        value == null ||
+        value == '' ||
+        value is List && value.isEmpty ||
+        key == 'priority' && value == 'none';
+    final create = change['operation'] == 'create';
+    final delete = change['operation'] == 'delete';
+    final details = <String>[];
+    for (final entry in labels.entries) {
+      final key = entry.key;
+      final previous = before[key], next = after[key];
+      if (create || delete) {
+        final value = create ? next : previous;
+        if (key == 'title' ||
+            emptyField(key, value) ||
+            key == 'status' && value == 'pending') {
+          continue;
+        }
+        details.add(
+          context.strings.approvalFieldValue(entry.value, show(value, key)),
+        );
+      } else if (canonicalWorkspaceJson(previous) !=
+          canonicalWorkspaceJson(next)) {
+        if (emptyField(key, previous) && emptyField(key, next)) continue;
+        final oldText = show(previous, key), newText = show(next, key);
+        final addedSteps = key == 'steps' && (previous as List? ?? []).isEmpty;
+        details.add(
+          context.strings.approvalFieldValue(
+            entry.value,
+            addedSteps ? newText : '$oldText → $newText',
           ),
-          if (change['effects'] is List) ...[
-            const SizedBox(height: 4),
-            Text(
-              '${change['scope'] == 'current' ? context.strings.thisOccurrence : context.strings.thisAndFutureOccurrences} '
-              '${context.strings.taskChanges((change['effects']! as List).where((e) => (e as Map)['kind'] == 'todo').length)}',
-              style: AppTextStyles.footnote,
-            ),
-            Text(
-              change['scope'] == 'current'
-                  ? context.strings.onlyTheSelectedOccurrenceWillChangeOther
-                  : change['operation'] == 'delete' ||
-                        after['repeat_rule'] == null
-                  ? context.strings.stopsFutureOccurrencesInThisRangeAnd
-                  : context.strings.acceptOrRejectTheSeriesChangesTogether,
-              style: AppTextStyles.footnote,
-            ),
-            ExpansionTile(
+        );
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$operation ${after['title'] ?? before['title'] ?? context.strings.task}',
+          style: AppTextStyles.subhead,
+        ),
+        if (change['effects'] is List) ...[
+          const SizedBox(height: 4),
+          Text(
+            '${change['scope'] == 'current' ? context.strings.thisOccurrence : context.strings.thisAndFutureOccurrences} '
+            '${context.strings.taskChanges((change['effects']! as List).where((e) => (e as Map)['kind'] == 'todo').length)}',
+            style: AppTextStyles.footnote,
+          ),
+          Text(
+            change['scope'] == 'current'
+                ? context.strings.onlyTheSelectedOccurrenceWillChangeOther
+                : change['operation'] == 'delete' ||
+                      after['repeat_rule'] == null
+                ? context.strings.stopsFutureOccurrencesInThisRangeAnd
+                : context.strings.acceptOrRejectTheSeriesChangesTogether,
+            style: AppTextStyles.footnote,
+          ),
+          Material(
+            type: MaterialType.transparency,
+            child: ExpansionTile(
+              dense: true,
+              minTileHeight: 44,
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
               tilePadding: EdgeInsets.zero,
               title: Text(
                 context.strings.viewAllChanges,
@@ -195,23 +199,14 @@ class AgentChangePreview extends ConsumerWidget {
                     ),
               ],
             ),
-          ],
-          for (final entry in labels.entries)
-            if (change['operation'] == 'delete'
-                ? before[entry.key] != null
-                : canonicalWorkspaceJson(before[entry.key]) !=
-                      canonicalWorkspaceJson(after[entry.key]))
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: SelectableText(
-                  change['operation'] == 'delete'
-                      ? '${entry.value}：${show(before[entry.key], entry.key)}'
-                      : '${entry.value}：${show(before[entry.key], entry.key)} → ${show(after[entry.key], entry.key)}',
-                  style: AppTextStyles.footnote,
-                ),
-              ),
+          ),
         ],
-      ),
+        for (final line in details)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: SelectableText(line, style: AppTextStyles.footnote),
+          ),
+      ],
     );
   }
 }

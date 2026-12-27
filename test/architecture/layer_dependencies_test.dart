@@ -52,6 +52,8 @@ void main() {
       ('data/ai/gateway.dart', 'data/platform/consent.dart'),
       ('agent/decision.dart', 'data/local/store.dart'),
       ('domain/task.dart', 'agent/tools.dart'),
+      ('domain/speech/speech.dart', 'l10n/strings.dart'),
+      ('agent/decision.dart', 'l10n/generated/app_localizations.dart'),
     ]) {
       expect(dependencyViolation(source, target), isNotNull);
     }
@@ -65,6 +67,10 @@ void main() {
     );
     expect(
       dependencyViolation('features/todo/a.dart', 'core/todo/item.dart'),
+      isNull,
+    );
+    expect(
+      dependencyViolation('features/chat/a.dart', 'l10n/strings.dart'),
       isNull,
     );
   });

@@ -80,6 +80,70 @@ void main() {
     await handled;
   });
 
+  test('local loopback HTTP custom endpoint supports model discovery and thinking probe directly', () async {
+    final direct = OpenAiCompatibleGateway(
+      authorize: platformModelAuthorization,
+    );
+    addTearDown(direct.close);
+    final base = 'http://127.0.0.1:${server.port}/v1';
+    final custom = ModelProfile(
+      model: 'Qwen3-32B',
+      product: ProviderKind.custom,
+      baseUrl: base,
+      disableThinking: true,
+    );
+    final seenPaths = <String>[];
+    final requestsDone = Completer<void>();
+    server.listen((request) async {
+      seenPaths.add('${request.method} ${request.uri.path}');
+      expect(request.headers.value('authorization'), 'Bearer sk-local-test');
+      if (request.method == 'GET' && request.uri.path == '/v1/models') {
+        request.response.headers.contentType = ContentType.json;
+        request.response.write('{"data":[{"id":"Qwen3-32B"}]}');
+        await request.response.close();
+        return;
+      }
+      final body = jsonDecode(
+        await utf8.decoder.bind(request).join(),
+      ) as Map<String, Object?>;
+      expect(body['model'], 'Qwen3-32B');
+      expect(body['max_tokens'], 2048);
+      expect(body.containsKey('thinking'), isFalse);
+      expect(body.containsKey('reasoning_effort'), isFalse);
+      request.response.headers.set(
+        'content-type',
+        'Text/Event-Stream; charset=utf-8',
+      );
+      request.response.write(
+        'data: ${chunk({'reasoning': 'checking'})}\n\n'
+        'data: ${chunk({'content': 'OK'}, finish: 'stop')}\n\n'
+        'data: ${jsonEncode({
+          'choices': [
+            {'index': 0, 'delta': <String, Object?>{}, 'finish_reason': null},
+          ],
+          'usage': {'total_tokens': 15},
+        })}\n\n'
+        'data: [DONE]\n\n',
+      );
+      await request.response.close();
+      requestsDone.complete();
+    });
+    final models = await direct.listModels(
+      custom.descriptor.resolve(custom.region, 'models', customBase: base),
+      apiKey: 'sk-local-test',
+      cancellation: ModelCancellation(),
+    );
+    expect(models, ['Qwen3-32B']);
+    final probe = await direct.testConnection(
+      profile: custom,
+      apiKey: 'sk-local-test',
+    );
+    await requestsDone.future;
+    expect(probe.text, 'OK');
+    expect(probe.usage?['total_tokens'], 15);
+    expect(seenPaths, ['GET /v1/models', 'POST /v1/chat/completions']);
+  });
+
   for (final entry in {
     401: ModelFailureCode.authentication,
     403: ModelFailureCode.forbidden,

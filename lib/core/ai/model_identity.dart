@@ -4,14 +4,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../widgets/app_pressable.dart';
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/settings/model_accounts.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radii.dart';
 import '../../theme/app_text_styles.dart';
 import 'brand_logos.dart';
 
-/// Model IDs identify their own brand. Custom or unknown IDs use a neutral mark.
+/// Normalize only for matching. The full ID is used for requests and overrides.
 AiBrand brandOfModel(String model) {
-  model = model.toLowerCase();
+  model = model.trim().split('/').last.toLowerCase();
   if (model.startsWith('deepseek')) return AiBrand.deepseek;
   if (model.startsWith('glm') ||
       model.startsWith('zhipu') ||
@@ -20,16 +21,57 @@ AiBrand brandOfModel(String model) {
   }
   if (model.startsWith('kimi') ||
       model.startsWith('moonshot') ||
-      model == 'k3' ||
+      RegExp(r'^k3(?:[.-]|$)').hasMatch(model) ||
       model == '快速') {
     return AiBrand.kimi;
   }
   if (model.startsWith('claude')) return AiBrand.claude;
   if (model.startsWith('gemini')) return AiBrand.gemini;
-  if (model.startsWith('gpt-') || RegExp(r'^o[134](?:-|$)').hasMatch(model)) {
+  if (model.startsWith('qwen') || model.startsWith('qwq')) return AiBrand.qwen;
+  if (model.startsWith('minimax')) return AiBrand.minimax;
+  if (model.startsWith('grok')) return AiBrand.grok;
+  if (model.startsWith('mistral') ||
+      model.startsWith('mixtral') ||
+      model.startsWith('codestral')) {
+    return AiBrand.mistral;
+  }
+  if (model.startsWith('llama') || model.startsWith('meta-llama')) {
+    return AiBrand.meta;
+  }
+  if (model.startsWith('gemma')) return AiBrand.gemma;
+  if (model.startsWith('doubao')) return AiBrand.doubao;
+  if (model.startsWith('ollama')) return AiBrand.ollama;
+  if (model.startsWith('hunyuan')) return AiBrand.hunyuan;
+  if (model.startsWith('step-') || model.startsWith('stepfun')) {
+    return AiBrand.stepfun;
+  }
+  if (model.startsWith('gpt-') ||
+      model.startsWith('chatgpt-') ||
+      RegExp(r'^o[134](?:-|$)').hasMatch(model)) {
     return AiBrand.openai;
   }
   return AiBrand.compatible;
+}
+
+AiBrand? savedBrand(String? id) =>
+    AiBrand.values.where((brand) => brand.name == id).firstOrNull;
+
+AiBrand modelBrand(
+  ProviderKind product,
+  String model,
+  Map<String, String> icons,
+) => product == ProviderKind.custom
+    ? savedBrand(icons[model]) ?? brandOfModel(model)
+    : brandOfProduct(product);
+
+extension ModelAccountIdentity on ModelAccount {
+  String get providerLabel =>
+      profile.product == ProviderKind.custom && display.name.isNotEmpty
+      ? display.name
+      : productLabel(profile.product);
+
+  AiBrand iconFor([String? model]) =>
+      modelBrand(profile.product, model ?? profile.model, display.icons);
 }
 
 AiBrand brandOfProduct(ProviderKind product) => switch (product) {
@@ -72,6 +114,7 @@ class ModelSourceBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final known = model != null && model!.isNotEmpty;
+    // Historical records identify a provider, without an account to resolve.
     final brand = product != null
         ? brandOfProduct(product!)
         : known
@@ -107,10 +150,12 @@ class ModelSourceBadge extends StatelessWidget {
     );
     if (onTap == null) return content;
     return Tooltip(
-      message: known ? '查看来源会话（由 $label 生成）' : '查看来源会话',
+      message: known
+          ? context.strings.viewChatGeneratedBy(label)
+          : context.strings.viewSourceChat,
       child: AppPressable(
         onTap: onTap,
-        semanticLabel: '查看待办来源会话',
+        semanticLabel: context.strings.viewTaskSourceChat,
         child: SizedBox(width: 44, height: 44, child: Center(child: content)),
       ),
     );

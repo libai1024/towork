@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../ai/agent_run.dart';
 import '../models/chat.dart';
 import 'todo_panel.dart';
+import 'business_panel.dart';
 import 'chat_question.dart';
 
 class LocalConversation {
@@ -82,6 +83,7 @@ class LocalChatTurn {
 
   List<ChatMessage> get messages {
     final panels = todoPanelsFromHistory(run.history, historyStart);
+    final business = businessPanelsFromHistory(run.history, historyStart);
     final questions = questionsFromHistory(run.history, historyStart);
     return [
       ChatMessage(
@@ -117,6 +119,17 @@ class LocalChatTurn {
             modelId: run.profile.model,
             runId: run.id,
             todoPanel: panel,
+          ),
+        if (business[i] case final panel?)
+          ChatMessage(
+            id: 'business_${run.id}_$i',
+            sessionId: sessionId,
+            role: ChatRole.assistant,
+            type: ChatMessageType.businessPanel,
+            content: '',
+            createdAt: createdAt,
+            runId: run.id,
+            businessPanel: panel,
           ),
         if (questions[i] case final question?)
           ChatMessage(

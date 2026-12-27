@@ -2,19 +2,22 @@ import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
 import '../view_models/speech_capture_controller.dart';
 
-String voiceControlLabel(SpeechPhase? phase, {bool keyboardEntry = false}) =>
-    switch (phase) {
-      SpeechPhase.requesting ||
-      SpeechPhase.starting => strings.preparingMicrophone,
-      SpeechPhase.recording => strings.recording,
-      SpeechPhase.finalizing => strings.transcribingAudio,
-      SpeechPhase.pending => strings.voiceReadyToSend,
-      SpeechPhase.submitting => strings.sendingVoiceInput,
-      _ => keyboardEntry ? strings.typeAMessage : strings.holdToTalk,
-    };
+String voiceControlLabel(
+  AppLocalizations copy,
+  SpeechPhase? phase, {
+  bool keyboardEntry = false,
+}) => switch (phase) {
+  SpeechPhase.requesting || SpeechPhase.starting => copy.preparingMicrophone,
+  SpeechPhase.recording => copy.recording,
+  SpeechPhase.finalizing => copy.transcribingAudio,
+  SpeechPhase.pending => copy.voiceReadyToSend,
+  SpeechPhase.submitting => copy.sendingVoiceInput,
+  _ => keyboardEntry ? copy.typeAMessage : copy.holdToTalk,
+};
 
 /// Touch holds and keyboard Space share release/cancel semantics. Screen readers
 /// use an explicit toggle because their gestures don't expose a held pointer.
@@ -45,7 +48,9 @@ class ChatVoiceControl extends StatefulWidget {
 
 class _ChatVoiceControlState extends State<ChatVoiceControl> {
   Offset _pressOrigin = Offset.zero;
-  bool _keyHeld = false;
+  bool _keyHeld = false, _touchHeld = false;
+  Offset? _contact;
+  int _pressSerial = 0;
   bool _focused = false;
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
@@ -53,10 +58,14 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
       return KeyEventResult.ignored;
     }
     if (event is KeyDownEvent && !_keyHeld) {
-      _keyHeld = true;
+      setState(() {
+        _keyHeld = true;
+        _contact = null;
+        _pressSerial++;
+      });
       widget.onStart();
     } else if (event is KeyUpEvent && _keyHeld) {
-      _keyHeld = false;
+      setState(() => _keyHeld = false);
       widget.onEnd();
     }
     return KeyEventResult.handled;
@@ -70,7 +79,11 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
     key: const ValueKey('voice-input'),
     button: true,
     enabled: widget.enabled && _canActivate,
-    label: voiceControlLabel(widget.phase, keyboardEntry: widget.keyboardEntry),
+    label: voiceControlLabel(
+      context.strings,
+      widget.phase,
+      keyboardEntry: widget.keyboardEntry,
+    ),
     hint: widget.phase == null
         ? (widget.keyboardEntry
               ? context.strings.tapToTypeHoldToTranscribe
@@ -88,15 +101,23 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
     child: Focus(
       onKeyEvent: _key,
       onFocusChange: (focused) {
-        setState(() => _focused = focused);
-        if (!focused && _keyHeld) {
-          _keyHeld = false;
-          widget.onCancel();
-        }
+        final cancel = !focused && _keyHeld;
+        setState(() {
+          _focused = focused;
+          if (cancel) _keyHeld = false;
+        });
+        if (cancel) widget.onCancel();
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.enabled ? widget.onTap : null,
+        onLongPressDown: widget.enabled
+            ? (details) => setState(() {
+                _touchHeld = true;
+                _contact = details.localPosition;
+                _pressSerial++;
+              })
+            : null,
         onLongPressStart: widget.enabled
             ? (details) {
                 final box = context.findRenderObject()! as RenderBox;
@@ -107,8 +128,18 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
         onLongPressMoveUpdate: widget.enabled
             ? (details) => widget.onMove(_pressOrigin, details.offsetFromOrigin)
             : null,
-        onLongPressEnd: widget.enabled ? (_) => widget.onEnd() : null,
-        onLongPressCancel: widget.enabled ? widget.onCancel : null,
+        onLongPressEnd: widget.enabled
+            ? (_) {
+                setState(() => _touchHeld = false);
+                widget.onEnd();
+              }
+            : null,
+        onLongPressCancel: widget.enabled
+            ? () {
+                if (_touchHeld) setState(() => _touchHeld = false);
+                widget.onCancel();
+              }
+            : null,
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
@@ -116,7 +147,19 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
                 ? Border.all(color: AppColors.of(context).labelPrimary)
                 : null,
           ),
-          child: widget.child,
+          child: PlushEdge.around(
+            context,
+            radius: BorderRadius.circular(14),
+            interaction: widget.enabled
+                ? PlushInteraction(
+                    pressed: _keyHeld || _touchHeld,
+                    contact: _contact,
+                    pressSerial: _pressSerial,
+                    highlighted: _focused,
+                  )
+                : null,
+            child: widget.child,
+          ),
         ),
       ),
     ),

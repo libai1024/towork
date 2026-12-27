@@ -27,7 +27,7 @@ extension _MemoryListContent on _MemoryPageState {
     ),
   );
 
-  Widget _list(MemoryLibrary library, bool empty) {
+  Widget _list(MemoryLibrary library, bool empty, double clearance) {
     if (library.visible.isEmpty) {
       final filtered =
           _query.isNotEmpty ||
@@ -35,7 +35,7 @@ extension _MemoryListContent on _MemoryPageState {
           _sourceFilter != null ||
           _expiryFilter != MemoryExpiryFilter.all;
       return Padding(
-        padding: const EdgeInsets.only(bottom: 88),
+        padding: EdgeInsets.only(bottom: clearance),
         child: AppEmptyState(
           icon: empty ? LucideIcons.brain : LucideIcons.searchX,
           title: empty
@@ -53,7 +53,7 @@ extension _MemoryListContent on _MemoryPageState {
     final now = DateTime.now();
     return ListView.builder(
       key: const ValueKey('memory-record-list'),
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, clearance),
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
@@ -79,8 +79,8 @@ extension _MemoryListContent on _MemoryPageState {
     );
   }
 
-  Widget _skeleton() => ListView.builder(
-    padding: const EdgeInsets.fromLTRB(8, 4, 16, 88),
+  Widget _skeleton(double clearance) => ListView.builder(
+    padding: EdgeInsets.fromLTRB(8, 4, 16, clearance),
     itemCount: 6,
     itemBuilder: (context, index) => const Padding(
       padding: EdgeInsets.only(bottom: 20),

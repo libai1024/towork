@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_widget_title">今日のタスク</string>
+    <string name="today_widget_open">ToWork を開く</string>
+    <string name="today_widget_description">ToWork で今日のタスクを確認</string>
+</resources>

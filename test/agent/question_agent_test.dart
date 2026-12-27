@@ -91,7 +91,11 @@ void main() {
         throwsA(isA<AgentFailure>()),
       );
     }
-    expect(question.selectedFrom(question.answerText(['今日待办'])), {'今日待办'});
+    final saved = question.readAnswer(
+      question.answerText(['今日待办'], other: '- 紧急待办\n\n详情'),
+    );
+    expect(saved.choices, ['今日待办']);
+    expect(saved.other, '- 紧急待办\n\n详情');
     expect(ChatQuestion.answerInputId('a' * 200), hasLength(71));
   });
 

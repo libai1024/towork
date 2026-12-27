@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_widget_title">Today’s tasks</string>
+    <string name="today_widget_open">Open ToWork</string>
+    <string name="today_widget_description">View today’s tasks in ToWork</string>
+</resources>

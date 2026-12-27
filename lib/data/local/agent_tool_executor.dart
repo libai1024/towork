@@ -1,9 +1,8 @@
-import '../../agent/agent_tool_decision.dart';
-
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
 
+import '../../agent/agent_tool_decision.dart';
 import '../../agent/memory_agent_tools.dart';
 import '../../agent/todo_agent_tools.dart';
 import '../../agent/business_agent_tools.dart';
@@ -22,6 +21,8 @@ import 'app_preferences_store.dart';
 import 'memory_persistence.dart';
 import 'sqlite_row_query.dart';
 import 'workspace_command_store.dart';
+
+part 'agent_memory_execution.dart';
 
 /// Network and user interaction stay outside SQLite transactions. All business
 /// effects and their tool messages are committed on the same database connection.
@@ -142,11 +143,12 @@ class SqliteAgentToolExecutor
     try {
       return await db.transaction(() async {
         final store = SqliteAgentRunStore(db);
-        if ((await store.read(run.id)).revision != run.revision) {
+        final persisted = await store.read(run.id);
+        if (persisted.revision != run.revision ||
+            persisted.memoryWriteEpoch != run.memoryWriteEpoch) {
           throw const AgentFailure(AgentFailureCode.conflict);
         }
         final commandStore = SqliteWorkspaceCommandStore(db);
-        // Pure business reads load table definitions and page rows in SQL.
         final rawCalls = completion.assistantMessage['tool_calls'];
         final pureRead =
             rawCalls is List &&
@@ -160,22 +162,11 @@ class SqliteAgentToolExecutor
         final snapshot = pureRead
             ? await commandStore.loadTables()
             : await commandStore.load();
-        final precomputed = <String, Object?>{};
-        if (pureRead) {
-          for (final raw in rawCalls) {
-            final call = raw as Map;
-            final function = call['function']! as Map;
-            final name = function['name']! as String;
-            final args = jsonDecode(
-              function['arguments']! as String,
-            ) as Map<String, Object?>;
-            precomputed[call['id']! as String] = await switch (name) {
-              'data_row_list' => SqliteRowQuery.rows(db, snapshot, args),
-              'data_row_get' => SqliteRowQuery.cell(db, snapshot, args),
-              _ => Future.value(BusinessQueries.query(name, snapshot, args)),
-            };
-          }
-        }
+        final precomputed = await SqliteRowQuery.precompute(
+          db,
+          snapshot,
+          rawCalls,
+        );
         // Memory tools execute inline at propose time: the user's own
         // instruction is the intent, so pause/epoch/version gate them, never
         // the write tiers. Failures become readable tool results, not thrown
@@ -264,79 +255,6 @@ class SqliteAgentToolExecutor
       });
     } on FormatException {
       throw const AgentFailure(AgentFailureCode.invalid);
-    }
-  }
-
-  Future<Map<String, Object?>> _memory(
-    String name,
-    Map<String, Object?> args,
-    AgentRun run,
-  ) async {
-    final memory = SqliteMemoryPersistence(db);
-    try {
-      switch (name) {
-        case 'memory_create':
-          final parsed = MemoryAgentTools.validate(args);
-          final write = await memory.remember(
-            content: parsed.content,
-            kindId: parsed.kindId,
-            source: MemoryPersistSource.ai,
-            sourceMessageId: run.inputId,
-          );
-          return MemoryAgentTools.writeResult(
-            memoryId: write.memoryId,
-            version: write.version,
-            epoch: write.epoch,
-          );
-        case 'memory_search':
-          final parsed = MemoryAgentTools.validateSearch(args);
-          final now = _clock().toUtc();
-          final found = parsed.query.isEmpty
-              ? await memory.list()
-              : await memory.search(parsed.query, limit: parsed.limit);
-          return {
-            'items': [
-              for (final item
-                  in found
-                      .where(
-                        (m) => m.expiresAt == null || m.expiresAt!.isAfter(now),
-                      )
-                      .take(parsed.limit))
-                MemoryAgentTools.item(
-                  id: item.id,
-                  version: item.version,
-                  kindId: item.kindId,
-                  content: item.content,
-                  updatedAt: item.updatedAt,
-                ),
-            ],
-            'match': parsed.query.isEmpty ? 'recent' : 'keyword',
-          };
-        default:
-          final parsed = MemoryAgentTools.validateUpdate(args);
-          final updated = await memory.update(
-            parsed.id,
-            content: parsed.content,
-            kindId: parsed.kindId,
-            expectedVersion: parsed.expectedVersion,
-          );
-          return MemoryAgentTools.writeResult(
-            memoryId: updated.id,
-            version: updated.version,
-            epoch: updated.epoch,
-          );
-      }
-    } on MemoryPersistenceFailure catch (failure) {
-      return switch (failure.code) {
-        MemoryPersistenceFailureCode.paused => MemoryAgentTools.pausedResult(),
-        MemoryPersistenceFailureCode.epochChanged =>
-          MemoryAgentTools.epochResult(),
-        MemoryPersistenceFailureCode.notFound =>
-          MemoryAgentTools.notFoundResult(),
-        MemoryPersistenceFailureCode.versionConflict =>
-          MemoryAgentTools.versionResult(),
-        _ => MemoryAgentTools.invalidContentResult(),
-      };
     }
   }
 
@@ -594,6 +512,7 @@ class SqliteAgentToolExecutor
               ? null
               : {...remainder, 'digest': TodoAgentTools.digest(remainder)},
           history: [...run.history, ...results],
+          approvalChoices: decision.choicesAfter(run, executing),
           clearProposal: remainder == null,
           receipts: [...run.receipts, if (receipt != null) receipt.operationId],
         ),

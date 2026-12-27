@@ -77,6 +77,10 @@ void main() {
     pending.complete(false);
     await tester.pumpAndSettle();
     expect(find.text('未发送，请重试'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('question-answered-options')),
+      findsNothing,
+    );
     await tester.tap(find.text('今日待办'));
     await tester.pumpAndSettle();
     expect(sent, hasLength(2));
@@ -110,8 +114,8 @@ void main() {
       await tester.ensureVisible(find.byKey(const ValueKey('question-submit')));
       await tester.tap(find.byKey(const ValueKey('question-submit')));
       await tester.pumpAndSettle();
-      expect(sent, ['先处理哪些事项？\n- 今日待办\n- 紧急待办\n先排上午']);
-      expect(find.text('已回答'), findsOneWidget);
+      expect(sent, ['先处理哪些事项？\n- 今日待办\n- 紧急待办\n\n先排上午']);
+      expect(find.text('今日待办\n紧急待办\n先排上午'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -139,7 +143,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('发送'));
       await tester.pumpAndSettle();
-      expect(sent, ['先处理哪些事项？\n明天再排']);
+      expect(sent, ['先处理哪些事项？\n\n明天再排']);
+      expect(find.text('明天再排'), findsOneWidget);
     },
   );
 
@@ -164,7 +169,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('question-answered-options')));
     await tester.pumpAndSettle();
     expect(find.text('紧急待办'), findsNothing);
-    expect(find.text('已回答'), findsOneWidget);
+    expect(find.text('今日待办'), findsOneWidget);
     expect(find.text('其他回答'), findsNothing);
   });
 }

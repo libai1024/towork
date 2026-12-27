@@ -25,22 +25,31 @@ class VoiceOverlayController extends ChangeNotifier {
 }
 
 class _ChatVoiceOverlayState extends State<ChatVoiceOverlay> {
-  OverlayEntry? _entry;
+  final _portal = OverlayPortalController()..show();
   Rect? _rect;
   bool _scheduled = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _schedule();
+    _scheduleBounds();
   }
 
-  void _schedule() {
-    if (_scheduled) return;
+  @override
+  void didUpdateWidget(ChatVoiceOverlay oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.boundary != oldWidget.boundary) {
+      _rect = null;
+      _scheduleBounds();
+    }
+  }
+
+  void _scheduleBounds() {
+    if (_scheduled || widget.boundary == null) return;
     _scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduled = false;
-      if (!mounted) return;
+      if (!mounted || widget.boundary == null) return;
       final overlay = Overlay.of(context);
       final boundary = widget.boundary?.currentContext?.findRenderObject();
       final root = overlay.context.findRenderObject();
@@ -52,53 +61,44 @@ class _ChatVoiceOverlayState extends State<ChatVoiceOverlay> {
         rect =
             boundary.localToGlobal(Offset.zero, ancestor: root) & boundary.size;
       }
-      if (_entry == null) {
-        _rect = rect;
-        final entry = OverlayEntry(
-          builder: (_) => AnimatedBuilder(
-            animation: widget.changes,
-            builder: (context, _) {
-              if (!mounted) return const SizedBox.shrink();
-              final bounds = _rect;
-              if (widget.boundary == null) {
-                return Positioned.fill(child: widget.stage(context));
-              }
-              if (bounds == null) return const SizedBox.shrink();
-              return Positioned(
-                left: bounds.left,
-                top: bounds.top,
-                width: bounds.width,
-                height: bounds.height,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(32),
-                  child: widget.stage(context),
-                ),
-              );
-            },
-          ),
-        );
-        _entry = entry;
-        overlay.insert(entry);
-      } else if (rect != _rect) {
+      if (rect != _rect) {
         _rect = rect;
         widget.changes.refresh();
       }
-      // Follow the sheet's entrance, rotation and IME motion on frames that
-      // already exist. This callback does not request a frame while idle.
-      if (widget.boundary != null) _schedule();
+      // Follow the card's transition, IME and rotation on frames that already
+      // exist. The callback does not request a new frame while idle.
+      _scheduleBounds();
     });
   }
 
   @override
-  void dispose() {
-    _entry?.remove();
-    _entry?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: widget.changes.composerHeight,
-    child: Offstage(child: widget.press),
+  Widget build(BuildContext context) => OverlayPortal(
+    controller: _portal,
+    overlayChildBuilder: (_) => AnimatedBuilder(
+      animation: widget.changes,
+      builder: (context, _) {
+        if (widget.boundary == null) {
+          return SizedBox.expand(child: widget.stage(context));
+        }
+        final bounds = _rect;
+        if (bounds == null) return const SizedBox.shrink();
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fromRect(
+              rect: bounds,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(32),
+                child: widget.stage(context),
+              ),
+            ),
+          ],
+        );
+      },
+    ),
+    child: SizedBox(
+      height: widget.changes.composerHeight,
+      child: Offstage(child: widget.press),
+    ),
   );
 }

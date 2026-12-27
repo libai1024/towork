@@ -1,4 +1,5 @@
 import '../chat/todo_panel.dart';
+import '../chat/business_panel.dart';
 import '../chat/chat_question.dart';
 
 enum ChatRole { user, assistant }
@@ -12,6 +13,7 @@ enum ChatMessageType {
   agentRun,
   todoPanel,
   question,
+  businessPanel,
 }
 
 class ChatSession {
@@ -63,6 +65,7 @@ class ChatMessage {
     this.runId,
     this.todoPanel,
     this.question,
+    this.businessPanel,
   });
 
   final String id;
@@ -82,6 +85,7 @@ class ChatMessage {
   final String? runId;
   final TodoPanel? todoPanel;
   final ChatQuestion? question;
+  final BusinessPanel? businessPanel;
 
   ChatMessage copyWith({
     String? content,
@@ -107,6 +111,7 @@ class ChatMessage {
       runId: runId,
       todoPanel: todoPanel,
       question: question,
+      businessPanel: businessPanel,
     );
   }
 }

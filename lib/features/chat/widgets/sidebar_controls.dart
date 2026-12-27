@@ -8,11 +8,13 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/glass_surface.dart';
+import '../../../core/widgets/plush_edge.dart';
 import '../../../core/membership/membership_badge.dart';
 import '../../../core/widgets/work_mark.dart';
 import '../../../domain/models/settings.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/winter_home_palette.dart';
 
 /// The sidebar uses the same local glass as the conversation header.
 double _tint(BuildContext context) =>
@@ -39,11 +41,18 @@ class SidebarHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final winter = desktop && PlushEdgeScope.referenceHomeOf(context);
+    final darkWinter =
+        winter && Theme.of(context).brightness == Brightness.dark;
     final tint = _tint(context);
     return Row(
       children: [
         if (desktop) ...[
-          const WorkMark(size: 29),
+          WorkMark(
+            size: winter ? 32 : 29,
+            backgroundColor: darkWinter ? c.bgGround : null,
+            foregroundColor: darkWinter ? c.labelPrimary : null,
+          ),
           const SizedBox(width: 9),
           Expanded(
             child: Text(
@@ -136,17 +145,30 @@ class SidebarHeader extends StatelessWidget {
             ),
           ),
         const SizedBox(width: 8),
-        GlassIconButton(
-          key: const ValueKey('sidebar-new-conversation'),
-          icon: LucideIcons.messageCirclePlus,
-          label: context.strings.newChatBuild,
-          size: 44,
-          iconSize: 20,
-          opacity: tint,
-          blur: 18,
-          elevated: false,
-          onTap: onNew,
-        ),
+        if (winter)
+          IconButton(
+            key: const ValueKey('sidebar-new-conversation'),
+            tooltip: context.strings.newChatBuild,
+            onPressed: onNew,
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            icon: Icon(
+              LucideIcons.messageCirclePlus,
+              size: 21,
+              color: c.labelPrimary,
+            ),
+          )
+        else
+          GlassIconButton(
+            key: const ValueKey('sidebar-new-conversation'),
+            icon: LucideIcons.messageCirclePlus,
+            label: context.strings.newChatBuild,
+            size: 44,
+            iconSize: 20,
+            opacity: tint,
+            blur: 18,
+            elevated: false,
+            onTap: onNew,
+          ),
       ],
     );
   }
@@ -168,51 +190,73 @@ class SidebarSearchBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final tint = _tint(context);
-    return Row(
-      children: [
-        Expanded(
-          child: GlassSurface(
-            key: const ValueKey('sidebar-search'),
-            radius: height / 2,
-            opacity: tint,
-            blur: 18,
-            child: AppPressable(
-              semanticLabel: context.strings.search,
-              onTap: onSearch,
-              borderRadius: BorderRadius.circular(height / 2),
-              child: SizedBox(
-                height: height,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Row(
-                    children: [
-                      Icon(
-                        LucideIcons.search,
-                        size: 17,
-                        color: c.labelSecondary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          context.strings.search,
-                          style: AppTextStyles.footnote.copyWith(
-                            color: c.labelSecondary,
-                          ),
-                        ),
-                      ),
-                      if (desktop)
-                        Text(
-                          '⌘ K',
-                          style: AppTextStyles.caption.copyWith(
-                            color: c.labelTertiary,
-                          ),
-                        ),
-                    ],
+    final winter = desktop && PlushEdgeScope.referenceHomeOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final palette = WinterHomePalette.of(context);
+    final content = AppPressable(
+      semanticLabel: context.strings.search,
+      onTap: onSearch,
+      borderRadius: BorderRadius.circular(height / 2),
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(
+            children: [
+              Icon(
+                LucideIcons.search,
+                size: 17,
+                color: winter ? palette.secondary : c.labelSecondary,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.strings.search,
+                  style: AppTextStyles.footnote.copyWith(
+                    color: winter ? palette.secondary : c.labelSecondary,
                   ),
                 ),
               ),
-            ),
+              if (desktop)
+                Text(
+                  '⌘ K',
+                  style: AppTextStyles.caption.copyWith(
+                    color: winter ? palette.secondary : c.labelTertiary,
+                  ),
+                ),
+            ],
           ),
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: winter
+              ? DecoratedBox(
+                  key: const ValueKey('sidebar-search'),
+                  decoration: BoxDecoration(
+                    color: palette.searchBar,
+                    borderRadius: BorderRadius.circular(height / 2),
+                    boxShadow: dark
+                        ? null
+                        : [
+                            BoxShadow(
+                              color: palette.warmMarker.withValues(alpha: .10),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                  ),
+                  child: content,
+                )
+              : GlassSurface(
+                  key: const ValueKey('sidebar-search'),
+                  radius: height / 2,
+                  opacity: tint,
+                  blur: 18,
+                  child: content,
+                ),
         ),
         if (!desktop) ...[
           const SizedBox(width: 8),

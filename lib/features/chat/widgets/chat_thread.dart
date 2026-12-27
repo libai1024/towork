@@ -15,12 +15,16 @@ import '../../../domain/chat/chat_question.dart';
 import '../../../core/widgets/reply_copy_button.dart';
 import '../../../domain/ai/agent_run.dart';
 import '../../../theme/app_colors.dart';
+import '../../../core/widgets/plush_edge.dart';
+import '../../../theme/winter_home_palette.dart';
 import '../../../theme/app_text_styles.dart';
 import '../chat_message_layout.dart';
 import '../chat_actions.dart';
 import '../../../app/chat/chat_view_model.dart';
 import '../../../core/agent/agent_run_card.dart';
 import 'chat_messages.dart';
+import 'chat_record_prompt.dart';
+import 'chat_business_result.dart';
 import 'chat_todo_edit_sheet.dart';
 import '../../../core/todo/todo_detail_sheet.dart';
 import '../../../core/todo/todo_step_actions.dart';
@@ -35,6 +39,7 @@ class ChatThread extends ConsumerStatefulWidget {
     required this.sessionId,
     required this.controller,
     this.horizontalPadding = 20,
+    this.rightPadding,
     this.bottomPadding = 12,
     this.topPadding = 12,
     this.onContentAdded,
@@ -43,6 +48,7 @@ class ChatThread extends ConsumerStatefulWidget {
   final String sessionId;
   final ScrollController controller;
   final double horizontalPadding;
+  final double? rightPadding;
   final double bottomPadding;
   final double topPadding;
 
@@ -211,7 +217,9 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
     final expanded = <ChatMessage>[];
     final runsWithCards = {
       for (final message in messages)
-        if (message.todoPanel != null && message.runId != null) message.runId!,
+        if ((message.todoPanel != null || message.businessPanel != null) &&
+            message.runId != null)
+          message.runId!,
     };
     for (final msg in messages) {
       if (msg.type == ChatMessageType.agentRun && msg.runId != null) {
@@ -244,7 +252,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
         padding: EdgeInsets.fromLTRB(
           widget.horizontalPadding,
           widget.topPadding,
-          widget.horizontalPadding,
+          widget.rightPadding ?? widget.horizontalPadding,
           widget.bottomPadding,
         ),
         itemCount: rows.length,
@@ -266,7 +274,9 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                   child: Text(
                     _dateLabel(msg.createdAt),
                     style: AppTextStyles.caption.copyWith(
-                      color: c.labelTertiary,
+                      color: PlushEdgeScope.referenceHomeOf(context)
+                          ? WinterHomePalette.of(context).secondary
+                          : c.labelTertiary,
                     ),
                   ),
                 ),
@@ -384,6 +394,8 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                 onToggleDone: _toggleDone,
                 onEdit: _editTodo,
               );
+      case ChatMessageType.businessPanel:
+        return ChatBusinessResult(message: msg);
       case ChatMessageType.question:
         return _question(msg);
       case ChatMessageType.agentRun:
@@ -406,6 +418,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
   Widget _question(ChatMessage message) {
     final question = message.question;
     if (question == null) return const SizedBox.shrink();
+    if (question.records) return ChatRecordPrompt(message: message);
     final messages = ref
         .read(sessionListProvider.notifier)
         .messagesOf(message.sessionId);
@@ -420,6 +433,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
         ?.projection
         .turn(message.runId ?? '');
     return AiQuestionCard(
+      key: ValueKey(message.id),
       question: question,
       answered: answered,
       answer: answer?.content,

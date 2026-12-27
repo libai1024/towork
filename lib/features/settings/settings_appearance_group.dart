@@ -24,6 +24,7 @@ SettingsGroupCard _appearanceSettingsGroup(
         title: context.strings.languageLabel,
         value: switch (language) {
           'en' => 'English',
+          'ja' => '日本語',
           'zh' => '简体中文',
           _ => context.strings.systemDefault,
         },

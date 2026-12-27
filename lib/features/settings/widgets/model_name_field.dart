@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/ai/model_identity.dart';
+import '../../../core/ai/brand_logos.dart';
 import '../../../domain/ai/model_gateway.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'model_directory_sheet.dart';
+import 'model_icon_picker.dart';
 import 'model_action_button.dart';
 import 'settings_input_field.dart';
 import 'settings_shared.dart';
@@ -21,11 +23,15 @@ class ModelNameField extends StatefulWidget {
     required this.onChanged,
     required this.load,
     required this.credentialsRevision,
+    required this.icons,
+    required this.onIconChanged,
   });
   final ProviderDescriptor descriptor;
   final TextEditingController controller;
   final bool enabled;
   final int credentialsRevision;
+  final Map<String, String> icons;
+  final void Function(String, String?) onIconChanged;
   final Future<List<String>> Function(ModelCancellation)? load;
   final VoidCallback onChanged;
   @override
@@ -53,6 +59,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
       title: context.strings.availableModels,
       child: ModelDirectorySheet(
         product: widget.descriptor.kind,
+        icons: widget.icons,
         load: load,
         cached: _cached,
         current: widget.controller.text,
@@ -70,6 +77,51 @@ class _ModelNameFieldState extends State<ModelNameField> {
     if (widget.controller.text == choice) return;
     widget.controller.text = choice;
     widget.onChanged();
+  }
+
+  Future<void> _pickIcon() async {
+    final id = widget.controller.text.trim();
+    if (id.isEmpty) return;
+    FocusScope.of(context).unfocus();
+    final choice = await AppSheet.show<String>(
+      context,
+      title: context.strings.modelIcon,
+      child: ModelIconPicker(model: id, selected: savedBrand(widget.icons[id])),
+    );
+    if (!mounted ||
+        choice == null ||
+        !widget.enabled ||
+        widget.controller.text.trim() != id) {
+      return;
+    }
+    widget.onIconChanged(id, choice.isEmpty ? null : choice);
+  }
+
+  Widget _preview() {
+    final product = widget.descriptor.kind;
+    if (product != ProviderKind.custom) return ProviderLogo(product, size: 14);
+    final id = widget.controller.text.trim();
+    final brand = modelBrand(product, id, widget.icons);
+    return IconButton(
+      key: const ValueKey('model-icon-picker'),
+      tooltip: context.strings.changeModelIcon,
+      onPressed: widget.enabled && id.isNotEmpty ? _pickIcon : null,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+      icon: Semantics(
+        value: brand == AiBrand.compatible
+            ? context.strings.genericModelIcon
+            : brandLabel(brand),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BrandLogo(brand: brand, size: 18),
+            const SizedBox(width: 2),
+            if (id.isNotEmpty) const Icon(LucideIcons.chevronDown, size: 12),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _choose() async {
@@ -133,7 +185,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
             if (_custom || widget.descriptor.models.isEmpty)
               SettingsInputField(
                 fieldKey: const ValueKey('model-name-input'),
-                prefix: ProviderLogo(widget.descriptor.kind, size: 14),
+                prefix: _preview(),
                 label: context.strings.modelId,
                 hint: context.strings.enterModelId,
                 controller: widget.controller,

@@ -113,7 +113,7 @@ class AppPreferences {
         requiredFields.any((key) => !data.containsKey(key)) ||
         version < 0 ||
         (data.containsKey('language') &&
-            !{'system', 'en', 'zh'}.contains(data['language'])) ||
+            !{'system', 'en', 'zh', 'ja'}.contains(data['language'])) ||
         !{'system', 'light', 'dark'}.contains(data['theme']) ||
         !{'voice', 'keyboard'}.contains(data['input_mode']) ||
         !AiWritePermission.values.any((p) => p.name == data['permission']) ||

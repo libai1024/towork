@@ -10,6 +10,10 @@ import '../widgets/app_toast.dart';
 import '../widgets/ai_component_card.dart';
 import 'agent_change_preview.dart';
 import 'agent_run_summary.dart';
+import 'approval_choice_summary.dart';
+import '../../domain/chat/local_chat.dart';
+import 'agent_approval_actions.dart';
+import 'agent_row_preview.dart';
 import '../widgets/reply_copy_button.dart';
 
 export 'agent_change_preview.dart' show reminderRulesLabel;
@@ -101,6 +105,20 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
         ?.projection
         .turn(widget.runId);
     if (turn == null) return const SizedBox.shrink();
+    final controls = _controls(context, turn);
+    return turn.run.approvalChoices.isEmpty
+        ? controls
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ApprovalChoiceSummary(choices: turn.run.approvalChoices),
+              controls,
+            ],
+          );
+  }
+
+  Widget _controls(BuildContext context, LocalChatTurn turn) {
     final run = turn.run;
     final generation = ref.watch(chatViewModelProvider);
     final blocked = _busy || generation.isGenerating;
@@ -119,12 +137,33 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
     final failed = run.status == AgentRunStatus.failed;
     final calls = ((run.proposal?['calls'] as List?) ?? []).cast<JsonObject>();
     final changes = calls.where(AgentToolChanges.isWrite).toList();
+    final canRefresh =
+        changes.isNotEmpty &&
+        calls.every(
+          (call) =>
+              call['business_intent'] != null ||
+              call['table_intent'] != null ||
+              call['intent_patch'] != null ||
+              call['recurrence_intent'] != null,
+        );
     final selectionProposal =
         '${run.id}/${run.revision}/${run.proposal?['digest']}';
     if (_selectionProposal != selectionProposal) {
       _selectionProposal = selectionProposal;
       _selected = changes.map((c) => c['tool_call_id']! as String).toSet();
     }
+    Future<void> decide({required bool reject}) => _perform(
+      (vm) => vm.resumeRun(
+        run.id,
+        approval: AgentApproval(
+          runRevision: run.revision,
+          proposalId: run.proposal!['id']! as String,
+          digest: run.proposal!['digest']! as String,
+          selectedToolCallIds: _selected.toList(),
+          reject: reject,
+        ),
+      ),
+    );
     final label = turn.undoneAt != null
         ? context.strings.changesUndone
         : switch (run.status) {
@@ -230,17 +269,21 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    for (final change in changes)
+                    for (final (index, change) in changes.indexed) ...[
+                      if (index > 0)
+                        Divider(height: 12, thickness: .5, color: c.separator),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (waiting)
+                          if (waiting && changes.length > 1)
                             Checkbox(
                               key: ValueKey(
                                 'agent-select-${change['tool_call_id']}',
                               ),
                               semanticLabel: context.strings.selectLabel(
-                                '${(change['business_table'] as Map?)?['name'] ?? (change['after'] as Map?)?['name'] ?? (change['after'] as Map?)?['title'] ?? (change['before'] as Map?)?['data']?['title'] ?? context.strings.actions}',
+                                change['business_table'] is JsonObject
+                                    ? approvalRowName(context, change)
+                                    : '${(change['after'] as Map?)?['name'] ?? (change['after'] as Map?)?['title'] ?? (change['before'] as Map?)?['data']?['title'] ?? context.strings.actions}',
                               ),
                               value: _selected.contains(change['tool_call_id']),
                               onChanged: blocked
@@ -256,13 +299,32 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                           Expanded(child: AgentChangePreview(change: change)),
                         ],
                       ),
+                    ],
                   ],
                 ),
               ),
             ),
           ],
-          if (canCopy ||
-              waiting ||
+          if (waiting)
+            AgentApprovalActions(
+              key: ValueKey(selectionProposal),
+              selected: _selected.length,
+              multiple: changes.length > 1,
+              replyText: canCopy ? widget.replyText : null,
+              onConfirm: blocked || _selected.isEmpty
+                  ? null
+                  : () => decide(reject: false),
+              onReject: blocked || _selected.isEmpty
+                  ? null
+                  : () => decide(reject: true),
+              onCancel: blocked
+                  ? null
+                  : () => _perform((vm) => vm.cancelRun(run.id)),
+              onRefresh: blocked || !canRefresh
+                  ? null
+                  : () => _perform((vm) => vm.refreshRunProposal(run.id)),
+            )
+          else if (canCopy ||
               resumable ||
               failed && turn.undoneAt == null ||
               run.receipts.isNotEmpty &&
@@ -275,74 +337,12 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                 runSpacing: 4,
                 children: [
                   if (canCopy) ReplyCopyButton(text: widget.replyText!),
-                  if (waiting)
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        textStyle: AppTextStyles.footnote,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      onPressed: blocked || _selected.isEmpty
-                          ? null
-                          : () => _perform(
-                              (vm) => vm.resumeRun(
-                                run.id,
-                                approval: AgentApproval(
-                                  runRevision: run.revision,
-                                  proposalId: run.proposal!['id']! as String,
-                                  digest: run.proposal!['digest']! as String,
-                                  selectedToolCallIds: _selected.toList(),
-                                ),
-                              ),
-                            ),
-                      child: Text(
-                        _selected.length == changes.length
-                            ? context.strings.acceptAll
-                            : context.strings.acceptSelected(_selected.length),
-                      ),
-                    ),
-                  if (waiting)
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        textStyle: AppTextStyles.footnote,
-                      ),
-                      onPressed: blocked || _selected.isEmpty
-                          ? null
-                          : () => _perform(
-                              (vm) => vm.resumeRun(
-                                run.id,
-                                approval: AgentApproval(
-                                  runRevision: run.revision,
-                                  proposalId: run.proposal!['id']! as String,
-                                  digest: run.proposal!['digest']! as String,
-                                  selectedToolCallIds: _selected.toList(),
-                                  reject: true,
-                                ),
-                              ),
-                            ),
-                      child: Text(
-                        context.strings.rejectSelected(_selected.length),
-                      ),
-                    ),
-                  if ((waiting ||
-                          failed &&
-                              {
-                                'workspace_versionConflict',
-                                'workspace_notFound',
-                              }.contains(run.failureCode)) &&
-                      changes.isNotEmpty &&
-                      calls.every(
-                        (call) =>
-                            call['business_intent'] != null ||
-                            call['table_intent'] != null ||
-                            call['intent_patch'] != null ||
-                            call['recurrence_intent'] != null,
-                      ))
+                  if (failed &&
+                      canRefresh &&
+                      {
+                        'workspace_versionConflict',
+                        'workspace_notFound',
+                      }.contains(run.failureCode))
                     TextButton(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),
@@ -370,7 +370,7 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                           : () => _perform((vm) => vm.resumeRun(run.id)),
                       child: Text(context.strings.continueLabel),
                     ),
-                  if (waiting || resumable)
+                  if (resumable)
                     TextButton(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),

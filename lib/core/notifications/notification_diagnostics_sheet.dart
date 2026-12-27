@@ -52,6 +52,14 @@ class _NotificationDiagnosticsSheetState
 
   @override
   Widget build(BuildContext context) {
+    if (!ref.watch(notificationServiceProvider).supported) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: Text(
+          context.strings.localNotificationsAreUnavailableOnThisPlatform,
+        ),
+      );
+    }
     final worker = ref.watch(notificationCoordinatorProvider);
     final maintenance = ref.watch(maintenanceRegistrationProvider);
     if (worker == null) {

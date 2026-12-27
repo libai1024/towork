@@ -5,6 +5,7 @@ import 'package:towork/domain/ai/model_gateway.dart';
 import '../../test/support/free/fake_model_gateway.dart';
 
 class InteractiveUiGateway extends FakeKimiGateway {
+  static const japaneseAgenda = '今日のタスクを見せて。何から始めるといい？';
   static const _singleQuestion = '你说的「代班」是指哪件事？';
   static const _multipleQuestion = '需要哪些清单？';
 
@@ -128,7 +129,11 @@ class InteractiveUiGateway extends FakeKimiGateway {
                       : overview
                       ? {'title': '工作总览'}
                       : {
-                          'title': empty ? '待核对事项' : '今日待办',
+                          'title': user == japaneseAgenda
+                              ? '今日のタスク'
+                              : empty
+                              ? '待核对事项'
+                              : '今日待办',
                           'scope': 'today',
                           if (empty) 'query': 'nothing-matches-this-fixture',
                         },
@@ -148,6 +153,8 @@ class InteractiveUiGateway extends FakeKimiGateway {
               ? '先留一段时间核对待交付附件。'
               : user.contains('空清单')
               ? '可以换一个范围继续查看。'
+              : user == japaneseAgenda
+              ? '先にホーム画面の操作を確認し、そのあと週次会議の議事録をまとめましょう。'
               : '先确认交互细节，再整理周会纪要。',
         },
         finishReason: 'stop',

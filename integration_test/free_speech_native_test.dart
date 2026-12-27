@@ -166,8 +166,8 @@ void main() {
           id,
         );
         expect(container!.read(todoListProvider), isEmpty);
-        await tester.ensureVisible(find.text('全部接受'));
-        await tester.tap(find.text('全部接受'));
+        await tester.ensureVisible(find.byKey(const ValueKey('agent-approve')));
+        await tester.tap(find.byKey(const ValueKey('agent-approve')));
         await until(
           () =>
               container!.read(todoListProvider).length == 1 &&

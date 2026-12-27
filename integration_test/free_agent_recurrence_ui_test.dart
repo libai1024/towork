@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -23,6 +24,7 @@ import 'package:towork/app/chat/chat_view_model.dart';
 import 'package:towork/main.dart';
 
 import '../test/support/free/fake_model_gateway.dart';
+import 'support/approval_chat.dart';
 
 class _RecurringModel implements ModelGateway {
   int calls = 0;
@@ -155,6 +157,7 @@ void main() {
           final old = await prefs.loadOrCreate();
           await prefs.update({
             'permission': 'askAll',
+            'language': 'zh',
             'input_mode': 'keyboard',
           }, expectedVersion: old.version);
         }
@@ -192,12 +195,12 @@ void main() {
       }
 
       Future<void> send(String text) async {
-        final input = find.byKey(const ValueKey('chat-text-input'));
-        await tester.tap(input);
-        await tester.pumpAndSettle();
-        await tester.enterText(input, text);
-        await tester.pump();
-        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await until(
+          () =>
+              !container!.read(chatViewModelProvider).isGenerating &&
+              !container!.read(chatViewModelProvider).isSavingInput,
+        );
+        await sendApprovalPrompt(tester, text);
         await settled(AgentRunStatus.awaitingConfirmation);
       }
 
@@ -211,7 +214,7 @@ void main() {
         await tester.ensureVisible(checkbox);
         await tester.tap(checkbox);
         await tester.pumpAndSettle();
-        await tapText('接受选中（1）');
+        await tapText('确认 1 项');
         await until(
           () =>
               latest().receipts.length == 1 &&
@@ -232,7 +235,7 @@ void main() {
         }
         await tester.tap(find.text('重复待办审批').first);
         await tester.pumpAndSettle();
-        await tapText('拒绝选中（1）');
+        await tapText('拒绝');
         await settled(AgentRunStatus.succeeded);
         expect(model.calls, 2);
         expect((await snapshot()).todos, hasLength(4));
@@ -257,7 +260,7 @@ void main() {
             ],
           ),
         );
-        await tapText('全部接受');
+        await tapText('确认');
         await settled(AgentRunStatus.failed);
         await tapText('刷新差异');
         await settled(AgentRunStatus.awaitingConfirmation);
@@ -266,7 +269,7 @@ void main() {
         await tester.tap(detail);
         await tester.pumpAndSettle();
         expect(find.text('编辑 每日新复盘'), findsWidgets);
-        await tapText('全部接受');
+        await tapText('确认');
         await settled(AgentRunStatus.succeeded);
         expect(
           (await snapshot()).todos.where((e) => e.data['title'] == '每日新复盘'),
@@ -278,7 +281,7 @@ void main() {
               .data['note'],
           '人工备注',
         );
-        await tapText('撤销');
+        await undoApprovalRun(tester);
         await until(
           () =>
               container!
@@ -303,10 +306,10 @@ void main() {
         await send('删除第二次及以后的复盘');
         expect(model.calls, 7);
         expect((await snapshot()).todos, hasLength(4));
-        await tapText('全部接受');
+        await tapText('确认');
         await settled(AgentRunStatus.succeeded);
         expect((await snapshot()).todos, hasLength(1));
-        await tapText('撤销');
+        await undoApprovalRun(tester);
         await until(
           () =>
               container!

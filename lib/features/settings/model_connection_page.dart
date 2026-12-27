@@ -39,6 +39,8 @@ class ModelConnectionPage extends ConsumerStatefulWidget {
 
 class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
   final _model = TextEditingController();
+  final _providerName = TextEditingController();
+  final _icons = <String, String>{};
   final _key = TextEditingController();
   final _baseUrl = TextEditingController();
   ModelAccountService? _service;
@@ -69,13 +71,9 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
   }
 
   bool get _canFetch {
-    final endpoint = Uri.tryParse(_baseUrl.text.trim());
     final validEndpoint =
         !_descriptor.needsBaseUrl ||
-        (endpoint != null &&
-            endpoint.scheme == 'https' &&
-            endpoint.host.isNotEmpty &&
-            endpoint.userInfo.isEmpty);
+        ModelProfile.isValidCustomBaseUrl(_baseUrl.text.trim());
     return validEndpoint &&
         _loaded &&
         (_key.text.trim().isNotEmpty ||
@@ -105,6 +103,7 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
     _dismissTestToast?.call();
     _cancellation?.cancel();
     _model.dispose();
+    _providerName.dispose();
     _key.dispose();
     _baseUrl.dispose();
     super.dispose();
@@ -143,6 +142,10 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
     setState(() {
       _loaded = true;
       _account = account;
+      _providerName.text = account?.display.name ?? '';
+      _icons
+        ..clear()
+        ..addAll(account?.display.icons ?? const {});
       if (account != null) {
         _product = account.profile.product;
         _region = account.profile.region;
@@ -190,6 +193,9 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
       final snapshot = await service.save(
         id: _account?.id,
         profile: _draft(),
+        display: _product == ProviderKind.custom
+            ? ModelDisplay(name: _providerName.text, icons: _icons)
+            : null,
         newKey: _key.text.isEmpty ? null : _key.text,
         // 新添加的账户立即成为当前账户：加完就能用。
         activate: creating,
@@ -345,6 +351,18 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
                                 const SizedBox(height: 8),
                                 SettingsInputField(
                                   fieldKey: const ValueKey(
+                                    'custom-provider-name',
+                                  ),
+                                  label: context.strings.customProviderName,
+                                  hint: context.strings.providerNameHint,
+                                  controller: _providerName,
+                                  enabled: _fieldsEnabled,
+                                  maxLength: 48,
+                                  onChanged: (_) => _edited(),
+                                ),
+                                const SizedBox(height: 8),
+                                SettingsInputField(
+                                  fieldKey: const ValueKey(
                                     'custom-base-url-input',
                                   ),
                                   label: context.strings.apiEndpoint,
@@ -407,6 +425,15 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
                                 onChanged: _edited,
                                 load: _canFetch && !_busy ? _fetchModels : null,
                                 credentialsRevision: _credentialsRevision,
+                                icons: _icons,
+                                onIconChanged: (model, icon) {
+                                  if (icon == null) {
+                                    _icons.remove(model);
+                                  } else {
+                                    _icons[model] = icon;
+                                  }
+                                  _edited();
+                                },
                               ),
                               if (descriptor.notice != null)
                                 Padding(

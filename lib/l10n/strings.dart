@@ -2,29 +2,30 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'generated/app_localizations.dart';
-import 'generated/app_localizations_en.dart';
-import 'generated/app_localizations_zh.dart';
 
 export 'generated/app_localizations.dart' show AppLocalizations;
 
-final _chinese = AppLocalizationsZh();
-final _english = AppLocalizationsEn();
-
 // Each Flutter engine resolves its own language. Formatters without a widget
 // context use the same catalog as the window rendering their result.
-AppLocalizations _current = _chinese;
+AppLocalizations _current = lookupAppLocalizations(const Locale('zh'));
 AppLocalizations get strings => _current;
 
-String get speechLocale => strings.localeName == 'en' ? 'en-US' : 'zh-CN';
+String get speechLocale => switch (strings.localeName) {
+  'ja' => 'ja-JP',
+  'en' => 'en-US',
+  _ => 'zh-CN',
+};
 
 Locale? preferredLocale(String language) =>
     language == 'system' ? null : Locale(language);
 
 Locale resolveAppLocale(List<Locale>? preferred, Iterable<Locale> supported) {
-  final locale = preferred
-      ?.map((l) => l.languageCode)
-      .firstWhere((code) => code == 'zh' || code == 'en', orElse: () => 'zh');
-  return Locale(locale ?? 'zh');
+  for (final device in preferred ?? const <Locale>[]) {
+    for (final locale in supported) {
+      if (locale.languageCode == device.languageCode) return locale;
+    }
+  }
+  return const Locale('zh');
 }
 
 // Put the engine delegate first. Flutter loads one delegate per resource type.
@@ -42,7 +43,7 @@ class _WindowStringsDelegate extends LocalizationsDelegate<AppLocalizations> {
 
   @override
   Future<AppLocalizations> load(Locale locale) {
-    _current = locale.languageCode == 'en' ? _english : _chinese;
+    _current = lookupAppLocalizations(locale);
     return SynchronousFuture(_current);
   }
 
@@ -50,11 +51,13 @@ class _WindowStringsDelegate extends LocalizationsDelegate<AppLocalizations> {
   bool shouldReload(_WindowStringsDelegate old) => false;
 }
 
-/// A saved report can contain headings produced in either supported language.
+/// A saved report keeps the language in which it was generated.
 bool matchesReportHeading(
   String text,
   String Function(AppLocalizations) heading,
-) => text.contains(heading(_chinese)) || text.contains(heading(_english));
+) => AppLocalizations.supportedLocales.any(
+  (locale) => text.contains(heading(lookupAppLocalizations(locale))),
+);
 
 extension LocalizedContext on BuildContext {
   AppLocalizations get strings =>

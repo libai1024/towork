@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../domain/chat/record_target.dart';
+
 import 'package:crypto/crypto.dart';
 
 import '../domain/ai/agent_run.dart';
@@ -60,6 +62,7 @@ class TodoAgentTools {
         rawCalls.length > maxCallsPerBatch) {
       throw const AgentFailure(AgentFailureCode.invalid);
     }
+    final record = selectedRecord(run.history);
     final usedIds = <String>{};
     final targets = <String>{};
     final calls = <JsonObject>[];
@@ -90,6 +93,21 @@ class TodoAgentTools {
               BusinessAgentTools.writes.contains(name)
           ? decoded
           : AgentReminders.translate(AgentTime.normalize(decoded));
+      if (name == 'show_record_choices' && rawCalls.length != 1) {
+        throw const AgentFailure(AgentFailureCode.invalid);
+      }
+      if (record != null &&
+          AgentToolRegistry.read(name) == null &&
+          !BusinessQueries.names.contains(name) &&
+          !{'todo_get', 'todo_list', 'category_list'}.contains(name)) {
+        final valid =
+            args['id'] == record.id &&
+            (record.tableId == null
+                ? {'todo_update', 'todo_complete', 'todo_delete'}.contains(name)
+                : {'data_row_update', 'data_row_delete'}.contains(name) &&
+                      args['table_id'] == record.tableId);
+        if (!valid) throw const AgentFailure(AgentFailureCode.invalid);
+      }
       if (AgentToolRegistry.read(name) case final tool?) {
         calls.add({
           'tool_call_id': raw['id'],
@@ -299,7 +317,8 @@ class TodoAgentTools {
             : 'edit',
         'before': before?.toJson(),
         'after': deleting ? null : afterData,
-        if (patch.containsKey('steps') ||
+        if (record != null ||
+            patch.containsKey('steps') ||
             (complete &&
                 (before?.data['steps'] as List? ?? []).any(
                   (s) => (s as Map)['done'] == false,

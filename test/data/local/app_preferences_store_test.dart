@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/app_preferences_store.dart';
+import 'package:towork/data/local/memory_persistence.dart';
+import 'package:towork/domain/repositories/memory_persistence.dart';
 import 'package:towork/domain/settings/app_preferences.dart';
 import 'package:towork/domain/ai/permission_policy.dart';
 
@@ -74,6 +76,76 @@ void main() {
       );
     },
   );
+  test(
+    'adopt the legacy pause into the actual vault and block explicit AI writes',
+    () async {
+      final prefs = await store.loadOrCreate();
+      final legacy = await store.update({
+        'memory_paused': true,
+        'theme': 'dark',
+      }, expectedVersion: prefs.version);
+      final vault = SqliteMemoryPersistence(db);
+      final before = await vault.remember(
+        content: 'Synthetic existing memory',
+        kindId: 'fact',
+      );
+      final adopted = await store.adoptLegacyMemoryPause(legacy);
+      expect(adopted.memoryPaused, isFalse);
+      expect(adopted.theme, 'dark');
+      expect(adopted.version, legacy.version + 1);
+      expect(await vault.paused(), isTrue);
+      expect(await vault.epoch(), before.epoch + 1);
+      await expectLater(
+        vault.remember(
+          content: 'delayed AI memory',
+          kindId: 'fact',
+          source: MemoryPersistSource.ai,
+        ),
+        throwsA(
+          isA<MemoryPersistenceFailure>().having(
+            (failure) => failure.code,
+            'code',
+            MemoryPersistenceFailureCode.paused,
+          ),
+        ),
+      );
+      expect((await vault.list()).map((row) => row.content), [
+        'Synthetic existing memory',
+      ]);
+
+      await vault.setPaused(false);
+      final retried = await store.adoptLegacyMemoryPause(legacy);
+      expect(retried.version, adopted.version);
+      expect(
+        await vault.paused(),
+        isFalse,
+        reason: 'stale bootstrap cannot reapply the old flag',
+      );
+    },
+  );
+
+  test('two boot connections preserve an existing vault pause without incrementing epoch twice', () async {
+    final prefs = await store.loadOrCreate();
+    final vault = SqliteMemoryPersistence(db);
+    await vault.setPaused(true);
+    expect((await store.adoptLegacyMemoryPause(prefs)).version, prefs.version);
+    expect(await vault.paused(), isTrue);
+    final epoch = await vault.epoch();
+    final legacy = await store.update({
+      'memory_paused': true,
+    }, expectedVersion: prefs.version);
+    final peer = AppDatabase.background(file);
+    final parallel = await Future.wait([
+      store.adoptLegacyMemoryPause(legacy),
+      SqliteAppPreferencesStore(peer).adoptLegacyMemoryPause(legacy),
+    ]);
+    expect(parallel.map((p) => p.version), everyElement(legacy.version + 1));
+    expect(parallel.map((p) => p.memoryPaused), everyElement(false));
+    expect(await vault.epoch(), epoch);
+    expect(await SqliteMemoryPersistence(peer).paused(), isTrue);
+    await peer.close();
+  });
+
   test('stale policy writes cannot widen newer permissions', () async {
     await store.loadOrCreate();
     await store.update({'permission': 'askAll'}, expectedVersion: 1);

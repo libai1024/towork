@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
+import 'app_localizations_ja.dart';
 import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
@@ -95,6 +96,7 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
     Locale('en'),
+    Locale('ja'),
     Locale('zh'),
   ];
 
@@ -949,6 +951,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select {v0}'**
   String selectLabel(Object v0);
+
+  /// No description provided for @approvalFieldValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {value}'**
+  String approvalFieldValue(String label, String value);
+
+  /// No description provided for @fieldWithUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} ({unit})'**
+  String fieldWithUnit(String label, String unit);
+
+  /// No description provided for @confirmSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm {count}'**
+  String confirmSelection(int count);
+
+  /// No description provided for @rejectAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get rejectAction;
 
   /// No description provided for @acceptAll.
   ///
@@ -7957,6 +7983,24 @@ abstract class AppLocalizations {
   /// **'New data'**
   String get newData;
 
+  /// No description provided for @appearanceSkin.
+  ///
+  /// In en, this message translates to:
+  /// **'Skin'**
+  String get appearanceSkin;
+
+  /// No description provided for @appearanceSkinStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper and Ink (default)'**
+  String get appearanceSkinStandard;
+
+  /// No description provided for @appearanceSkinWinterPlush.
+  ///
+  /// In en, this message translates to:
+  /// **'Winter Plush'**
+  String get appearanceSkinWinterPlush;
+
   /// No description provided for @appearance.
   ///
   /// In en, this message translates to:
@@ -8928,6 +8972,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Available models'**
   String get availableModels;
+
+  /// No description provided for @customProviderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider name'**
+  String get customProviderName;
+
+  /// No description provided for @providerNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional, e.g. Home server'**
+  String get providerNameHint;
+
+  /// No description provided for @modelIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Model icon'**
+  String get modelIcon;
+
+  /// No description provided for @changeModelIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Change model icon'**
+  String get changeModelIcon;
+
+  /// No description provided for @autoModelIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get autoModelIcon;
+
+  /// No description provided for @resetModelIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to automatic'**
+  String get resetModelIcon;
+
+  /// No description provided for @genericModelIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Generic'**
+  String get genericModelIcon;
 
   /// No description provided for @customModel.
   ///
@@ -10200,6 +10286,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Local user'**
   String get defaultNickname;
+
+  /// No description provided for @chooseNamedTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Which “{title}” task?'**
+  String chooseNamedTask(String title);
+
+  /// No description provided for @confirmedChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed: {choice}'**
+  String confirmedChoice(String choice);
+
+  /// No description provided for @rejectedChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Declined: {choice}'**
+  String rejectedChoice(String choice);
+
+  /// No description provided for @reselectRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose again'**
+  String get reselectRecord;
+
+  /// No description provided for @recordCandidateRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'A candidate was removed.'**
+  String get recordCandidateRemoved;
+
+  /// No description provided for @noneOfTheseRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'None of these'**
+  String get noneOfTheseRecords;
+
+  /// No description provided for @recordQueryUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Record or fields unavailable'**
+  String get recordQueryUnavailable;
+
+  /// No description provided for @resultRecordCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 record} other{{count} records}}'**
+  String resultRecordCount(int count);
+
+  /// No description provided for @changeRecordField.
+  ///
+  /// In en, this message translates to:
+  /// **'Set {field} to {value} for {title}.'**
+  String changeRecordField(String field, String value, String title);
+
+  /// No description provided for @markRecordField.
+  ///
+  /// In en, this message translates to:
+  /// **'{field} → {value}'**
+  String markRecordField(String field, String value);
+
+  /// No description provided for @viewChatGeneratedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'View source chat (generated by {model})'**
+  String viewChatGeneratedBy(String model);
 }
 
 class _AppLocalizationsDelegate
@@ -10213,7 +10365,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en', 'zh'].contains(locale.languageCode);
+      <String>['en', 'ja', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -10224,6 +10376,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   switch (locale.languageCode) {
     case 'en':
       return AppLocalizationsEn();
+    case 'ja':
+      return AppLocalizationsJa();
     case 'zh':
       return AppLocalizationsZh();
   }

@@ -77,6 +77,10 @@ String? dependencyViolation(String source, String target) {
     'core/',
     'theme/',
   ];
+  if ((source.startsWith('domain/') || source.startsWith('agent/')) &&
+      target.startsWith('l10n/')) {
+    return 'keep generated Flutter catalogs out of domain and Agent';
+  }
   if (source.startsWith('agent/') && outerLayers.any(target.startsWith)) {
     return 'Agent decisions depend on domain contracts';
   }

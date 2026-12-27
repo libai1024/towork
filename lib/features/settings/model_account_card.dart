@@ -58,7 +58,7 @@ class _AccountCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       semanticLabel:
-          '${account.descriptor.shortLabel}，${shortModelLabel(account.profile.model)}'
+          '${account.providerLabel}，${shortModelLabel(account.profile.model)}'
           '${context.strings.priorityBuild(active ? context.strings.inUseBuild : '', priority, accountStatusLabel(account, now))}',
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 0, 3, 7),
@@ -73,14 +73,14 @@ class _AccountCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                ProviderLogo(account.profile.product, size: 18),
+                BrandLogo(brand: account.iconFor(), size: 18),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Row(
                     children: [
                       Flexible(
                         child: Text(
-                          account.descriptor.shortLabel,
+                          account.providerLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.footnote.copyWith(

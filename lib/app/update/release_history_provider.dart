@@ -17,7 +17,7 @@ final releaseHistoryProvider = StreamProvider<List<ReleaseHistoryEntry>>((
   final bundled = await bundledReleaseHistory();
   yield bundled;
   try {
-    final remote = await onlineReleaseHistory(dio);
+    final remote = await onlineReleaseHistory(dio, bundled);
     final ids = {for (final entry in remote) entry.id};
     if (bundled.every((entry) => ids.contains(entry.id))) yield remote;
   } on DioException {

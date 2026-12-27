@@ -92,11 +92,34 @@ void main() {
     );
   });
 
-  test('custom providers require an https base URL', () {
+  test('custom providers allow HTTPS and loopback HTTP only', () {
+    for (final good in [
+      (
+        'https://relay.example.com/v1',
+        'https://relay.example.com/v1/chat/completions',
+      ),
+      ('http://127.0.0.1:8000/v1', 'http://127.0.0.1:8000/v1/chat/completions'),
+      (
+        'http://localhost:8000/v1///',
+        'http://localhost:8000/v1/chat/completions',
+      ),
+      ('http://[::1]:8000/v1', 'http://[::1]:8000/v1/chat/completions'),
+      ('http://127.0.1.1:8000/v1', 'http://127.0.1.1:8000/v1/chat/completions'),
+    ]) {
+      final p = profile(ProviderKind.custom, 'qwen', baseUrl: good.$1);
+      expect(p.completionsUri.toString(), good.$2, reason: good.$1);
+    }
     for (final bad in [
       null,
       '',
       'http://relay.example.com/v1',
+      'http://localhost.evil.com/v1',
+      'http://127.0.0.1.evil.com/v1',
+      'http://192.168.1.10:8000/v1',
+      'http://0.0.0.0:8000/v1',
+      'http://user:pass@localhost:8000/v1',
+      'https://user:pass@relay.example.com/v1',
+      'http://localhost:8000/v1#frag',
       ' https://a.b',
     ]) {
       expect(
@@ -105,6 +128,35 @@ void main() {
         reason: '$bad',
       );
     }
+  });
+
+  test('probeMaxTokens only shrinks when thinking is actually disabled', () {
+    expect(
+      profile(ProviderKind.kimiCode, 'kimi-for-coding').probeMaxTokens,
+      128,
+    );
+    expect(
+      profile(ProviderKind.deepseek, 'deepseek-flash').probeMaxTokens,
+      128,
+    );
+    expect(
+      profile(
+        ProviderKind.deepseek,
+        'deepseek-flash',
+        minimal: false,
+      ).probeMaxTokens,
+      2048,
+    );
+    expect(profile(ProviderKind.kimiCode, 'k3').probeMaxTokens, 2048);
+    expect(profile(ProviderKind.zhipuCoding, 'glm-5.3').probeMaxTokens, 2048);
+    expect(
+      profile(
+        ProviderKind.custom,
+        'Qwen3-32B',
+        baseUrl: 'http://127.0.0.1:8000/v1',
+      ).probeMaxTokens,
+      2048,
+    );
   });
 
   test('less-thinking intent is expressed per provider', () {

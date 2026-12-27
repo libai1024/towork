@@ -73,7 +73,10 @@ class OpenAiCompatibleGateway implements ModelGateway, ModelDirectory {
         DioExceptionType.connectionTimeout ||
         DioExceptionType.receiveTimeout ||
         DioExceptionType.sendTimeout => ModelFailureCode.timeout,
-        DioExceptionType.badResponse => classifyHttpFailure(status, ''),
+        DioExceptionType.badResponse => classifyHttpFailure(
+          status,
+          error.response?.data is String ? error.response!.data as String : '',
+        ),
         _ => ModelFailureCode.network,
       }, statusCode: status);
     } finally {
@@ -122,9 +125,9 @@ class OpenAiCompatibleGateway implements ModelGateway, ModelDirectory {
       );
       final body = response.data;
       if (body == null ||
-          !(response.headers.value('content-type') ?? '').startsWith(
-            'text/event-stream',
-          )) {
+          !(response.headers.value('content-type') ?? '')
+              .toLowerCase()
+              .startsWith('text/event-stream')) {
         throw const ModelFailure(ModelFailureCode.protocol);
       }
       final assembler = ChatStreamAssembler();
@@ -255,7 +258,7 @@ class OpenAiCompatibleGateway implements ModelGateway, ModelDirectory {
         messages: const [
           {'role': 'user', 'content': 'Reply with OK only.'},
         ],
-        maxTokens: profile.disableThinking ? 128 : 2048,
+        maxTokens: profile.probeMaxTokens,
       ),
       apiKey: apiKey,
       cancellation: cancellation,

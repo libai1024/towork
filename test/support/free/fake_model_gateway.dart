@@ -144,11 +144,22 @@ class FakeKimiConfigurationStore
     ModelAccount account, {
     required bool activate,
     required int expectedVersion,
+    bool updateDisplay = false,
   }) async {
     if (configuration.version != expectedVersion) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
-    final previous = accounts[account.id]?.credentialRef;
+    final saved = accounts[account.id];
+    if (updateDisplay &&
+        !activate &&
+        saved != null &&
+        saved.autoRoute == account.autoRoute &&
+        saved.matchesConnection(account.profile, account.credentialRef)) {
+      accounts[account.id] = saved.copyWith(display: account.display);
+      _notify();
+      return _snapshot;
+    }
+    final previous = saved?.credentialRef;
     final old = configuration.credentialRef;
     accounts[account.id] = account;
     if (activate || activeId == account.id) {

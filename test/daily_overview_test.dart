@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/providers.dart';
+import 'package:towork/app/app_preferences_provider.dart';
+import 'package:towork/app/appearance_skin_provider.dart';
 import 'package:towork/app/workspace_clock.dart';
 import 'package:towork/data/repositories/todo_repository.dart';
 import 'package:towork/domain/models/models.dart';
 import 'package:towork/app/todo/daily_overview.dart';
 import 'package:towork/core/todo/daily_overview_panel.dart';
+import 'package:towork/core/todo/daily_overview_timed_row.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
+import 'package:towork/domain/settings/appearance_skin.dart';
 import 'package:towork/main.dart';
 
 final now = DateTime(2026, 9, 23, 12);
@@ -37,6 +42,8 @@ Future<ProviderContainer> mount(
   WidgetTester tester, {
   Size size = const Size(390, 844),
   List<Todo>? todos,
+  bool winter = false,
+  bool dark = true,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -44,6 +51,13 @@ Future<ProviderContainer> mount(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        if (winter) ...[
+          appPreferencesSnapshotProvider.overrideWith(
+            (ref) =>
+                AppPreferences(theme: dark ? 'dark' : 'light', language: 'zh'),
+          ),
+          appearanceSkinStoreProvider.overrideWithValue(const _WinterStore()),
+        ],
         workspaceNowProvider.overrideWithValue(() => now),
         todoListProvider.overrideWith(
           (ref) => TodoRepository(initial: todos ?? fixtures, clock: () => now),
@@ -56,7 +70,76 @@ Future<ProviderContainer> mount(
   return ProviderScope.containerOf(tester.element(find.byType(ToWorkApp)));
 }
 
+class _WinterStore implements AppearanceSkinStore {
+  const _WinterStore();
+  @override
+  Future<AppearanceSkin> load() async => AppearanceSkin.winterPlush;
+  @override
+  Future<void> save(AppearanceSkin skin) async {}
+}
+
 void main() {
+  test('timed preview keeps date-only, undefined and later tasks in the original list', () {
+    final input = [
+      task('全天', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
+      task('无时刻', null),
+      task('第一条', 23),
+      task('第二条', 23),
+      task('第三条', 23),
+    ];
+    final result = splitDailyTimedPreview(input);
+    expect(result.timed.map((t) => t.id), ['第一条', '第二条']);
+    expect(result.remaining.map((t) => t.id), ['全天', '无时刻', '第三条']);
+  });
+
+  testWidgets(
+    'winter desktop timelines show real due times once and use the usual completion',
+    (tester) async {
+      final container = await mount(
+        tester,
+        size: const Size(1536, 1024),
+        winter: true,
+        todos: [
+          task('全天', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
+          task('上午已逾期', 23).copyWith(dueAt: DateTime(2026, 9, 23, 10)),
+          for (var i = 0; i < 3; i++)
+            task('任务 $i', 23).copyWith(dueAt: DateTime(2026, 9, 23, 13 + i)),
+          task('已完成', 23, status: TodoStatus.done),
+          task('明天不显示', 24),
+        ],
+      );
+      await tester.tap(find.byTooltip('打开今日总览'));
+      await tester.pumpAndSettle();
+      final timed = find.byType(DailyOverviewTimedRow);
+      expect(timed, findsNWidgets(2));
+      expect(find.textContaining('截止日期'), findsNWidgets(2));
+      for (final title in ['全天', '上午已逾期', '任务 0', '任务 1', '任务 2']) {
+        expect(find.text(title), findsOneWidget);
+      }
+      expect(find.text('明天不显示'), findsNothing);
+      for (final heading in ['待处理', '已完成']) {
+        expect(
+          find.descendant(
+            of: find.widgetWithText(SliverToBoxAdapter, heading),
+            matching: find.text('1'),
+          ),
+          findsOneWidget,
+          reason: heading,
+        );
+      }
+      await tester.tap(find.bySemanticsLabel('完成待办：任务 0'));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(todoListProvider.notifier).byId('任务 0')!.status,
+        TodoStatus.done,
+      );
+      expect(find.text('任务 0'), findsNothing);
+      expect(timed, findsNWidgets(2)); // next real deadline fills the preview
+      expect(find.bySemanticsLabel('已完成 2 项'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   test('day projection separates carryover, scopes children and excludes cancelled or undated', () {
     final today = DailyOverview.from(todos: fixtures, day: now, now: now);
     expect(today.overdue.map((t) => t.id), ['旧待办']);
@@ -75,7 +158,8 @@ void main() {
       day: DateTime(2026, 9, 22),
       now: now,
     );
-    expect(past.pending.single.id, '旧待办');
+    expect(past.overdue.single.id, '旧待办');
+    expect(past.pending, isEmpty);
     final child = DailyOverview.from(
       todos: fixtures,
       day: now,
@@ -85,6 +169,18 @@ void main() {
     expect(child.overdue, isEmpty);
     expect(child.total, 1);
     expect(child.pending.single.id, '今天交易');
+  });
+
+  test('a deadline earlier today moves to overdue exactly once and still counts for the day', () {
+    final morning = task('上午', 23).copyWith(dueAt: DateTime(2026, 9, 23, 9));
+    final view = DailyOverview.from(
+      todos: [...fixtures, morning],
+      day: now,
+      now: now,
+    );
+    expect(view.overdue.map((t) => t.id), ['旧待办', '上午']);
+    expect(view.pending.map((t) => t.id), ['今天持仓', '今天交易']);
+    expect(view.total, 4);
   });
 
   testWidgets('right quarter mirrors reveal and back restores conversation', (
@@ -125,30 +221,27 @@ void main() {
     final container = await mount(tester);
     await tester.tap(find.byTooltip('打开今日总览'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('overview-category-cat_stock')));
+    final filter = find.byKey(const ValueKey('overview-filter'));
+    await tester.tap(filter);
     await tester.pumpAndSettle();
-    expect(find.text('今天交易'), findsOneWidget);
     expect(
       find.byKey(const ValueKey('overview-category-cat_stock_position')),
       findsNothing,
     );
-    expect(
-      tester
-          .getSize(find.byKey(const ValueKey('overview-category-rail')))
-          .width,
-      60,
-    );
-    expect(find.text('1 / 3'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('overview-category-cat_stock')));
+    await tester.pumpAndSettle();
+    expect(find.text('今天交易'), findsOneWidget);
+    expect(find.bySemanticsLabel('已完成 1 项'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('完成待办：今天持仓'));
     await tester.pumpAndSettle();
     expect(
       container.read(todoListProvider.notifier).byId('今天持仓')!.status,
       TodoStatus.done,
     );
-    expect(find.text('2 / 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('已完成 2 项'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('toast-action')));
     await tester.pumpAndSettle();
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.bySemanticsLabel('已完成 1 项'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('overview-date')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('24'));
@@ -195,7 +288,7 @@ void main() {
     final list = find.byKey(
       ValueKey('overview-list-${DateUtils.dateOnly(now)}-null'),
     );
-    final last = find.descendant(of: list, matching: find.text('已完成'));
+    final last = find.descendant(of: list, matching: find.text('待办 39'));
     await tester.dragUntilVisible(last, list, const Offset(0, -260));
     await tester.pumpAndSettle();
     expect(last.hitTestable(), findsOneWidget);
@@ -239,6 +332,73 @@ void main() {
           .singleWhere((t) => t.title == '跟进预算');
       expect(saved.dueAt, DateTime(2026, 9, 26, 18));
       expect(draft, findsNothing);
+    },
+  );
+
+  testWidgets('empty scope has one empty state and no empty sections', (
+    tester,
+  ) async {
+    await mount(tester, todos: []);
+    await tester.tap(find.byTooltip('打开今日总览'));
+    await tester.pumpAndSettle();
+    final panel = find.byType(DailyOverviewPanel);
+    expect(
+      find.descendant(of: panel, matching: find.text('暂无待办')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('待处理')),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: panel, matching: find.text('已完成')),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+    'large type wraps the deadline and keeps completed tasks reachable',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.8;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await mount(tester, size: const Size(320, 740));
+      await tester.tap(find.byTooltip('打开今日总览'));
+      await tester.pumpAndSettle();
+      final row = find.byKey(const ValueKey('overview-task-今天持仓'));
+      final time = find.descendant(of: row, matching: find.text('18:00'));
+      expect(
+        tester.getTopLeft(time).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.text('今天持仓')).dy),
+      );
+      await tester.ensureVisible(find.bySemanticsLabel('已完成 1 项'));
+      await tester.tap(find.bySemanticsLabel('已完成 1 项'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('今天已完成'));
+      expect(find.text('今天已完成').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'light Winter shares the desktop agenda and stays usable with large text',
+    (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await mount(
+        tester,
+        size: const Size(1040, 720),
+        winter: true,
+        dark: false,
+      );
+      await tester.tap(find.byTooltip('打开今日总览'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DailyOverviewTimedRow), findsNWidgets(2));
+      final panel = find.byType(DailyOverviewPanel);
+      expect(tester.getRect(panel).right, lessThanOrEqualTo(1040));
+      expect(find.byTooltip('新建待办').hitTestable(), findsOneWidget);
+      await tester.ensureVisible(find.bySemanticsLabel('已完成 1 项'));
+      expect(find.bySemanticsLabel('已完成 1 项').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 

@@ -7,7 +7,7 @@ import 'app_pressable.dart';
 import 'workspace_nav_bar.dart';
 
 /// A floating search capsule and a separate primary action, above solid content.
-/// Place within a SafeArea, with 88px of content padding when overlaid in a Stack.
+/// Keep inside a SafeArea. Overlay call sites can use WorkspaceDockLayer to reserve its measured height.
 class WorkspaceBottomBar extends StatelessWidget {
   const WorkspaceBottomBar({
     super.key,

@@ -8,20 +8,32 @@ class ReleaseHistoryEntry {
     required this.notes,
     this.titleEn,
     this.notesEn,
+    this.titleJa,
+    this.notesJa,
   });
   final int build, patch;
   final String version, date, title;
   final List<String> notes;
-  final String? titleEn;
-  final List<String>? notesEn;
-  String titleFor(String language) =>
-      language == 'en' ? titleEn ?? title : title;
-  List<String> notesFor(String language) =>
-      language == 'en' ? notesEn ?? notes : notes;
+  final String? titleEn, titleJa;
+  final List<String>? notesEn, notesJa;
+  String titleFor(String language) => switch (language) {
+    'ja' => titleJa ?? titleEn ?? title,
+    'en' => titleEn ?? title,
+    _ => title,
+  };
+  List<String> notesFor(String language) => switch (language) {
+    'ja' => notesJa ?? notesEn ?? notes,
+    'en' => notesEn ?? notes,
+    _ => notes,
+  };
   String get label => patch == 0 ? version : '$version P$patch';
   String get id => '$build/$patch';
 
-  static List<ReleaseHistoryEntry> parse(Object? json) {
+  static List<ReleaseHistoryEntry> parse(
+    Object? json, {
+    Iterable<ReleaseHistoryEntry> bundled = const [],
+  }) {
+    final localById = {for (final entry in bundled) entry.id: entry};
     if (json is! List || json.length > 5000) throw const FormatException();
     final entries = <ReleaseHistoryEntry>[];
     final ids = <String>{};
@@ -41,6 +53,11 @@ class ReleaseHistoryEntry {
               title.isNotEmpty &&
               notes.isNotEmpty &&
               notes.every((n) => n is String && n.isNotEmpty)) {
+        final local = localById['$build/$patch'];
+        final sameNotes =
+            local != null &&
+            local.notes.length == notes.length &&
+            local.notes.indexed.every((item) => notes[item.$1] == item.$2);
         final entry = ReleaseHistoryEntry(
           build: build,
           patch: patch,
@@ -48,12 +65,15 @@ class ReleaseHistoryEntry {
           date: date,
           title: title,
           titleEn: row['titleEn'] is String ? row['titleEn'] as String : null,
-          notesEn: switch (row['notesEn']) {
-            final List<dynamic> value
-                when value.isNotEmpty && value.every((n) => n is String) =>
-              List.unmodifiable(value.cast<String>()),
-            _ => null,
-          },
+          notesEn: _translatedNotes(row['notesEn']),
+          titleJa: row['titleJa'] is String
+              ? row['titleJa'] as String
+              : local?.title == title
+              ? local?.titleJa
+              : null,
+          notesJa:
+              _translatedNotes(row['notesJa']) ??
+              (sameNotes ? local.notesJa : null),
           notes: List.unmodifiable(notes.cast<String>()),
         );
         if (!ids.add(entry.id)) throw const FormatException();
@@ -69,4 +89,11 @@ class ReleaseHistoryEntry {
     );
     return entries;
   }
+
+  static List<String>? _translatedNotes(Object? value) => switch (value) {
+    final List<dynamic> lines
+        when lines.isNotEmpty && lines.every((line) => line is String) =>
+      List.unmodifiable(lines.cast<String>()),
+    _ => null,
+  };
 }

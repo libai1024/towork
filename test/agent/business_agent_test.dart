@@ -180,6 +180,13 @@ void main() {
     run = await runs.read(run.id);
     run = await tools.execute(run, approval: approve(run, reject: true));
     expect((await workspace.load()).dataRows, hasLength(2));
+    final choices = (await runs.read(run.id)).approvalChoices;
+    expect(choices.map((c) => c['operation']), ['edit', 'delete']);
+    expect(choices.map((c) => c['rejected']), [false, true]);
+    expect(
+      choices.first['title'] ?? choices.first['id'],
+      isNot(choices.last['title'] ?? choices.last['id']),
+    );
     expect(run.receipts, hasLength(1));
     expect(
       jsonDecode(run.history.last['content']! as String)['reason'],

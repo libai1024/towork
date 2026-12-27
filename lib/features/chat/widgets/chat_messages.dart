@@ -2,6 +2,9 @@ import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/reply_copy_button.dart';
+import '../../../core/widgets/plush_edge.dart';
+import '../../../app/workspace_state.dart' show desktopBreakpoint;
+import '../../../theme/winter_home_palette.dart';
 
 import 'package:intl/intl.dart';
 
@@ -62,20 +65,79 @@ class UserBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final winter = PlushEdgeScope.referenceHomeOf(context);
+    final wide =
+        winter && MediaQuery.sizeOf(context).width >= desktopBreakpoint;
+    final palette = WinterHomePalette.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final outline = !wide && dark ? palette.hairline : palette.bubbleLine;
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: Alignment.centerRight,
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.78),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            padding: EdgeInsets.symmetric(
+              horizontal: wide
+                  ? 19
+                  : winter
+                  ? 17
+                  : 14,
+              vertical: wide ? 8 : 7,
+            ),
             decoration: BoxDecoration(
-              color: c.fill1,
-              borderRadius: BorderRadius.circular(20),
+              color: winter && dark
+                  ? palette.bubble
+                  : (!winter ? c.fill1 : null),
+              gradient: winter && !dark
+                  ? LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color.lerp(palette.bubble, palette.pile, .28)!,
+                        palette.bubble,
+                        Color.lerp(palette.bubble, palette.bubbleLine, .22)!,
+                      ],
+                    )
+                  : null,
+              border: winter && dark
+                  ? Border.all(color: outline, width: .9)
+                  : null,
+              boxShadow: winter
+                  ? dark
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: .28),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ]
+                        : [
+                            BoxShadow(
+                              color: palette.warmMarker.withValues(alpha: .22),
+                              blurRadius: 10,
+                              spreadRadius: -1,
+                              offset: const Offset(0, 2.5),
+                            ),
+                            BoxShadow(
+                              color: palette.warmMarker.withValues(alpha: .10),
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
+                            ),
+                          ]
+                  : null,
+              borderRadius: BorderRadius.circular(winter ? 999 : 20),
             ),
             child: Text(
               message.content,
-              style: AppTextStyles.chatBody.copyWith(color: c.labelPrimary),
+              style: AppTextStyles.chatBody.copyWith(
+                color: c.labelPrimary,
+                fontSize: wide
+                    ? 15.5
+                    : winter
+                    ? 15.5
+                    : null,
+              ),
             ),
           ),
         ),
@@ -268,7 +330,13 @@ class _StreamingTextState extends State<_StreamingText>
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final style = AppTextStyles.chatBody.copyWith(color: c.labelPrimary);
+    final wide =
+        PlushEdgeScope.referenceHomeOf(context) &&
+        MediaQuery.sizeOf(context).width >= desktopBreakpoint;
+    final style = AppTextStyles.chatBody.copyWith(
+      color: c.labelPrimary,
+      fontSize: wide ? 16.5 : null,
+    );
     final content = AiMarkdown(text: widget.text, baseStyle: style);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -8,6 +8,7 @@ import '../../app/providers.dart';
 import '../../app/routes.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../theme/app_colors.dart';
+import 'widgets/appearance_skin_picker.dart';
 import 'widgets/settings_shared.dart';
 
 class AppearancePage extends ConsumerWidget {
@@ -45,6 +46,7 @@ class AppearancePage extends ConsumerWidget {
                             ('system', context.strings.systemDefault),
                             ('zh', '简体中文'),
                             ('en', 'English'),
+                            ('ja', '日本語'),
                           ])
                             SheetOptionRow(
                               title: name,
@@ -97,6 +99,7 @@ class AppearancePage extends ConsumerWidget {
                             ),
                         ],
                       ),
+                      const AppearanceSkinPicker(),
                       SettingsSectionTitle(label: context.strings.textSize),
                       SettingsGroupCard(
                         dividerIndent: 12,

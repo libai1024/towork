@@ -4,6 +4,7 @@ import FlutterMacOS
 class MainFlutterWindow: NSWindow {
   private var consentGeneration = 0
   private var speech: SpeechBridge?
+  private var originalTitleChrome: (NSAppearance?, NSColor, Bool)?
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     let windowFrame = self.frame
@@ -21,6 +22,22 @@ class MainFlutterWindow: NSWindow {
         window.handleStoreCall(call, result: result)
       }
     speech = SpeechBridge(messenger: flutterViewController.engine.binaryMessenger)
+    FlutterMethodChannel(name: "towork/window-appearance", binaryMessenger: flutterViewController.engine.binaryMessenger)
+      .setMethodCallHandler { [weak self] call, result in
+        guard call.method == "winterHome", let window = self else {
+          result(FlutterMethodNotImplemented); return
+        }
+        if let legacy = call.arguments as? Bool {
+          window.setWinterTitleChrome(legacy ? "dark" : nil)
+        } else if call.arguments == nil || call.arguments is NSNull {
+          window.setWinterTitleChrome(nil)
+        } else if let scheme = call.arguments as? String, scheme == "dark" || scheme == "light" {
+          window.setWinterTitleChrome(scheme)
+        } else {
+          result(FlutterMethodNotImplemented); return
+        }
+        result(nil)
+      }
 
     FlutterMethodChannel(name: "towork/update", binaryMessenger: flutterViewController.engine.binaryMessenger)
       .setMethodCallHandler { call, result in
@@ -33,6 +50,32 @@ class MainFlutterWindow: NSWindow {
       }
 
     super.awakeFromNib()
+  }
+
+  /// This affects only this window; keep the system appearance and the real
+  /// window buttons. Restore all changed properties upon leaving the skin.
+  private func setWinterTitleChrome(_ scheme: String?) {
+    if let scheme = scheme {
+      if originalTitleChrome == nil {
+        originalTitleChrome = (appearance, backgroundColor ?? .windowBackgroundColor,
+                               titlebarAppearsTransparent)
+      }
+      if scheme == "dark" {
+        appearance = NSAppearance(named: .darkAqua)
+        backgroundColor = NSColor(srgbRed: 32 / 255.0, green: 32 / 255.0,
+                                  blue: 33 / 255.0, alpha: 1)
+      } else {
+        appearance = NSAppearance(named: .aqua)
+        backgroundColor = NSColor(srgbRed: 253 / 255.0, green: 251 / 255.0,
+                                  blue: 250 / 255.0, alpha: 1)
+      }
+      titlebarAppearsTransparent = true
+    } else if let original = originalTitleChrome {
+      appearance = original.0
+      backgroundColor = original.1
+      titlebarAppearsTransparent = original.2
+      originalTitleChrome = nil
+    }
   }
 
   private func handleStoreCall(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
@@ -52,7 +95,12 @@ class MainFlutterWindow: NSWindow {
             let origin = args["origin"], let provider = args["provider"] else { result(false); return }
       if defaults.stringArray(forKey: permissionKey)?.contains(origin) == true { result(true); return }
       guard attachedSheet == nil else { result(false); return }
-      let language = args["language"] == "en" ? "en" : "zh-Hans"
+      let language: String
+      switch args["language"] {
+      case "ja": language = "ja"
+      case "en": language = "en"
+      default: language = "zh-Hans"
+      }
       let bundle = Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
       func copy(_ key: String) -> String { bundle.localizedString(forKey: key, value: nil, table: nil) }
       let alert = NSAlert()

@@ -1,6 +1,6 @@
 # 参与开发
 
-ToWork 使用 Flutter 3.47.5 / Dart 3.13.4，Android 与 macOS 共用本地业务层。工作入口是 [AGENTS.md](AGENTS.md)，当前升级状态见 [交接文档](docs/upgrade/HANDOFF.md)。
+ToWork 使用 Flutter 3.47.5 / Dart 3.13.4，Android、iOS 和 macOS 共用本地业务层。[开发导航](docs/DEVELOPER-GUIDE.md)按功能列出代码、契约和最小验证范围。工作入口是 [AGENTS.md](AGENTS.md)，当前升级状态见 [交接文档](docs/upgrade/HANDOFF.md)。
 
 ## 开始工作
 

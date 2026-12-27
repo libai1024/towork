@@ -11,9 +11,12 @@ class BusinessRowSearch {
   BusinessRowSearch(this._db);
   final AppDatabase _db;
 
-  Future<Map<String, Object?>> rows(Map<String, Object?> args) async {
+  Future<Map<String, Object?>> rows(
+    Map<String, Object?> args, {
+    int? displayPage,
+  }) async {
     final tables = await SqliteWorkspaceCommandStore(_db).loadTables();
-    return SqliteRowQuery.rows(_db, tables, args);
+    return SqliteRowQuery.rows(_db, tables, args, displayPage: displayPage);
   }
 }
 

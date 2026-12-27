@@ -12,6 +12,9 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkTodayWidgetEntry") {
+      WidgetOpenTodayBridge.bind(to: registrar.messenger())
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkUpdate") {
       FlutterMethodChannel(name: "towork/apple-distribution", binaryMessenger: registrar.messenger())
         .setMethodCallHandler(AppleDistribution.handle)
@@ -81,7 +84,12 @@ private enum AppleDistribution {
       }
       while let next = controller.presentedViewController { controller = next }
       guard pending == nil, !(controller is UIAlertController) else { result(false); return }
-      let language = args["language"] == "en" ? "en" : "zh-Hans"
+      let language: String
+      switch args["language"] {
+      case "ja": language = "ja"
+      case "en": language = "en"
+      default: language = "zh-Hans"
+      }
       let bundle = Bundle.main.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)) ?? .main
       func copy(_ key: String) -> String { bundle.localizedString(forKey: key, value: nil, table: nil) }
       let alert = UIAlertController(

@@ -1,10 +1,43 @@
 import 'dart:math' as math;
 import 'dart:ui';
+import 'dart:ui' as ui show Image;
 
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_skin_theme.dart';
+import '../../theme/app_text_styles.dart';
+import '../../theme/winter_home_palette.dart';
 import 'app_pressable.dart';
+import 'felt_face.dart';
+import 'plush_edge.dart';
+import 'quick_assist_felt_face.dart';
+
+enum WinterSurface { rail, composer }
+
+EdgeInsets winterComposerPadding(BuildContext context, bool mobile) =>
+    !mobile && PlushEdgeScope.referenceHomeOf(context)
+    ? const EdgeInsets.symmetric(horizontal: 12, vertical: 11)
+    : const EdgeInsets.symmetric(horizontal: 6, vertical: 4);
+
+double winterComposerRadius(BuildContext context, bool mobile) =>
+    !mobile && PlushEdgeScope.referenceHomeOf(context) ? 43 : 24;
+
+Color winterVoiceInk(BuildContext context) {
+  final c = AppColors.of(context);
+  return PlushEdgeScope.referenceHomeOf(context)
+      ? c.labelPrimary
+      : c.labelSecondary;
+}
+
+TextStyle winterVoicePrompt(BuildContext context, bool mobile) =>
+    (!mobile && PlushEdgeScope.referenceHomeOf(context)
+            ? AppTextStyles.title3
+            : AppTextStyles.body)
+        .copyWith(
+          color: AppColors.of(context).labelPrimary,
+          fontWeight: FontWeight.w500,
+        );
 
 /// Floating navigation and controls, not the material for content beneath them.
 ///
@@ -19,6 +52,7 @@ class GlassSurface extends StatelessWidget {
     this.blur = 12,
     this.opacity,
     this.elevated = true,
+    this.winterSurface,
   });
 
   final Widget child;
@@ -28,8 +62,24 @@ class GlassSurface extends StatelessWidget {
   final double? opacity;
   final bool elevated;
 
+  /// Opt-in for the homepage's two floating controls, not all glass surfaces.
+  final WinterSurface? winterSurface;
+
   @override
   Widget build(BuildContext context) {
+    if (winterSurface == null) return _surface(context, null);
+    final brightness = Theme.of(context).brightness;
+    final enabled = PlushEdgeScope.referenceHomeOf(context);
+    return FutureBuilder<ReferenceFelt>(
+      future: enabled ? ReferenceFelt.forBrightness(brightness) : null,
+      builder: (context, _) => _surface(
+        context,
+        enabled ? ReferenceFelt.readyFor(brightness) : null,
+      ),
+    );
+  }
+
+  Widget _surface(BuildContext context, ReferenceFelt? reference) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final c = AppColors.of(context);
     final media = MediaQuery.of(context);
@@ -37,35 +87,84 @@ class GlassSurface extends StatelessWidget {
     final corners = BorderRadius.circular(radius);
     final outline = RoundedSuperellipseBorder(borderRadius: corners);
     final tint = dark ? c.bgTertiary : c.bgPrimary;
+    final homeMaterial = PlushEdgeScope.referenceHomeOf(context);
+    final fringe =
+        winterSurface != null &&
+        (homeMaterial || dark) &&
+        !opaque &&
+        AppSkinTheme.edgeOf(context) != null;
+    final full = winterSurface == WinterSurface.composer;
+    final palette = WinterHomePalette.of(context);
+    final matte = homeMaterial
+        ? (full ? palette.composer : palette.rail)
+        : Color.lerp(c.bgGround, tint, full ? .83 : .58)!;
     final surface = DecoratedBox(
       decoration: ShapeDecoration(
-        color: tint.withValues(
-          alpha: opaque ? 1 : opacity ?? (dark ? .88 : .92),
-        ),
+        color: fringe
+            ? null
+            : tint.withValues(
+                alpha: opaque ? 1 : opacity ?? (dark ? .88 : .92),
+              ),
+        gradient: !fringe
+            ? null
+            : homeMaterial
+            ? _winterFaceGradient(dark: dark, full: full, palette: palette)
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color.lerp(matte, c.labelPrimary, full ? .045 : .033)!,
+                  matte,
+                  Color.lerp(matte, c.bgGround, .17)!,
+                ],
+                stops: const [0, .66, 1],
+              ),
         shape: outline,
       ),
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: ShapeDecoration(
           shape: outline.copyWith(
-            side: BorderSide(
-              color: opaque
-                  ? c.labelSecondary
-                  : Colors.white.withValues(alpha: dark ? .13 : .9),
-              width: opaque ? 1 : .8,
-            ),
+            side: fringe
+                ? BorderSide.none
+                : BorderSide(
+                    color: opaque
+                        ? c.labelSecondary
+                        : Colors.white.withValues(alpha: dark ? .13 : .9),
+                    width: opaque ? 1 : .8,
+                  ),
           ),
         ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Padding(padding: padding, child: child),
+        child: CustomPaint(
+          painter: !fringe
+              ? null
+              : !homeMaterial
+              ? QuickAssistFeltFacePainter(
+                  c.labelSecondary,
+                  full: full,
+                  outline: outline,
+                )
+              : reference == null
+              ? null
+              : FeltFacePainter(
+                  reference.face,
+                  dark: dark,
+                  composer: full,
+                  outline: outline,
+                ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );
-    return DecoratedBox(
+    final clipped = DecoratedBox(
       decoration: ShapeDecoration(
         shape: outline,
-        shadows: elevated && !opaque
+        shadows: fringe && homeMaterial
+            ? _winterShadows(dark: dark, full: full, palette: palette)
+            : elevated && !opaque
             ? [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: dark ? .2 : .055),
@@ -84,10 +183,203 @@ class GlassSurface extends StatelessWidget {
         borderRadius: corners,
         // Switching accessibility modes must keep the editor and its draft mounted.
         child: BackdropFilter(
-          enabled: !opaque && blur != 0,
+          enabled: !fringe && !opaque && blur != 0,
           filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: surface,
+          child: radius >= 999
+              ? surface
+              : PlushEdge.around(
+                  context,
+                  radius: corners,
+                  outline: outline,
+                  painted: !fringe,
+                  child: surface,
+                ),
         ),
+      ),
+    );
+    if (winterSurface == null) return clipped;
+    return _GlassMaterialFringe(
+      visible: fringe,
+      tone: homeMaterial
+          ? palette.pile.withValues(alpha: full ? 1 : .76)
+          : Color.lerp(matte, c.labelPrimary, full ? .30 : .24)!,
+      loft: homeMaterial
+          ? (dark ? (full ? 17.2 : 10.2) : (full ? 14.2 : 7.2))
+          : (full ? 9.6 : 5.4),
+      texture: full ? reference?.edge : reference?.rail,
+      outline: outline,
+      corners: corners,
+      child: clipped,
+    );
+  }
+}
+
+LinearGradient _winterFaceGradient({
+  required bool dark,
+  required bool full,
+  required WinterHomePalette palette,
+}) {
+  if (dark) {
+    final body = full ? palette.composer : palette.rail;
+    final top = Color.lerp(body, palette.pile, full ? .44 : .46)!;
+    final shoulder = Color.lerp(body, palette.pile, full ? .19 : .21)!;
+    final deep = Color.lerp(body, palette.center, full ? .38 : .40)!;
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [top, shoulder, body, deep, Color.lerp(deep, body, .55)!],
+      stops: full ? const [0, .07, .26, .90, 1] : const [0, .11, .36, .84, 1],
+    );
+  }
+  if (!full) {
+    // Airy warm alabaster/cloud-cream pill matching the light concept top rail.
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Color.lerp(palette.rail, Colors.white, .32)!,
+        palette.rail,
+        Color.lerp(palette.rail, palette.center, .45)!,
+      ],
+      stops: const [0, .58, 1],
+    );
+  }
+  // Calm matte warm cream-oatmeal cashmere composer.
+  return LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Color.lerp(palette.composer, palette.pile, .30)!,
+      palette.composer,
+      Color.lerp(palette.composer, palette.bubbleLine, .22)!,
+    ],
+    stops: const [0, .38, 1],
+  );
+}
+
+List<BoxShadow> _winterShadows({
+  required bool dark,
+  required bool full,
+  required WinterHomePalette palette,
+}) {
+  if (dark) {
+    return [
+      BoxShadow(
+        color: Colors.black.withValues(alpha: full ? .56 : .48),
+        blurRadius: full ? 20 : 12,
+        spreadRadius: -1,
+        offset: Offset(0, full ? 7 : 4),
+      ),
+      BoxShadow(
+        color: Colors.black.withValues(alpha: full ? .36 : .34),
+        blurRadius: full ? 6 : 4,
+        spreadRadius: -1,
+        offset: const Offset(0, 2),
+      ),
+    ];
+  }
+  if (!full) {
+    return [
+      BoxShadow(
+        color: palette.warmMarker.withValues(alpha: .11),
+        blurRadius: 12,
+        spreadRadius: -1,
+        offset: const Offset(0, 3),
+      ),
+      BoxShadow(
+        color: palette.warmMarker.withValues(alpha: .06),
+        blurRadius: 3,
+        offset: const Offset(0, 1),
+      ),
+    ];
+  }
+  return [
+    BoxShadow(
+      color: palette.warmMarker.withValues(alpha: .22),
+      blurRadius: 16,
+      spreadRadius: -1,
+      offset: const Offset(0, 5),
+    ),
+    BoxShadow(
+      color: palette.warmMarker.withValues(alpha: .15),
+      blurRadius: 4,
+      spreadRadius: -1,
+      offset: const Offset(0, 1.5),
+    ),
+  ];
+}
+
+/// Observes the existing toolbar/composer pointer path. It neither registers
+/// a recognizer nor adds an accessibility action or additional hit area.
+class _GlassMaterialFringe extends StatefulWidget {
+  const _GlassMaterialFringe({
+    required this.visible,
+    required this.tone,
+    required this.loft,
+    required this.texture,
+    required this.outline,
+    required this.corners,
+    required this.child,
+  });
+
+  final bool visible;
+  final Color tone;
+  final double loft;
+  final ui.Image? texture;
+  final ShapeBorder outline;
+  final BorderRadius corners;
+  final Widget child;
+
+  @override
+  State<_GlassMaterialFringe> createState() => _GlassMaterialFringeState();
+}
+
+class _GlassMaterialFringeState extends State<_GlassMaterialFringe> {
+  int? _pointer;
+  Offset? _contact;
+  int _serial = 0;
+
+  void _release(PointerEvent event) {
+    if (event.pointer == _pointer) setState(() => _pointer = null);
+  }
+
+  @override
+  void didUpdateWidget(covariant _GlassMaterialFringe oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.visible) _pointer = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final listen = widget.visible && !MediaQuery.disableAnimationsOf(context);
+    return Listener(
+      onPointerDown: !listen
+          ? null
+          : (event) {
+              if (_pointer != null) return;
+              setState(() {
+                _pointer = event.pointer;
+                _contact = event.localPosition;
+                _serial++;
+              });
+            },
+      onPointerUp: listen ? _release : null,
+      onPointerCancel: listen ? _release : null,
+      child: PlushEdge.around(
+        context,
+        radius: widget.corners,
+        outline: widget.outline,
+        placement: PlushPlacement.outside,
+        materialInk: widget.tone,
+        materialLoft: widget.loft,
+        materialTexture: widget.texture,
+        painted: widget.visible,
+        interaction: PlushInteraction(
+          pressed: _pointer != null,
+          pressSerial: _serial,
+          contact: _contact,
+        ),
+        child: widget.child,
       ),
     );
   }

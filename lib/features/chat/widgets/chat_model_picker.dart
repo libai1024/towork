@@ -52,7 +52,7 @@ class _ModelSwitcherPopover extends ConsumerStatefulWidget {
 
 class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
   ModelAccountService? _service;
-  ProviderKind? _product;
+  (ProviderKind, String?)? _group;
   bool _saving = false;
   String? _error;
 
@@ -168,12 +168,12 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_product == null)
+                    if (_group == null)
                       ..._providers(accounts)
                     else ...[
                       ChatModelPickerRow(
                         key: const ValueKey('model-picker-back'),
-                        label: productLabel(_product!),
+                        label: _groupLabel(_group!, accounts),
                         leading: Icon(
                           LucideIcons.chevronLeft,
                           size: 16,
@@ -182,7 +182,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
                         semanticLabel: context.strings.backToProviders,
                         onTap: _saving
                             ? null
-                            : () => setState(() => _product = null),
+                            : () => setState(() => _group = null),
                       ),
                       _divider(),
                       if (widget.demo)
@@ -197,12 +197,40 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
     );
   }
 
+  // Built-in providers share a submenu. Each compatible endpoint has its own.
+  (ProviderKind, String?) _groupOf(ModelAccount account) => (
+    account.profile.product,
+    account.profile.product == ProviderKind.custom ? account.id : null,
+  );
+
+  String _groupLabel(
+    (ProviderKind, String?) group,
+    ModelAccountsSnapshot? snapshot,
+  ) {
+    final (product, id) = group;
+    if (id == null || snapshot == null) return productLabel(product);
+    final account = snapshot.byId(id);
+    if (account == null) return productLabel(product);
+    final name = account.providerLabel;
+    final matches = snapshot.accounts
+        .where(
+          (a) =>
+              a.profile.product == ProviderKind.custom &&
+              a.providerLabel == name,
+        )
+        .toList();
+    return matches.length < 2
+        ? name
+        : '$name (${matches.indexOf(account) + 1})';
+  }
+
   List<Widget> _providers(ModelAccountsSnapshot? snapshot) {
     final c = AppColors.of(context);
     final autoRoute = ref.watch(appPreferencesSnapshotProvider).autoRoute;
-    final products = widget.demo
-        ? {ProviderKind.moonshot}
-        : {for (final account in snapshot!.accounts) account.profile.product};
+    final groups = widget.demo
+        ? {(ProviderKind.moonshot, null)}
+        : snapshot!.accounts.map(_groupOf).toSet();
+    final active = snapshot?.active;
     return [
       if (!widget.demo)
         ChatModelPickerRow(
@@ -217,19 +245,28 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
                   });
                 }),
         ),
-      for (final product in products)
+      for (final group in groups)
         ChatModelPickerRow(
-          key: ValueKey('provider-${product.wireId}'),
-          label: productLabel(product),
-          leading: BrandLogo(brand: brandOfProduct(product), size: 16),
+          key: ValueKey(
+            group.$2 == null
+                ? 'provider-${group.$1.wireId}'
+                : 'provider-custom-${group.$2}',
+          ),
+          label: _groupLabel(group, snapshot),
+          leading: BrandLogo(
+            brand: group.$2 == null
+                ? brandOfProduct(group.$1)
+                : snapshot!.byId(group.$2!)!.iconFor(),
+            size: 16,
+          ),
           selected:
               widget.demo ||
-              (!autoRoute && snapshot?.active?.profile.product == product),
+              (!autoRoute && active != null && _groupOf(active) == group),
           next: true,
-          onTap: _saving ? null : () => setState(() => _product = product),
+          onTap: _saving ? null : () => setState(() => _group = group),
         ),
       if (!widget.demo) ...[
-        if (products.isEmpty)
+        if (groups.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             child: Text(
@@ -255,7 +292,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
     final c = AppColors.of(context);
     final autoRoute = ref.watch(appPreferencesSnapshotProvider).autoRoute;
     final accounts = snapshot.accounts
-        .where((a) => a.profile.product == _product)
+        .where((a) => _groupOf(a) == _group)
         .toList();
     final active = snapshot.active;
     final now = DateTime.now().toUtc();
@@ -280,8 +317,10 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
           ChatModelPickerRow(
             key: ValueKey('model-${account.id}-$model'),
             label: account.descriptor.preset(model)?.label ?? model,
-            leading: ProviderLogo(account.profile.product),
-            semanticLabel: model,
+            leading: BrandLogo(brand: account.iconFor(model)),
+            semanticLabel: account.profile.product == ProviderKind.custom
+                ? '${account.providerLabel}，$model'
+                : model,
             selected:
                 !autoRoute &&
                 snapshot.activeId == account.id &&
@@ -292,7 +331,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
           ),
       ],
       if (active != null &&
-          active.profile.product == _product &&
+          _groupOf(active) == _group &&
           active.descriptor.thinkingFor(active.profile.model) !=
               ThinkingControl.none) ...[
         _divider(),
@@ -310,7 +349,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
       if (accounts.isEmpty)
         ChatModelPickerRow(
           label: context.strings.accountRemovedGoBackAndChooseAnother,
-          onTap: () => setState(() => _product = null),
+          onTap: () => setState(() => _group = null),
         ),
     ];
   }

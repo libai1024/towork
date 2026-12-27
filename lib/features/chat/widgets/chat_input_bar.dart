@@ -122,8 +122,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     widget.controller.addListener(_changed);
     widget.focusNode.addListener(_changed);
     widget.voiceSignal?.addListener(_startVoice);
-    // Copy the bundled speech model to disk after first paint so the first
-    // tap on the mic doesn't wait for it.
+    // Cache bundled speech after first paint so the mic tap doesn't wait.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(prefetchOfflineSpeechProvider)();
     });
@@ -693,15 +692,12 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                                 ? LucideIcons.audioLines
                                 : LucideIcons.mic,
                             size: 18,
-                            color: c.labelSecondary,
+                            color: winterVoiceInk(context),
                           ),
                           const SizedBox(width: 6),
                           Text(
                             context.strings.holdToTalk,
-                            style: AppTextStyles.body.copyWith(
-                              color: c.labelPrimary,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            style: winterVoicePrompt(context, widget.mobile),
                           ),
                         ],
                       ),
@@ -779,12 +775,13 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
             )
           : GlassSurface(
               key: const ValueKey('chat-composer'),
-              radius: 24,
+              winterSurface: WinterSurface.composer,
+              radius: winterComposerRadius(context, widget.mobile),
               blur: 16,
               opacity: Theme.of(context).brightness == Brightness.dark
                   ? .80
                   : .84,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              padding: winterComposerPadding(context, widget.mobile),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/appearance_skin_provider.dart';
 import '../app/providers.dart';
 import 'quick_assist_panel.dart';
 import '../theme/app_theme.dart';
@@ -40,8 +41,8 @@ class QuickAssistApp extends ConsumerWidget {
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: appLocalizationDelegates,
     localeListResolutionCallback: resolveAppLocale,
-    theme: AppTheme.light,
-    darkTheme: AppTheme.dark,
+    theme: AppTheme.lightFor(ref.watch(currentAppearanceSkinProvider)),
+    darkTheme: AppTheme.darkFor(ref.watch(currentAppearanceSkinProvider)),
     themeMode: ref.watch(themeModeProvider),
     builder: (context, child) => AppFrame(systemUi: systemUi, child: child),
     home: home,

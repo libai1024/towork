@@ -13,4 +13,4 @@ bash tool/check.sh
 flutter run --target lib/main.dart
 ```
 
-架构、真机验证和发布各有独立记录。[架构](docs/ARCHITECTURE.md) / [双端开发计划](docs/DUAL-PLATFORM-DEVELOPMENT-PLAN.md) / [测试规范](docs/standards/TESTING.md) / [发布说明](docs/release/README.md) / [官网](https://zhaozhaoyue.top/towork/)
+先从[开发导航](docs/DEVELOPER-GUIDE.md)按功能找到代码、测试和平台契约。架构、真机验证和发布各有独立记录。[架构](docs/ARCHITECTURE.md) / [双端开发计划](docs/DUAL-PLATFORM-DEVELOPMENT-PLAN.md) / [测试规范](docs/standards/TESTING.md) / [发布说明](docs/release/README.md) / [官网](https://zhaozhaoyue.top/towork/)

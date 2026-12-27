@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import 'app_pressable.dart';
+import 'plush_edge.dart';
 
 enum AppButtonType { primary, secondary, ghost, destructive, chip }
 
@@ -58,6 +59,7 @@ class AppButton extends StatelessWidget {
     };
     final compact = type == AppButtonType.chip;
     final radius = BorderRadius.circular(999);
+    final shape = RoundedSuperellipseBorder(borderRadius: radius);
     return Semantics(
       liveRegion: loading,
       value: loading ? context.strings.processing : null,
@@ -65,16 +67,16 @@ class AppButton extends StatelessWidget {
         onTap: active ? onPressed : null,
         semanticLabel: label,
         borderRadius: radius,
+        edgeOutline: shape,
+        // Text-only actions have no filled contour to grow fibers from.
+        plushPlacement: bg.a == 0 ? null : PlushPlacement.outside,
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),
           padding: EdgeInsets.symmetric(
             horizontal: compact ? 12 : 16,
             vertical: 8,
           ),
-          decoration: ShapeDecoration(
-            color: bg,
-            shape: RoundedSuperellipseBorder(borderRadius: radius),
-          ),
+          decoration: ShapeDecoration(color: bg, shape: shape),
           child: Row(
             mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,

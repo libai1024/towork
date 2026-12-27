@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="today_widget_title">今日待办</string>
+    <string name="today_widget_open">打开 ToWork</string>
+    <string name="today_widget_description">在 ToWork 中查看今日待办</string>
+    <color name="today_widget_surface">#FAF9F5</color>
+    <color name="today_widget_primary">#141413</color>
+    <color name="today_widget_secondary">#5E5D59</color>
+</resources>

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../widgets/app_pressable.dart';
+import '../widgets/plush_edge.dart';
 import '../../domain/models/models.dart';
 import '../ai/model_identity.dart';
 import '../../theme/app_colors.dart';
@@ -352,33 +353,37 @@ class TodoBoardCard extends StatelessWidget {
       onTap: onTap,
       onLongPress: onLongPress,
       semanticLabel: todo.title,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(4, 7, 10, 7),
-        decoration: BoxDecoration(
-          color: c.bgPrimary,
-          borderRadius: AppRadii.brLg,
-          border: Border.all(color: c.separator, width: 0.5),
-        ),
-        child: Row(
-          children: [
-            TodoCheckbox(
-              checked: done,
-              size: 20,
-              onTap: onToggleDone,
-              semanticLabel: done
-                  ? context.strings.restoreTask(todo.title)
-                  : context.strings.completeTask(todo.title),
-            ),
-            const SizedBox(width: 2),
-            Expanded(
-              child: TodoSummary(
-                todo: todo,
-                now: now,
-                categoryLabel: categoryLabel,
-                categoryColor: categoryColor,
+      child: PlushEdge.around(
+        context,
+        radius: AppRadii.brLg,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(4, 7, 10, 7),
+          decoration: BoxDecoration(
+            color: c.bgPrimary,
+            borderRadius: AppRadii.brLg,
+            border: Border.all(color: c.separator, width: 0.5),
+          ),
+          child: Row(
+            children: [
+              TodoCheckbox(
+                checked: done,
+                size: 20,
+                onTap: onToggleDone,
+                semanticLabel: done
+                    ? context.strings.restoreTask(todo.title)
+                    : context.strings.completeTask(todo.title),
               ),
-            ),
-          ],
+              const SizedBox(width: 2),
+              Expanded(
+                child: TodoSummary(
+                  todo: todo,
+                  now: now,
+                  categoryLabel: categoryLabel,
+                  categoryColor: categoryColor,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

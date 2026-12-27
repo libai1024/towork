@@ -11,6 +11,7 @@ import '../../../core/widgets/app_inline_input.dart';
 import '../../../domain/chat/chat_question.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../core/widgets/choice_answer_summary.dart';
 
 class AiQuestionCard extends StatefulWidget {
   const AiQuestionCard({
@@ -33,7 +34,8 @@ class AiQuestionCard extends StatefulWidget {
 class _AiQuestionCardState extends State<AiQuestionCard> {
   final _selected = <String>{};
   final _other = TextEditingController();
-  bool _editing = false, _sending = false, _sent = false;
+  bool _editing = false, _sending = false;
+  String? _sentAnswer;
   bool _showAnsweredOptions = false;
   String? _error;
 
@@ -44,26 +46,25 @@ class _AiQuestionCardState extends State<AiQuestionCard> {
   }
 
   Future<void> _submit(Iterable<String> selected) async {
-    if (!widget.enabled || _sending || _sent) return;
+    if (!widget.enabled || _sending || _sentAnswer != null) return;
     setState(() {
       _sending = true;
       _error = null;
     });
+    final answer = widget.question.answerText(
+      selected,
+      other: _editing ? _other.text : '',
+    );
     var accepted = false;
     try {
-      accepted = await widget.onAnswer(
-        widget.question.answerText(
-          selected,
-          other: _editing ? _other.text : '',
-        ),
-      );
+      accepted = await widget.onAnswer(answer);
     } catch (_) {
       // Keep the selected answer and draft available for retry.
     }
     if (!mounted) return;
     setState(() {
       _sending = false;
-      _sent = accepted;
+      if (accepted) _sentAnswer = answer;
       _error = accepted ? null : context.strings.notSentTryAgain;
     });
     if (accepted) FocusManager.instance.primaryFocus?.unfocus();
@@ -73,11 +74,15 @@ class _AiQuestionCardState extends State<AiQuestionCard> {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final question = widget.question;
-    final answered = widget.answered || _sent;
+    final answer = widget.answer ?? _sentAnswer;
+    final answered = widget.answered || answer != null;
     final enabled = widget.enabled && !_sending && !answered;
-    final selected = widget.answer == null
-        ? _selected
-        : question.selectedFrom(widget.answer);
+    final saved = question.readAnswer(answer);
+    final selected = answer == null ? _selected : saved.choices.toSet();
+    final summary = [
+      ...saved.choices,
+      if (saved.other.isNotEmpty) saved.other,
+    ].join('\n');
     final hasAnswer =
         _selected.isNotEmpty || (_editing && _other.text.trim().isNotEmpty);
     final title = Semantics(
@@ -104,25 +109,35 @@ class _AiQuestionCardState extends State<AiQuestionCard> {
               minSize: 36,
               onTap: () =>
                   setState(() => _showAnsweredOptions = !_showAnsweredOptions),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(child: title),
-                  const SizedBox(width: 6),
-                  Text(
-                    widget.answer != null || _sent
-                        ? context.strings.answered
-                        : context.strings.chatContinued,
-                    style: AppTextStyles.caption.copyWith(
-                      color: c.labelSecondary,
+                  Row(
+                    children: [
+                      Expanded(child: title),
+                      if (answer == null)
+                        Text(
+                          context.strings.chatContinued,
+                          style: AppTextStyles.caption.copyWith(
+                            color: c.labelSecondary,
+                          ),
+                        ),
+                      const SizedBox(width: 6),
+                      Icon(
+                        _showAnsweredOptions
+                            ? LucideIcons.chevronUp
+                            : LucideIcons.chevronDown,
+                        size: 14,
+                        color: c.labelSecondary,
+                      ),
+                    ],
+                  ),
+                  if (!_showAnsweredOptions && summary.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: ChoiceAnswerSummary(summary),
                     ),
-                  ),
-                  Icon(
-                    _showAnsweredOptions
-                        ? LucideIcons.chevronUp
-                        : LucideIcons.chevronDown,
-                    size: 14,
-                    color: c.labelSecondary,
-                  ),
                 ],
               ),
             ),
@@ -150,6 +165,8 @@ class _AiQuestionCardState extends State<AiQuestionCard> {
                     },
             ),
         ],
+        if (answered && _showAnsweredOptions && saved.other.isNotEmpty)
+          ChoiceAnswerSummary(saved.other),
         if (!answered && _editing)
           Container(
             margin: const EdgeInsets.only(top: 5),

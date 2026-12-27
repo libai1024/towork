@@ -240,7 +240,7 @@ void main() {
       }
 
       Future<void> accept({required String stage}) async {
-        final button = find.text('全部接受').last;
+        final button = find.byKey(const ValueKey('agent-approve')).last;
         await tester.ensureVisible(button);
         await tester.tap(button);
         await until(

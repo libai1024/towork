@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../core/widgets/work_mark.dart';
+import '../core/widgets/plush_edge.dart';
 import '../features/chat/widgets/chat_drawer.dart';
 import '../features/chat/widgets/workspace_search.dart';
 import '../theme/app_colors.dart';
@@ -24,6 +25,10 @@ class WorkspaceShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (MediaQuery.sizeOf(context).width < desktopBreakpoint) return child;
     final c = AppColors.of(context);
+    final winter = PlushEdgeScope.referenceHomeOf(context);
+    final railWidth = winter
+        ? (MediaQuery.sizeOf(context).width * .2025).clamp(252.0, 345.0)
+        : 276.0;
     final expanded = ref.watch(sidebarExpandedProvider);
     final session = ref.watch(currentSessionIdProvider);
     void toggle() =>
@@ -51,7 +56,7 @@ class WorkspaceShell extends ConsumerWidget {
           body: Row(
             children: [
               SizedBox(
-                width: expanded ? 276 : 60,
+                width: expanded ? railWidth : 60,
                 child: expanded
                     ? ChatDrawer(
                         desktop: true,
@@ -106,9 +111,11 @@ class WorkspaceShell extends ConsumerWidget {
               ),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 6, 6, 6),
+                  padding: winter
+                      ? EdgeInsets.zero
+                      : const EdgeInsets.fromLTRB(0, 6, 6, 6),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(winter ? 0 : 14),
                     child: child,
                   ),
                 ),

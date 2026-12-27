@@ -9,6 +9,7 @@ import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/app/reminder_wording.dart';
 import 'package:towork/app/routes.dart';
 import 'package:towork/domain/settings/app_preferences.dart';
+import 'package:towork/domain/update/release_history.dart';
 import 'package:towork/l10n/strings.dart';
 import 'package:towork/main.dart';
 import 'package:towork/shell/quick_assist_app.dart';
@@ -23,10 +24,21 @@ void main() {
       const Locale('en'),
     );
     expect(resolve([const Locale('zh', 'TW')]), const Locale('zh'));
+    expect(
+      resolve([const Locale('ja', 'JP'), const Locale('en')]),
+      const Locale('ja'),
+    );
     expect(resolve([const Locale('de')]), const Locale('zh'));
     final legacy = const AppPreferences().toJson()..remove('language');
     expect(AppPreferences.fromJson(legacy, version: 1).language, 'system');
     expect(AgentPrompt.policy(replyLanguage: 'en'), contains('英语'));
+    expect(AgentPrompt.policy(replyLanguage: 'ja'), contains('默认使用日语'));
+    final japanese = reminderWording('ja');
+    expect(japanese.task, 'タスクのリマインダー');
+    expect(
+      japanese.format(DateTime(2026, 11, 21), 1, 2, ['提出']),
+      contains('11月21日の期限は1件、前日までの未完了は2件です。提出。'),
+    );
     final digest = reminderWording('en');
     expect(digest.task, 'Task reminder');
     expect(
@@ -34,26 +46,59 @@ void main() {
       contains('1 due, 2 overdue. 设置.'),
     );
   });
-  test('both catalogs define every message and its placeholders', () {
+  test('all catalogs contain the full template and argument names', () {
     Map<String, dynamic> read(String lang) =>
         jsonDecode(File('lib/l10n/app_$lang.arb').readAsStringSync())
             as Map<String, dynamic>;
-    final en = read('en'), zh = read('zh');
-    final keys = en.keys.where((key) => !key.startsWith('@')).toSet();
-    expect(keys, zh.keys.where((key) => !key.startsWith('@')).toSet());
-    final argument = RegExp(r'\{(\w+)(?:\}|,)');
-    for (final key in keys) {
-      Set<String?> arguments(String message) =>
-          argument.allMatches(message).map((m) => m[1]).toSet()..retainWhere(
-            (name) => en['@$key']?['placeholders']?.containsKey(name) == true,
-          );
-      expect(
-        arguments(en[key] as String),
-        arguments(zh[key] as String),
-        reason: key,
-      );
+    final template = read('en');
+    final keys = template.keys.where((key) => !key.startsWith('@')).toSet();
+    for (final lang in ['zh', 'ja']) {
+      final catalog = read(lang);
+      expect(catalog.keys.where((key) => !key.startsWith('@')).toSet(), keys);
+      for (final key in keys) {
+        final translated = catalog[key] as String;
+        expect(translated.trim(), isNotEmpty, reason: '$lang/$key');
+        final expected = template['@$key']?['placeholders'] as Map?;
+        expect(
+          RegExp(r'\{(\w+)(?:\}|,)')
+              .allMatches(translated)
+              .map((m) => m[1])
+              .toSet(),
+          expected?.keys.toSet() ?? <String>{},
+          reason: '$lang/$key',
+        );
+      }
     }
   });
+  test(
+    'online history retains bundled Japanese for matching source content',
+    () {
+      final source =
+          jsonDecode(File('website/changelog.json').readAsStringSync()) as List;
+      final bundled = ReleaseHistoryEntry.parse(source);
+      expect(
+        bundled.every(
+          (entry) => entry.titleJa != null && entry.notesJa != null,
+        ),
+        isTrue,
+      );
+      final oldFeed = Map<String, dynamic>.from(source.first as Map)
+        ..remove('titleJa')
+        ..remove('notesJa');
+      final restored = ReleaseHistoryEntry.parse([
+        oldFeed,
+      ], bundled: bundled).single;
+      expect(restored.titleFor('ja'), bundled.first.titleJa);
+      expect(restored.notesFor('ja'), bundled.first.notesJa);
+      final changed = ReleaseHistoryEntry.parse([
+        {
+          ...oldFeed,
+          'notes': ['変更'],
+        },
+      ], bundled: bundled);
+      expect(changed.single.notesJa, isNull);
+    },
+  );
   testWidgets(
     'appearance switches a live route and Quick Ask restores the same selection',
     (tester) async {
@@ -77,6 +122,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('外观'), findsOneWidget);
         expect(container.read(appPreferencesSnapshotProvider).language, 'zh');
+        await tester.tap(find.text('日本語'));
+        await tester.pumpAndSettle();
+        expect(find.text('言語'), findsOneWidget);
+        expect(container.read(appPreferencesSnapshotProvider).language, 'ja');
+        expect(speechLocale, 'ja-JP');
+        expect(matchesReportHeading('## 今期の概要', (s) => s.overview), isTrue);
         await tester.tap(find.text('English'));
         await tester.pumpAndSettle();
         expect(find.text('Language'), findsOneWidget);
@@ -100,9 +151,14 @@ void main() {
         });
         await tester.pumpAndSettle();
         expect(speechLocale, 'zh-CN');
+        tester.platformDispatcher.localesTestValue = const [Locale('ja', 'JP')];
+        await tester.pumpAndSettle();
+        expect(find.text('ステップを追加 / タスク1件 / タスク2件'), findsOneWidget);
+        expect(speechLocale, 'ja-JP');
         expect(tester.takeException(), isNull);
       } finally {
         await tester.pumpWidget(const SizedBox());
+        tester.platformDispatcher.clearLocalesTestValue();
         container.dispose();
       }
     },

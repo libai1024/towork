@@ -19,7 +19,43 @@ void main() {
       expect(brandOfModel('gpt-4.1'), AiBrand.openai);
       expect(brandOfModel('o3-mini'), AiBrand.openai);
       expect(brandOfModel('private-route'), AiBrand.compatible);
+      expect(brandOfModel('  org/team/DeepSeek-chat '), AiBrand.deepseek);
+      expect(brandOfModel('Qwen/QwQ-32B'), AiBrand.qwen);
+      expect(brandOfModel('meta-llama/Llama-3.2'), AiBrand.meta);
+      expect(brandOfModel('minimax/MiniMax-M2'), AiBrand.minimax);
+      expect(brandOfModel('MistralAI/Mixtral-8x7B'), AiBrand.mistral);
+      expect(brandOfModel('Grok-4'), AiBrand.grok);
+      expect(brandOfModel('Gemma3:9b'), AiBrand.gemma);
+      expect(brandOfModel('doubao-seed'), AiBrand.doubao);
+      expect(brandOfModel('ollama'), AiBrand.ollama);
+      expect(brandOfModel('hunyuan-t1'), AiBrand.hunyuan);
+      expect(brandOfModel('step-3.5-flash'), AiBrand.stepfun);
+      expect(brandOfModel('openai/private-route'), AiBrand.compatible);
       expect(brandOfProduct(ProviderKind.custom), AiBrand.compatible);
+    },
+  );
+
+  test(
+    'manual choices match full IDs and cannot override built-in accounts',
+    () {
+      const icons = {'team/GPT-4.1': 'compatible', 'gpt-4.1': 'retired'};
+      expect(
+        modelBrand(ProviderKind.custom, 'team/GPT-4.1', icons),
+        AiBrand.compatible,
+      );
+      expect(
+        modelBrand(ProviderKind.custom, 'team/gpt-4.1', icons),
+        AiBrand.openai,
+      );
+      expect(
+        modelBrand(ProviderKind.custom, 'org/GPT-4.1', icons),
+        AiBrand.openai,
+      );
+      expect(modelBrand(ProviderKind.custom, 'gpt-4.1', icons), AiBrand.openai);
+      expect(
+        modelBrand(ProviderKind.deepseek, 'team/GPT-4.1', icons),
+        AiBrand.deepseek,
+      );
     },
   );
 
@@ -34,10 +70,11 @@ void main() {
           home: Scaffold(
             body: RepaintBoundary(
               key: key,
-              child: Column(
+              child: Wrap(
                 children: [
                   for (final brand in AiBrand.values)
                     Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         BrandLogo(brand: brand, size: 14),
                         BrandLogo(brand: brand, size: 36, badge: true),

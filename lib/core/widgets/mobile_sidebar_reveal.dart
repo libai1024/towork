@@ -3,6 +3,7 @@ import 'package:towork/l10n/strings.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../theme/app_colors.dart';
 
@@ -272,16 +273,18 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
                         top: 0,
                         bottom: 0,
                         width: constraints.maxWidth * .25,
-                        child: IgnorePointer(
-                          ignoring: revealed,
-                          child: GestureDetector(
-                            key: const ValueKey('mobile-overview-edge'),
-                            behavior: HitTestBehavior.translucent,
-                            excludeFromSemantics: true,
-                            onHorizontalDragStart: _dragStart,
-                            onHorizontalDragUpdate: _dragUpdate,
-                            onHorizontalDragEnd: _dragEnd,
-                            onHorizontalDragCancel: _dragCancel,
+                        child: _SwipeHitRegion(
+                          child: IgnorePointer(
+                            ignoring: revealed,
+                            child: GestureDetector(
+                              key: const ValueKey('mobile-overview-edge'),
+                              behavior: HitTestBehavior.translucent,
+                              excludeFromSemantics: true,
+                              onHorizontalDragStart: _dragStart,
+                              onHorizontalDragUpdate: _dragUpdate,
+                              onHorizontalDragEnd: _dragEnd,
+                              onHorizontalDragCancel: _dragCancel,
+                            ),
                           ),
                         ),
                       ),
@@ -293,16 +296,18 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
                       // the width of the revealed sidebar. Translucent hit
                       // testing lets taps and vertical scrolling reach content.
                       width: constraints.maxWidth * .25,
-                      child: IgnorePointer(
-                        ignoring: revealed,
-                        child: GestureDetector(
-                          key: const ValueKey('mobile-sidebar-edge'),
-                          behavior: HitTestBehavior.translucent,
-                          excludeFromSemantics: true,
-                          onHorizontalDragStart: _dragStart,
-                          onHorizontalDragUpdate: _dragUpdate,
-                          onHorizontalDragEnd: _dragEnd,
-                          onHorizontalDragCancel: _dragCancel,
+                      child: _SwipeHitRegion(
+                        child: IgnorePointer(
+                          ignoring: revealed,
+                          child: GestureDetector(
+                            key: const ValueKey('mobile-sidebar-edge'),
+                            behavior: HitTestBehavior.translucent,
+                            excludeFromSemantics: true,
+                            onHorizontalDragStart: _dragStart,
+                            onHorizontalDragUpdate: _dragUpdate,
+                            onHorizontalDragEnd: _dragEnd,
+                            onHorizontalDragCancel: _dragCancel,
+                          ),
                         ),
                       ),
                     ),
@@ -315,4 +320,22 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
       },
     );
   }
+}
+
+/// A childless gesture detector uses the edge for hit testing, not painting.
+/// Actual siblings still reserve decorative clearance; these don't occlude it.
+class _SwipeHitRegion extends SingleChildRenderObjectWidget {
+  const _SwipeHitRegion({required super.child});
+
+  @override
+  RenderProxyBox createRenderObject(BuildContext context) =>
+      _RenderSwipeHitRegion();
+}
+
+class _RenderSwipeHitRegion extends RenderProxyBox {
+  @override
+  Rect get paintBounds => Rect.zero;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {}
 }

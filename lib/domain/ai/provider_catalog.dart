@@ -128,9 +128,7 @@ class ProviderDescriptor {
   Uri resolve(ProviderRegion region, String path, {String? customBase}) {
     final base = baseFor(region, customBase: customBase);
     if (base == null) throw StateError('Provider base URL is missing');
-    final trimmed = base.endsWith('/')
-        ? base.substring(0, base.length - 1)
-        : base;
+    final trimmed = base.replaceFirst(RegExp(r'/+$'), '');
     final parsed = Uri.parse(trimmed);
     return parsed.replace(path: '${parsed.path}/$path');
   }

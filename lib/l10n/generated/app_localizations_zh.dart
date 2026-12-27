@@ -471,6 +471,24 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String approvalFieldValue(String label, String value) {
+    return '$label：$value';
+  }
+
+  @override
+  String fieldWithUnit(String label, String unit) {
+    return '$label（$unit）';
+  }
+
+  @override
+  String confirmSelection(int count) {
+    return '确认 $count 项';
+  }
+
+  @override
+  String get rejectAction => '拒绝';
+
+  @override
   String get acceptAll => '全部接受';
 
   @override
@@ -4482,6 +4500,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newData => '新增数据';
 
   @override
+  String get appearanceSkin => '皮肤';
+
+  @override
+  String get appearanceSkinStandard => '暖纸墨迹（默认）';
+
+  @override
+  String get appearanceSkinWinterPlush => '冬日软绒';
+
+  @override
   String get appearance => '外观';
 
   @override
@@ -5001,6 +5028,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get availableModels => '可用模型';
+
+  @override
+  String get customProviderName => '供应商名称';
+
+  @override
+  String get providerNameHint => '选填，如公司网关';
+
+  @override
+  String get modelIcon => '模型图标';
+
+  @override
+  String get changeModelIcon => '更换模型图标';
+
+  @override
+  String get autoModelIcon => '自动识别';
+
+  @override
+  String get resetModelIcon => '恢复自动识别';
+
+  @override
+  String get genericModelIcon => '通用图标';
 
   @override
   String get customModel => '自定义模型';
@@ -5745,4 +5793,51 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get defaultNickname => '本地用户';
+
+  @override
+  String chooseNamedTask(String title) {
+    return '要选哪条「$title」？';
+  }
+
+  @override
+  String confirmedChoice(String choice) {
+    return '已确认 $choice';
+  }
+
+  @override
+  String rejectedChoice(String choice) {
+    return '已拒绝 $choice';
+  }
+
+  @override
+  String get reselectRecord => '重选';
+
+  @override
+  String get recordCandidateRemoved => '部分待办已删除。';
+
+  @override
+  String get noneOfTheseRecords => '都不是';
+
+  @override
+  String get recordQueryUnavailable => '记录或字段已不可用';
+
+  @override
+  String resultRecordCount(int count) {
+    return '$count 条';
+  }
+
+  @override
+  String changeRecordField(String field, String value, String title) {
+    return '将「$title」的$field改为$value。';
+  }
+
+  @override
+  String markRecordField(String field, String value) {
+    return '$field → $value';
+  }
+
+  @override
+  String viewChatGeneratedBy(String model) {
+    return '查看来源会话（由 $model 生成）';
+  }
 }

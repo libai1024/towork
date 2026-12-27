@@ -4,7 +4,9 @@ import '../../app/app_preferences_provider.dart';
 import '../../app/assist_provider.dart';
 import '../../app/backup_export.dart';
 import '../../app/exports.dart';
+import '../../app/memory_persistence_provider.dart';
 import '../../app/model_settings_provider.dart';
+import '../../app/notification_provider.dart';
 import '../../app/routes.dart';
 import '../../app/update/update_provider.dart';
 
@@ -26,9 +28,11 @@ import '../../core/membership/membership_badge.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
 import '../../core/widgets/workspace_bottom_bar.dart';
+import '../../core/widgets/workspace_dock_layer.dart';
 import '../../app/providers.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../../core/ai/model_identity.dart';
 import '../../core/ai/quota_widgets.dart';
 import 'assistant_preferences_page.dart';
 import 'quick_assist_settings_page.dart';
@@ -38,6 +42,7 @@ import 'widgets/speech_diagnostics_sheet.dart';
 import '../../core/notifications/notification_diagnostics_sheet.dart';
 
 part 'settings_morning_time.dart';
+part 'settings_notification_group.dart';
 part 'settings_appearance_group.dart';
 
 class SettingsPage extends ConsumerStatefulWidget {
@@ -115,10 +120,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   );
 
   Future<void> _toggleMemoryFreeze(bool value) async {
-    final saved = await savePreferences(context, ref, {'memory_paused': value});
-    if (!mounted || !saved) return;
-    if (value) {
-      AppToast.show(context, message: context.strings.memoryPaused);
+    try {
+      await ref.read(setMemoryPausedProvider)(value);
+      if (mounted && value) {
+        AppToast.show(context, message: context.strings.memoryPaused);
+      }
+    } catch (_) {
+      if (mounted) {
+        AppToast.show(
+          context,
+          message: context.strings.couldntSaveSettingsTryAgain,
+        );
+      }
     }
   }
 
@@ -131,11 +144,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final c = AppColors.of(context);
     final user = ref.watch(userProfileProvider);
     final writePermission = ref.watch(aiWritePermissionProvider);
-    final memoryPaused = ref.watch(memoryPausedProvider);
-    final notifyDue = ref.watch(notifyDueEnabledProvider);
-    final notifyMorning = ref.watch(notifyMorningEnabledProvider);
-    final (morningH, morningM) = ref.watch(notifyMorningTimeProvider);
-    final notifyReport = ref.watch(notifyReportEnabledProvider);
+    final memoryPause = ref.watch(memoryPausedViewProvider);
     final lastExportAt = ref.watch(
       appPreferencesSnapshotProvider.select((p) => p.lastExportAt),
     );
@@ -144,11 +153,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final activeAccount = ref.watch(liveModelAccountsProvider)?.active;
     final modelSummary = activeAccount == null
         ? context.strings.addKey
-        : '${activeAccount.descriptor.shortLabel} '
+        : '${activeAccount.providerLabel} '
               '${accountStatusLabel(activeAccount, DateTime.now().toUtc())}';
-
-    final morningTime =
-        '${morningH.toString().padLeft(2, '0')}:${morningM.toString().padLeft(2, '0')}';
 
     final sections = <Widget>[
       SettingsSectionTitle(label: context.strings.accountBuild, topGap: 8),
@@ -219,7 +225,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             compact: true,
             icon: LucideIcons.shieldOff,
             title: context.strings.pauseMemoryBuild,
-            value: memoryPaused,
+            value: memoryPause.valueOrNull ?? false,
+            enabled: memoryPause.hasValue && !memoryPause.hasError,
             onChanged: _toggleMemoryFreeze,
           ),
         ],
@@ -300,51 +307,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ],
       ),
       SettingsSectionTitle(label: context.strings.notifications),
-      SettingsGroupCard(
-        flat: true,
-        children: [
-          SettingsSwitchRow(
-            compact: true,
-            icon: LucideIcons.alarmClock,
-            title: context.strings.dueReminders,
-            value: notifyDue,
-            onChanged: (v) => savePreferences(context, ref, {'notify_due': v}),
-          ),
-          // 行点按 = 打开时间选择/开启，与开关切换是两个不同操作，
-          // 保持复合语义但开关播报名区分开，避免与行按钮完全重复。
-          SettingsRow(
-            compact: true,
-            icon: LucideIcons.sunrise,
-            title: context.strings.morningDigest,
-            value: notifyMorning ? morningTime : context.strings.off,
-            showChevron: notifyMorning,
-            onTap: notifyMorning
-                ? _pickMorningTime
-                : () => savePreferences(context, ref, {'notify_morning': true}),
-            trailing: SettingsSwitch(
-              value: notifyMorning,
-              onChanged: (v) =>
-                  savePreferences(context, ref, {'notify_morning': v}),
-              semanticLabel: context.strings.morningDigestSwitch,
-            ),
-          ),
-          SettingsSwitchRow(
-            compact: true,
-            icon: LucideIcons.fileText,
-            title: context.strings.reportReadyNotifications,
-            value: notifyReport,
-            onChanged: (v) =>
-                savePreferences(context, ref, {'notify_report': v}),
-          ),
-          SettingsRow(
-            compact: true,
-            icon: LucideIcons.circleHelp,
-            title: context.strings.notificationSettings,
-            showChevron: true,
-            onTap: () => showNotificationDiagnostics(context),
-          ),
-        ],
-      ),
+      _buildNotificationSettings(),
       SettingsSectionTitle(label: context.strings.appearance),
       _appearanceSettingsGroup(context, ref),
       SettingsSectionTitle(label: context.strings.dataBackup),
@@ -423,30 +386,24 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             Expanded(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (visible.isEmpty)
-                      AppEmptyState(
-                        icon: LucideIcons.search,
-                        title: context.strings.noMatchingSettings,
-                      )
-                    else
-                      ListView(
-                        key: const ValueKey('settings-list'),
-                        padding: const EdgeInsets.only(bottom: 80),
-                        children: visible,
-                      ),
-                    Align(
-                      alignment: Alignment.bottomCenter,
-                      child: WorkspaceBottomBar(
-                        searchController: _searchController,
-                        hint: context.strings.searchSettings,
-                        onSearchChanged: (_) => setState(() {}),
-                        onClear: () => setState(_searchController.clear),
-                      ),
-                    ),
-                  ],
+                child: WorkspaceDockLayer(
+                  initialDockExtent: 64,
+                  content: (context, clearance) => visible.isEmpty
+                      ? AppEmptyState(
+                          icon: LucideIcons.search,
+                          title: context.strings.noMatchingSettings,
+                        )
+                      : ListView(
+                          key: const ValueKey('settings-list'),
+                          padding: EdgeInsets.only(bottom: clearance),
+                          children: visible,
+                        ),
+                  dock: WorkspaceBottomBar(
+                    searchController: _searchController,
+                    hint: context.strings.searchSettings,
+                    onSearchChanged: (_) => setState(() {}),
+                    onClear: () => setState(_searchController.clear),
+                  ),
                 ),
               ),
             ),

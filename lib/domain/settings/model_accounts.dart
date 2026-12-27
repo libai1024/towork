@@ -2,6 +2,19 @@ import '../ai/model_gateway.dart';
 import '../ai/quota.dart';
 import 'model_settings.dart';
 
+/// Local presentation only. The original model IDs remain case-sensitive.
+class ModelDisplay {
+  const ModelDisplay.empty() : name = '', icons = const {};
+
+  ModelDisplay({String name = '', Map<String, String> icons = const {}})
+    : name = name.trim(),
+      icons = Map.unmodifiable(icons);
+
+  final String name;
+  final Map<String, String> icons;
+  bool get isEmpty => name.isEmpty && icons.isEmpty;
+}
+
 /// 一个已保存的模型账户：服务商 + 模型 + 自己的 Key（只存引用）。
 /// 可以保存多个，其中一个是当前使用的。
 class ModelAccount {
@@ -14,6 +27,7 @@ class ModelAccount {
     this.cooldownUntil,
     this.cooldownReason,
     this.quota,
+    this.display = const ModelDisplay.empty(),
   }) {
     if (id.isEmpty || id.length > 80 || position < 0) {
       throw const SettingsFailure(SettingsFailureCode.validation);
@@ -24,6 +38,7 @@ class ModelAccount {
 
   /// 这里的 revision 没有意义；激活时由当前配置版本重新赋值。
   final ModelProfile profile;
+  final ModelDisplay display;
   final String? credentialRef;
 
   /// 路由优先级，越小越优先。
@@ -42,11 +57,20 @@ class ModelAccount {
   bool get hasCredential => credentialRef != null;
   ProviderDescriptor get descriptor => profile.descriptor;
 
+  bool matchesConnection(ModelProfile other, String? reference) =>
+      credentialRef == reference &&
+      profile.product == other.product &&
+      profile.region == other.region &&
+      profile.baseUrl == other.baseUrl &&
+      profile.model == other.model &&
+      profile.disableThinking == other.disableThinking;
+
   bool coolingAt(DateTime now) =>
       cooldownUntil != null && cooldownUntil!.isAfter(now);
 
   ModelAccount copyWith({
     ModelProfile? profile,
+    ModelDisplay? display,
     String? credentialRef,
     bool clearCredential = false,
     int? position,
@@ -58,6 +82,7 @@ class ModelAccount {
   }) => ModelAccount(
     id: id,
     profile: profile ?? this.profile,
+    display: display ?? this.display,
     credentialRef: clearCredential ? null : credentialRef ?? this.credentialRef,
     position: position ?? this.position,
     autoRoute: autoRoute ?? this.autoRoute,
@@ -109,6 +134,7 @@ abstract interface class ModelAccountStore {
     ModelAccount account, {
     required bool activate,
     required int expectedVersion,
+    bool updateDisplay = false,
   });
 
   /// 删除账户。删的是当前账户时，当前配置变为未配置 Key。

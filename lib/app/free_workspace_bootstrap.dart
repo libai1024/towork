@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/widgets/app_button.dart';
+import '../data/local/app_preferences_store.dart';
 import '../theme/app_theme.dart';
 import 'local_database_provider.dart';
 import 'app_preferences_provider.dart';
@@ -63,9 +64,12 @@ class _FreeWorkspaceBootstrapState
       final preferencesStore = await ref.read(
         appPreferencesStoreProvider.future,
       );
-      final preferences = await preferencesStore.loadOrCreate(
+      final loaded = await preferencesStore.loadOrCreate(
         legacyInputMode: widget.legacyInputMode,
       );
+      final preferences = preferencesStore is SqliteAppPreferencesStore
+          ? await preferencesStore.adoptLegacyMemoryPause(loaded)
+          : loaded;
       final chat = await ref.read(localChatLoaderProvider.future);
       if (!mounted) return;
       ref.read(activePreferencesStoreProvider.notifier).state =

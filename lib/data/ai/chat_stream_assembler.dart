@@ -70,6 +70,9 @@ class ChatStreamAssembler {
       _usage = usage;
     }
     final choices = payload['choices'];
+    if (choices == null && payload['usage'] is Map<String, Object?>) {
+      return const [];
+    }
     if (choices is! List<Object?>) {
       throw const ModelFailure(ModelFailureCode.protocol);
     }
@@ -78,7 +81,7 @@ class ChatStreamAssembler {
       throw const ModelFailure(ModelFailureCode.protocol);
     }
     final choice = choices.single! as JsonObject;
-    if (choice['index'] != 0 || _finishReason != null) {
+    if (choice['index'] != 0) {
       throw const ModelFailure(ModelFailureCode.protocol);
     }
     final delta = choice['delta'];
@@ -86,7 +89,26 @@ class ChatStreamAssembler {
       throw const ModelFailure(ModelFailureCode.protocol);
     }
     final content = _optionalText(delta['content']);
-    final reasoning = _optionalString(delta['reasoning_content']);
+    final reasoningContent = _optionalString(delta['reasoning_content']);
+    final reasoningAlt = _optionalString(delta['reasoning']);
+    final reasoning = reasoningContent != null && reasoningContent.isNotEmpty
+        ? reasoningContent
+        : reasoningAlt ?? reasoningContent;
+    final finishReason = _optionalString(choice['finish_reason']);
+    final hasFinish = finishReason != null && finishReason.isNotEmpty;
+    if (_finishReason != null) {
+      // Some OpenAI-compatible servers send a trailing usage chunk with an
+      // empty choice delta instead of choices: [].
+      final hasContent = content != null && content.isNotEmpty;
+      final hasReasoning = reasoning != null && reasoning.isNotEmpty;
+      final rawTools = delta['tool_calls'];
+      final hasTools =
+          rawTools != null && (rawTools is! List || rawTools.isNotEmpty);
+      if (hasContent || hasReasoning || hasTools || hasFinish) {
+        throw const ModelFailure(ModelFailureCode.protocol);
+      }
+      return const [];
+    }
     if (reasoning != null) {
       _hasReasoning = true;
       _reasoning.write(reasoning);
@@ -104,10 +126,13 @@ class ChatStreamAssembler {
           throw const ModelFailure(ModelFailureCode.budget);
         }
         final parts = _tools.putIfAbsent(index, _ToolParts.new);
-        if (fragment['type'] != null && fragment['type'] != 'function') {
+        if (fragment['type'] != null &&
+            fragment['type'] != '' &&
+            fragment['type'] != 'function') {
           throw const ModelFailure(ModelFailureCode.protocol);
         }
-        if (_optionalString(fragment['id']) case final String id) {
+        if (_optionalString(fragment['id']) case final String id
+            when id.isNotEmpty) {
           if (parts.id.isNotEmpty && parts.id != id) {
             throw const ModelFailure(ModelFailureCode.protocol);
           }
@@ -122,7 +147,7 @@ class ChatStreamAssembler {
         }
       }
     }
-    _finishReason = _optionalString(choice['finish_reason']);
+    if (hasFinish) _finishReason = finishReason;
     if (content == null || content.isEmpty) return const [];
     _text.write(content);
     return [ModelTextDelta(content)];

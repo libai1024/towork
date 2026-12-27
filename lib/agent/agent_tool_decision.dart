@@ -1,4 +1,6 @@
 import '../domain/ai/agent_run.dart';
+import '../domain/ai/approval_choice.dart';
+import 'agent_tool_changes.dart';
 import '../domain/ai/model_gateway.dart';
 import '../domain/ai/permission_policy.dart';
 import 'business_agent_tools.dart';
@@ -64,6 +66,13 @@ class AgentToolDecision {
       approval,
     );
   }
+
+  List<JsonObject> choicesAfter(AgentRun run, List<JsonObject> executing) => [
+    ...run.approvalChoices,
+    if (approval case final decision?)
+      for (final call in executing.where(AgentToolChanges.isWrite))
+        approvalChoice(call, rejected: decision.reject),
+  ];
 
   ({List<JsonObject> executing, List<JsonObject> remaining}) select(
     AiWritePermission permission,

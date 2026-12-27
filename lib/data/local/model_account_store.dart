@@ -7,13 +7,14 @@ import '../../domain/ai/quota.dart';
 import '../../domain/settings/model_accounts.dart';
 import '../../domain/settings/model_settings.dart';
 import 'app_database.dart';
+import 'model_display_store.dart';
 
 /// 账户表的读写。凡是影响「当前配置」的写入都和版本递增放在同一个事务里。
 class SqliteModelAccountStore implements ModelAccountStore {
   SqliteModelAccountStore(this.db);
   final AppDatabase db;
 
-  ModelAccount _decode(ProviderAccountRow row) {
+  ModelAccount _decode(ProviderAccountRow row, [ModelDisplay? display]) {
     QuotaSnapshot? quota;
     final payload = row.quotaPayload;
     if (payload != null) {
@@ -28,6 +29,9 @@ class SqliteModelAccountStore implements ModelAccountStore {
     }
     return ModelAccount(
       id: row.id,
+      display: row.product == ProviderKind.custom.wireId && display != null
+          ? display
+          : const ModelDisplay.empty(),
       profile: ModelProfile(
         model: row.model,
         product: ProviderKind.fromWire(row.product),
@@ -61,9 +65,12 @@ class SqliteModelAccountStore implements ModelAccountStore {
               (r) => OrderingTerm.asc(r.id),
             ]))
             .get();
+    final displays = rows.any((r) => r.product == ProviderKind.custom.wireId)
+        ? await ModelDisplayStore(db).read()
+        : const <String, ModelDisplay>{};
     return ModelAccountsSnapshot(
       configuration: await db.readConfiguration(),
-      accounts: rows.map(_decode).toList(),
+      accounts: [for (final row in rows) _decode(row, displays[row.id])],
       activeId: await db.activeAccountId(),
     );
   }
@@ -73,6 +80,7 @@ class SqliteModelAccountStore implements ModelAccountStore {
     ModelAccount account, {
     required bool activate,
     required int expectedVersion,
+    bool updateDisplay = false,
   }) => db.transaction(() async {
     final config = await db.readConfiguration();
     if (config.version != expectedVersion) {
@@ -81,6 +89,19 @@ class SqliteModelAccountStore implements ModelAccountStore {
     final previous = await _row(account.id);
     final activeId = await db.activeAccountId();
     final profile = account.profile;
+    if (profile.product == ProviderKind.custom && updateDisplay) {
+      await ModelDisplayStore(db).put(account.id, account.display);
+      // A rename or icon edit must not invalidate an in-flight generation.
+      if (!activate &&
+          previous != null &&
+          previous.autoRoute == account.autoRoute &&
+          _decode(previous).matchesConnection(profile, account.credentialRef)) {
+        return readAccounts();
+      }
+    } else if (previous?.product == ProviderKind.custom.wireId &&
+        profile.product != ProviderKind.custom) {
+      await ModelDisplayStore(db).put(account.id, const ModelDisplay.empty());
+    }
     await db
         .into(db.providerAccounts)
         .insertOnConflictUpdate(
@@ -151,6 +172,7 @@ class SqliteModelAccountStore implements ModelAccountStore {
     final row = await _row(id);
     if (row == null) return readAccounts();
     await (db.delete(db.providerAccounts)..where((r) => r.id.equals(id))).go();
+    await ModelDisplayStore(db).put(id, const ModelDisplay.empty());
     if (await db.activeAccountId() == id) {
       final next = expectedVersion + 1;
       await db.writeActiveConfiguration(
@@ -201,7 +223,11 @@ class SqliteModelAccountStore implements ModelAccountStore {
     final changes = db
         .customSelect(
           'SELECT 1',
-          readsFrom: {db.providerAccounts, db.providerConfigurations},
+          readsFrom: {
+            db.providerAccounts,
+            db.providerConfigurations,
+            db.appPreferenceRows,
+          },
         )
         .watch();
     return changes.asyncMap((_) => readAccounts());

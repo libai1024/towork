@@ -33,8 +33,10 @@ import 'widgets/todo_quick_filter_bar.dart';
 import '../../core/categories/widgets/category_edit_sheet.dart';
 import '../../core/widgets/workspace_scope_rail.dart';
 import '../../core/widgets/workspace_bottom_bar.dart';
+import '../../core/widgets/workspace_dock_layer.dart';
 
 part 'todo_board_view.dart';
+part 'todo_entry_navigation.dart';
 
 /// 待办总览（02-todo-list.md）：列表/看板双视图 + 快速过滤 + 分组锚点 +
 /// 滑动操作 + 批量多选。支持 ?categoryId= 初始过滤（路由侧已注册，不改路由）。
@@ -45,11 +47,13 @@ class TodoListPage extends ConsumerStatefulWidget {
     this.notificationTodo,
     this.notificationToken,
     this.notificationKind,
+    this.todayEntryToken,
   });
 
   final String? categoryId;
   final String? notificationTodo, notificationToken;
   final String? notificationKind;
+  final String? todayEntryToken;
 
   @override
   ConsumerState<TodoListPage> createState() => _TodoListPageState();
@@ -82,6 +86,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     super.initState();
     _categoryFilterId = widget.categoryId;
     _openNotification();
+    _openTodayWidget();
   }
 
   @override
@@ -96,27 +101,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
       _selectedIds.clear();
       _selectionMode = false;
     }
-  }
-
-  void _openNotification() {
-    if (widget.notificationKind == 'morning') _filter = TodoQuickFilter.today;
-    final id = widget.notificationTodo;
-    if (id == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (ref.read(todoListProvider.notifier).byId(id) == null) {
-        AppToast.show(
-          context,
-          message: context.strings.theTaskForThisReminderNoLonger,
-        );
-      } else {
-        showTodoDetailSheet(
-          context,
-          id,
-          onDeleted: (todo) => _softDelete(todo),
-        );
-      }
-    });
+    if (oldWidget.todayEntryToken != widget.todayEntryToken) _openTodayWidget();
   }
 
   @override
@@ -539,24 +524,16 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
             if (_selectionMode)
               _buildSelectionBar(c, visible)
             else
-              _buildAppBar(
-                c,
-                title: category == null
-                    ? context.strings.task
-                    : context.strings.categoryBuild(category.name),
-              ),
+              _buildAppBar(c, title: context.strings.task),
             _buildFilterBar(c, overview),
             const RecurrenceWindowStatus(),
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (_view == _TodoView.list)
-                    _buildListView(c, overview)
-                  else
-                    _buildBoardView(c, overview),
-                  if (!_selectionMode) _bottomBar(),
-                ],
+              child: WorkspaceDockLayer(
+                gap: 24,
+                dock: _selectionMode ? null : _bottomBar(),
+                content: (_, clearance) => _view == _TodoView.list
+                    ? _buildListView(c, overview, clearance)
+                    : _buildBoardView(c, overview, clearance),
               ),
             ),
           ],
@@ -598,37 +575,41 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
               ),
             ),
             Expanded(
-              child: Stack(
-                children: [
-                  WorkspaceScopeLayout(
-                    items: [
+              child: WorkspaceDockLayer(
+                gap: 24,
+                dock: _selectionMode ? null : _bottomBar(),
+                content: (_, clearance) => WorkspaceScopeLayout(
+                  items: [
+                    WorkspaceScopeItem(
+                      id: 'all',
+                      label: context.strings.allLabel,
+                      count: activeCount,
+                    ),
+                    for (final scope in scopes)
                       WorkspaceScopeItem(
-                        id: 'all',
-                        label: context.strings.allLabel,
-                        count: activeCount,
+                        id: scope.category.id,
+                        label: scope.category.name,
+                        count: scope.activeCount,
                       ),
-                      for (final scope in scopes)
-                        WorkspaceScopeItem(
-                          id: scope.category.id,
-                          label: scope.category.name,
-                          count: scope.activeCount,
+                  ],
+                  selectedId: selectedChild ?? 'all',
+                  onSelected: (id) => setState(() {
+                    _subCategoryId = id == 'all' ? null : id;
+                    _selectedIds.clear();
+                    _selectionMode = false;
+                  }),
+                  onAdd: category.parentId == null
+                      ? () => _addCategoryType(category)
+                      : null,
+                  child: _view == _TodoView.board
+                      ? _buildBoardView(c, overview, clearance)
+                      : _buildCategoryList(
+                          c,
+                          overview,
+                          selectedChild,
+                          clearance,
                         ),
-                    ],
-                    selectedId: selectedChild ?? 'all',
-                    onSelected: (id) => setState(() {
-                      _subCategoryId = id == 'all' ? null : id;
-                      _selectedIds.clear();
-                      _selectionMode = false;
-                    }),
-                    onAdd: category.parentId == null
-                        ? () => _addCategoryType(category)
-                        : null,
-                    child: _view == _TodoView.board
-                        ? _buildBoardView(c, overview)
-                        : _buildCategoryList(c, overview, selectedChild),
-                  ),
-                  if (!_selectionMode) _bottomBar(),
-                ],
+                ),
               ),
             ),
           ],
@@ -651,6 +632,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     AppColors c,
     TodoOverview overview,
     String? selectedChild,
+    double bottomClearance,
   ) {
     final pending = overview.visible.where((todo) => todo.isActive).toList();
     final completed = overview.visible.where((todo) => !todo.isActive).toList();
@@ -669,7 +651,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.only(right: 12, bottom: 96),
+      padding: EdgeInsets.only(right: 12, bottom: bottomClearance),
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
@@ -803,18 +785,13 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     ),
   );
 
-  Widget _bottomBar() => Positioned(
-    left: 0,
-    right: 0,
-    bottom: 0,
-    child: WorkspaceBottomBar(
-      searchController: _searchCtrl,
-      hint: context.strings.searchTasks,
-      onSearchChanged: (_) => setState(() {}),
-      onClear: () => setState(_searchCtrl.clear),
-      onAdd: _openCreateTodo,
-      addLabel: context.strings.newTask,
-    ),
+  Widget _bottomBar() => WorkspaceBottomBar(
+    searchController: _searchCtrl,
+    hint: context.strings.searchTasks,
+    onSearchChanged: (_) => setState(() {}),
+    onClear: () => setState(_searchCtrl.clear),
+    onAdd: _openCreateTodo,
+    addLabel: context.strings.newTask,
   );
 
   Widget _buildSelectionBar(AppColors c, List<Todo> visible) {
@@ -864,7 +841,11 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
   }
 
   // 列表视图
-  Widget _buildListView(AppColors c, TodoOverview overview) {
+  Widget _buildListView(
+    AppColors c,
+    TodoOverview overview,
+    double bottomClearance,
+  ) {
     if (overview.visible.isEmpty) return _buildEmpty(c);
     final now = overview.now;
     final groups = overview.groups;
@@ -881,7 +862,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: EdgeInsets.only(bottom: bottomClearance),
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];

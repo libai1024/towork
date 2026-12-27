@@ -10,11 +10,12 @@ class ChatQuestion {
     required this.question,
     required Iterable<String> options,
     this.multiple = false,
+    this.records = false,
   }) : options = List.unmodifiable(options);
 
   final String question;
   final List<String> options;
-  final bool multiple;
+  final bool multiple, records;
 
   /// Older replies sometimes appended navigation instructions to the question.
   /// Keep the original prompt for stored answers and model history.
@@ -51,6 +52,7 @@ class ChatQuestion {
     'question': question,
     'options': options,
     'multiple': multiple,
+    if (records) 'record_kind': 'todo',
   };
 
   static ChatQuestion? decode(Object? value) {
@@ -60,32 +62,50 @@ class ChatQuestion {
     final question = value['question'];
     final options = value['options'];
     final multiple = value['multiple'];
+    final records = value['record_kind'] == 'todo';
     if (!_text(question, 200) ||
         options is! List ||
         options.length < 2 ||
         options.length > 6 ||
-        options.any((option) => !_text(option, 60)) ||
+        options.any(
+          (option) => (records
+              ? option is! String ||
+                    !RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(option)
+              : !_text(option, 60)),
+        ) ||
         options.toSet().length != options.length ||
-        multiple is! bool) {
+        multiple is! bool ||
+        (records && multiple) ||
+        (value.containsKey('record_kind') && !records)) {
       return null;
     }
     return ChatQuestion(
       question: question as String,
       options: options.cast<String>(),
       multiple: multiple,
+      records: records,
     );
   }
 
   String answerText(Iterable<String> selected, {String other = ''}) => [
-    question,
-    ...selected.map((option) => '- $option'),
+    [question, ...selected.map((option) => '- $option')].join('\n'),
     if (other.trim().isNotEmpty) other.trim(),
-  ].join('\n');
+  ].join('\n\n');
 
-  Set<String> selectedFrom(String? answer) => {
-    for (final option in options)
-      if (answer?.split('\n').contains('- $option') ?? false) option,
-  };
+  /// Options are single lines. A separate paragraph keeps arbitrary typed text
+  /// (including a line starting with "- ") distinct from a selected option.
+  ({List<String> choices, String other}) readAnswer(String? answer) {
+    final paragraphs = (answer ?? '').split('\n\n');
+    final lines = paragraphs.first.split('\n');
+    return (
+      choices: [
+        for (final line in lines.skip(1))
+          if (line.startsWith('- ') && options.contains(line.substring(2)))
+            line.substring(2),
+      ],
+      other: paragraphs.skip(1).join('\n\n'),
+    );
+  }
 
   static String answerInputId(String messageId) =>
       'answer_${sha256.convert(utf8.encode(messageId))}';
@@ -104,6 +124,7 @@ Map<int, ChatQuestion> questionsFromHistory(
 ) => {
   for (final entry in toolUiResults(history, historyStart, {
     'show_question',
+    'show_record_choices',
   }).entries)
     entry.key: ?ChatQuestion.decode(entry.value.ui),
 };

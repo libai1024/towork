@@ -205,7 +205,7 @@ void main() {
         await until(() => !container.read(chatViewModelProvider).isGenerating);
         await until(() => find.byType(resultType).evaluate().isNotEmpty);
         if (resultType != AgentTablePreview) {
-          expect(find.text('全部接受'), findsNothing);
+          expect(find.byKey(const ValueKey('agent-approve')), findsNothing);
         }
         await top();
         return container.read(currentSessionIdProvider)!;
@@ -327,12 +327,24 @@ void main() {
       await capture('question-single');
       await tester.tap(find.text('处理今天截止的两件待办'));
       await until(() => !container.read(chatViewModelProvider).isGenerating);
-      expect(find.text('已回答'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AiQuestionCard),
+          matching: find.text('处理今天截止的两件待办'),
+        ),
+        findsOneWidget,
+      );
       await capture('question-answered');
       await runtime.refresh();
       container.read(currentSessionIdProvider.notifier).state = questionSession;
       await tester.pumpAndSettle();
-      expect(find.text('已回答'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AiQuestionCard),
+          matching: find.text('处理今天截止的两件待办'),
+        ),
+        findsOneWidget,
+      );
       await send('选择多个范围', resultType: AiQuestionCard);
       await tester.tap(find.text('今日待办'));
       await tester.tap(find.text('紧急待办'));
@@ -362,7 +374,7 @@ void main() {
                 turn.sessionId == container.read(currentSessionIdProvider),
           )
           .last;
-      expect(answered.content, contains('- 今日待办\n- 紧急待办\n先排上午'));
+      expect(answered.content, contains('- 今日待办\n- 紧急待办\n\n先排上午'));
       await container
           .read(chatViewModelProvider.notifier)
           .sendPersisted('请给我长回复', model: 'fixture');
@@ -397,7 +409,7 @@ void main() {
         isEmpty,
       );
       await capture('table-create-approval');
-      await tester.tap(find.text('全部接受'));
+      await tester.tap(find.byKey(const ValueKey('agent-approve')));
       await until(() => find.text('采购清单已创建。').evaluate().isNotEmpty);
       expect(
         (await SqliteWorkspaceCommandStore(
@@ -411,7 +423,7 @@ void main() {
       container.read(themeModeProvider.notifier).state = ThemeMode.dark;
       await capture('table-edit-dark');
       container.read(themeModeProvider.notifier).state = ThemeMode.light;
-      await tester.tap(find.text('全部接受'));
+      await tester.tap(find.byKey(const ValueKey('agent-approve')));
       await until(() => find.text('已改名，并加入到货日期。').evaluate().isNotEmpty);
       final table = (await SqliteWorkspaceCommandStore(
         database,

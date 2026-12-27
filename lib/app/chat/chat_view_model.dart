@@ -12,6 +12,7 @@ import '../workspace_ui_commands.dart';
 import '../local_chat_runtime.dart';
 import '../local_workspace_session.dart';
 import '../../domain/ai/agent_run.dart';
+import '../../domain/chat/record_target.dart';
 import 'live_chat_view_model.dart';
 import '../../domain/repositories/chat_gateway.dart';
 import '../../domain/models/models.dart';
@@ -144,6 +145,8 @@ class ChatViewModel extends StateNotifier<ChatGenerationState> {
     String? inputId,
     String? attachmentId,
     String? replyToInputId,
+    RecordTarget? recordTarget,
+    int? replacePendingRevision,
     bool fromVoice = false,
   }) async => send(input, model: model, agentEnabled: agentEnabled);
   Future<void> renameSessionPersisted(String id, String title) async =>
@@ -452,8 +455,7 @@ class ChatViewModel extends StateNotifier<ChatGenerationState> {
     if (!identical(undo._owner, _undoOwner) || undo._used) {
       return ChatTodoRestoreResult.unavailable;
     }
-    // Consume before writes, including rejected attempts. The same receipt
-    // must never revive a task deleted again after a restoration or conflict.
+    // Consume even on conflict so this receipt cannot revive a later deletion.
     undo._used = true;
     final card = undo.card;
     final todo = undo.todo;

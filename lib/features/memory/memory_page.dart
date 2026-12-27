@@ -1,7 +1,6 @@
 import 'package:towork/l10n/repository_messages.dart';
 import 'package:towork/l10n/strings.dart';
 
-import '../../app/app_preferences_provider.dart';
 import '../../app/memory_persistence_provider.dart';
 
 import 'dart:async';
@@ -21,6 +20,7 @@ import '../../core/widgets/app_pressable.dart';
 import '../../core/widgets/app_skeleton.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/workspace_bottom_bar.dart';
+import '../../core/widgets/workspace_dock_layer.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
 import '../../core/widgets/workspace_scope_rail.dart';
 import '../../domain/models/models.dart';
@@ -121,12 +121,12 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     return true;
   }
 
-  Future<bool> _productionPaused() async {
+  Future<bool> _memoryPaused() async {
     try {
       return await ref.read(memoryPausedViewProvider.future);
     } catch (_) {
-      // 读取失败时放行表单，真正的写入会被持久层以 paused 拒绝并提示。
-      return false;
+      // Fail closed if the workspace pause state cannot be read.
+      return true;
     }
   }
 
@@ -162,10 +162,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
   Future<void> _openEditor({MemoryEntry? existing}) async {
     final vault = _vault;
     if (existing == null) {
-      final blocked = vault == null
-          ? ref.read(memoryPausedProvider)
-          : await _productionPaused();
-      if (blocked) {
+      if (await _memoryPaused()) {
         if (mounted) {
           AppToast.show(
             context,
@@ -346,25 +343,14 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
       if (!confirmed || !mounted) return;
     }
     if (!mounted) return;
-    final vault = _vault;
-    if (vault == null) {
-      final saved = await savePreferences(context, ref, {
-        'memory_paused': !paused,
-      });
-      if (mounted && saved && paused) {
-        AppToast.show(context, message: context.strings.memoryRestored);
-      }
-      return;
-    }
     try {
-      await vault.setPaused(!paused);
-    } on MemoryPersistenceFailure catch (failure) {
+      await ref.read(setMemoryPausedProvider)(!paused);
+    } catch (_) {
       if (mounted) {
-        AppToast.show(context, message: _vaultFailureMessage(failure));
+        AppToast.show(context, message: context.strings.couldntSaveTryAgain);
       }
       return;
     }
-    ref.invalidate(memoryPausedViewProvider);
     if (mounted && paused) {
       AppToast.show(context, message: context.strings.memoryRestored);
     }
@@ -430,9 +416,8 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     final kinds = vault == null
         ? ref.watch(memoryTypesProvider)
         : MemoryKind.builtIn;
-    final paused = vault == null
-        ? ref.watch(memoryPausedProvider)
-        : ref.watch(memoryPausedViewProvider).valueOrNull ?? false;
+    final pauseView = ref.watch(memoryPausedViewProvider);
+    final paused = pauseView.valueOrNull ?? false;
     final library = MemoryLibrary(
       entries: all,
       kinds: kinds,
@@ -461,7 +446,9 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
                       paused ? context.strings.onLabel : context.strings.close,
                     ),
                     active: paused,
-                    onTap: ready ? () => _togglePaused(paused) : null,
+                    onTap: ready && pauseView.hasValue && !pauseView.hasError
+                        ? () => _togglePaused(paused)
+                        : null,
                   ),
                   WorkspaceToolbarAction(
                     icon: LucideIcons.ellipsis,
@@ -479,64 +466,59 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
       ),
       body: SafeArea(
         top: false,
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                if (paused) _pausedBanner(c),
-                Expanded(
-                  child: WorkspaceScopeLayout(
-                    items: [
+        child: WorkspaceDockLayer(
+          content: (_, clearance) => Column(
+            children: [
+              if (paused) _pausedBanner(c),
+              Expanded(
+                child: WorkspaceScopeLayout(
+                  items: [
+                    WorkspaceScopeItem(
+                      id: 'all',
+                      label: context.strings.allLabel,
+                      count: library.counts['all'],
+                    ),
+                    for (final kind in kinds)
                       WorkspaceScopeItem(
-                        id: 'all',
-                        label: context.strings.allLabel,
-                        count: library.counts['all'],
+                        id: kind.id,
+                        label: kind.isBuiltIn
+                            ? localizedBuiltin(kind.label)
+                            : kind.label,
+                        count: library.counts[kind.id],
                       ),
-                      for (final kind in kinds)
-                        WorkspaceScopeItem(
-                          id: kind.id,
-                          label: kind.isBuiltIn
-                              ? localizedBuiltin(kind.label)
-                              : kind.label,
-                          count: library.counts[kind.id],
-                        ),
-                    ],
-                    selectedId: _typeFilter,
-                    onSelected: (id) => setState(() => _typeFilter = id),
-                    onAdd: ready && vault == null ? _addType : null,
-                    child: vaultAsync.hasError
-                        ? AppEmptyState(
-                            icon: LucideIcons.cloudOff,
-                            title: context.strings.couldntLoadMemories,
-                            actionLabel: context.strings.retry,
-                            onAction: () => ref.invalidate(memoryVaultProvider),
-                          )
-                        : !vaultAsync.hasValue
-                        ? _skeleton()
-                        : _list(library, all.isEmpty),
-                  ),
+                  ],
+                  selectedId: _typeFilter,
+                  onSelected: (id) => setState(() => _typeFilter = id),
+                  onAdd: ready && vault == null ? _addType : null,
+                  child: vaultAsync.hasError
+                      ? AppEmptyState(
+                          icon: LucideIcons.cloudOff,
+                          title: context.strings.couldntLoadMemories,
+                          actionLabel: context.strings.retry,
+                          onAction: () => ref.invalidate(memoryVaultProvider),
+                        )
+                      : !vaultAsync.hasValue
+                      ? _skeleton(clearance)
+                      : _list(library, all.isEmpty, clearance),
                 ),
-              ],
-            ),
-            Align(
-              alignment: Alignment.bottomCenter,
-              child: WorkspaceBottomBar(
-                searchController: _searchController,
-                focusNode: _searchFocus,
-                hint: context.strings.searchMemories,
-                addLabel: context.strings.newMemory,
-                onAdd: ready ? _openEditor : null,
-                onClear: _clearSearch,
-                onSearchChanged: (value) {
-                  setState(() {});
-                  _debounce?.cancel();
-                  _debounce = Timer(const Duration(milliseconds: 250), () {
-                    if (mounted) setState(() => _query = value);
-                  });
-                },
               ),
-            ),
-          ],
+            ],
+          ),
+          dock: WorkspaceBottomBar(
+            searchController: _searchController,
+            focusNode: _searchFocus,
+            hint: context.strings.searchMemories,
+            addLabel: context.strings.newMemory,
+            onAdd: ready ? _openEditor : null,
+            onClear: _clearSearch,
+            onSearchChanged: (value) {
+              setState(() {});
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 250), () {
+                if (mounted) setState(() => _query = value);
+              });
+            },
+          ),
         ),
       ),
     );

@@ -40,6 +40,32 @@ class BusinessAgentTools {
     },
     'description': 'Stable field IDs from data_table_get. Numbers and money must be decimal strings, boolean is JSON boolean, date YYYY-MM-DD, datetime UTC ISO-8601. Null clears an optional cell. Never copy truncated values.',
   };
+  static const _rowFilters = {
+    'query': {'type': 'string', 'maxLength': 200},
+    'field_ids': {
+      'type': 'array',
+      'items': _id,
+      'minItems': 1,
+      'maxItems': 8,
+      'uniqueItems': true,
+    },
+    'filters': {
+      'type': 'array',
+      'items': {
+        'type': 'object',
+        'properties': {
+          'field_id': _id,
+          'op': {'type': 'string'},
+          'value': <String, Object?>{},
+        },
+        'required': ['field_id', 'op', 'value'],
+        'additionalProperties': false,
+      },
+      'maxItems': 4,
+    },
+    'sort_field_id': _id,
+    'sort_desc': {'type': 'boolean'},
+  };
   static final List<JsonObject> schemas = List.unmodifiable([
     ...TableSchemaAgentTools.schemas,
     _schema(
@@ -61,35 +87,35 @@ class BusinessAgentTools {
     _schema(
       'data_row_list',
       'Find rows within a table by server-side SQL filtering, sorting and paging; only the returned page is materialized. text/selection filters: eq, contains; number/money/date/datetime: eq,gt,ge,lt,le (money eq keeps scale); boolean: eq. query searches any string cell case-insensitively. sort_field_id orders by that cell (missing values last), id breaks ties; ID ascending by default. Bounded previews; omitted/truncated fields are explicit. Read full cells with data_row_get before replacing their content. All queries see the pre-write snapshot.',
+      {..._table, ..._page, ..._rowFilters},
+      ['table_id'],
+    ),
+    _schema(
+      'show_data_rows',
+      'Show a live read-only paged table in chat, filtered and sorted as data_row_list. Choose one to three field_ids, name first, then key fields. Optionally suggest a single next action for a boolean or selection field using the actual schema value. Opening and paging never write. Do not repeat rows in prose.',
       {
-        ..._table,
-        ..._page,
-        'query': {'type': 'string', 'maxLength': 200},
+        'table_id': _id,
+        ..._rowFilters,
         'field_ids': {
           'type': 'array',
           'items': _id,
           'minItems': 1,
-          'maxItems': 8,
+          'maxItems': 3,
           'uniqueItems': true,
         },
-        'filters': {
-          'type': 'array',
-          'items': {
-            'type': 'object',
-            'properties': {
-              'field_id': _id,
-              'op': {'type': 'string'},
-              'value': <String, Object?>{},
+        'action': {
+          'type': 'object',
+          'properties': {
+            'field_id': _id,
+            'value': {
+              'type': ['boolean', 'string'],
             },
-            'required': ['field_id', 'op', 'value'],
-            'additionalProperties': false,
           },
-          'maxItems': 4,
+          'required': ['field_id', 'value'],
+          'additionalProperties': false,
         },
-        'sort_field_id': _id,
-        'sort_desc': {'type': 'boolean'},
       },
-      ['table_id'],
+      ['table_id', 'field_ids'],
     ),
     _schema(
       'data_row_get',

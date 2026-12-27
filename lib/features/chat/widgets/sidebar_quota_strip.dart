@@ -8,6 +8,8 @@ import '../../../core/ai/quota_widgets.dart';
 import '../../../core/ai/brand_logos.dart';
 import '../../../core/ai/model_identity.dart';
 import '../../../core/widgets/app_pressable.dart';
+import '../../../core/widgets/plush_edge.dart';
+import '../../../theme/winter_home_palette.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 
@@ -21,9 +23,13 @@ class SidebarQuotaStrip extends ConsumerWidget {
     final accounts = ref.watch(liveModelAccountsProvider);
     final account = accounts?.active;
     final c = AppColors.of(context);
+    final reference = PlushEdgeScope.referenceHomeOf(context);
+    final background = reference
+        ? WinterHomePalette.of(context).modelCard
+        : c.fill1;
     if (account == null) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+        padding: EdgeInsets.fromLTRB(4, reference ? 4 : 0, 4, 8),
         child: AppPressable(
           onTap: onOpen,
           borderRadius: BorderRadius.circular(14),
@@ -31,7 +37,7 @@ class SidebarQuotaStrip extends ConsumerWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: c.fill1,
+              color: background,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
@@ -63,17 +69,20 @@ class SidebarQuotaStrip extends ConsumerWidget {
     final windows = account.quota?.windows ?? const [];
     final unavailable = !account.hasCredential || account.coolingAt(now);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+      padding: EdgeInsets.fromLTRB(4, reference ? 4 : 0, 4, 8),
       child: AppPressable(
         onTap: onOpen,
         borderRadius: BorderRadius.circular(14),
-        semanticLabel: context.strings.modelsAndUsage(
-          account.descriptor.shortLabel,
-        ),
+        semanticLabel: context.strings.modelsAndUsage(account.providerLabel),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+          padding: EdgeInsets.fromLTRB(
+            12,
+            reference ? 12 : 10,
+            10,
+            reference ? 12 : 10,
+          ),
           decoration: BoxDecoration(
-            color: c.fill1,
+            color: background,
             borderRadius: BorderRadius.circular(14),
             border: attention
                 ? Border.all(color: c.red.withValues(alpha: .35))
@@ -85,14 +94,11 @@ class SidebarQuotaStrip extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  BrandLogo(
-                    brand: brandOfProduct(account.profile.product),
-                    size: 16,
-                  ),
+                  BrandLogo(brand: account.iconFor(), size: 16),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      account.descriptor.shortLabel,
+                      account.providerLabel,
                       style: AppTextStyles.footnote.copyWith(
                         color: c.labelPrimary,
                         fontWeight: FontWeight.w600,

@@ -7,6 +7,11 @@ build/
 coverage/
 .flutter_patcher/
 node_modules/
+
+# 手工验收、视觉审计的本地抓图；正式文档插图放在 docs/，正式素材放在 assets/。
+/screenshots/
+/.impeccable/
+/design/membership-ios/*.zip
 .DS_Store
 .idea/
 *.iml
