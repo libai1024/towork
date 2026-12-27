@@ -20,6 +20,56 @@ Todo _todo(
 );
 
 void main() {
+  test('the heatmap can stop at the same instant as the trend', () {
+    final now = DateTime(2027, 3, 15, 8);
+    final later = now.add(const Duration(minutes: 1));
+    final atCutoff = _todo('closed', now, done: now);
+    final future = _todo('upcoming', later, done: later);
+    for (final metric in [HeatMetric.created, HeatMetric.completed]) {
+      expect(
+        heatmapCounts(
+          todos: [atCutoff, future],
+          metric: metric,
+          dataRows: const [],
+          through: now,
+        ),
+        {dayOnly(now): 1},
+      );
+    }
+  });
+
+  test('row activity reflects creation, including across later edits', () {
+    final before = DateTime(2027, 3, 13, 23, 59);
+    final edited = DataRow(
+      id: 'r',
+      tableId: 't',
+      values: const {},
+      updatedAt: before.toUtc(),
+    ).copyWith(updatedAt: DateTime(2027, 3, 15).toUtc());
+    expect(
+      heatmapCounts(
+        todos: const [],
+        metric: HeatMetric.dataRows,
+        dataRows: [edited],
+      ),
+      {dayOnly(before): 1},
+    );
+  });
+
+  test('a cancelled item with an old completion is not a completed item', () {
+    final now = DateTime(2027, 3, 14, 9, 30);
+    expect(
+      heatmapCounts(
+        todos: [
+          _todo('cancelled', now, done: now, cancelled: true),
+          _todo('done', now, done: now),
+        ],
+        metric: HeatMetric.completed,
+        dataRows: const [],
+      ),
+      {dayOnly(now): 1},
+    );
+  });
   for (final (now, weeks) in [
     (DateTime(2027, 1, 4, 8), 4),
     (DateTime(2027, 3, 15, 0, 30), 8),

@@ -47,6 +47,12 @@ enum HeatMetric {
 
   /// 5 档色阶对应的数值区间文字（图例与无障碍朗读用）。
   final List<String> thresholdLabels;
+
+  DateTime? todoTime(Todo todo) => switch (this) {
+    completed => todo.status == TodoStatus.done ? todo.completedAt : null,
+    created => todo.createdAt,
+    dataRows => null,
+  };
 }
 
 /// 勾选的一级分类展开为「自身 + 全部子分类」id 集合。
@@ -107,26 +113,24 @@ Map<DateTime, int> heatmapCounts({
   required List<Todo> todos,
   required HeatMetric metric,
   required List<DataRow> dataRows,
+  DateTime? through,
 }) {
   final map = <DateTime, int>{};
   void bump(DateTime? t) {
-    if (t == null) return;
+    if (t == null || (through != null && t.isAfter(through))) return;
     final d = dayOnly(t);
     map[d] = (map[d] ?? 0) + 1;
   }
 
   switch (metric) {
     case HeatMetric.completed:
-      for (final t in todos) {
-        bump(t.completedAt);
-      }
     case HeatMetric.created:
-      for (final t in todos) {
-        bump(t.createdAt);
+      for (final todo in todos) {
+        bump(metric.todoTime(todo));
       }
     case HeatMetric.dataRows:
       for (final r in dataRows) {
-        bump(r.updatedAt);
+        bump(r.createdAt);
       }
   }
   return map;

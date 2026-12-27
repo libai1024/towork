@@ -126,7 +126,10 @@ class _HeatmapCardState extends ConsumerState<HeatmapCard>
       child: VizDaySheet(
         title: title,
         filter: _metric == HeatMetric.completed
-            ? (t) => t.completedAt != null && sameDay(t.completedAt!, date)
+            ? (t) =>
+                  t.status == TodoStatus.done &&
+                  t.completedAt != null &&
+                  sameDay(t.completedAt!, date)
             : (t) => sameDay(t.createdAt, date),
       ),
     );
@@ -345,8 +348,8 @@ class _DataRowsSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AppColors.of(context);
     final bundle = ref.watch(dataTableProvider);
-    final rows = bundle.rows.where((r) => sameDay(r.updatedAt, day)).toList()
-      ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
+    final rows = bundle.rows.where((r) => sameDay(r.createdAt, day)).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     String tableName(String id) {
       for (final t in bundle.tables) {
         if (t.id == id) return t.name;
@@ -394,8 +397,9 @@ class _DataRowsSheet extends ConsumerWidget {
                         final title = row.values.values.length > 1
                             ? row.values.values.elementAt(1)
                             : row.id;
+                        final added = row.createdAt.toLocal();
                         final hm =
-                            '${row.updatedAt.hour.toString().padLeft(2, '0')}:${row.updatedAt.minute.toString().padLeft(2, '0')}';
+                            '${added.hour.toString().padLeft(2, '0')}:${added.minute.toString().padLeft(2, '0')}';
                         return SizedBox(
                           height: 48,
                           child: Row(

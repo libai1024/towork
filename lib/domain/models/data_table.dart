@@ -147,14 +147,19 @@ class DataRow {
     required this.tableId,
     required Map<String, String> values,
     required this.updatedAt,
+    DateTime? createdAt,
     this.source = DataChangeSource.manual,
     this.version = 1,
-  }) : values = Map<String, String>.unmodifiable(values);
+  }) : createdAt = createdAt ?? updatedAt,
+       values = Map<String, String>.unmodifiable(values);
 
   final String id;
   final String tableId;
   final int version;
   final Map<String, String> values;
+
+  /// Creation is immutable. Older in-memory rows start at their first known edit.
+  final DateTime createdAt;
   final DateTime updatedAt;
 
   /// 记录来源；本地持久化保留创建来源，每次修改者见变更历史。
@@ -170,6 +175,7 @@ class DataRow {
       tableId: tableId,
       version: version,
       values: values ?? this.values,
+      createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       source: source ?? this.source,
     );

@@ -11,6 +11,7 @@ import 'package:towork/domain/models/data_table.dart';
 import 'package:towork/domain/repositories/repository_error.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
 import 'package:towork/features/data_tables/widgets/formatters.dart';
+import 'package:towork/features/visualization/viz_stats.dart';
 
 void main() {
   late Directory dir;
@@ -18,6 +19,7 @@ void main() {
   late LocalWorkspaceSession session;
   late LocalBusinessProjection projection;
   late BusinessUiCommands commands;
+  DateTime? fixedTime;
   final columns = [
     DataColumnDef(name: '名称', type: 'text', isRequired: true),
     DataColumnDef(name: '金额', type: 'money'),
@@ -26,7 +28,10 @@ void main() {
   ];
   Future<void> attach() async {
     db = AppDatabase.background(File('${dir.path}/db.sqlite'));
-    final store = SqliteWorkspaceCommandStore(db);
+    final store = SqliteWorkspaceCommandStore(
+      db,
+      clock: () => fixedTime ?? DateTime.now(),
+    );
     session = LocalWorkspaceSession(store, await store.load());
     projection = LocalBusinessProjection(session, db);
     commands = BusinessUiCommands(projection, session: session);
@@ -49,6 +54,7 @@ void main() {
   }
 
   setUp(() async {
+    fixedTime = null;
     dir = await Directory.systemTemp.createTemp('towork-business-ui-');
     await attach();
   });
@@ -69,6 +75,36 @@ void main() {
       expect((await session.store.load()).tableTypes, isEmpty);
       await until(() => !projection.snapshot.historyLoading);
       expect(projection.snapshot.historyError, isFalse);
+    },
+  );
+
+  test(
+    'editing a row the next day preserves its activity date after restart',
+    () async {
+      fixedTime = DateTime(2026, 11, 1, 23, 59);
+      final table = await commands.createTable(name: '费用', columns: columns);
+      final row = await commands.addRow(table, {'名称': '交通', '金额': '0.10'});
+      fixedTime = DateTime(2026, 11, 2, 0, 1);
+      await commands.updateCell(table, row, '名称', '交通和住宿');
+      await until(() => projection.snapshot.rows.singleOrNull?.version == 2);
+      void verify() {
+        final stored = projection.snapshot.rows.single;
+        expect(stored.updatedAt, fixedTime);
+        expect(stored.values['名称'], '交通和住宿');
+        expect(
+          heatmapCounts(
+            todos: const [],
+            metric: HeatMetric.dataRows,
+            dataRows: [stored],
+          ),
+          {DateTime(2026, 11, 1): 1},
+        );
+      }
+
+      verify();
+      await close();
+      await attach();
+      verify();
     },
   );
 

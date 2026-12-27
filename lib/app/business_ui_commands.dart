@@ -405,6 +405,7 @@ class BusinessUiCommands {
       table,
       e.data['values']! as Map<String, Object?>,
     ),
+    createdAt: e.createdAt.toLocal(),
     updatedAt: e.updatedAt.toLocal(),
     source: e.data['source'] == 'ai'
         ? DataChangeSource.ai

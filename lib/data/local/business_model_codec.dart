@@ -73,6 +73,7 @@ DataTableBundle businessBundle(
             allTables[e.data['table_id']]!,
             e.data['values']! as Map<String, Object?>,
           ),
+          createdAt: e.createdAt.toLocal(),
           updatedAt: e.updatedAt.toLocal(),
           source: e.data['source'] == 'ai'
               ? DataChangeSource.ai

@@ -221,16 +221,11 @@ class DataTableRepository extends DataTableStore {
           if (r.tableId != tableId || !r.values.containsKey(field.name))
             r
           else
-            DataRow(
-              id: r.id,
-              tableId: r.tableId,
-              version: r.version,
+            r.copyWith(
               values: {
                 for (final entry in r.values.entries)
                   entry.key == field.name ? validName : entry.key: entry.value,
               },
-              updatedAt: r.updatedAt,
-              source: r.source,
             ),
       ],
     );
@@ -272,14 +267,7 @@ class DataTableRepository extends DataTableStore {
             }
             // The same change backfills every row or fails without writing.
             validateDataRowValues(draft, values);
-            return DataRow(
-              id: r.id,
-              tableId: r.tableId,
-              version: r.version,
-              values: values,
-              updatedAt: r.updatedAt,
-              source: r.source,
-            );
+            return r.copyWith(values: values);
           }(),
     ];
     state = state.copyWith(
