@@ -1,23 +1,19 @@
-import 'package:towork/l10n/repository_messages.dart';
 import 'package:towork/l10n/strings.dart';
 
-import '../../../core/todo/todo_step_actions.dart';
+import '../../../core/todo/todo_mutation_feedback.dart';
 
 import 'package:flutter/material.dart';
 
-import '../../../core/workspace_actions.dart';
 import '../../../app/todo/async_todo_commands.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
 import '../../../core/widgets/app_day_calendar.dart';
-import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/workspace_nav_bar.dart';
 import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
-import '../../../app/todo/todo_view_model.dart';
 import '../../../core/todo/todo_detail_sheet.dart';
 import '../../../core/todo/todo_item.dart';
 import '../view_models/schedule_overview.dart';
@@ -40,29 +36,6 @@ class ScheduleAgenda extends ConsumerWidget {
   final ValueChanged<DateTime> onSelected;
   final bool searching;
 
-  Future<void> _mutate(
-    BuildContext context,
-    Future<TodoMutation> Function() action,
-    String label,
-  ) async {
-    try {
-      final receipt = await workspaceUi(context, action);
-      if (!context.mounted || receipt == null) return;
-      if (receipt.count == 0) return;
-      AppToast.show(
-        context,
-        message: label,
-        actionLabel: context.strings.undo,
-        onAction: () => workspaceUi(context, () async {
-          await receipt.undo();
-          return true;
-        }),
-      );
-    } on RepositoryException catch (error) {
-      AppToast.show(context, message: repositoryErrorMessage(error));
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AppColors.of(context);
@@ -83,25 +56,8 @@ class ScheduleAgenda extends ConsumerWidget {
       now: data.now,
       plainCategory: true,
       categoryLabel: categories.byId(todo.categoryId)?.name,
-      onToggleDone: () async {
-        if (!await confirmRemainingSteps(context, [todo]) || !context.mounted) {
-          return;
-        }
-        await _mutate(
-          context,
-          () => model.toggleDone(todo.id),
-          todo.isActive ? context.strings.completed : context.strings.restored,
-        );
-      },
-      onTap: () => showTodoDetailSheet(
-        context,
-        todo.id,
-        onDeleted: (deleted) => _mutate(
-          context,
-          () => model.delete([deleted.id]),
-          context.strings.deleted,
-        ),
-      ),
+      onToggleDone: () => toggleTodoWithUndo(context, model, todo),
+      onTap: () => showTodoDetailSheet(context, todo.id),
     );
 
     Widget entry(int index) {

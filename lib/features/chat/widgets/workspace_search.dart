@@ -12,9 +12,7 @@ import '../../../app/workspace_state.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_inline_input.dart';
-import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/glass_surface.dart';
-import '../../../core/workspace_actions.dart';
 import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
@@ -109,21 +107,6 @@ class _WorkspaceSearchState extends ConsumerState<_WorkspaceSearch> {
       todo.id,
       onOpenSession: (location) {
         if (mounted) Navigator.of(context).pop(location);
-      },
-      onDeleted: (deleted) async {
-        final change = await workspaceUi(
-          context,
-          () => ref
-              .read(workspaceUiCommandsProvider)
-              .run((t, c) => t.removeById(deleted.id)),
-        );
-        if (!mounted || change == null) return;
-        AppToast.show(
-          context,
-          message: context.strings.deleted,
-          actionLabel: context.strings.undo,
-          onAction: () => workspaceUi(context, change.undo),
-        );
       },
     );
   }

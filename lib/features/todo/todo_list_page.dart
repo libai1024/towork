@@ -148,23 +148,8 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
 
   (String?, Color?) _categoryDisplay(Todo todo) => _model.categoryDisplay(todo);
 
-  Future<void> _toggleDone(Todo todo) async {
-    if (!await confirmRemainingSteps(context, [todo]) || !mounted) return;
-    final mutation = await workspaceUi(
-      context,
-      () => _commands.editSelection([todo], const TodoFieldEdit.toggleDone()),
-    );
-    if (!mounted || mutation == null) return;
-    final completed = todo.status != TodoStatus.done;
-    showTodoMutation(
-      context,
-      mutation,
-      completed
-          ? context.strings.completedToggledone(todo.title)
-          : context.strings.restoredToPending,
-      completion: completed,
-    );
-  }
+  Future<void> _toggleDone(Todo todo) =>
+      toggleTodoWithUndo(context, _commands, todo, includeTitle: true);
 
   Future<void> _softDelete(Todo todo) async {
     if (todo.seriesId != null) {
@@ -182,7 +167,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
   }
 
   void _openDetail(Todo todo) {
-    showTodoDetailSheet(context, todo.id, onDeleted: (t) => _softDelete(t));
+    showTodoDetailSheet(context, todo.id);
   }
 
   void _enterSelection(Todo todo) {

@@ -76,8 +76,7 @@ Future<ProviderContainer> _open(
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
-              onPressed: () =>
-                  showTodoDetailSheet(context, _id, onDeleted: (_) {}),
+              onPressed: () => showTodoDetailSheet(context, _id),
               child: const Text('打开详情'),
             ),
           ),

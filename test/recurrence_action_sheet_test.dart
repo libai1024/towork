@@ -117,7 +117,7 @@ Future<void> _withHarness(
             body: Builder(
               builder: (context) => TextButton(
                 onPressed: () => detail
-                    ? showTodoDetailSheet(context, h.id, onDeleted: (_) {})
+                    ? showTodoDetailSheet(context, h.id)
                     : AppSheet.show<void>(
                         context,
                         dismissible: false,

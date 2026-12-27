@@ -222,51 +222,33 @@ extension _TodoDetailChoices on _TodoDetailSheetState {
       final deleted = await _whileEditing(
         () => deleteRecurringTodo(context, ref, current),
       );
-      if (mounted && deleted) Navigator.of(context).pop();
+      if (mounted && deleted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
       return;
     }
-    AppSheet.show<void>(
+    final l = context.strings;
+    final accepted = await confirmTodoAction(
       context,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.strings.deleteThisTaskConfirmdelete,
-              style: AppTextStyles.title2.copyWith(
-                color: AppColors.of(context).labelPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              context.strings.willBeDeletedYouCanUndoWithin(current.title),
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.of(context).labelSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            AppButton(
-              label: context.strings.deleteLabel,
-              type: AppButtonType.destructive,
-              expand: true,
-              onPressed: () {
-                Navigator.of(context).pop(); // 确认层
-                Navigator.of(context).pop(); // 详情层
-                widget.onDeleted(current);
-              },
-            ),
-            const SizedBox(height: 8),
-            AppButton(
-              label: context.strings.cancel,
-              type: AppButtonType.secondary,
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
-      ),
+      title: l.deleteThisTaskConfirmdelete,
+      message: l.willBeDeletedYouCanUndoWithin(current.title),
+      action: l.deleteLabel,
+      destructive: true,
     );
+    if (!mounted || !accepted || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final deleted = await _whileEditing(() async {
+      final receipt = await workspaceUi(
+        context,
+        () => ref.read(asyncTodoCommandsProvider).deleteSelection([current]),
+      );
+      if (!mounted || receipt == null || receipt.count == 0) return false;
+      showTodoMutation(context, receipt, l.deleted);
+      return true;
+    });
+    if (mounted && deleted && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.of(context).pop();
+    }
   }
 }

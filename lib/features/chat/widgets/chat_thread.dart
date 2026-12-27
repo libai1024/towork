@@ -27,7 +27,7 @@ import 'chat_record_prompt.dart';
 import 'chat_business_result.dart';
 import 'chat_todo_edit_sheet.dart';
 import '../../../core/todo/todo_detail_sheet.dart';
-import '../../../core/todo/todo_step_actions.dart';
+import '../../../core/todo/todo_mutation_feedback.dart';
 import 'ai_todo_panel.dart';
 import 'ai_question_card.dart';
 import 'chat_history_viewport.dart';
@@ -112,29 +112,15 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
     );
   }
 
-  Future<void> _toggleDone(Todo todo) async {
-    if (!await confirmRemainingSteps(context, [todo]) || !mounted) return;
-    final mutation = await ref
-        .read(asyncTodoCommandsProvider)
-        .toggleDone(todo.id);
-    if (!mounted || mutation.count == 0) return;
-    final completed = todo.status != TodoStatus.done;
-    AppToast.show(
-      context,
-      message: completed
-          ? context.strings.completedToggledone(todo.title)
-          : context.strings.restoredToPending,
-      completion: completed,
-      actionLabel: context.strings.undo,
-      onAction: () => workspaceUi(context, () async {
-        await mutation.undo();
-        return true;
-      }),
-    );
-  }
+  Future<void> _toggleDone(Todo todo) => toggleTodoWithUndo(
+    context,
+    ref.read(asyncTodoCommandsProvider),
+    todo,
+    includeTitle: true,
+  );
 
   void _editTodo(Todo todo) {
-    if (todo.steps.isNotEmpty) {
+    if (todo.seriesId != null || todo.steps.isNotEmpty) {
       _detail(todo);
       return;
     }
@@ -161,16 +147,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
     );
   }
 
-  void _detail(Todo todo) => showTodoDetailSheet(
-    context,
-    todo.id,
-    onDeleted: (deleted) async {
-      await workspaceUi(
-        context,
-        () => ref.read(asyncTodoCommandsProvider).delete([deleted.id]),
-      );
-    },
-  );
+  void _detail(Todo todo) => showTodoDetailSheet(context, todo.id);
 
   @override
   Widget build(BuildContext context) {

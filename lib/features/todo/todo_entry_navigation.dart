@@ -24,11 +24,7 @@ extension _TodoEntryNavigation on _TodoListPageState {
           message: context.strings.theTaskForThisReminderNoLonger,
         );
       } else {
-        showTodoDetailSheet(
-          context,
-          id,
-          onDeleted: (todo) => _softDelete(todo),
-        );
+        showTodoDetailSheet(context, id);
       }
     });
   }

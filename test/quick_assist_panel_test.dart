@@ -373,11 +373,7 @@ void main() {
     final host = _Host();
     await mount(tester, host);
     unawaited(
-      showTodoDetailSheet(
-        tester.element(find.byType(QuickAssistPanel)),
-        't1',
-        onDeleted: (_) {},
-      ),
+      showTodoDetailSheet(tester.element(find.byType(QuickAssistPanel)), 't1'),
     );
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('来自对话'));

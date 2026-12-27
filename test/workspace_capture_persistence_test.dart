@@ -257,8 +257,7 @@ void main() {
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
-                  onPressed: () =>
-                      showTodoDetailSheet(context, 'task', onDeleted: (_) {}),
+                  onPressed: () => showTodoDetailSheet(context, 'task'),
                   child: const Text('打开详情'),
                 ),
               ),

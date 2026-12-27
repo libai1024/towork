@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:towork/l10n/strings.dart';
 
 import '../../app/workspace_clock.dart';
@@ -7,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/providers.dart';
+import '../../app/todo/async_todo_commands.dart';
 import '../../app/navigation_requests.dart';
 import '../../app/routes.dart';
 import '../../app/workspace_state.dart';
@@ -27,6 +30,8 @@ import '../widgets/clipboard_feedback.dart';
 import '../workspace_actions.dart';
 import 'recurrence_action_sheet.dart';
 import 'todo_checkbox.dart';
+import 'todo_confirmation.dart';
+import 'todo_mutation_feedback.dart';
 import 'todo_due_editor.dart';
 import 'todo_editor_controls.dart';
 import 'todo_field_row.dart';
@@ -43,7 +48,6 @@ part 'todo_detail_choices.dart';
 Future<void> showTodoDetailSheet(
   BuildContext context,
   String todoId, {
-  required ValueChanged<Todo> onDeleted,
   ValueChanged<ChatLocation>? onOpenSession,
 }) {
   final height = MediaQuery.of(context).size.height * 0.92 - 20;
@@ -52,27 +56,15 @@ Future<void> showTodoDetailSheet(
     dismissible: false,
     child: SizedBox(
       height: height,
-      child: TodoDetailSheet(
-        todoId: todoId,
-        onDeleted: onDeleted,
-        onOpenSession: onOpenSession,
-      ),
+      child: TodoDetailSheet(todoId: todoId, onOpenSession: onOpenSession),
     ),
   );
 }
 
 class TodoDetailSheet extends ConsumerStatefulWidget {
-  const TodoDetailSheet({
-    super.key,
-    required this.todoId,
-    required this.onDeleted,
-    this.onOpenSession,
-  });
+  const TodoDetailSheet({super.key, required this.todoId, this.onOpenSession});
 
   final String todoId;
-
-  /// 普通待办的移除和撤销由页面持有；系列范围命令由详情确认并提交。
-  final ValueChanged<Todo> onDeleted;
 
   /// Lets a containing search route return the session through its own result.
   final ValueChanged<ChatLocation>? onOpenSession;
@@ -266,7 +258,7 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
     return mounted && await _saveTag();
   }
 
-  Future<void> _afterDraft(ValueChanged<Todo> action) async {
+  Future<void> _afterDraft(FutureOr<void> Function(Todo) action) async {
     if (_handlingAction ||
         (_editing && _textSave == null && _tagSave == null)) {
       return;
@@ -275,7 +267,7 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
     try {
       if (!await _flushDraft() || !mounted) return;
       final current = _todo;
-      if (current != null) action(current);
+      if (current != null) await action(current);
     } finally {
       _handlingAction = false;
     }
@@ -400,18 +392,16 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
               checked: done,
               size: 28,
               checkedColor: c.brand,
-              onTap: () => _afterDraft((current) async {
-                if (!await confirmRemainingSteps(context, [current]) ||
-                    !mounted) {
-                  return;
-                }
-                workspaceUi(
-                  context,
-                  () => ref
-                      .read(workspaceUiCommandsProvider)
-                      .toggleTodo(current.id),
-                );
-              }),
+              onTap: () => _afterDraft(
+                (current) => _whileEditing(() async {
+                  await toggleTodoWithUndo(
+                    context,
+                    ref.read(asyncTodoCommandsProvider),
+                    current,
+                  );
+                  return true;
+                }),
+              ),
               semanticLabel: done
                   ? context.strings.markIncomplete(todo.title)
                   : context.strings.markComplete(todo.title),
