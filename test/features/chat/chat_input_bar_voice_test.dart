@@ -176,6 +176,15 @@ void main() {
       input.emit(id, SpeechEventKind.finalResult, text: '演示语音');
       await tester.pump();
       await hold.up();
+      await tester.pump();
+      if (home) {
+        final live = find.byKey(const ValueKey('voice-live-text'));
+        expect(tester.widget<Text>(live).style!.color!.toARGB32(), 0xff37332f);
+        expect(
+          bubble().materialTexture,
+          same(ReferenceFelt.readyFor(Brightness.light)!.rail),
+        );
+      }
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(touch().pressed, isFalse);

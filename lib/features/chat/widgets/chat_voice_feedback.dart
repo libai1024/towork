@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/winter_home_palette.dart';
 import '../view_models/speech_capture_controller.dart';
 import 'chat_voice_control.dart';
 import 'voice_gesture_geometry.dart';
@@ -55,12 +56,21 @@ class VoiceRecordingPanel extends StatelessWidget {
     final colors = AppColors.of(context);
     final cancelling = zone == VoiceZone.cancel;
     final felt = PlushEdgeScope.referenceHomeOf(context);
-    final ink = cancelling
-        ? colors.overdueForeground
-        : felt
-        ? colors.labelPrimary
-        : colors.onBrand;
-    final bubble = cancelling ? colors.overdueSurface : colors.brand;
+    final palette = WinterHomePalette.of(context);
+    final (bubble, ink) = switch ((
+      cancelling,
+      felt,
+      Theme.of(context).brightness,
+    )) {
+      (true, _, _) => (colors.overdueSurface, colors.overdueForeground),
+      (_, false, _) => (colors.brand, colors.onBrand),
+      (_, true, Brightness.dark) => (palette.rail, colors.labelPrimary),
+      // Shade the same oatmeal as the composer and use its voice prompt ink.
+      (_, true, Brightness.light) => (
+        Color.lerp(palette.composer, palette.warmMarker, .25)!,
+        Color.lerp(colors.labelPrimary, palette.secondary, .4)!,
+      ),
+    };
     final veil = Color.lerp(
       colors.bgGround,
       colors.fill2,
@@ -120,7 +130,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                         children: [
                           RecordingSurface(
                             radius: bubbleRadius,
-                            color: cancelling ? colors.overdueSurface : null,
+                            color: bubble,
                             interaction: PlushInteraction(pressed: holding),
                             child: Container(
                               constraints: BoxConstraints(

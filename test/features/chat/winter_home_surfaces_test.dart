@@ -16,6 +16,8 @@ import 'package:towork/features/chat/widgets/voice_input_surface.dart';
 import 'package:towork/features/chat/widgets/winter_recording.dart';
 import 'package:towork/l10n/strings.dart';
 import 'package:towork/main.dart';
+import 'package:towork/theme/app_colors.dart';
+import 'package:towork/theme/winter_home_palette.dart';
 
 import '../../support/free/fake_speech.dart';
 
@@ -100,8 +102,38 @@ void main() {
         final words = List.filled(10, '明天下午开会').join('，');
         input.emit(input.starts.single, SpeechEventKind.partial, text: words);
         await tester.pumpAndSettle();
+        final live = find.byKey(const ValueKey('voice-live-text'));
+        final colors = AppColors.of(tester.element(live));
+        final light = brightness == Brightness.light;
+        void checkTranscript({bool cancelling = false}) {
+          final plate = tester.widget<RecordingSurface>(
+            find.ancestor(of: live, matching: find.byType(RecordingSurface)),
+          );
+          final ink = tester.widget<Text>(live).style!.color!;
+          final background = plate.color!;
+          if (cancelling) {
+            expect(background, colors.overdueSurface);
+            expect(ink, colors.overdueForeground);
+          } else if (light) {
+            final palette = WinterHomePalette.light;
+            expect(
+              background,
+              Color.lerp(palette.composer, palette.warmMarker, .25),
+            );
+            expect(ink, Color.lerp(colors.labelPrimary, palette.secondary, .4));
+          } else {
+            expect(background, WinterHomePalette.dark.rail);
+            expect(ink, colors.labelPrimary);
+          }
+          final a = ink.computeLuminance() + .05;
+          final b = background.computeLuminance() + .05;
+          expect(a > b ? a / b : b / a, greaterThan(4.5));
+        }
+
+        checkTranscript();
         await hold.moveTo(left);
         await tester.pumpAndSettle();
+        checkTranscript(cancelling: true);
         expect(
           tester.widget<RecordingSurface>(cancel).interaction.pressed,
           isTrue,
@@ -109,6 +141,7 @@ void main() {
         expect(find.text('松开取消'), findsOneWidget);
         await hold.moveTo(right);
         await tester.pumpAndSettle();
+        checkTranscript();
         expect(
           tester.widget<RecordingSurface>(cancel).interaction.pressed,
           isFalse,
