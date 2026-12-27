@@ -1,5 +1,9 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/exports.dart';
 import 'package:towork/domain/reports/report_documents.dart';
 import 'package:towork/features/reports/report_export.dart';
 import 'package:towork/features/reports/widgets/report_poster.dart';
@@ -57,6 +61,49 @@ ReportDocument _document({
 }
 
 void main() {
+  testWidgets(
+    'a poster writes real PNG pixels and the same archived Markdown',
+    (tester) async {
+      final report = _document(summary: '归档总结');
+      final key = GlobalKey();
+      final temp = Directory.systemTemp.createTempSync('towork_report_');
+      addTearDown(() => temp.deleteSync(recursive: true));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 360,
+                child: SingleChildScrollView(
+                  child: RepaintBoundary(
+                    key: key,
+                    child: ReportPoster(report: report),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final height = tester.getSize(find.byKey(key)).height;
+      await tester.runAsync(() async {
+        final file = await exportReportPosterPng(key, report, temp);
+        final bytes = await file.readAsBytes();
+        expect(bytes.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
+        final header = ByteData.sublistView(bytes);
+        expect(header.getUint32(16), 1080);
+        expect(header.getUint32(20), (height * 3).ceil());
+        final markdown = reportMarkdown(report);
+        final text = await writeReportMarkdown(temp, report.id, markdown);
+        expect(await text.readAsString(), markdown);
+        expect(temp.listSync(), hasLength(2));
+      });
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('poster and export use the archived timezone on any device', (
     tester,
   ) async {

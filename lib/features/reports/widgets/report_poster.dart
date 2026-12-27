@@ -1,6 +1,14 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../app/exports.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/clipboard_feedback.dart';
+import '../../../theme/app_spacing.dart';
+import '../report_export.dart';
 
 import '../../../domain/reports/report_documents.dart';
 import '../../../theme/app_colors.dart';
@@ -10,7 +18,7 @@ import '../report_production.dart';
 import 'report_layout.dart';
 
 /// 报告海报（FC5 render 产物）：数字全部来自冻结快照；无总结时显示待生成提示。
-/// 被 RepaintBoundary 包裹后按 3x 像素比导出 PNG。
+/// 被 RepaintBoundary 包裹后以最高 3x 像素比导出 PNG。
 class ReportPoster extends ConsumerWidget {
   const ReportPoster({super.key, required this.report});
   final ReportDocument report;
@@ -146,6 +154,122 @@ class ReportPoster extends ConsumerWidget {
         Text(
           label,
           style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
+        ),
+      ],
+    );
+  }
+}
+
+class ReportPosterPanel extends ConsumerStatefulWidget {
+  const ReportPosterPanel({super.key, required this.report});
+  final ReportDocument report;
+
+  @override
+  ConsumerState<ReportPosterPanel> createState() => _ReportPosterPanelState();
+}
+
+enum _ReportFile { png, markdown }
+
+class _ReportPosterPanelState extends ConsumerState<ReportPosterPanel> {
+  _ReportFile? _exporting;
+  final GlobalKey _posterKey = GlobalKey();
+
+  Future<void> _export(_ReportFile format) async {
+    if (_exporting != null) return;
+    final report = widget.report;
+    final poster = format == _ReportFile.png;
+    setState(() => _exporting = format);
+    try {
+      final route = ModalRoute.of(context);
+      final receipt = await ref
+          .read(fileExportProvider)
+          .save(
+            (directory) => poster
+                ? exportReportPosterPng(_posterKey, report, directory)
+                : writeReportMarkdown(
+                    directory,
+                    report.id,
+                    reportMarkdown(report),
+                  ),
+            active: () =>
+                mounted &&
+                widget.report.id == report.id &&
+                widget.report.snapshotId == report.snapshotId &&
+                widget.report.updatedAt == report.updatedAt &&
+                route?.isCurrent != false,
+          );
+      if (mounted && receipt != null) {
+        final strings = context.strings;
+        AppToast.show(
+          context,
+          message: switch ((poster, receipt.picked)) {
+            (true, true) => strings.exportPosterSaved,
+            (true, false) => strings.posterSaved(receipt.desktopPath!),
+            (false, true) => strings.exportFileSaved,
+            (false, false) => strings.exported(receipt.name),
+          },
+        );
+      }
+    } on Object {
+      if (mounted) {
+        AppToast.show(
+          context,
+          message: poster
+              ? context.strings.posterExportFailedTryAgain
+              : context.strings.exportFailedTryAgain,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exporting = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final report = widget.report;
+    return Column(
+      children: [
+        RepaintBoundary(
+          key: _posterKey,
+          child: ReportPoster(report: report),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        OverflowBar(
+          alignment: MainAxisAlignment.spaceBetween,
+          overflowAlignment: OverflowBarAlignment.center,
+          spacing: AppSpacing.xs,
+          overflowSpacing: AppSpacing.xs,
+          children: [
+            AppButton(
+              label: context.strings.exportPosterPng,
+              maxLabelLines: null,
+              icon: LucideIcons.imageDown,
+              type: AppButtonType.secondary,
+              enabled: _exporting != _ReportFile.markdown,
+              loading: _exporting == _ReportFile.png,
+              onPressed: () => _export(_ReportFile.png),
+            ),
+            AppButton(
+              label: context.strings.exportMarkdown,
+              maxLabelLines: null,
+              icon: LucideIcons.fileDown,
+              type: AppButtonType.secondary,
+              enabled: _exporting != _ReportFile.png,
+              loading: _exporting == _ReportFile.markdown,
+              onPressed: () => _export(_ReportFile.markdown),
+            ),
+            AppButton(
+              label: context.strings.copyMarkdown,
+              maxLabelLines: null,
+              icon: LucideIcons.clipboardCopy,
+              type: AppButtonType.ghost,
+              onPressed: () => copyTextWithFeedback(
+                context,
+                reportMarkdown(report),
+                success: context.strings.markdownCopied,
+              ),
+            ),
+          ],
         ),
       ],
     );

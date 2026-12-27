@@ -2936,6 +2936,17 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get exportFileSaved => '文件已保存';
+
+  @override
+  String exportRowsSaved(Object v0) {
+    return '已保存 $v0 行记录';
+  }
+
+  @override
+  String get exportPosterSaved => '海报已保存';
+
+  @override
   String get exportFailedTryAgain => '导出失败，请重试';
 
   @override

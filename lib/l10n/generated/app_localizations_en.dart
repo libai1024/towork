@@ -3136,6 +3136,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get exportFileSaved => 'File saved';
+
+  @override
+  String exportRowsSaved(Object v0) {
+    return 'Saved $v0 rows';
+  }
+
+  @override
+  String get exportPosterSaved => 'Poster saved';
+
+  @override
   String get exportFailedTryAgain => 'Export failed. Try again.';
 
   @override

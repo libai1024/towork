@@ -1,7 +1,5 @@
 import 'package:towork/l10n/strings.dart';
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -69,7 +67,7 @@ void copyReportMarkdown(BuildContext context, Report report) {
   );
 }
 
-/// 导出 Markdown：报告全文写入应用支持目录/exports 下的 .md 文件。
+/// The native dialog only appears after the complete document is ready.
 Future<void> exportReportMarkdown(
   BuildContext context,
   WidgetRef ref,
@@ -78,12 +76,21 @@ Future<void> exportReportMarkdown(
   // 页面可能在写盘期间关闭：先捕获 presenter，事后仍能给出反馈。
   final present = AppToast.presenter(context);
   try {
-    final directory = await ref.read(exportsDirectoryProvider.future);
-    final file = File(
-      '${directory.path}/report_${report.id}_${DateTime.now().millisecondsSinceEpoch}.md',
-    );
-    file.writeAsStringSync(report.contentMarkdown);
-    present(strings.exported(file.uri.pathSegments.last));
+    final route = ModalRoute.of(context);
+    final receipt = await ref
+        .read(fileExportProvider)
+        .save(
+          (directory) =>
+              writeReportMarkdown(directory, report.id, report.contentMarkdown),
+          active: () => context.mounted && route?.isCurrent != false,
+        );
+    if (receipt != null) {
+      present(
+        receipt.picked
+            ? strings.exportFileSaved
+            : strings.exported(receipt.name),
+      );
+    }
   } catch (_) {
     present(strings.exportFailedTryAgain);
   }

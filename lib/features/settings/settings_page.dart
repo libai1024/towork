@@ -75,6 +75,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (_exportStage != null) return;
     final writer = ref.read(workspaceExportWriterProvider);
     final prefs = ref.read(appPreferencesControllerProvider);
+    final files = ref.read(fileExportProvider);
+    final route = ModalRoute.of(context);
     FocusScope.of(context).unfocus();
     _exportStage = _ExportStage.selecting;
     try {
@@ -83,12 +85,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           : await chooseExportSections(context);
       if (!mounted || (writer != null && sections == null)) return;
       setState(() => _exportStage = _ExportStage.writing);
-      final directory = await ref.read(exportsDirectoryProvider.future);
-      if (!mounted) return;
-      final file = writer == null
-          ? writeDemoExport(directory, _demoPayload())
-          : await writer(directory, sections!);
-      if (!mounted) return;
+      final receipt = await files.save(
+        (directory) => writer == null
+            ? writeDemoExport(directory, _demoPayload())
+            : writer(directory, sections!),
+        active: () => mounted && route?.isCurrent != false,
+      );
+      if (receipt == null || !mounted) return;
       try {
         await prefs.save({
           'last_export_at': DateTime.now().millisecondsSinceEpoch,
@@ -105,7 +108,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       if (mounted) {
         AppToast.show(
           context,
-          message: context.strings.exported(file.uri.pathSegments.last),
+          message: receipt.picked
+              ? context.strings.exportFileSaved
+              : context.strings.exported(receipt.name),
         );
       }
     } on Object {

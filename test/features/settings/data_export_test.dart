@@ -14,10 +14,27 @@ import 'package:towork/domain/workspace/export_section.dart';
 import 'package:towork/features/settings/settings_page.dart';
 import 'package:towork/theme/app_theme.dart';
 
+class _DismissedExport extends FileExport {
+  _DismissedExport() : super(directory: () => throw StateError('no dialog'));
+
+  var calls = 0;
+
+  @override
+  Future<ExportReceipt?> save(
+    FutureOr<File> Function(Directory) prepare, {
+    required bool Function() active,
+  }) async {
+    expect(active(), isTrue);
+    calls++;
+    return null;
+  }
+}
+
 Future<ProviderContainer> _open(
   WidgetTester tester,
   WorkspaceExportWriter writer, {
   double scale = 1,
+  FileExport? files,
 }) async {
   tester.view.physicalSize = const Size(320, 590);
   tester.view.devicePixelRatio = 1;
@@ -31,6 +48,7 @@ Future<ProviderContainer> _open(
     ProviderScope(
       overrides: [
         workspaceExportWriterProvider.overrideWithValue(writer),
+        if (files != null) fileExportProvider.overrideWithValue(files),
         exportsDirectoryProvider.overrideWith((ref) async => dir),
         reportListProvider.overrideWith(
           (ref) => throw StateError('read demo reports'),
@@ -119,6 +137,23 @@ void main() {
       greaterThan(0),
     );
     expect(find.text('已导出 sample.json'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('dismissing the save dialog leaves export time unchanged', (
+    tester,
+  ) async {
+    final files = _DismissedExport();
+    final scope = await _open(
+      tester,
+      (_, _) => throw StateError('handled by the picker'),
+      files: files,
+    );
+    await _tap(tester, find.widgetWithText(AppButton, '导出 JSON'));
+    expect(files.calls, 1);
+    expect(scope.read(appPreferencesSnapshotProvider).lastExportAt, 0);
+    expect(find.text('文件已保存'), findsNothing);
+    expect(find.textContaining('导出失败'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

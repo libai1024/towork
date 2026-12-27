@@ -2998,6 +2998,17 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get exportFileSaved => 'ファイルを保存しました';
+
+  @override
+  String exportRowsSaved(Object v0) {
+    return '$v0 件のレコードを保存しました';
+  }
+
+  @override
+  String get exportPosterSaved => 'ポスターを保存しました';
+
+  @override
   String get exportFailedTryAgain => '書き出せませんでした。もう一度お試しください';
 
   @override

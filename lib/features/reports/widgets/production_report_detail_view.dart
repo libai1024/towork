@@ -1,9 +1,6 @@
 import 'package:towork/l10n/strings.dart';
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -11,10 +8,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../app/model_settings_provider.dart';
 import '../../../app/report_generation.dart';
 import '../../../app/routes.dart';
-import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_toast.dart';
-import '../../../core/widgets/clipboard_feedback.dart';
 import '../../../core/widgets/workspace_nav_bar.dart';
 import '../../../domain/reports/report_documents.dart';
 import '../../../domain/settings/model_settings.dart';
@@ -22,7 +17,6 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
-import '../report_export.dart';
 import '../report_production.dart';
 import 'report_layout.dart';
 import 'report_poster.dart';
@@ -45,31 +39,6 @@ class ProductionReportDetailView extends ConsumerStatefulWidget {
 class _ProductionReportDetailViewState
     extends ConsumerState<ProductionReportDetailView> {
   ReportModelTarget? _summarizing;
-  bool _exporting = false;
-  final GlobalKey _posterKey = GlobalKey();
-
-  Future<void> _exportPoster(ReportDocument report) async {
-    if (_exporting) return;
-    setState(() => _exporting = true);
-    try {
-      final support = await getApplicationSupportDirectory();
-      final exports = Directory('${support.path}/exports');
-      await exports.create(recursive: true);
-      final file = await exportReportPosterPng(_posterKey, report, exports);
-      if (mounted) {
-        AppToast.show(context, message: context.strings.posterSaved(file.path));
-      }
-    } on Object {
-      if (mounted) {
-        AppToast.show(
-          context,
-          message: context.strings.posterExportFailedTryAgain,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
-  }
 
   Future<void> _summarize(
     ReportDocument report,
@@ -251,42 +220,7 @@ class _ProductionReportDetailViewState
               _section(
                 c,
                 title: context.strings.poster,
-                child: Column(
-                  children: [
-                    RepaintBoundary(
-                      key: _posterKey,
-                      child: ReportPoster(report: report),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    OverflowBar(
-                      alignment: MainAxisAlignment.spaceBetween,
-                      overflowAlignment: OverflowBarAlignment.center,
-                      spacing: AppSpacing.xs,
-                      overflowSpacing: AppSpacing.xs,
-                      children: [
-                        AppButton(
-                          label: context.strings.exportPosterPng,
-                          maxLabelLines: null,
-                          icon: LucideIcons.imageDown,
-                          type: AppButtonType.secondary,
-                          loading: _exporting,
-                          onPressed: () => _exportPoster(report),
-                        ),
-                        AppButton(
-                          label: context.strings.copyMarkdown,
-                          maxLabelLines: null,
-                          icon: LucideIcons.clipboardCopy,
-                          type: AppButtonType.ghost,
-                          onPressed: () => copyTextWithFeedback(
-                            context,
-                            reportMarkdown(report),
-                            success: context.strings.markdownCopied,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                child: ReportPosterPanel(report: report),
               ),
             ],
           ),

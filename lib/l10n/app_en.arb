@@ -2123,6 +2123,16 @@
       }
     }
   },
+  "exportFileSaved": "File saved",
+  "exportRowsSaved": "Saved {v0} rows",
+  "@exportRowsSaved": {
+    "placeholders": {
+      "v0": {
+        "type": "Object"
+      }
+    }
+  },
+  "exportPosterSaved": "Poster saved",
   "exportFailedTryAgain": "Export failed. Try again.",
   "changeType": "Change type",
   "manageFields": "Manage fields",

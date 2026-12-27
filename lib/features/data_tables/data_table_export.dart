@@ -23,13 +23,24 @@ Future<void> exportTableRecords(
     final rows = snapshot.rows
         .where((row) => row.tableId == tableId)
         .toList(growable: false);
-    final directory = await ref.read(exportsDirectoryProvider.future);
-    final file = await exportDataTableCsv(
-      table: table,
-      rows: rows,
-      directory: directory,
-    );
-    show(strings.exportedRowsTo(rows.length, file.uri.pathSegments.last));
+    final route = ModalRoute.of(context);
+    final receipt = await ref
+        .read(fileExportProvider)
+        .save(
+          (directory) => exportDataTableCsv(
+            table: table,
+            rows: rows,
+            directory: directory,
+          ),
+          active: () => context.mounted && route?.isCurrent != false,
+        );
+    if (receipt != null) {
+      show(
+        receipt.picked
+            ? strings.exportRowsSaved(rows.length)
+            : strings.exportedRowsTo(rows.length, receipt.name),
+      );
+    }
   } on Object {
     show(strings.exportFailedTryAgain);
   }

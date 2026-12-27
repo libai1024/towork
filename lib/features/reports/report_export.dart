@@ -1,15 +1,14 @@
-import 'package:towork/l10n/strings.dart';
-
 import 'dart:io';
-
-import 'package:flutter/widgets.dart';
-
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
+import '../../app/exports.dart';
 import '../../domain/reports/report_documents.dart';
+import '../../l10n/strings.dart';
 import 'report_production.dart';
 
 String _cell(String text) => text
@@ -77,8 +76,8 @@ String reportMarkdown(ReportDocument report) {
   return buffer.toString();
 }
 
-/// Captures the poster boundary as PNG bytes at 3x pixel ratio. Returns the
-/// written file; the caller decides how to surface the path.
+/// Prefer 3x output. Cap the raster size of tall large-print reports to
+/// avoid holding an oversized RGBA image alongside its encoded PNG.
 Future<File> exportReportPosterPng(
   GlobalKey boundaryKey,
   ReportDocument report,
@@ -86,17 +85,30 @@ Future<File> exportReportPosterPng(
 ) async {
   final boundary =
       boundaryKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-  if (boundary == null || boundary.debugNeedsPaint) {
+  if (boundary == null ||
+      !boundary.attached ||
+      !boundary.hasSize ||
+      boundary.size.isEmpty ||
+      boundary.debugNeedsPaint) {
     throw PlatformException(code: 'poster_not_ready');
   }
-  final image = await boundary.toImage(pixelRatio: 3);
-  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  final size = boundary.size;
+  final ratio = math.min(
+    3.0,
+    math.min(
+      8192 / size.longestSide,
+      math.sqrt(8000000 / (size.width * size.height)),
+    ),
+  );
+  final image = await boundary.toImage(pixelRatio: ratio);
+  final ByteData? data;
+  try {
+    data = await image.toByteData(format: ui.ImageByteFormat.png);
+  } finally {
+    image.dispose();
+  }
   if (data == null) {
     throw PlatformException(code: 'poster_encode_failed');
   }
-  final file = File(
-    '${directory.path}/report_${report.id}_${DateTime.now().millisecondsSinceEpoch}.png',
-  );
-  await file.writeAsBytes(data.buffer.asUint8List());
-  return file;
+  return writeReportPng(directory, report.id, Uint8List.sublistView(data));
 }

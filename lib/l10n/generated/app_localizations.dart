@@ -5284,6 +5284,24 @@ abstract class AppLocalizations {
   /// **'Exported {v0} rows to {v1}'**
   String exportedRowsTo(Object v0, Object v1);
 
+  /// No description provided for @exportFileSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'File saved'**
+  String get exportFileSaved;
+
+  /// No description provided for @exportRowsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {v0} rows'**
+  String exportRowsSaved(Object v0);
+
+  /// No description provided for @exportPosterSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Poster saved'**
+  String get exportPosterSaved;
+
   /// No description provided for @exportFailedTryAgain.
   ///
   /// In en, this message translates to:

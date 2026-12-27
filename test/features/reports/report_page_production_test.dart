@@ -571,7 +571,11 @@ void main() {
       await tester.ensureVisible(action.last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      for (final label in [strings.exportPosterPng, strings.copyMarkdown]) {
+      for (final label in [
+        strings.exportPosterPng,
+        strings.exportMarkdown,
+        strings.copyMarkdown,
+      ]) {
         final para = tester.renderObject<RenderParagraph>(
           _inDetail(find.text(label)),
         );

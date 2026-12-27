@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
@@ -11,6 +13,7 @@ import 'shell/quick_assist_panel.dart';
 
 import 'app/appearance_skin_provider.dart';
 import 'app/bootstrap.dart';
+import 'app/exports.dart';
 import 'app/free_workspace_bootstrap.dart';
 import 'app/maintenance_registration_provider.dart';
 import 'app/background_maintenance.dart';
@@ -24,6 +27,7 @@ import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(clearInterruptedMobileExports());
   await initializeCodeUpdates();
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final preferences = SharedInputPreferencesService();

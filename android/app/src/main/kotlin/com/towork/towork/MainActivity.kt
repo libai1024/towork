@@ -13,6 +13,7 @@ class MainActivity : FlutterActivity() {
     override fun provideFlutterEngine(context: Context): FlutterEngine = MainFlutterEngine.get(context)
     override fun shouldDestroyEngineWithHost(): Boolean = false
     private var speech: SpeechBridge? = null
+    private var documentExport: DocumentExportBridge? = null
     private var assetBridge: AssetBridge? = null
     private var assist: AssistBridge? = null
     private var updates: UpdateBridge? = null
@@ -21,6 +22,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         speech = SpeechBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        documentExport = DocumentExportBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         assetBridge = AssetBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         assist = AssistBridge(this, flutterEngine.dartExecutor.binaryMessenger, ownsEngine = false)
         updates = UpdateBridge(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -31,6 +33,11 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         todayWidgetEntry?.offer(intent)
+    }
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (documentExport?.onResult(requestCode, resultCode, data) == true) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (speech?.permissionResult(requestCode) == true) return
@@ -46,6 +53,8 @@ class MainActivity : FlutterActivity() {
         // Its later onDestroy must not clear the replacement's handlers.
         speech?.dispose()
         speech = null
+        documentExport?.dispose()
+        documentExport = null
         assetBridge?.dispose()
         assetBridge = null
         assist?.dispose()
