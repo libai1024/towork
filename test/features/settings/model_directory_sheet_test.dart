@@ -186,7 +186,7 @@ void main() {
       hasLength(1),
       reason: entry.label,
     );
-    expect(entry, containsSemantics(isSelected: true, hasTapAction: true));
+    expect(entry, isSemantics(isSelected: true, hasTapAction: true));
     await tester.tap(selected);
     await tester.pumpAndSettle();
     await tester.enterText(field, 'team/openai:gpt-4.1');
@@ -203,11 +203,11 @@ void main() {
     );
     expect(automatic.label, contains('OpenAI'));
     expect(automatic.label, contains('team/openai:gpt-4.1'));
-    expect(automatic, containsSemantics(isSelected: true, hasTapAction: true));
+    expect(automatic, isSemantics(isSelected: true, hasTapAction: true));
     final other = find.byKey(const ValueKey('model-icon-claude'));
     expect(
       tester.getSemantics(other),
-      containsSemantics(label: 'Claude', isSelected: false, hasTapAction: true),
+      isSemantics(label: 'Claude', isSelected: false, hasTapAction: true),
     );
   });
 
@@ -223,7 +223,7 @@ void main() {
     final entry = tester.getSemantics(find.byType(AppPressable));
     expect('模型'.allMatches(entry.label), hasLength(1), reason: entry.label);
     expect('Qwen'.allMatches(entry.label), hasLength(1));
-    expect(entry, containsSemantics(hasTapAction: true));
+    expect(entry, isSemantics(hasTapAction: true));
   });
 
   for (final screen in [const Size(844, 390), const Size(320, 540)]) {
