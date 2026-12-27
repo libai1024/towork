@@ -48,12 +48,13 @@ mixin _ChatInputVoice
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final capture = _capture;
     if (capture == null || state == AppLifecycleState.resumed) return;
+    if (capture.snapshot.phase == SpeechPhase.submitting) return;
     // The system permission prompt temporarily makes the app inactive.
     if (state == AppLifecycleState.inactive &&
         capture.snapshot.phase == SpeechPhase.requesting) {
       return;
     }
-    _useKeyboard();
+    _useKeyboard(focus: false);
   }
 
   /// 已触发「开始录音」震动的相位，避免 recording 期间重复震动。
@@ -66,7 +67,6 @@ mixin _ChatInputVoice
     final originSession = ref.read(currentSessionIdProvider);
     final capture = SpeechCaptureController(
       input: ref.read(speechInputProvider),
-      hasNetworkRoute: ref.read(speechNetworkRouteProvider),
       waitForRelease: held,
       // 按住模式松开即发：缩短待发窗口，微信式即时反馈。
       autoSendDelay: held
@@ -154,12 +154,12 @@ mixin _ChatInputVoice
     capture?.dispose();
   }
 
-  void _useKeyboard() {
+  void _useKeyboard({bool focus = true}) {
     final text = _capture?.snapshot.text ?? '';
     _clearCapture();
     _retainDraft(text);
     setState(() => _mode = ChatInputMode.keyboard);
-    widget.focusNode.requestFocus();
+    if (focus) widget.focusNode.requestFocus();
   }
 
   void _accessibleVoice() {

@@ -3,7 +3,6 @@ import 'package:towork/l10n/strings.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart' show MethodChannel, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -209,17 +208,3 @@ final warmOfflineSpeechProvider = Provider<Future<void> Function()>((ref) {
   final offline = ref.watch(_offlineSpeechProvider);
   return offline.warmUp;
 });
-
-/// A network interface is only a preflight hint, not proof Kimi is reachable.
-/// Actual request errors are handled by the durable Agent path.
-final speechNetworkRouteProvider = Provider<Future<bool> Function()>(
-  (ref) => () async {
-    try {
-      return (await Connectivity().checkConnectivity()).any(
-        (r) => r != ConnectivityResult.none,
-      );
-    } catch (_) {
-      return false;
-    }
-  },
-);

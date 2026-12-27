@@ -56,17 +56,16 @@ class SpeechMeter extends ChangeNotifier {
 class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
   SpeechCaptureController({
     required this.input,
-    required this.hasNetworkRoute,
     required this.submit,
     required this.cancelSubmission,
     this.autoSendDelay = const Duration(seconds: 2),
     this.finalTimeout = const Duration(seconds: 5),
     this.startTimeout = const Duration(seconds: 8),
+    this.prepareTimeout = const Duration(minutes: 1),
     this.maxRecording = const Duration(seconds: 60),
-    bool waitForRelease = false,
+    this.waitForRelease = false,
     String Function()? newId,
-  }) : _sendAllowed = !waitForRelease,
-       _newId = newId ?? (() => newWorkspaceId('speech')),
+  }) : _newId = newId ?? (() => newWorkspaceId('speech')),
        super(const SpeechCaptureState()) {
     _subscription = input.events.listen(
       _event,
@@ -74,10 +73,11 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
     );
   }
   final SpeechInput input;
-  final Future<bool> Function() hasNetworkRoute;
   final Future<bool> Function(String text, String inputId) submit;
   final void Function() cancelSubmission;
   final Duration autoSendDelay, finalTimeout, startTimeout, maxRecording;
+  final Duration prepareTimeout;
+  final bool waitForRelease;
   final String Function() _newId;
   StreamSubscription<SpeechEvent>? _subscription;
   Timer? _timer, _limit;
@@ -85,7 +85,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
   bool _acceptedFinal = false;
   bool _finishAsDraft = false;
   final levels = SpeechMeter();
-  bool _sendAllowed;
+  bool _sendAllowed = false;
   Future<void> _native = Future.value();
   SpeechCaptureState get snapshot => state;
   bool _current(String id) => mounted && _active == id;
@@ -127,6 +127,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
     final recognitionLocale = locale ?? speechLocale;
     final id = _newId();
     _active = id;
+    _sendAllowed = !waitForRelease;
     _acceptedFinal = false;
     _finishAsDraft = false;
     levels.reset();
@@ -134,7 +135,13 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
     try {
       await _enqueue(() async {
         if (!_current(id)) return;
-        final capabilities = await input.prepare(recognitionLocale);
+        final capabilities = await input
+            .prepare(recognitionLocale)
+            .timeout(
+              prepareTimeout,
+              onTimeout: () =>
+                  throw const SpeechFailure(SpeechFailureCode.startFailed),
+            );
         if (!_current(id)) return;
         _publish(SpeechPhase.requesting, capabilities: capabilities);
         if (!capabilities.available) {
@@ -185,7 +192,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
             _fail(strings.transcriptIsTooLongSplitItInto);
             return;
           }
-          _publish(state.phase, text: event.text);
+          if (event.text != state.text) _publish(state.phase, text: event.text);
         }
       case SpeechEventKind.finalResult:
         if (!_receiving || _acceptedFinal) return;
@@ -236,11 +243,11 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
   }
 
   Future<void> stop({bool released = true, bool forEditing = false}) async {
+    final id = _active;
+    if (id == null) return;
     if (forEditing) _finishAsDraft = true;
     final wasHeld = released && !_sendAllowed;
     if (released) _sendAllowed = true;
-    final id = _active;
-    if (id == null) return;
     if (_finishAsDraft && state.phase == SpeechPhase.pending) {
       cancel(keepDraft: true);
       return;
@@ -266,12 +273,10 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
   Future<void> _send(String id) async {
     if (!_current(id) || state.phase != SpeechPhase.pending) return;
     try {
-      // connectivity_plus 在部分 ROM（如部分华为机型）会把可用网络
-      // 误报为 none；预检只作提示信号，不再拦截发送——真实的网络
-      // 失败由请求自身落为可重试的错误，不会丢转写。
-      await hasNetworkRoute();
-      if (!_current(id) || state.phase != SpeechPhase.pending) return;
+      // The local commit must not wait for a platform connectivity query.
+      // A real gateway failure belongs to the turn's normal retry flow.
       _publish(SpeechPhase.submitting);
+      if (!_current(id)) return;
       final accepted = await submit(state.text, id);
       if (!_current(id)) return;
       _active = null;

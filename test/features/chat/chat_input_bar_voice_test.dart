@@ -41,7 +41,8 @@ void main() {
   });
   Future<void> mount(
     WidgetTester tester, {
-    bool online = true,
+    Completer<bool>? pending,
+    VoidCallback? onCancel,
     bool accepted = true,
     ThemeMode themeMode = ThemeMode.light,
     AppearanceSkin skin = AppearanceSkin.standard,
@@ -53,10 +54,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          speechInputProvider.overrideWithValue(input),
-          speechNetworkRouteProvider.overrideWithValue(() async => online),
-        ],
+        overrides: [speechInputProvider.overrideWithValue(input)],
         child: MaterialApp(
           theme: AppTheme.lightFor(skin),
           darkTheme: AppTheme.darkFor(skin),
@@ -76,9 +74,10 @@ void main() {
                     onSend: () {},
                     onStop: () {},
                     mobile: true,
+                    onVoiceCancel: onCancel,
                     onVoiceSubmit: (value, id) async {
                       sent.add((value, id));
-                      return accepted;
+                      return pending == null ? accepted : await pending.future;
                     },
                   ),
                 ),
@@ -692,8 +691,63 @@ void main() {
     await tester.tap(find.byTooltip('取消语音输入'));
     await tester.pumpAndSettle();
   });
-  testWidgets('connectivity misreport does not block the send', (tester) async {
-    await mount(tester, online: false);
+  testWidgets(
+    'no network callback is required when the cancellation window ends',
+    (tester) async {
+      final blocked = Completer<Object?>();
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const route = MethodChannel('dev.fluttercommunity.plus/connectivity');
+      messenger.setMockMethodCallHandler(route, (_) => blocked.future);
+      addTearDown(() {
+        blocked.complete(['none']);
+        messenger.setMockMethodCallHandler(route, null);
+      });
+      await mount(tester);
+      await start(tester);
+      input.emit(
+        input.starts.single,
+        SpeechEventKind.finalResult,
+        text: '不等待预检',
+      );
+      await tester.pump(const Duration(milliseconds: 499));
+      expect(sent, isEmpty);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(sent, [('不等待预检', input.starts.single)]);
+      await tester.pumpAndSettle();
+    },
+  );
+  testWidgets(
+    'changing foreground state after handoff does not stop an accepted request',
+    (tester) async {
+      final pending = Completer<bool>();
+      var cancelled = 0;
+      await mount(tester, pending: pending, onCancel: () => cancelled++);
+      await start(tester);
+      input.emit(
+        input.starts.single,
+        SpeechEventKind.finalResult,
+        text: '已经提交',
+      );
+      await tester.pump(const Duration(seconds: 2));
+      expect(sent, hasLength(1));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      pending.complete(true);
+      await tester.pumpAndSettle();
+      expect(cancelled, 0);
+      expect(sent, hasLength(1));
+      expect(text.text, isEmpty);
+    },
+  );
+  testWidgets('a reported offline route does not block the local commit', (
+    tester,
+  ) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const route = MethodChannel('dev.fluttercommunity.plus/connectivity');
+    messenger.setMockMethodCallHandler(route, (_) async => ['none']);
+    addTearDown(() => messenger.setMockMethodCallHandler(route, null));
+    await mount(tester);
     await start(tester);
     input.emit(input.starts.single, SpeechEventKind.finalResult, text: '离线草稿');
     await tester.pump(const Duration(seconds: 2));

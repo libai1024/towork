@@ -112,7 +112,6 @@ void main() {
       var submissions = 0;
       final capture = SpeechCaptureController(
         input: selector,
-        hasNetworkRoute: () async => true,
         waitForRelease: true,
         autoSendDelay: Duration.zero,
         finalTimeout: const Duration(seconds: 30),

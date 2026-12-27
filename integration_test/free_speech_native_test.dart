@@ -96,7 +96,6 @@ void main() {
             localDatabaseProvider.overrideWith((ref) async => current),
             modelSettingsServiceProvider.overrideWith((ref) async => settings),
             speechInputProvider.overrideWithValue(speech),
-            speechNetworkRouteProvider.overrideWithValue(() async => true),
           ],
         );
         await tester.pumpWidget(

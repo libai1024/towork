@@ -81,7 +81,6 @@ void main() {
         overrides: [
           assistHostProvider.overrideWithValue(host),
           speechInputProvider.overrideWithValue(speech),
-          speechNetworkRouteProvider.overrideWithValue(() async => true),
           initialInputModeProvider.overrideWithValue(mode),
         ],
         child: const QuickAssistApp(),
@@ -384,6 +383,23 @@ void main() {
     expect((bounds.topLeft - recording.topLeft).distance, lessThan(2));
     expect((bounds.bottomRight - recording.bottomRight).distance, lessThan(2));
     expect(recording.top, greaterThan(0));
+  });
+
+  testWidgets('语音快问保留完整的两秒取消窗口，只发送一次', (tester) async {
+    final host = _Host(const AssistLaunch(voice: true));
+    final container = await mount(tester, host);
+    final id = speech.starts.single;
+    speech.emit(id, SpeechEventKind.finalResult, text: '今天的安排');
+    await tester.pump(const Duration(milliseconds: 1999));
+    expect(container.read(currentSessionIdProvider), isNull);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(container.read(chatViewModelProvider).isGenerating, isTrue);
+    final first = container.read(currentSessionIdProvider);
+    expect(first, isNotNull);
+    speech.emit(id, SpeechEventKind.finalResult, text: '重复的语音回调');
+    await finish(tester);
+    expect(container.read(currentSessionIdProvider), first);
+    expect(find.text('重复的语音回调'), findsNothing);
   });
 
   for (final openApp in [false, true]) {

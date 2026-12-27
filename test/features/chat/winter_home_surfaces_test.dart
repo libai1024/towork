@@ -43,10 +43,7 @@ Future<void> mount(
           (_) => AppPreferences(theme: brightness.name, language: 'zh'),
         ),
         prefetchOfflineSpeechProvider.overrideWithValue(() {}),
-        if (input != null) ...[
-          speechInputProvider.overrideWithValue(input),
-          speechNetworkRouteProvider.overrideWithValue(() async => true),
-        ],
+        if (input != null) ...[speechInputProvider.overrideWithValue(input)],
       ],
       child: const RepaintBoundary(key: stage, child: ToWorkApp()),
     ),
