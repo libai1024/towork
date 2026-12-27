@@ -20,6 +20,7 @@ class _AccountCard extends StatelessWidget {
   const _AccountCard({
     super.key,
     required this.account,
+    required this.providerName,
     required this.active,
     required this.priority,
     required this.now,
@@ -30,6 +31,7 @@ class _AccountCard extends StatelessWidget {
   });
 
   final ModelAccount account;
+  final String providerName;
   final bool active;
   final int priority;
   final DateTime now;
@@ -58,7 +60,7 @@ class _AccountCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       semanticLabel:
-          '${account.providerLabel}，${shortModelLabel(account.profile.model)}'
+          '$providerName，$model'
           '${context.strings.priorityBuild(active ? context.strings.inUseBuild : '', priority, accountStatusLabel(account, now))}',
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 0, 3, 7),
@@ -80,7 +82,7 @@ class _AccountCard extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          account.providerLabel,
+                          providerName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.footnote.copyWith(

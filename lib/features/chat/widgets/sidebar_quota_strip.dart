@@ -63,6 +63,7 @@ class SidebarQuotaStrip extends ConsumerWidget {
         ),
       );
     }
+    final name = accounts!.providerName(account);
     final now = DateTime.now().toUtc();
     final status = accountStatusLabel(account, now);
     final attention = accountNeedsAttention(account, now);
@@ -73,7 +74,7 @@ class SidebarQuotaStrip extends ConsumerWidget {
       child: AppPressable(
         onTap: onOpen,
         borderRadius: BorderRadius.circular(14),
-        semanticLabel: context.strings.modelsAndUsage(account.providerLabel),
+        semanticLabel: context.strings.modelsAndUsage(name),
         child: Container(
           padding: EdgeInsets.fromLTRB(
             12,
@@ -98,7 +99,7 @@ class SidebarQuotaStrip extends ConsumerWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      account.providerLabel,
+                      name,
                       style: AppTextStyles.footnote.copyWith(
                         color: c.labelPrimary,
                         fontWeight: FontWeight.w600,

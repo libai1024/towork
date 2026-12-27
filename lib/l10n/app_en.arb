@@ -3530,6 +3530,7 @@
     }
   },
   "useThisAccount": "Use this account",
+  "turnOffAutomaticFallbackOnSelection": "Selecting this account turns off automatic fallback",
   "switchedToOpenmenu": "Switched to {v0}",
   "@switchedToOpenmenu": {
     "placeholders": {

@@ -2,6 +2,9 @@ import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../../app/app_preferences_provider.dart';
 import '../../../app/model_settings_provider.dart';
 import '../../../app/local_chat_runtime.dart';
 import '../../../app/workspace_state.dart';
@@ -35,17 +38,22 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final model = ref.watch(chatModelProvider);
-    final account = ref.watch(liveModelAccountsProvider)?.active;
+    final accounts = ref.watch(liveModelAccountsProvider);
+    final account = accounts?.active;
     final live = ref.watch(localChatRuntimeProvider) != null;
-    final modelLabel = account != null
-        ? account.descriptor.preset(account.profile.model)?.label ??
-              account.profile.model
+    final automatic =
+        live &&
+        account != null &&
+        ref.watch(
+          appPreferencesSnapshotProvider.select((value) => value.autoRoute),
+        );
+    final label = automatic
+        ? context.strings.automaticFallback
+        : account != null
+        ? accounts!.connectionModel(account)
         : live
         ? context.strings.connectModel
         : model;
-    final label = account != null && account.display.name.isNotEmpty
-        ? '${account.providerLabel} / $modelLabel'
-        : modelLabel;
     return Tooltip(
       message: context.strings.chooseModel,
       child: AppPressable(
@@ -70,7 +78,14 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (account != null || !live) ...[
+                if (automatic) ...[
+                  Icon(
+                    LucideIcons.route,
+                    size: 15,
+                    color: colors.labelSecondary,
+                  ),
+                  const SizedBox(width: 5),
+                ] else if (account != null || !live) ...[
                   BrandLogo(
                     brand: account == null
                         ? brandOfModel(model)

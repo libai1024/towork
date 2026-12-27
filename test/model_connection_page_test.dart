@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/app/model_settings_provider.dart';
 import 'package:towork/app/routes.dart';
 import 'package:towork/core/ai/brand_logos.dart';
@@ -190,6 +191,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('另一端的名称'), findsOneWidget);
     expect(find.text('我的草稿'), findsNothing);
+  });
+
+  testWidgets('从设置中固定账户会关闭自动换用，卡片和操作菜单保留同名账户编号', (tester) async {
+    for (final host in ['a', 'b']) {
+      await accounts.save(
+        profile: ModelProfile(
+          product: ProviderKind.custom,
+          baseUrl: 'https://$host.example.com/v1',
+          model: 'same-id',
+        ),
+        display: ModelDisplay(name: '研发'),
+        newKey: 'fixture-key',
+      );
+    }
+    final second = (await accounts.load()).accounts.last;
+    await mountAccounts(tester);
+    final card = find.byKey(ValueKey('account-${second.id}'));
+    final scope = ProviderScope.containerOf(tester.element(card));
+    await scope.read(appPreferencesControllerProvider).save({
+      'auto_route': true,
+    });
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: card, matching: find.text('研发 (2)')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(of: card, matching: find.byTooltip('更多操作')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('研发 (2) same-id'), findsOneWidget);
+    expect(find.text('选择后关闭自动换用'), findsOneWidget);
+    await tester.tap(find.text('设为当前使用'));
+    await tester.pumpAndSettle();
+    expect(scope.read(appPreferencesSnapshotProvider).autoRoute, isFalse);
+    expect((await accounts.load()).activeId, second.id);
   });
 
   testWidgets('probe feedback stays centered without moving the account form', (

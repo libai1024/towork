@@ -12,7 +12,7 @@ Future<void> selectChatModel({
   required ModelAccountService accounts,
   required AppPreferencesController preferences,
   required String accountId,
-  required String model,
+  String? model,
 }) async {
   final before = await preferences.refresh();
   final disabled = before.autoRoute

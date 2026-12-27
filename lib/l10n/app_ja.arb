@@ -1381,6 +1381,7 @@
   "manualOnly": "手動のみ",
   "priorityOpenmenu": "優先度 {v0}{v1}",
   "useThisAccount": "使用するアカウントに設定",
+  "turnOffAutomaticFallbackOnSelection": "選択すると自動切り替えがオフになります",
   "switchedToOpenmenu": "{v0}に切り替えました",
   "editModelAndKey": "モデルとキーを編集",
   "refreshQuota": "利用枠を更新",

@@ -1381,6 +1381,7 @@
   "manualOnly": "  仅手动",
   "priorityOpenmenu": "优先级 {v0}{v1}",
   "useThisAccount": "设为当前使用",
+  "turnOffAutomaticFallbackOnSelection": "选择后关闭自动换用",
   "switchedToOpenmenu": "已切换为 {v0}",
   "editModelAndKey": "编辑模型与 Key",
   "refreshQuota": "刷新额度",

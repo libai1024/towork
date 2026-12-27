@@ -8391,6 +8391,12 @@ abstract class AppLocalizations {
   /// **'Use this account'**
   String get useThisAccount;
 
+  /// No description provided for @turnOffAutomaticFallbackOnSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Selecting this account turns off automatic fallback'**
+  String get turnOffAutomaticFallbackOnSelection;
+
   /// No description provided for @switchedToOpenmenu.
   ///
   /// In en, this message translates to:

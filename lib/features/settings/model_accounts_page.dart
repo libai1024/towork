@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/app_preferences_provider.dart';
+import '../../app/chat/chat_model_selection.dart';
 import '../../app/model_settings_provider.dart';
 import '../../app/routes.dart';
 import '../../core/widgets/app_button.dart';
@@ -103,14 +104,19 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
   }) async {
     if (_busy) return;
     final service = await _service();
-    if (service == null || !mounted) return;
+    if (service == null || !mounted || _busy) return;
     setState(() => _busy = true);
     try {
       await work(service);
       if (mounted && done != null) AppToast.show(context, message: done);
     } catch (error) {
       if (mounted) {
-        AppToast.show(context, message: describeModelSettingsError(error));
+        AppToast.show(
+          context,
+          message: error is ModelSelectionRestoreFailure
+              ? context.strings.couldntSwitchModelsTurnAutomaticFallbackBack
+              : describeModelSettingsError(error),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -126,7 +132,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
     return _run((service) => service.reorder(ids));
   }
 
-  Future<void> _confirmRemove(ModelAccount account) async {
+  Future<void> _confirmRemove(ModelAccount account, String providerName) async {
     final c = AppColors.of(context);
     final confirmed = await AppSheet.show<bool>(
       context,
@@ -138,7 +144,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${context.strings.theSettingsForAndTheKeySaved(account.providerLabel)}'
+              '${context.strings.theSettingsForAndTheKeySaved(providerName)}'
               '${context.strings.permanentlyChatHistoryIsRetained}',
               style: AppTextStyles.body.copyWith(color: c.labelSecondary),
             ),
@@ -166,11 +172,12 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
   void _openMenu(ModelAccountsSnapshot snapshot, int index) {
     final account = snapshot.accounts[index];
     final active = snapshot.activeId == account.id;
+    final providerName = snapshot.providerName(account);
+    final automatic = ref.read(appPreferencesSnapshotProvider).autoRoute;
     AppSheet.show<void>(
       context,
       titleLeading: BrandLogo(brand: account.iconFor()),
-      title:
-          '${account.providerLabel} ${shortModelLabel(account.profile.model)}',
+      title: '$providerName ${shortModelLabel(account.profile.model)}',
       child: Builder(
         builder: (sheet) {
           void close() => Navigator.of(sheet).pop();
@@ -198,17 +205,24 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                     ],
                   ),
                 ),
-                if (!active && account.hasCredential)
+                if ((!active || automatic) && account.hasCredential)
                   SheetOptionRow(
                     icon: LucideIcons.circleCheck,
                     title: context.strings.useThisAccount,
+                    subtitle: automatic
+                        ? context.strings.turnOffAutomaticFallbackOnSelection
+                        : null,
                     onTap: () {
                       close();
                       _run(
-                        (service) => service.activate(account.id),
-                        done: context.strings.switchedToOpenmenu(
-                          account.providerLabel,
+                        (service) => selectChatModel(
+                          accounts: service,
+                          preferences: ref.read(
+                            appPreferencesControllerProvider,
+                          ),
+                          accountId: account.id,
                         ),
+                        done: context.strings.switchedToOpenmenu(providerName),
                       );
                     },
                   ),
@@ -281,7 +295,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                   title: context.strings.deleteAccount,
                   onTap: () {
                     close();
-                    _confirmRemove(account);
+                    _confirmRemove(account, providerName);
                   },
                 ),
               ],
@@ -359,6 +373,9 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                                   'account-${value.accounts[i].id}',
                                 ),
                                 account: value.accounts[i],
+                                providerName: value.providerName(
+                                  value.accounts[i],
+                                ),
                                 active: value.activeId == value.accounts[i].id,
                                 priority: i + 1,
                                 now: now,

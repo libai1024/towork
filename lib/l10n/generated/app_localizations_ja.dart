@@ -4802,6 +4802,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get useThisAccount => '使用するアカウントに設定';
 
   @override
+  String get turnOffAutomaticFallbackOnSelection => '選択すると自動切り替えがオフになります';
+
+  @override
   String switchedToOpenmenu(Object v0) {
     return '$v0に切り替えました';
   }

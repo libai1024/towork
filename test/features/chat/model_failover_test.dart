@@ -12,6 +12,7 @@ import 'package:towork/data/repositories/todo_repository.dart';
 import 'package:towork/domain/ai/agent_run.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
+import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/app/chat/live_chat_view_model.dart';
 
 import '../../support/free/fake_model_gateway.dart';
@@ -117,6 +118,34 @@ void main() {
   });
 
   AgentRun lastRun() => runtime.projection.data.turns.last.run;
+
+  test('同模型换网关时提示来源和目标名称，不显示连接地址', () async {
+    final ids = <String>[];
+    for (final name in ['家用', '工作']) {
+      final saved = await runtime.accounts.save(
+        profile: ModelProfile(
+          product: ProviderKind.custom,
+          model: 'same-id',
+          baseUrl: 'https://relay${ids.length}.example.com/v1',
+          disableThinking: true,
+        ),
+        display: ModelDisplay(name: name),
+        newKey: 'relay-${ids.length}-key',
+      );
+      ids.add(saved.accounts.last.id);
+    }
+    await runtime.accounts.reorder(ids);
+    model.failures['relay-0-key'] = ModelFailureCode.quota;
+    expect(
+      await vm.sendPersisted('测试', model: 'auto', agentEnabled: false),
+      isTrue,
+    );
+    await _idle(vm);
+    expect(model.calls, ['relay-0-key:same-id', 'relay-1-key:same-id']);
+    expect(vm.snapshot.notice, contains('家用 / same-id'));
+    expect(vm.snapshot.notice, contains('工作 / same-id'));
+    expect(vm.snapshot.notice, isNot(contains('example.com')));
+  });
 
   test('主窗口还没轮询时，消息也只能发给快问已手选的账户', () async {
     final preferences = SqliteAppPreferencesStore(db);

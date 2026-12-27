@@ -206,10 +206,53 @@ void main() {
     await tester.tap(menuText('private-route'));
     await tester.pumpAndSettle();
     expect(store.configuration.profile.baseUrl, 'https://two.test/v1');
+    expect(find.text('自定义 (2) / private-route'), findsOneWidget);
     expect(
       tester.widget<BrandLogo>(find.byType(BrandLogo)).brand,
       AiBrand.compatible,
     );
+  });
+
+  testWidgets('同名同模型的侧栏使用与菜单一致的编号', (tester) async {
+    for (final host in ['one', 'two']) {
+      await service.save(
+        profile: ModelProfile(
+          product: ProviderKind.custom,
+          model: 'same-model',
+          baseUrl: 'https://$host.test/v1',
+        ),
+        newKey: 'synthetic-key',
+        display: ModelDisplay(name: '项目组'),
+        activate: host == 'two',
+      );
+    }
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: Column(
+              children: [
+                SidebarQuotaStrip(onOpen: () {}),
+                const ChatModelButton(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('项目组 (2)'), findsOneWidget);
+    expect(find.text('项目组 (2) / same-model'), findsOneWidget);
+    await tester.tap(find.byTooltip('选择模型'));
+    await tester.pumpAndSettle();
+    expect(menuText('项目组 (2)'), findsOneWidget);
+    await tester.tap(menuText('自动换用'));
+    await tester.pumpAndSettle();
+    expect(find.text('自动换用'), findsOneWidget);
+    expect(find.text('项目组 (2) / same-model'), findsNothing);
+    expect(find.text('项目组 (2)'), findsOneWidget);
   });
 
   testWidgets('provider then model, browsing preserves configuration', (
@@ -299,6 +342,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(appPreferencesSnapshotProvider).autoRoute, isTrue);
     expect(find.byKey(const ValueKey('model-picker')), findsNothing);
+    expect(find.text('自动换用'), findsOneWidget);
+    expect(find.byType(BrandLogo), findsNothing);
   });
 
   testWidgets(

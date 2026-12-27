@@ -4726,6 +4726,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get useThisAccount => '设为当前使用';
 
   @override
+  String get turnOffAutomaticFallbackOnSelection => '选择后关闭自动换用';
+
+  @override
   String switchedToOpenmenu(Object v0) {
     return '已切换为 $v0';
   }

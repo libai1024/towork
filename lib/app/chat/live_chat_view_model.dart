@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:towork/domain/chat/record_target.dart';
 import 'package:towork/l10n/strings.dart';
 
+import '../../core/ai/model_account_labels.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/ai/model_router.dart';
@@ -298,14 +299,8 @@ class LiveChatViewModel extends ChatViewModel {
     _activeVersion = routed.credential.configuration.version;
     final from = failed == null
         ? strings.currentModel
-        : ProviderCatalog.modelLabel(
-            failed.profile.model,
-            kind: failed.profile.product,
-          );
-    final to = ProviderCatalog.modelLabel(
-      routed.account.profile.model,
-      kind: routed.account.profile.product,
-    );
+        : before.connectionModel(failed, compact: true);
+    final to = before.connectionModel(routed.account, compact: true);
     return _Failover(
       rebound,
       routed.credential,

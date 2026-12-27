@@ -10,6 +10,8 @@ import '../../theme/app_radii.dart';
 import '../../theme/app_text_styles.dart';
 import 'brand_logos.dart';
 
+export 'model_account_labels.dart';
+
 /// Normalize only for matching. The full ID is used for requests and overrides.
 AiBrand brandOfModel(String model) {
   model = model.trim().split('/').last.toLowerCase();
@@ -65,11 +67,6 @@ AiBrand modelBrand(
     : brandOfProduct(product);
 
 extension ModelAccountIdentity on ModelAccount {
-  String get providerLabel =>
-      profile.product == ProviderKind.custom && display.name.isNotEmpty
-      ? display.name
-      : productLabel(profile.product);
-
   AiBrand iconFor([String? model]) =>
       modelBrand(profile.product, model ?? profile.model, display.icons);
 }
@@ -95,10 +92,6 @@ class ProviderLogo extends StatelessWidget {
 List<String> modelsForProduct(ProviderKind product) => [
   for (final preset in ProviderCatalog.of(product).models) preset.id,
 ];
-
-/// 服务商显示名（对话页模型切换头部与额度页「模型服务」行共用）。
-String productLabel(ProviderKind product) =>
-    localizedBuiltin(ProviderCatalog.of(product).shortLabel);
 
 String shortModelLabel(String model) => ProviderCatalog.modelLabel(model);
 

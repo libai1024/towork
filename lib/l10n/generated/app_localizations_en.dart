@@ -4997,6 +4997,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get useThisAccount => 'Use this account';
 
   @override
+  String get turnOffAutomaticFallbackOnSelection =>
+      'Selecting this account turns off automatic fallback';
+
+  @override
   String switchedToOpenmenu(Object v0) {
     return 'Switched to $v0';
   }

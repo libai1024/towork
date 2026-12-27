@@ -211,22 +211,14 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
     if (id == null || snapshot == null) return productLabel(product);
     final account = snapshot.byId(id);
     if (account == null) return productLabel(product);
-    final name = account.providerLabel;
-    final matches = snapshot.accounts
-        .where(
-          (a) =>
-              a.profile.product == ProviderKind.custom &&
-              a.providerLabel == name,
-        )
-        .toList();
-    return matches.length < 2
-        ? name
-        : '$name (${matches.indexOf(account) + 1})';
+    return snapshot.providerName(account);
   }
 
   List<Widget> _providers(ModelAccountsSnapshot? snapshot) {
     final c = AppColors.of(context);
-    final autoRoute = ref.watch(appPreferencesSnapshotProvider).autoRoute;
+    final autoRoute = ref.watch(
+      appPreferencesSnapshotProvider.select((p) => p.autoRoute),
+    );
     final groups = widget.demo
         ? {(ProviderKind.moonshot, null)}
         : snapshot!.accounts.map(_groupOf).toSet();
@@ -290,7 +282,9 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
 
   List<Widget> _models(ModelAccountsSnapshot snapshot) {
     final c = AppColors.of(context);
-    final autoRoute = ref.watch(appPreferencesSnapshotProvider).autoRoute;
+    final autoRoute = ref.watch(
+      appPreferencesSnapshotProvider.select((p) => p.autoRoute),
+    );
     final accounts = snapshot.accounts
         .where((a) => _groupOf(a) == _group)
         .toList();
@@ -319,7 +313,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
             label: account.descriptor.preset(model)?.label ?? model,
             leading: BrandLogo(brand: account.iconFor(model)),
             semanticLabel: account.profile.product == ProviderKind.custom
-                ? '${account.providerLabel}，$model'
+                ? '${snapshot.providerName(account)}，$model'
                 : model,
             selected:
                 !autoRoute &&

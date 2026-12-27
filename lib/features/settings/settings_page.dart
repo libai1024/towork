@@ -150,10 +150,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
     final version = ref.watch(appVersionProvider);
     final assistEntries = ref.watch(assistEntryStatusProvider).valueOrNull;
-    final activeAccount = ref.watch(liveModelAccountsProvider)?.active;
+    final modelAccounts = ref.watch(liveModelAccountsProvider);
+    final activeAccount = modelAccounts?.active;
     final modelSummary = activeAccount == null
         ? context.strings.addKey
-        : '${activeAccount.providerLabel} '
+        : '${modelAccounts!.providerName(activeAccount)} '
               '${accountStatusLabel(activeAccount, DateTime.now().toUtc())}';
 
     final sections = <Widget>[
