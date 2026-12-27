@@ -132,6 +132,8 @@ class WorkspaceMutation {
 /// A caller generates an operation ID once and reuses it when retrying.
 /// Agent callers must pass the independent permission gate before this boundary.
 class WorkspaceCommand {
+  static const maxActions = 500;
+
   WorkspaceCommand({
     required this.operationId,
     required List<WorkspaceMutation> actions,

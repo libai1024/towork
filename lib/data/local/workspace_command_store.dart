@@ -126,7 +126,7 @@ class SqliteWorkspaceCommandStore implements WorkspaceCommandStore {
     validateWorkspaceId(command.operationId);
     if (!{'manual', 'agent', 'system'}.contains(command.source) ||
         command.actions.isEmpty ||
-        command.actions.length > 500) {
+        command.actions.length > WorkspaceCommand.maxActions) {
       throw const WorkspaceFailure(WorkspaceFailureCode.validation);
     }
     final ids = <String>{};

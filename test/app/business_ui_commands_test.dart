@@ -291,6 +291,79 @@ void main() {
     );
   });
 
+  test('adding an optional column to 500 records neither rewrites rows nor changes their order', () async {
+    final table = await commands.createTable(
+      name: '大表',
+      columns: columns,
+      seedRows: [
+        for (var i = 0; i < 499; i++) {'名称': '项目$i'},
+      ],
+    );
+    await until(() => projection.rowsOf(table.id).length == 499);
+    await commands.addRow(table, {'名称': '最后一行'});
+    await until(() => projection.rowsOf(table.id).length == 500);
+    Future<Map<String, (int, DateTime)>> versions() async => {
+      for (final row in (await session.store.load()).dataRows)
+        row.id: (row.version, row.updatedAt),
+    };
+    final before = await versions();
+    final change = await commands.addField(
+      table,
+      DataColumnDef(name: '备注', type: 'text'),
+    );
+    await until(() => projection.tableById(table.id)!.columns.length == 5);
+    expect(await versions(), before);
+    final updated = projection.tableById(table.id)!;
+    await expectLater(
+      commands.addField(
+        updated,
+        DataColumnDef(name: '默认', type: 'text', isRequired: true),
+        backfillValue: '越界',
+      ),
+      throwsA(isA<WorkspaceFailure>()),
+    );
+    expect(await versions(), before);
+    await change.undo();
+    await until(() => projection.tableById(table.id)!.columns.length == 4);
+    expect(await versions(), before);
+  });
+
+  test(
+    'field removal includes explicit nulls and undo restores blank cells',
+    () async {
+      final table = await commands.createTable(
+        name: '清空过的字段',
+        columns: columns,
+        seedRows: [
+          {'名称': '甲', '金额': '3.0'},
+          {'名称': '乙'},
+        ],
+      );
+      await until(() => projection.rowsOf(table.id).length == 2);
+      final row = projection
+          .rowsOf(table.id)
+          .firstWhere((r) => r.values['名称'] == '甲');
+      final id = table.columns[1].id!;
+      await commands.updateCell(table, row, '金额', '');
+      await until(
+        () => projection
+            .rowsOf(table.id)
+            .every((r) => !r.values.containsKey('金额')),
+      );
+      expect(commands.fieldUsageCount(table, id), 1);
+      Future<Map> cells() async =>
+          (await session.store.load())
+                  .find(WorkspaceEntityKind.dataRow, row.id)!
+                  .data['values']!
+              as Map;
+      expect(await cells(), containsPair(id, null));
+      final change = await commands.removeField(table, id);
+      expect(await cells(), isNot(contains(id)));
+      await change.undo();
+      expect(await cells(), containsPair(id, null));
+    },
+  );
+
   test('required field addition backfills all rows atomically; missing backfill writes nothing', () async {
     final table = await commands.createTable(
       name: '补值表',
