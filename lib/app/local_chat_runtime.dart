@@ -49,6 +49,7 @@ class LocalChatProjection extends ChatStore {
   @override
   ChatMessage? messageById(String? id) => _messageIndex[id];
   LocalChatTurn? turn(String runId) => _runs[runId];
+  LocalChatTurn? turnForInput(String? inputId) => _turns[inputId];
   LocalChatTurn? lastTurn(String? sessionId) => _lastTurn[sessionId];
   LocalConversation? conversation(String id) => _conversations[id];
 

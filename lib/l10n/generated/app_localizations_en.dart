@@ -3762,6 +3762,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add records or specify which records to update';
 
   @override
+  String get automaticImageRoutingNotice =>
+      'The app will choose a model that accepts images, send it this image and use that account’s quota.';
+
+  @override
   String get theImageWillBeSentToThe =>
       'The image will be sent to the selected model and use its quota.';
 

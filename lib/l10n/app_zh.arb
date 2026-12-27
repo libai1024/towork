@@ -1026,6 +1026,7 @@
   "retryReading": "重试读取",
   "importInstructions": "导入要求",
   "addRecordsOrSpecifyWhichRecordsTo": "新增记录或指定要更新的记录",
+  "automaticImageRoutingNotice": "系统会自动选择支持图片的模型，发送图片并使用对应账户的额度。",
   "theImageWillBeSentToThe": "图片将发送至当前模型并使用账户额度。",
   "analyzeAndImport": "分析并导入",
   "viewSourceImage": "查看来源图片",

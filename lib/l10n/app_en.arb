@@ -2641,6 +2641,7 @@
   "retryReading": "Retry reading",
   "importInstructions": "Import instructions",
   "addRecordsOrSpecifyWhichRecordsTo": "Add records or specify which records to update",
+  "automaticImageRoutingNotice": "The app will choose a model that accepts images, send it this image and use that account’s quota.",
   "theImageWillBeSentToThe": "The image will be sent to the selected model and use its quota.",
   "analyzeAndImport": "Analyze and import",
   "viewSourceImage": "View source image",

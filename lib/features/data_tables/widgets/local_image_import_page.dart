@@ -11,7 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../app/attachment_provider.dart';
 import '../../../app/local_chat_runtime.dart';
 import '../../../app/providers.dart';
-import '../../../app/workspace_state.dart';
+import '../../../app/app_preferences_provider.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/workspace_nav_bar.dart';
 import '../../../core/widgets/app_field_label.dart';
@@ -25,6 +25,8 @@ import '../../../theme/app_text_styles.dart';
 import '../../../app/chat/chat_view_model.dart';
 import '../../../core/agent/agent_run_card.dart';
 import '../../../core/widgets/ai_markdown.dart';
+
+part 'local_image_viewer.dart';
 
 String imageFailureMessage(Object error) => switch (error) {
   AttachmentFailure(code: AttachmentFailureCode.tooLarge) =>
@@ -56,6 +58,8 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
   Uint8List? _preview;
   String? _error;
   bool _busy = true;
+  bool _loadFailed = false;
+  String? _startError;
   @override
   void initState() {
     super.initState();
@@ -69,6 +73,7 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
   }
 
   Future<void> _load() async {
+    if (!_busy) setState(() => _busy = true);
     try {
       final store = await ref.read(attachmentStoreProvider.future);
       final items = await store.forTable(widget.tableId);
@@ -76,25 +81,44 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
         setState(() {
           _items = items;
           _error = null;
+          _loadFailed = false;
         });
       }
     } catch (error) {
-      if (mounted) setState(() => _error = imageFailureMessage(error));
+      if (mounted) {
+        setState(() {
+          _error = imageFailureMessage(error);
+          _loadFailed = true;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _work(Future<void> Function() action) async {
+  Future<void> _work(
+    Future<void> Function() action, {
+    bool sending = false,
+  }) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
+      _startError = null;
     });
     try {
       await action();
     } catch (error) {
-      if (mounted) setState(() => _error = imageFailureMessage(error));
+      if (mounted) {
+        setState(() {
+          final message = imageFailureMessage(error);
+          if (sending) {
+            _startError = message;
+          } else {
+            _error = message;
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -113,47 +137,65 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
 
   Future<void> _pick() => _work(() async {
     final choice = await ref.read(imageSelectorProvider).select();
-    if (choice == null) return;
+    if (!mounted || choice == null) return;
     final store = await ref.read(attachmentStoreProvider.future);
     final row = await store.import(choice, widget.tableId);
+    if (!mounted) return;
     await _select(row);
     final items = await store.forTable(widget.tableId);
     if (mounted) setState(() => _items = items);
   });
   Future<void> _start() => _work(() async {
     final row = _selected;
-    final runtime = ref.read(localChatRuntimeProvider);
-    if (row == null || runtime == null || _instruction.text.trim().isEmpty) {
+    final instructions = _instruction.text.trim();
+    if (row == null || row.tableId != widget.tableId || instructions.isEmpty) {
       return;
     }
-    if (ref.read(chatViewModelProvider).isGenerating) {
+    final store = await ref.read(attachmentStoreProvider.future);
+    await store.bytes(row.id);
+    if (!mounted) return;
+    final controller = ref.read(chatViewModelProvider.notifier);
+    if (controller.snapshot.isGenerating) {
       throw const AgentFailure(AgentFailureCode.conflict);
     }
-    final store = await ref.read(attachmentStoreProvider.future);
-    await store.bytes(row.id); // Fail locally before creating a model task.
-    final credential = await runtime.settings.runtimeCredential();
-    final turn = await runtime.persistence.prepare(
+    final accepted = await controller.sendPersisted(
+      strings.imageStart(row.displayName, instructions),
+      model: '',
       inputId: row.inputId,
-      content: strings.imageStart(row.displayName, _instruction.text.trim()),
-      profile: credential.configuration.profile,
-      agentEnabled: true,
       attachmentId: row.id,
+      separateSession: true,
     );
-    await runtime.refresh();
-    if (!mounted) return;
-    ref.read(currentSessionIdProvider.notifier).state = turn.sessionId;
-    // The shared view model owns cancellation/configuration and foreground leases.
-    unawaited(ref.read(chatViewModelProvider.notifier).resumeRun(turn.run.id));
-  });
+    if (!accepted) {
+      throw controller.snapshot.error ??
+          const AgentFailure(AgentFailureCode.conflict);
+    }
+  }, sending: true);
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     ref.watch(sessionListProvider);
-    final generating = ref.watch(chatActivityProvider).isGenerating;
+    final activity = ref.watch(chatActivityProvider);
+    final generating = activity.isGenerating;
+    final automatic = ref.watch(
+      appPreferencesSnapshotProvider.select((p) => p.autoRoute),
+    );
     final runtime = ref.watch(localChatRuntimeProvider);
-    final turn = runtime?.projection.data.turns
-        .where((t) => t.inputId == _selected?.inputId)
-        .firstOrNull;
+    final turn = runtime?.projection.turnForInput(_selected?.inputId);
+    final route = ModalRoute.of(context);
+    ref.listen(chatActivityProvider, (previous, next) {
+      final id = runtime?.projection.turnForInput(_selected?.inputId)?.run.id;
+      if (id == null ||
+          (next.runId != id && previous?.runId != id) ||
+          route?.isCurrent != true) {
+        return;
+      }
+      if (next.error != null && previous?.error != next.error) {
+        AppToast.show(context, message: chatFailureMessage(next.error));
+      } else if (next.notice != null && previous?.notice != next.notice) {
+        AppToast.show(context, message: next.notice!);
+      }
+    });
     return PopScope(
       canPop: !_busy,
       child: Scaffold(
@@ -223,9 +265,7 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                             child: AiMarkdown(text: message.content),
                           ),
                         AgentRunCard(runId: turn.run.id),
-                        if (generating &&
-                            ref.read(chatViewModelProvider).runId ==
-                                turn.run.id)
+                        if (generating && activity.runId == turn.run.id)
                           TextButton(
                             onPressed: () => ref
                                 .read(chatViewModelProvider.notifier)
@@ -259,10 +299,8 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                               ? null
                               : () => _work(() => _select(row)),
                           trailing:
-                              runtime?.projection.data.turns.any(
-                                    (t) => t.inputId == row.inputId,
-                                  ) ==
-                                  true
+                              runtime?.projection.turnForInput(row.inputId) !=
+                                  null
                               ? null
                               : IconButton(
                                   tooltip: context.strings.removeUnusedImage,
@@ -289,7 +327,7 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                                         }),
                                 ),
                         ),
-                      if (_error != null)
+                      if (_loadFailed)
                         TextButton(
                           onPressed: _busy
                               ? null
@@ -330,18 +368,40 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            context.strings.theImageWillBeSentToThe,
+                            automatic
+                                ? context.strings.automaticImageRoutingNotice
+                                : context.strings.theImageWillBeSentToThe,
                             style: AppTextStyles.footnote.copyWith(
                               color: c.labelSecondary,
                             ),
                           ),
+                          if (_startError != null)
+                            Semantics(
+                              liveRegion: true,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  _startError!,
+                                  style: AppTextStyles.footnote.copyWith(
+                                    color: c.labelPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
                           const SizedBox(height: 12),
-                          AppButton(
-                            label: context.strings.analyzeAndImport,
-                            icon: LucideIcons.scanLine,
-                            enabled: !_busy && !generating,
-                            onPressed: _start,
-                            expand: true,
+                          ValueListenableBuilder(
+                            valueListenable: _instruction,
+                            builder: (context, value, _) => AppButton(
+                              label: context.strings.analyzeAndImport,
+                              icon: LucideIcons.scanLine,
+                              enabled:
+                                  !_busy &&
+                                  !generating &&
+                                  runtime != null &&
+                                  value.text.trim().isNotEmpty,
+                              onPressed: _start,
+                              expand: true,
+                            ),
                           ),
                         ],
                       ),
@@ -354,108 +414,4 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
       ),
     );
   }
-}
-
-Future<void> showLocalImage(
-  BuildContext context,
-  WidgetRef ref,
-  ImageAttachment image,
-) async {
-  try {
-    final store = await ref.read(attachmentStoreProvider.future);
-    final bytes = await store.bytes(image.id, original: true);
-    if (!context.mounted) return;
-    // Bound the decoded raster by the longer edge: a plain cacheWidth on a
-    // very tall portrait shot would still decode a huge bitmap.
-    final int? cacheWidth, cacheHeight;
-    if (image.width >= image.height) {
-      cacheWidth = math.min(image.width, 2048);
-      cacheHeight = null;
-    } else {
-      cacheWidth = null;
-      cacheHeight = math.min(image.height, 2048);
-    }
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (pageContext) => Scaffold(
-          backgroundColor: AppColors.of(pageContext).bgGround,
-          body: SafeArea(
-            child: Column(
-              children: [
-                WorkspaceNavBar(
-                  title: image.displayName,
-                  onBack: () => Navigator.pop(pageContext),
-                ),
-                Expanded(
-                  child: Center(
-                    child: InteractiveViewer(
-                      minScale: 0.5,
-                      maxScale: 8,
-                      child: Image.memory(
-                        bytes,
-                        cacheWidth: cacheWidth,
-                        cacheHeight: cacheHeight,
-                        fit: BoxFit.contain,
-                        key: const ValueKey('original-image-view'),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  } catch (error) {
-    if (context.mounted) {
-      AppToast.show(context, message: imageFailureMessage(error));
-    }
-  }
-}
-
-class RowImageSources extends ConsumerWidget {
-  const RowImageSources({super.key, required this.rowId});
-  final String rowId;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => TextButton.icon(
-    icon: const Icon(LucideIcons.image),
-    label: Text(context.strings.viewSourceImage),
-    onPressed: () async {
-      try {
-        final store = await ref.read(attachmentStoreProvider.future);
-        final sources = await store.sourcesForRow(rowId);
-        if (!context.mounted) return;
-        if (sources.isEmpty) {
-          AppToast.show(
-            context,
-            message: context.strings.thisRecordHasNoLinkedSourceImage,
-          );
-          return;
-        }
-        await showModalBottomSheet<void>(
-          context: context,
-          builder: (sheetContext) => SafeArea(
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final source in sources)
-                  ListTile(
-                    title: Text(source.displayName),
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      unawaited(showLocalImage(context, ref, source));
-                    },
-                  ),
-              ],
-            ),
-          ),
-        );
-      } catch (error) {
-        if (context.mounted) {
-          AppToast.show(context, message: imageFailureMessage(error));
-        }
-      }
-    },
-  );
 }

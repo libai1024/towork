@@ -6261,6 +6261,12 @@ abstract class AppLocalizations {
   /// **'Add records or specify which records to update'**
   String get addRecordsOrSpecifyWhichRecordsTo;
 
+  /// No description provided for @automaticImageRoutingNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The app will choose a model that accepts images, send it this image and use that account’s quota.'**
+  String get automaticImageRoutingNotice;
+
   /// No description provided for @theImageWillBeSentToThe.
   ///
   /// In en, this message translates to:

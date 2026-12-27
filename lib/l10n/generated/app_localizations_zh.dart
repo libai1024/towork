@@ -3524,6 +3524,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addRecordsOrSpecifyWhichRecordsTo => '新增记录或指定要更新的记录';
 
   @override
+  String get automaticImageRoutingNotice => '系统会自动选择支持图片的模型，发送图片并使用对应账户的额度。';
+
+  @override
   String get theImageWillBeSentToThe => '图片将发送至当前模型并使用账户额度。';
 
   @override

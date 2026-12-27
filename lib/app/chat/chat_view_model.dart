@@ -129,6 +129,8 @@ class ChatViewModel extends StateNotifier<ChatGenerationState> {
 
   ChatGenerationState get snapshot => state;
 
+  /// A separate session is saved to history without taking over the open
+  /// conversation, its draft or a pending send. Only live workspaces persist.
   Future<bool> sendPersisted(
     String input, {
     required String model,
@@ -139,7 +141,9 @@ class ChatViewModel extends StateNotifier<ChatGenerationState> {
     RecordTarget? recordTarget,
     int? replacePendingRevision,
     bool fromVoice = false,
-  }) async => send(input, model: model, agentEnabled: agentEnabled);
+    bool separateSession = false,
+  }) async =>
+      !separateSession && send(input, model: model, agentEnabled: agentEnabled);
   Future<void> renameSessionPersisted(String id, String title) async =>
       _chats.renameSession(id, title);
   Future<void> deleteSessionPersisted(String id) async =>

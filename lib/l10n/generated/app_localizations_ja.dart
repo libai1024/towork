@@ -3592,6 +3592,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get addRecordsOrSpecifyWhichRecordsTo => '追加する記録、または更新する記録を指定';
 
   @override
+  String get automaticImageRoutingNotice =>
+      '画像対応モデルを自動で選び、画像を送信して、そのアカウントの利用枠を消費します。';
+
+  @override
   String get theImageWillBeSentToThe => '画像は現在のモデルに送信され、アカウントの利用枠を消費します。';
 
   @override

@@ -69,10 +69,11 @@ class LiveChatViewModel extends ChatViewModel {
     RecordTarget? recordTarget,
     int? replacePendingRevision,
     bool fromVoice = false,
+    bool separateSession = false,
   }) async {
     final text = input.trim();
     if (!mounted || state.isGenerating || text.isEmpty) return false;
-    final originalSession = _current();
+    final originalSession = separateSession ? null : _current();
     final signal = ModelCancellation();
     _signal = signal;
     state = ChatGenerationState(
@@ -100,11 +101,12 @@ class LiveChatViewModel extends ChatViewModel {
       if (signal.isCancelled) {
         throw const ModelFailure(ModelFailureCode.cancelled);
       }
-      if (_pendingInput == null ||
-          (inputId != null && _pendingInput != inputId) ||
-          _pendingText != text ||
-          _pendingRecord != recordTarget ||
-          _pendingSession != originalSession) {
+      if (!separateSession &&
+          (_pendingInput == null ||
+              (inputId != null && _pendingInput != inputId) ||
+              _pendingText != text ||
+              _pendingRecord != recordTarget ||
+              _pendingSession != originalSession)) {
         _pendingInput = inputId ?? newWorkspaceId('message');
         _pendingText = text;
         _pendingRecord = recordTarget;
@@ -114,7 +116,9 @@ class LiveChatViewModel extends ChatViewModel {
         runtime,
         signal,
         () => runtime.persistence.prepare(
-          inputId: _pendingInput!,
+          inputId: separateSession
+              ? inputId ?? newWorkspaceId('message')
+              : _pendingInput!,
           content: text,
           profile: credential.configuration.profile,
           agentEnabled: agentEnabled,
@@ -127,9 +131,12 @@ class LiveChatViewModel extends ChatViewModel {
         ),
       );
       accepted = true;
-      _pendingInput = null;
+      if (!separateSession) _pendingInput = null;
       await runtime.refresh();
-      if (mounted && !signal.isCancelled && _current() == originalSession) {
+      if (!separateSession &&
+          mounted &&
+          !signal.isCancelled &&
+          _current() == originalSession) {
         _selecting = true;
         try {
           _select(turn.sessionId);

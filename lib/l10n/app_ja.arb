@@ -1026,6 +1026,7 @@
   "retryReading": "読み込みを再試行",
   "importInstructions": "読み込みの指示",
   "addRecordsOrSpecifyWhichRecordsTo": "追加する記録、または更新する記録を指定",
+  "automaticImageRoutingNotice": "画像対応モデルを自動で選び、画像を送信して、そのアカウントの利用枠を消費します。",
   "theImageWillBeSentToThe": "画像は現在のモデルに送信され、アカウントの利用枠を消費します。",
   "analyzeAndImport": "分析して読み込む",
   "viewSourceImage": "元の画像を確認",
