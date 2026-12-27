@@ -7,12 +7,14 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/app/model_settings_provider.dart';
 import 'package:towork/app/providers.dart';
 import 'package:towork/app/routes.dart';
 import 'package:towork/core/ai/quota_widgets.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/ai/quota.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
 import 'package:towork/domain/settings/model_account_service.dart';
 import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/domain/settings/model_settings.dart';
@@ -62,6 +64,9 @@ void main() {
     final store = FakeKimiConfigurationStore();
     final state = ProviderContainer(
       overrides: [
+        appPreferencesSnapshotProvider.overrideWith(
+          (ref) => const AppPreferences(language: 'zh'),
+        ),
         modelAccountsProvider.overrideWith((ref) => Stream.value(snapshot)),
         modelAccountServiceProvider.overrideWith(
           (ref) async => ModelAccountService(
@@ -117,6 +122,10 @@ void main() {
       await shot('capture-${mode.name}');
       await tester.tap(find.byTooltip('关闭').last);
       await tester.pumpAndSettle();
+      expect(find.text('放弃这次编辑？'), findsOneWidget);
+      await tester.tap(find.text('放弃编辑'));
+      await tester.pumpAndSettle();
+      expect(input, findsNothing);
       await tester.tap(find.byTooltip('收起今日总览'));
       await tester.pumpAndSettle();
       state.read(appRouterProvider).go(AppRoutes.modelAccounts);
