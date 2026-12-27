@@ -43,7 +43,14 @@ enum HeatMetric {
   final String _label;
   String get label => localizedBuiltin(_label);
   final String _unit;
-  String get unit => localizedBuiltin(_unit);
+  String unitFor(int count) {
+    if (count == 1) {
+      return this == dataRows
+          ? strings.activityRowUnit
+          : strings.activityItemUnit;
+    }
+    return localizedBuiltin(_unit);
+  }
 
   /// 5 档色阶对应的数值区间文字（图例与无障碍朗读用）。
   final List<String> thresholdLabels;
@@ -134,6 +141,43 @@ Map<DateTime, int> heatmapCounts({
       }
   }
   return map;
+}
+
+/// 52 Monday-first weeks ending in the current week. Keep one set of local
+/// dates for the counters, grid, hit testing and accessible history.
+class HeatmapWindow {
+  HeatmapWindow({
+    required this.now,
+    required this.metric,
+    required List<Todo> todos,
+    required List<DataRow> dataRows,
+  }) : today = dayOnly(now) {
+    final first = dayOnly(mondayOf(now), offset: -7 * (weeks - 1));
+    dates = List.generate(
+      weeks * 7,
+      (i) => dayOnly(first, offset: i),
+      growable: false,
+    );
+    final byDay = heatmapCounts(
+      todos: todos,
+      metric: metric,
+      dataRows: dataRows,
+      through: now,
+    );
+    activity = {for (final date in dates.reversed) date: ?byDay[date]};
+    total = activity.values.fold(0, (sum, count) => sum + count);
+  }
+
+  static const weeks = 52;
+  final DateTime now;
+  final DateTime today;
+  final HeatMetric metric;
+  late final List<DateTime> dates;
+  late final Map<DateTime, int> activity;
+  late final int total;
+
+  bool includes(DateTime? time, DateTime day) =>
+      time != null && !time.isAfter(now) && sameDay(time, day);
 }
 
 /// 5 档色阶（05 文档 §3.2）：0 / 1 / 2–3 / 4–6 / 7+，

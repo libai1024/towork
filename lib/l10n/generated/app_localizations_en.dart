@@ -5981,7 +5981,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String daysRecorded(Object v0) {
-    return '$v0 days recorded';
+    return 'Days recorded  $v0';
   }
 
   @override
@@ -5990,8 +5990,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get activityByDay => 'Activity by day';
+
+  @override
+  String get activityItemUnit => 'item';
+
+  @override
+  String get activityRowUnit => 'row';
+
+  @override
   String activityHeatmapForPastYear(Object v0, Object v1, Object v2) {
-    return 'Activity heatmap for $v0. Past year: $v1 $v2.';
+    return 'Activity heatmap for $v0. Total over 52 weeks, $v1 $v2.';
   }
 
   @override
@@ -6002,12 +6011,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String yearBuild(Object v0, Object v1) {
-    return 'Year: $v0 $v1';
-  }
-
-  @override
-  String monthPaint(Object v0) {
-    return 'Month $v0';
+    return '52 weeks, $v0 $v1';
   }
 
   @override
@@ -6015,7 +6019,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String rowsAdded(Object v0, Object v1) {
-    return '$v0: $v1 rows added';
+    return '$v0, rows added  $v1';
   }
 
   @override

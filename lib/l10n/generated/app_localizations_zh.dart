@@ -5692,8 +5692,17 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get activityByDay => '按日查看';
+
+  @override
+  String get activityItemUnit => '件';
+
+  @override
+  String get activityRowUnit => '条';
+
+  @override
   String activityHeatmapForPastYear(Object v0, Object v1, Object v2) {
-    return '坚持强度热力图，统计口径：$v0。过去一年共 $v1 $v2。';
+    return '活动热力图，$v0。近 52 周共 $v1 $v2。';
   }
 
   @override
@@ -5704,12 +5713,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String yearBuild(Object v0, Object v1) {
-    return '全年 $v0 $v1';
-  }
-
-  @override
-  String monthPaint(Object v0) {
-    return '$v0月';
+    return '近 52 周 $v0 $v1';
   }
 
   @override

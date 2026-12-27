@@ -10128,7 +10128,7 @@ abstract class AppLocalizations {
   /// No description provided for @daysRecorded.
   ///
   /// In en, this message translates to:
-  /// **'{v0} days recorded'**
+  /// **'Days recorded  {v0}'**
   String daysRecorded(Object v0);
 
   /// No description provided for @changeMetricCurrently.
@@ -10137,10 +10137,28 @@ abstract class AppLocalizations {
   /// **'Change metric, currently {v0}'**
   String changeMetricCurrently(Object v0);
 
+  /// No description provided for @activityByDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity by day'**
+  String get activityByDay;
+
+  /// No description provided for @activityItemUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'item'**
+  String get activityItemUnit;
+
+  /// No description provided for @activityRowUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'row'**
+  String get activityRowUnit;
+
   /// No description provided for @activityHeatmapForPastYear.
   ///
   /// In en, this message translates to:
-  /// **'Activity heatmap for {v0}. Past year: {v1} {v2}.'**
+  /// **'Activity heatmap for {v0}. Total over 52 weeks, {v1} {v2}.'**
   String activityHeatmapForPastYear(Object v0, Object v1, Object v2);
 
   /// No description provided for @less.
@@ -10158,14 +10176,8 @@ abstract class AppLocalizations {
   /// No description provided for @yearBuild.
   ///
   /// In en, this message translates to:
-  /// **'Year: {v0} {v1}'**
+  /// **'52 weeks, {v0} {v1}'**
   String yearBuild(Object v0, Object v1);
-
-  /// No description provided for @monthPaint.
-  ///
-  /// In en, this message translates to:
-  /// **'Month {v0}'**
-  String monthPaint(Object v0);
 
   /// No description provided for @tablesTablename.
   ///
@@ -10176,7 +10188,7 @@ abstract class AppLocalizations {
   /// No description provided for @rowsAdded.
   ///
   /// In en, this message translates to:
-  /// **'{v0}: {v1} rows added'**
+  /// **'{v0}, rows added  {v1}'**
   String rowsAdded(Object v0, Object v1);
 
   /// No description provided for @noActivityThisDay.

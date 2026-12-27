@@ -4140,7 +4140,7 @@
     }
   },
   "activity": "Activity",
-  "daysRecorded": "{v0} days recorded",
+  "daysRecorded": "Days recorded  {v0}",
   "@daysRecorded": {
     "placeholders": {
       "v0": {
@@ -4156,7 +4156,10 @@
       }
     }
   },
-  "activityHeatmapForPastYear": "Activity heatmap for {v0}. Past year: {v1} {v2}.",
+  "activityByDay": "Activity by day",
+  "activityItemUnit": "item",
+  "activityRowUnit": "row",
+  "activityHeatmapForPastYear": "Activity heatmap for {v0}. Total over 52 weeks, {v1} {v2}.",
   "@activityHeatmapForPastYear": {
     "placeholders": {
       "v0": {
@@ -4172,7 +4175,7 @@
   },
   "less": "Less",
   "moreBuild": "More",
-  "yearBuild": "Year: {v0} {v1}",
+  "yearBuild": "52 weeks, {v0} {v1}",
   "@yearBuild": {
     "placeholders": {
       "v0": {
@@ -4183,16 +4186,8 @@
       }
     }
   },
-  "monthPaint": "Month {v0}",
-  "@monthPaint": {
-    "placeholders": {
-      "v0": {
-        "type": "Object"
-      }
-    }
-  },
   "tablesTablename": "Tables",
-  "rowsAdded": "{v0}: {v1} rows added",
+  "rowsAdded": "{v0}, rows added  {v1}",
   "@rowsAdded": {
     "placeholders": {
       "v0": {

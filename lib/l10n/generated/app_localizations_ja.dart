@@ -5779,8 +5779,17 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get activityByDay => '日別で見る';
+
+  @override
+  String get activityItemUnit => '件';
+
+  @override
+  String get activityRowUnit => '件';
+
+  @override
   String activityHeatmapForPastYear(Object v0, Object v1, Object v2) {
-    return '活動ヒートマップ、集計基準：$v0。過去1年で$v1$v2。';
+    return '活動ヒートマップ、$v0。直近52週で$v1$v2。';
   }
 
   @override
@@ -5791,12 +5800,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String yearBuild(Object v0, Object v1) {
-    return '年間 $v0$v1';
-  }
-
-  @override
-  String monthPaint(Object v0) {
-    return '$v0月';
+    return '直近52週 $v0$v1';
   }
 
   @override
