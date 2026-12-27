@@ -1,6 +1,7 @@
 import 'package:towork/l10n/strings.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -81,7 +82,10 @@ class AppToast {
         onAction: onAction == null
             ? null
             : () {
-                _dismissIfCurrent(entry);
+                // Removal is reflected on the next frame. Ignore a second tap
+                // or a tap on feedback already replaced by a newer message.
+                if (!identical(_current, entry)) return;
+                dismiss();
                 onAction();
               },
       ),
@@ -134,6 +138,11 @@ class _ToastWidgetState extends State<_ToastWidget>
     duration: const Duration(milliseconds: 250),
   )..forward();
 
+  late final _progress = _controller.drive(CurveTween(curve: Curves.easeOut));
+  late final _completionScale = Tween<double>(
+    begin: .8,
+    end: 1,
+  ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(_controller);
   Timer? _timer;
 
   @override
@@ -157,124 +166,176 @@ class _ToastWidgetState extends State<_ToastWidget>
 
   @override
   Widget build(BuildContext context) {
-    final c = widget.colors;
     final media = MediaQuery.of(context);
-    return Positioned(
-      left: 16,
-      right: 16,
-      top: widget.centered ? 0 : null,
-      bottom: widget.centered
-          ? media.viewInsets.bottom
-          : media.padding.bottom + 96,
-      child: IgnorePointer(
-        ignoring: widget.centered,
-        child: FadeTransition(
-          opacity: CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-          child: SlideTransition(
-            position:
-                Tween<Offset>(
-                  begin: widget.centered ? Offset.zero : const Offset(0, 0.3),
-                  end: Offset.zero,
-                ).animate(
-                  CurvedAnimation(parent: _controller, curve: Curves.easeOut),
-                ),
-            child: Center(
-              child: Material(
-                color: Colors.transparent,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: c.toastBackground,
-                    borderRadius: AppRadii.brFull,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (widget.completion)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ExcludeSemantics(
-                            child: ScaleTransition(
-                              scale: Tween<double>(begin: .8, end: 1).animate(
-                                CurvedAnimation(
-                                  parent: _controller,
-                                  curve: Curves.easeOutCubic,
-                                ),
-                              ),
-                              child: Icon(
-                                LucideIcons.circleCheck,
-                                size: 20,
-                                color: c.onToast,
-                              ),
-                            ),
-                          ),
-                        ),
-                      Flexible(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              widget.message,
-                              style: AppTextStyles.body.copyWith(
-                                color: c.onToast,
-                              ),
-                              maxLines: widget.centered ? null : 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+    final insets = media.viewInsets;
+    final padding = media.padding;
+    return Positioned.fill(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          math.max(padding.left, insets.left) + 16,
+          math.max(padding.top, insets.top),
+          math.max(padding.right, insets.right) + 16,
+          math.max(padding.bottom, insets.bottom),
+        ),
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            // Leave the composer accessible where possible. With a landscape
+            // keyboard the entire remaining height may be only one line.
+            final gap = widget.centered
+                ? 0.0
+                : (bounds.maxHeight - 144).clamp(0.0, 96.0);
+            final tight = bounds.maxHeight - gap < 110;
+            return Padding(
+              padding: EdgeInsets.only(bottom: gap),
+              child: Align(
+                alignment: widget.centered
+                    ? Alignment.center
+                    : Alignment.bottomCenter,
+                child: IgnorePointer(
+                  ignoring: widget.centered,
+                  child: FadeTransition(
+                    opacity: _progress,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: widget.centered || tight
+                            ? Offset.zero
+                            : const Offset(0, .3),
+                        end: Offset.zero,
+                      ).animate(_progress),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: LayoutBuilder(builder: _body),
                         ),
                       ),
-                      if (widget.actionLabel != null &&
-                          widget.onAction != null) ...[
-                        const SizedBox(width: 8),
-                        AppPressable(
-                          key: const ValueKey('toast-action'),
-                          semanticLabel: widget.actionLabel,
-                          borderRadius: AppRadii.brFull,
-                          onTap: widget.onAction,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            child: Center(
-                              widthFactor: 1,
-                              child: Text(
-                                widget.actionLabel!,
-                                style: AppTextStyles.body.copyWith(
-                                  color: c.onToast,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (!widget.centered)
-                        AppPressable(
-                          key: const ValueKey('toast-dismiss'),
-                          semanticLabel: context.strings.dismiss,
-                          borderRadius: AppRadii.brFull,
-                          onTap: widget.onTimeout,
-                          child: SizedBox(
-                            width: 44,
-                            height: 44,
-                            child: Icon(
-                              Icons.close,
-                              size: 18,
-                              color: c.onToast,
-                            ),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context, BoxConstraints bounds) {
+    final c = widget.colors;
+    final style = AppTextStyles.body.copyWith(color: c.onToast);
+    final scale =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) /
+        style.fontSize!;
+    final hasAction = widget.onAction != null && widget.actionLabel != null;
+    final compact = bounds.maxHeight < 110;
+    final stacked = hasAction && !compact && bounds.maxWidth < 265 * scale;
+    final message = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.completion && bounds.maxWidth >= 240)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ExcludeSemantics(
+              child: ScaleTransition(
+                scale: _completionScale,
+                child: Icon(
+                  LucideIcons.circleCheck,
+                  size: 20,
+                  color: c.onToast,
                 ),
               ),
             ),
           ),
+        Flexible(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: compact ? 0 : 6),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                widget.message,
+                style: style,
+                maxLines: widget.centered
+                    ? null
+                    : compact
+                    ? 1
+                    : scale > 1.3
+                    ? 4
+                    : 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    final action = AppPressable(
+      key: const ValueKey('toast-action'),
+      borderRadius: AppRadii.brFull,
+      onTap: widget.onAction,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            widget.actionLabel ?? '',
+            style: style.copyWith(fontWeight: FontWeight.w600),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ),
+    );
+    final close = AppPressable(
+      key: const ValueKey('toast-dismiss'),
+      semanticLabel: context.strings.dismiss,
+      borderRadius: AppRadii.brFull,
+      onTap: widget.onTimeout,
+      child: SizedBox(
+        width: 44,
+        height: 44,
+        child: Icon(Icons.close, size: 18, color: c.onToast),
+      ),
+    );
+    return Container(
+      key: const ValueKey('toast-surface'),
+      padding: EdgeInsets.symmetric(
+        horizontal: bounds.maxWidth < 240 ? 6 : 16,
+        vertical: compact ? 0 : 4,
+      ),
+      decoration: BoxDecoration(
+        color: c.toastBackground,
+        borderRadius: stacked || scale > 1.3 ? AppRadii.brXxl : AppRadii.brFull,
+      ),
+      child: stacked
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Flexible(child: message),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(child: action),
+                    close,
+                  ],
+                ),
+              ],
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: message),
+                if (hasAction) ...[
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: bounds.maxWidth * .4),
+                    child: action,
+                  ),
+                ],
+                if (!widget.centered) close,
+              ],
+            ),
     );
   }
 }
