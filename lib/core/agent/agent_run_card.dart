@@ -120,7 +120,7 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
 
   Widget _controls(BuildContext context, LocalChatTurn turn) {
     final run = turn.run;
-    final generation = ref.watch(chatViewModelProvider);
+    final generation = ref.watch(chatActivityProvider);
     final blocked = _busy || generation.isGenerating;
     final active = generation.isGenerating && generation.runId == run.id;
     final canCopy =

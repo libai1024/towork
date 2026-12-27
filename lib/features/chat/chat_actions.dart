@@ -40,7 +40,7 @@ Future<bool> sendChatMessage(
 /// 把生成状态变成用户能感知的反馈：失败和提示弹轻提示，顺利完成时
 /// 轻震一下。必须在 `build` 里调用。
 void listenChatFeedback(WidgetRef ref, BuildContext context) {
-  ref.listen(chatViewModelProvider, (previous, next) {
+  ref.listen(chatActivityProvider, (previous, next) {
     if (next.error != null && previous?.error != next.error) {
       AppToast.show(
         context,

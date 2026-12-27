@@ -85,7 +85,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final c = AppColors.of(context);
     ref.watch(currentSessionIdProvider);
     ref.watch(sessionListProvider);
-    ref.watch(chatViewModelProvider);
     listenChatFeedback(ref, context);
     ref.listen<String?>(currentSessionIdProvider, (previous, next) {
       if (previous != next) {
@@ -354,8 +353,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     key: ValueKey('composer-${_currentSessionId ?? 'new'}'),
     controller: _inputController,
     focusNode: _focusNode,
-    isGenerating: ref.watch(chatViewModelProvider).isGenerating,
-    isSavingInput: ref.watch(chatViewModelProvider).isSavingInput,
+    isGenerating: ref.watch(chatActivityProvider).isGenerating,
+    isSavingInput: ref.watch(chatActivityProvider).isSavingInput,
     onVoiceSubmit: (text, inputId) async {
       final sessionId = _currentSessionId;
       _inputController.text = text;
@@ -384,7 +383,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   );
 
   Widget _conversation(AppColors c, bool desktop) {
-    final generation = ref.watch(chatViewModelProvider);
+    final generation = ref.watch(chatActivityProvider);
     final felt = PlushEdgeScope.referenceHomeOf(context);
     final winter = desktop && felt;
     final side = desktop ? (winter ? 47.0 : 28.0) : (felt ? 18.0 : 16.0);

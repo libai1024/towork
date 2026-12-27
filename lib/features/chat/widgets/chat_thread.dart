@@ -175,7 +175,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final generation = ref.watch(chatViewModelProvider);
+    final generation = ref.watch(chatActivityProvider);
     // 消息、待办、分类任一变化都要重排；不依赖宿主页面恰好重建。
     ref.watch(sessionListProvider);
     final repo = ref.watch(sessionListProvider.notifier);
@@ -204,7 +204,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
           sessionId: widget.sessionId,
           role: ChatRole.assistant,
           type: ChatMessageType.text,
-          content: generation.streamingText,
+          content: '',
           createdAt: runIndex < 0
               ? DateTime.now()
               : messages[runIndex].createdAt,
@@ -280,6 +280,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                 children: [
                   _buildMessage(
                     msg,
+                    streaming: msg.id == generation.messageId,
                     replyText: row.replyText,
                     hasResultCards: runsWithCards.contains(msg.runId),
                   ),
@@ -344,6 +345,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
 
   Widget _buildMessage(
     ChatMessage msg, {
+    required bool streaming,
     String? replyText,
     bool hasResultCards = false,
   }) {
@@ -396,10 +398,27 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       case ChatMessageType.dataWriteCard:
         return const SizedBox.shrink();
       case ChatMessageType.text:
+        if (streaming && msg.runId != null) {
+          return Consumer(
+            builder: (context, ref, _) {
+              final text = ref.watch(
+                chatViewModelProvider.select(
+                  (state) =>
+                      state.messageId == msg.id ? state.streamingText : '',
+                ),
+              );
+              return AiTextMessage(
+                message: msg.copyWith(content: text),
+                showActions: false,
+                streaming: true,
+              );
+            },
+          );
+        }
         return AiTextMessage(
           message: msg,
           showActions: false,
-          streaming: msg.id == ref.watch(chatViewModelProvider).messageId,
+          streaming: streaming,
         );
     }
   }

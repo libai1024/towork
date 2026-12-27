@@ -55,7 +55,7 @@ class ChatRecordPrompt extends ConsumerWidget {
           prior != null &&
           (successors.isEmpty || reselect) &&
           ref.watch(chatAgentEnabledProvider) &&
-          !ref.watch(chatViewModelProvider).isGenerating,
+          !ref.watch(chatActivityProvider).isGenerating,
       onChoose: (text, id) {
         if (prior == null ||
             ref.read(currentSessionIdProvider) != message.sessionId ||

@@ -289,6 +289,42 @@ void main() {
       await mount(tester);
       expect(find.byTooltip('复制回复'), findsOneWidget, reason: '历史轮仍可复制');
       expect(find.text('正在继续整理', findRichText: true), findsOneWidget);
+      final firstUser = tester.widget<UserBubble>(
+        find.byType(UserBubble).first,
+      );
+      void stream(String content) {
+        generation.publish(
+          ChatGenerationState(
+            isGenerating: true,
+            sessionId: 'session',
+            runId: 'run',
+            messageId: 'stream_run',
+            streamingText: content,
+          ),
+        );
+      }
+
+      for (var i = 1; i <= 12; i++) {
+        stream('实时内容 $i');
+        await tester.pump();
+        expect(find.text('实时内容 $i', findRichText: true), findsOneWidget);
+        expect(
+          tester.widget<UserBubble>(find.byType(UserBubble).first),
+          same(firstUser),
+          reason: '文字增量不应重建历史消息',
+        );
+      }
+      stream('流式长回复内容' * 180);
+      await tester.pumpAndSettle();
+      expect(scroll.position.extentAfter, lessThan(1));
+      await tester.drag(find.byType(ListView).first, const Offset(0, 140));
+      await tester.pumpAndSettle();
+      final paused = scroll.offset;
+      stream('流式长回复内容' * 280);
+      await tester.pumpAndSettle();
+      expect(scroll.offset, closeTo(paused, 1));
+      stream('正在继续整理');
+      await tester.pumpAndSettle();
       project([turn(current.next(AgentRunStatus.succeeded), position: 1)]);
       await tester.pumpAndSettle();
       expect(find.text('正在继续整理', findRichText: true), findsNothing);

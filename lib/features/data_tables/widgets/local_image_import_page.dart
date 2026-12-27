@@ -149,7 +149,7 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     ref.watch(sessionListProvider);
-    final generating = ref.watch(chatViewModelProvider).isGenerating;
+    final generating = ref.watch(chatActivityProvider).isGenerating;
     final runtime = ref.watch(localChatRuntimeProvider);
     final turn = runtime?.projection.data.turns
         .where((t) => t.inputId == _selected?.inputId)

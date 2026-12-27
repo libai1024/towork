@@ -16,27 +16,7 @@ import '../workspace_state.dart';
 import '../workspace_ui_commands.dart';
 import 'live_chat_view_model.dart';
 
-class ChatGenerationState {
-  const ChatGenerationState({
-    this.isGenerating = false,
-    this.messageId,
-    this.error,
-    this.sessionId,
-    this.runId,
-    this.streamingText = '',
-    this.isSavingInput = false,
-    this.notice,
-  });
-  final bool isGenerating;
-  final String? messageId;
-  final Object? error;
-  final String? sessionId, runId;
-  final String streamingText;
-  final bool isSavingInput;
-
-  /// 需要让用户知道、但不是错误的事件（例如自动换用了另一个模型）。
-  final String? notice;
-}
+part 'chat_generation_state.dart';
 
 enum ChatTodoRestoreResult { restored, conflict, unavailable }
 

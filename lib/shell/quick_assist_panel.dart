@@ -265,7 +265,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
     final epoch = _epoch;
     final sessionId = ref.watch(currentSessionIdProvider);
     ref.watch(sessionListProvider);
-    final generation = ref.watch(chatViewModelProvider);
+    final generation = ref.watch(chatActivityProvider);
     listenChatFeedback(ref, context);
     final session = ref
         .read(sessionListProvider.notifier)
