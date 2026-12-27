@@ -144,7 +144,9 @@ memory 包含 id/version/content/type、source_message_id/source_record_id、显
 
 `ChatPersistence.prepare(..., attachmentId)` 验证 ready、input_id 绑定、选中表有效，并与会话/run 原子登记。持久 history 的用户消息保持可见文本，另存 `_towork_attachment_id`；图片 Base64 只在配置校验后的请求边界由 `AttachmentStore.hydrate` 临时展开，数据库和运行日志不保存图片 Base64。本地 ContextWindow 每图预留 16000 单位，最多同时展开 4 张图；这是保守本地预算，不是供应商实际视觉 token 数或套餐余额。
 
-普通聊天附图不指定表。纯聊天可以用 `show_question` 澄清疑点。启用工作区操作时还可计算、换算日期和提出新待办，提案在三档权限下都需要用户逐项或整批确认。当前图片不授权读取工作区列表、查写记忆或修改既有记录。发送端与本地执行器共用[图片工具范围](../../../lib/domain/attachments/image_tool_scope.dart)，本地先校验整批操作，再计算工具结果。[聊天图片用例](../../../test/agent/chat_image_scope_test.dart)覆盖真实图片副本、待办预览、部分接受、拒绝、撤销和越界混批。
+普通聊天附图不指定表。纯聊天可以用 `show_question` 澄清疑点。启用工作区操作时还可计算、换算日期和提出新待办，提案在三档权限下都需要用户逐项或整批确认。回答图片澄清卡时仍受同一范围约束，连续追问或历史图片超出上下文也不能跳过确认。用户另发普通消息时恢复当前聊天设置。当前图片不授权读取工作区列表、查写记忆或修改既有记录。发送端与本地执行器共用[图片工具范围](../../../lib/domain/attachments/image_tool_scope.dart)，本地先校验整批操作，再计算工具结果。[聊天图片用例](../../../test/agent/chat_image_scope_test.dart)覆盖真实图片副本、待办预览、部分接受、拒绝、撤销和越界混批。
+
+续聊时只附上本轮命中的记忆检索片段，旧检索片段、过期的图片操作说明不会作为本轮指令重发。该策略不改写存档，也不删除用户或助手已说过的内容。
 
 图片导入只向模型公开所选表的 data_table_get、data_row_list/get/create/update；工具 schema 把 table_id 固定为该表。执行器再次基于本地附件输入绑定校验范围，拒绝其他表、待办、删除或结构工具，图片文字不构成扩大权限的依据。新行 source_message_id 自动绑定此 input，编辑仍保留原创建来源；所有本次修改可通过 run receipts 与 workspace_operations 关联到原图。
 

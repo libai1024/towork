@@ -11,8 +11,10 @@ import 'package:towork/data/local/chat_persistence.dart';
 import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/data/platform/local_image_adapter.dart';
 import 'package:towork/domain/ai/agent_run.dart';
+import 'package:towork/domain/ai/context_window.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/attachments/local_image.dart';
+import 'package:towork/domain/chat/chat_question.dart';
 import 'package:towork/domain/models/chat.dart';
 import 'package:towork/domain/settings/model_settings.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
@@ -190,6 +192,124 @@ void main() {
       expect(answer.receipts, isEmpty);
     });
   }
+
+  Future<AgentRun> answerCard(
+    JsonObject response, {
+    bool agent = true,
+    int? budget,
+  }) async {
+    final turn = (await runtime.persistence.load()).turns.last;
+    final card = turn.messages.singleWhere(
+      (m) => m.type == ChatMessageType.question,
+    );
+    model.requests.clear();
+    model.calls
+      ..clear()
+      ..add(response);
+    final chat = budget == null
+        ? runtime.persistence
+        : ChatPersistence(
+            db,
+            contextWindow: ContextWindow(tokenBudget: budget),
+          );
+    final next = await chat.prepare(
+      inputId: ChatQuestion.answerInputId(card.id),
+      content: card.question!.answerText([card.question!.options.first]),
+      sessionId: turn.sessionId,
+      replyToInputId: turn.inputId,
+      profile: turn.run.profile,
+      agentEnabled: agent,
+    );
+    return runtime.runner(agent).resume(next.run.id, apiKey: credential.secret);
+  }
+
+  final askDay = businessCall('ask', 'show_question', {
+    'question': '票据日期是几号？',
+    'options': ['12 月 20 日', '12 月 21 日'],
+  });
+  final askAction = businessCall('again', 'show_question', {
+    'question': '哪件事要提醒？',
+    'options': ['核对账单', '收好原件'],
+  });
+
+  test('连续问答在原图被挤出上下文后仍须预览', () async {
+    await run([askDay]);
+    final followup = await answerCard(askAction);
+    expect(followup.status, AgentRunStatus.succeeded);
+    final preview = await answerCard(first, budget: 21000);
+    expect(preview.status, AgentRunStatus.awaitingConfirmation);
+    expect(preview.memoryWriteEpoch, isNull);
+    expect((await workspace.load()).todos, hasLength(1));
+    final request = model.requests.single;
+    expect(request.messages.where((m) => m['content'] is List), isEmpty);
+    expect(model.tools, isNot(contains('todo_list')));
+    expect(jsonEncode(request.messages), isNot(contains('核对账本')));
+    final done = await decide(preview);
+    expect(done.status, AgentRunStatus.succeeded);
+    expect((await workspace.load()).todos, hasLength(2));
+  });
+
+  test('聊天模式下回答图片问题仍然只有澄清工具', () async {
+    await run([askDay], agent: false);
+    final result = await answerCard(first, agent: false);
+    expect(result.status, AgentRunStatus.failed);
+    expect(model.tools, {'show_question'});
+    expect((await workspace.load()).todos, hasLength(1));
+  });
+
+  test('回答图片问题时拒绝越界工具，丢弃图片后仍不重试', () async {
+    await run([askDay]);
+    final result = await answerCard(
+      businessCall('bad', 'todo_list', {}),
+      budget: 21000,
+    );
+    expect(result.status, AgentRunStatus.failed);
+    expect(result.failureCode, 'agent_invalid');
+    expect(model.requests, hasLength(1));
+    expect(model.tools, isNot(contains('todo_list')));
+  });
+
+  test('选项回答仍需确认票据待办，下一条普通消息恢复正常工具', () async {
+    final initial = await run([askDay]);
+    expect(initial.status, AgentRunStatus.succeeded);
+    final turn = (await runtime.persistence.load()).turns.single;
+    final preview = await answerCard(first);
+    expect(preview.status, AgentRunStatus.awaitingConfirmation);
+    expect(preview.memoryWriteEpoch, isNull);
+    expect((await workspace.load()).todos, hasLength(1));
+    expect(model.tools, {
+      'todo_create',
+      'calculate',
+      'calendar_lookup',
+      'show_question',
+    });
+    final request = model.requests.single;
+    expect(request.messages.where((m) => m['content'] is List), hasLength(1));
+    expect(jsonEncode(request.messages), isNot(contains('核对账本')));
+    final done = await decide(preview, reject: true);
+    expect(done.receipts, isEmpty);
+    final normal = await runtime.persistence.prepare(
+      inputId: 'ordinary',
+      content: '查看已有的任务',
+      sessionId: turn.sessionId,
+      profile: turn.run.profile,
+      agentEnabled: true,
+    );
+    await runtime.runner(true).resume(normal.run.id, apiKey: credential.secret);
+    expect(
+      model.requests.last.tools.map(
+        (tool) => (tool['function'] as Map)['name'],
+      ),
+      contains('todo_list'),
+    );
+    final priorNotes = model.requests.last.messages
+        .where((m) => m['role'] == 'system')
+        .map((m) => m['content'])
+        .join('\n');
+    expect(priorNotes, isNot(contains('用户正在回答聊天图片的澄清卡')));
+    expect(priorNotes, isNot(contains('用户在聊天中附上图片')));
+    expect(priorNotes, contains('核对账本'));
+  });
 
   for (final (name, args) in <(String, JsonObject)>[
     ('todo_list', {}),

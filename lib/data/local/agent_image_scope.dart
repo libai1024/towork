@@ -7,18 +7,22 @@ extension _ImageScope on SqliteAgentToolExecutor {
     final index = persisted.history.lastIndexWhere((m) => m['role'] == 'user');
     if (index < 0) return false;
     final id = persisted.history[index]['_towork_attachment_id'];
-    if (id == null) return false;
-    final image = await (db.select(
-      db.localAttachments,
-    )..where((r) => r.inputId.equals(persisted.inputId))).getSingleOrNull();
-    if (image == null ||
-        image.id != id ||
-        image.state != 'ready' ||
-        calls is! List ||
-        calls.length > TodoAgentTools.maxCallsPerBatch) {
+    final ImageToolScope scope;
+    if (id == null) {
+      if (!ImageToolScope.isClarification(persisted.history)) return false;
+      scope = const ImageToolScope('');
+    } else {
+      final image = await (db.select(
+        db.localAttachments,
+      )..where((r) => r.inputId.equals(persisted.inputId))).getSingleOrNull();
+      if (image == null || image.id != id || image.state != 'ready') {
+        throw const AgentFailure(AgentFailureCode.invalid);
+      }
+      scope = ImageToolScope(image.tableId);
+    }
+    if (calls is! List || calls.length > TodoAgentTools.maxCallsPerBatch) {
       throw const AgentFailure(AgentFailureCode.invalid);
     }
-    final scope = ImageToolScope(image.tableId);
     for (final raw in calls) {
       final function = raw is Map ? raw['function'] : null;
       if (function is! Map ||

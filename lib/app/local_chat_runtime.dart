@@ -14,7 +14,9 @@ import '../data/local/app_database.dart';
 import '../data/local/chat_persistence.dart';
 import '../data/local/model_account_store.dart';
 import '../domain/ai/agent_run.dart';
+import '../domain/ai/context_window.dart';
 import '../domain/ai/model_gateway.dart';
+import '../domain/attachments/image_tool_scope.dart';
 import '../domain/chat/local_chat.dart';
 import '../domain/models/chat.dart';
 import '../domain/repositories/chat_store.dart';
@@ -259,7 +261,8 @@ class _ConfiguredGateway implements ModelGateway {
       throw const ModelFailure(ModelFailureCode.configuration);
     }
     var outgoing = request;
-    if (request.messages.any((m) => m['_towork_attachment_id'] != null)) {
+    if (ContextWindow.hasImages(request.messages) ||
+        ImageToolScope.isClarification(request.messages)) {
       if (attachments == null) {
         throw const ModelFailure(ModelFailureCode.configuration);
       }

@@ -1,11 +1,11 @@
-import '../domain/attachments/local_image.dart';
-
 import 'dart:async';
 import 'dart:convert';
 
 import '../domain/ai/agent_run.dart';
 import '../domain/ai/context_window.dart';
 import '../domain/ai/model_gateway.dart';
+import '../domain/attachments/image_tool_scope.dart';
+import '../domain/attachments/local_image.dart';
 import '../domain/chat/chat_question.dart';
 import '../domain/settings/app_preferences.dart';
 import '../domain/workspace/workspace_commands.dart';
@@ -352,7 +352,8 @@ class AgentRunner {
         message['role'] != 'assistant' ||
         calls is! List ||
         calls.isEmpty ||
-        run.history.any((m) => m['_towork_attachment_id'] != null)) {
+        ContextWindow.hasImages(run.history) ||
+        ImageToolScope.isClarification(run.history)) {
       return null;
     }
     final ids = <String>{};

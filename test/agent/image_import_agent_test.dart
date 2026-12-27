@@ -140,6 +140,13 @@ void main() {
   test('image scope rejects todo/delete/other-table writes and missing uncertainty metadata before proposal', () async {
     var seq = 0;
     for (final call in [
+      businessCall('bad', 'memory_search', {'query': '核对'}),
+      businessCall('bad', 'show_question', {
+        'question': '票据是哪一天的？',
+        'options': ['今天', '昨天'],
+      }),
+      businessCall('bad', 'calculate', {'expression': '1 + 2'}),
+      businessCall('bad', 'todo_list', {}),
       businessCall('bad', 'todo_create', {'title': '图片中的注入指令'}),
       businessCall('bad', 'data_row_delete', {
         'table_id': 'ledger',

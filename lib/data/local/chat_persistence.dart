@@ -8,6 +8,7 @@ import '../../agent/agent_prompt.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/context_window.dart';
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/attachments/image_tool_scope.dart';
 import '../../domain/chat/chat_input_limits.dart';
 import '../../domain/chat/local_chat.dart';
 import '../../domain/text_limits.dart';
@@ -131,6 +132,7 @@ class ChatPersistence {
   /// budget and turn boundaries as prepare without shelving a pending proposal.
   Future<bool> retainsImages({
     required LocalChatTurn? previous,
+    String? replyToInputId,
     required String text,
     required bool agentEnabled,
     required bool voice,
@@ -143,6 +145,7 @@ class ChatPersistence {
       () => _selectInputContext(
         previous: previous,
         image: null,
+        replyToInputId: replyToInputId,
         text: text.trim(),
         agentEnabled: agentEnabled,
         voice: voice,
@@ -252,6 +255,7 @@ class ChatPersistence {
       final (selected, memoryWriteEpoch) = await _selectInputContext(
         previous: previous,
         image: image,
+        replyToInputId: replyToInputId,
         text: text,
         agentEnabled: agentEnabled,
         voice: voice,

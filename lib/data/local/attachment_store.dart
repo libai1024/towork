@@ -369,9 +369,13 @@ class AttachmentStore {
     }
     var tools = request.tools;
     final latestUser = request.messages.lastWhere((m) => m['role'] == 'user');
-    if (latestUser['_towork_attachment_id'] case final String id) {
-      final image = await read(id);
-      final scope = ImageToolScope(image.tableId);
+    final scope = switch (latestUser['_towork_attachment_id']) {
+      final String id => ImageToolScope((await read(id)).tableId),
+      _ when ImageToolScope.isClarification(request.messages) =>
+        const ImageToolScope(''),
+      _ => null,
+    };
+    if (scope != null) {
       tools = [
         for (final tool in tools)
           if (scope.allows((tool['function']! as Map)['name']))

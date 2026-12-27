@@ -85,6 +85,46 @@ void main() {
     },
   );
 
+  test('同一对话只带本轮命中的记忆，删除后不重发旧的检索片段', () async {
+    final persistence = SqliteMemoryPersistence(db);
+    final write = await persistence.remember(
+      content: '拿铁要加两份燕麦奶',
+      kindId: 'preference',
+    );
+    final chat = ChatPersistence(db);
+    final turn = await chat.prepare(
+      inputId: 'input_remember',
+      content: '我的拿铁习惯',
+      profile: profile,
+      agentEnabled: true,
+    );
+    List<Object?> injected(List<JsonObject> messages) => [
+      for (final m in messages)
+        if (m['role'] == 'system' && m['content'].toString().contains('两份燕麦奶'))
+          m['content'],
+    ];
+    expect(injected(turn.run.history), hasLength(1));
+    final repeated = await chat.prepare(
+      inputId: 'input_again',
+      content: '我喝哪种拿铁',
+      sessionId: turn.sessionId,
+      profile: profile,
+      agentEnabled: true,
+    );
+    expect(injected(repeated.run.history), hasLength(1));
+    await persistence.delete(write.memoryId);
+    final after = await chat.prepare(
+      inputId: 'input_forget',
+      content: '我的拿铁偏好',
+      sessionId: turn.sessionId,
+      profile: profile,
+      agentEnabled: true,
+    );
+    expect(injected(after.run.history), isEmpty);
+    expect(after.run.history.where((m) => m['role'] == 'user'), hasLength(3));
+    expect(injected((await chat.load()).turns.first.run.history), hasLength(1));
+  });
+
   test(
     'paused memory does not break conversation; deleted stays unsearched',
     () async {
