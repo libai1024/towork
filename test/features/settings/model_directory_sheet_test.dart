@@ -115,6 +115,66 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('超长模型 ID 不会挤走当前图标和自动识别，滚动后仍能一键恢复', (tester) async {
+    await mount(tester, screen: const Size(320, 540), scale: 1.8);
+    final id = '${'account/' * 12}openai:gpt-4.1';
+    await tester.enterText(field, id);
+    await tester.pumpAndSettle();
+    icons[id] = 'stepfun';
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    Finder option(String name) => find.byKey(ValueKey('model-icon-$name'));
+    final auto = option('auto');
+    expect(auto.hitTestable(), findsOneWidget);
+    expect(tester.getSize(auto).height, lessThan(162));
+    expect(option('stepfun').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(
+      tester
+          .widget<BrandLogo>(
+            find.descendant(of: auto, matching: find.byType(BrandLogo)),
+          )
+          .brand,
+      AiBrand.openai,
+    );
+    await tester.ensureVisible(option('compatible'));
+    await tester.pumpAndSettle();
+    expect(auto.hitTestable(), findsOneWidget);
+    await tester.tap(auto);
+    await tester.pumpAndSettle();
+    expect(text.text, id);
+    expect(icons, {'Team/V1': 'qwen'});
+  });
+
+  testWidgets('选择通用图标后重新打开能直接看到选中项，关闭不修改模型', (tester) async {
+    await mount(tester, screen: const Size(304, 600), scale: 1.6);
+    icons['Team/V1'] = 'compatible';
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    final generic = find.byKey(const ValueKey('model-icon-compatible'));
+    expect(generic.hitTestable(), findsOneWidget);
+    expect(tester.widget<SheetOptionRow>(generic).selected, isTrue);
+    await tester.tap(find.byTooltip('关闭'));
+    await tester.pumpAndSettle();
+    expect(text.text, ' Team/V1 ');
+    expect(icons, {'Team/V1': 'compatible'});
+  });
+
+  testWidgets('横屏可用高度不足时，自动识别与所有品牌可以一起滚动', (tester) async {
+    await mount(tester, screen: const Size(740, 270), scale: 2);
+    icons.clear();
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    final generic = find.byKey(const ValueKey('model-icon-compatible'));
+    await tester.ensureVisible(generic);
+    await tester.pumpAndSettle();
+    expect(generic.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(generic);
+    await tester.pumpAndSettle();
+    expect(icons, {'Team/V1': 'compatible'});
+  });
+
   for (final screen in [const Size(844, 390), const Size(320, 540)]) {
     testWidgets('键盘和大字模式中可以搜索、清空和选择模型 ${screen.width}', (tester) async {
       await mount(tester, screen: screen, scale: 1.8);

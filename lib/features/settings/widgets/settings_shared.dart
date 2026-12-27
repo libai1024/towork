@@ -344,6 +344,7 @@ class SheetOptionRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.subtitleColor,
+    this.subtitleMaxLines,
     this.icon,
     this.leading,
     this.selected = false,
@@ -357,6 +358,7 @@ class SheetOptionRow extends StatelessWidget {
 
   /// 说明文字色（如 自动执行档的 orange 警示），默认 `labelTertiary`。
   final Color? subtitleColor;
+  final int? subtitleMaxLines;
 
   /// 可选左侧线性图标（20px labelSecondary，与设置行同语法）。
   final IconData? icon;
@@ -410,6 +412,10 @@ class SheetOptionRow extends StatelessWidget {
                     if (subtitle != null)
                       Text(
                         subtitle!,
+                        maxLines: subtitleMaxLines,
+                        overflow: subtitleMaxLines == null
+                            ? null
+                            : TextOverflow.ellipsis,
                         style: AppTextStyles.footnote.copyWith(
                           color: locked
                               ? c.labelQuaternary
