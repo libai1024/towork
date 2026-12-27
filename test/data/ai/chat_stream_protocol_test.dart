@@ -266,6 +266,86 @@ void main() {
         ),
       );
     });
+
+    test('accepts reasoning alias, empty intermediate finish_reason, trailing empty usage choice and empty tool continuation fields', () {
+      final text = ChatStreamAssembler();
+      expect(text.add(chunk({'reasoning': '先思考'}, finish: '')), isEmpty);
+      expect(
+        (text.add(chunk({'content': 'OK'}, finish: '')).single
+                as ModelTextDelta)
+            .text,
+        'OK',
+      );
+      expect(text.add(chunk({}, finish: 'stop')), isEmpty);
+      expect(
+        text.add(
+          jsonEncode({
+            'choices': [
+              {'index': 0, 'delta': <String, Object?>{}, 'finish_reason': null},
+            ],
+            'usage': {
+              'prompt_tokens': 5,
+              'completion_tokens': 2,
+              'total_tokens': 7,
+            },
+          }),
+        ),
+        isEmpty,
+      );
+      expect(
+        text.add(
+          jsonEncode({
+            'choices': null,
+            'usage': {
+              'prompt_tokens': 5,
+              'completion_tokens': 2,
+              'total_tokens': 7,
+            },
+          }),
+        ),
+        isEmpty,
+      );
+      final done = text.add('[DONE]').single as ModelCompleted;
+      expect(done.text, 'OK');
+      expect(done.assistantMessage['reasoning_content'], '先思考');
+      expect(done.usage?['total_tokens'], 7);
+
+      final tools = ChatStreamAssembler();
+      tools.add(
+        chunk({
+          'tool_calls': [
+            {
+              'index': 0,
+              'id': 'call_1',
+              'type': 'function',
+              'function': {'name': 'todo_query', 'arguments': '{"q":'},
+            },
+          ],
+        }),
+      );
+      tools.add(
+        chunk({
+          'tool_calls': [
+            {
+              'index': 0,
+              'id': '',
+              'type': '',
+              'function': {'name': '', 'arguments': '"today"}'},
+            },
+          ],
+        }, finish: 'tool_calls'),
+      );
+      final toolDone = tools.add('[DONE]').single as ModelCompleted;
+      final calls = toolDone.assistantMessage['tool_calls']! as List<Object?>;
+      expect((calls.single! as JsonObject)['id'], 'call_1');
+
+      final invalidPostFinish = ChatStreamAssembler()
+        ..add(chunk({'content': 'OK'}, finish: 'stop'));
+      expect(
+        () => invalidPostFinish.add(chunk({'content': 'extra'})),
+        fails(ModelFailureCode.protocol),
+      );
+    });
   });
 
   test(

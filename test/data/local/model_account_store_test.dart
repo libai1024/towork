@@ -245,6 +245,30 @@ void main() {
       restored.configuration.profile.baseUrl,
       'https://relay.example.com/v1',
     );
+
+    final local = ModelProfile(
+      model: 'Qwen3-32B',
+      product: ProviderKind.custom,
+      baseUrl: 'http://127.0.0.1:8000/v1',
+    );
+    final localSaved = await service.save(
+      profile: local,
+      newKey: 'local-secret',
+      activate: true,
+    );
+    expect(
+      localSaved.configuration.profile.completionsUri.toString(),
+      'http://127.0.0.1:8000/v1/chat/completions',
+    );
+    await db.close();
+    db = AppDatabase.background(file);
+    service = open();
+    final localRestored = await service.load();
+    expect(localRestored.active!.profile.baseUrl, 'http://127.0.0.1:8000/v1');
+    expect(
+      localRestored.configuration.profile.baseUrl,
+      'http://127.0.0.1:8000/v1',
+    );
   });
 
   test('quota refresh is cached and clears an expired cooldown', () async {

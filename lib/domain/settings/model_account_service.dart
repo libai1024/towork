@@ -272,14 +272,9 @@ class ModelAccountService {
     required ModelCancellation cancellation,
   }) async {
     final descriptor = ProviderCatalog.of(product);
-    final base = Uri.tryParse(
-      descriptor.baseFor(region, customBase: baseUrl) ?? '',
-    );
+    final resolvedBase = descriptor.baseFor(region, customBase: baseUrl);
     final directory = settings.gateway;
-    if (base == null ||
-        base.scheme != 'https' ||
-        base.host.isEmpty ||
-        base.userInfo.isNotEmpty ||
+    if (!ModelProfile.isValidCustomBaseUrl(resolvedBase) ||
         directory is! ModelDirectory) {
       throw const ModelFailure(ModelFailureCode.configuration);
     }

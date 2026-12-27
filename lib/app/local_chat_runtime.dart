@@ -217,7 +217,8 @@ class _ConfiguredGateway implements ModelGateway {
         config.credentialRef == null ||
         config.profile.model != request.profile.model ||
         config.profile.product != request.profile.product ||
-        config.profile.region != request.profile.region) {
+        config.profile.region != request.profile.region ||
+        config.profile.baseUrl != request.profile.baseUrl) {
       throw const ModelFailure(ModelFailureCode.configuration);
     }
     var outgoing = request;

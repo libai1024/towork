@@ -117,7 +117,8 @@ class ModelSettingsService {
       // A key never silently follows a switch to another product/region.
       final endpointChanged =
           old.profile.product != profile.product ||
-          old.profile.region != profile.region;
+          old.profile.region != profile.region ||
+          old.profile.baseUrl != profile.baseUrl;
       if (endpointChanged && key == null && old.credentialRef != null) {
         throw const SettingsFailure(SettingsFailureCode.missingKey);
       }
@@ -174,7 +175,8 @@ class ModelSettingsService {
       final saved = savedConfiguration;
       if (saved == null ||
           saved.profile.product != profile.product ||
-          saved.profile.region != profile.region) {
+          saved.profile.region != profile.region ||
+          saved.profile.baseUrl != profile.baseUrl) {
         throw const SettingsFailure(SettingsFailureCode.missingKey);
       }
       secret = await _serial(
@@ -203,7 +205,7 @@ class ModelSettingsService {
         messages: const [
           {'role': 'user', 'content': 'Reply with OK only.'},
         ],
-        maxTokens: profile.disableThinking ? 128 : 2048,
+        maxTokens: profile.probeMaxTokens,
       ),
       apiKey: secret,
       cancellation: cancellation,
@@ -242,7 +244,7 @@ class ModelSettingsService {
         messages: const [
           {'role': 'user', 'content': 'Reply with OK only.'},
         ],
-        maxTokens: config.profile.disableThinking ? 128 : 2048,
+        maxTokens: config.profile.probeMaxTokens,
       ),
       apiKey: key,
       cancellation: cancellation,

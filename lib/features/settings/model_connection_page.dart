@@ -69,13 +69,9 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
   }
 
   bool get _canFetch {
-    final endpoint = Uri.tryParse(_baseUrl.text.trim());
     final validEndpoint =
         !_descriptor.needsBaseUrl ||
-        (endpoint != null &&
-            endpoint.scheme == 'https' &&
-            endpoint.host.isNotEmpty &&
-            endpoint.userInfo.isEmpty);
+        ModelProfile.isValidCustomBaseUrl(_baseUrl.text.trim());
     return validEndpoint &&
         _loaded &&
         (_key.text.trim().isNotEmpty ||

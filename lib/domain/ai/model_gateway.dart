@@ -19,18 +19,59 @@ class ModelProfile {
     if (model.trim().isEmpty || model != model.trim() || revision < 1) {
       throw const ModelFailure(ModelFailureCode.configuration);
     }
-    if (descriptor.needsBaseUrl) {
-      final uri = Uri.tryParse(baseUrl ?? '');
-      if (uri == null ||
-          uri.scheme != 'https' ||
-          uri.host.isEmpty ||
-          baseUrl != baseUrl!.trim()) {
-        throw const ModelFailure(ModelFailureCode.configuration);
-      }
+    if (descriptor.needsBaseUrl && !isValidCustomBaseUrl(baseUrl)) {
+      throw const ModelFailure(ModelFailureCode.configuration);
     }
   }
 
-  /// 仅需要自填地址的服务商使用：OpenAI 兼容接口根地址（https）。
+  /// Whether [host] refers to the local machine (loopback only).
+  /// Plaintext HTTP is allowed only on loopback so keys and content never
+  /// cross a network unencrypted.
+  static bool isLoopbackHost(String host) {
+    final lower = host.toLowerCase();
+    if (lower == 'localhost') return true;
+    if (lower.contains(':')) {
+      try {
+        final bytes = Uri.parseIPv6Address(lower);
+        for (var i = 0; i < 15; i++) {
+          if (bytes[i] != 0) return false;
+        }
+        return bytes[15] == 1;
+      } on FormatException {
+        return false;
+      }
+    }
+    final parts = lower.split('.');
+    if (parts.length != 4) return false;
+    for (var i = 0; i < 4; i++) {
+      final part = parts[i];
+      if (part.isEmpty || (part.length > 1 && part.startsWith('0'))) {
+        return false;
+      }
+      final octet = int.tryParse(part);
+      if (octet == null || octet < 0 || octet > 255) return false;
+      if (i == 0 && octet != 127) return false;
+    }
+    return true;
+  }
+
+  /// Validates an OpenAI-compatible base URL: remote hosts require HTTPS;
+  /// local loopback hosts (`localhost`, `127.0.0.0/8`, `::1`) may use HTTP.
+  static bool isValidCustomBaseUrl(String? raw) {
+    if (raw == null || raw.isEmpty || raw != raw.trim()) return false;
+    final uri = Uri.tryParse(raw);
+    if (uri == null ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasFragment) {
+      return false;
+    }
+    if (uri.scheme == 'https') return true;
+    if (uri.scheme == 'http') return isLoopbackHost(uri.host);
+    return false;
+  }
+
+  /// 仅需要自填地址的服务商使用：OpenAI 兼容接口根地址（远端仅限 https，本机回环允许 http）。
   final String? baseUrl;
   final String model;
   final ProviderRegion region;
@@ -57,6 +98,13 @@ class ModelProfile {
       ThinkingControl.none => const {},
     };
   }
+
+  /// 连接测试的输出上限：仅在服务商实际关闭思考时收紧到 128；其余模型
+  /// （含自定义接口的本地思考模型）保留 2048，避免思考耗尽额度后判为截断。
+  int get probeMaxTokens =>
+      disableThinking && descriptor.thinkingFor(model) == ThinkingControl.toggle
+      ? 128
+      : 2048;
 
   ModelProfile copyWith({
     String? model,

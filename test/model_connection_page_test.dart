@@ -283,6 +283,58 @@ void main() {
   );
 
   testWidgets(
+    'custom local loopback HTTP endpoint enables fetch, test and save while remote HTTP stays disabled',
+    (tester) async {
+      await mount(tester);
+      await tester.tap(find.byKey(const ValueKey('provider-field')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('provider-custom')));
+      await tester.pumpAndSettle();
+      final address = find.byKey(const ValueKey('custom-base-url-input'));
+      final key = find.byKey(const ValueKey('model-key-input'));
+      await tester.enterText(address, 'http://relay.example.com/v1');
+      await tester.enterText(key, 'fixture-key');
+      await tester.pump();
+      expect(
+        tester
+            .widget<ModelActionButton>(
+              find.byKey(const ValueKey('model-fetch')),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      await tester.enterText(address, 'http://127.0.0.1:8000/v1');
+      await tester.enterText(key, 'sk-local-fixture');
+      await tester.pump();
+      expect(
+        tester
+            .widget<ModelActionButton>(
+              find.byKey(const ValueKey('model-fetch')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      await tester.tap(find.byTooltip('获取模型列表'));
+      await tester.pumpAndSettle();
+      expect(
+        gateway.directoryUri.toString(),
+        'http://127.0.0.1:8000/v1/models',
+      );
+      await tester.tap(find.text('first-model'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('model-test')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('连接成功（未保存）'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('model-save')));
+      await tester.pumpAndSettle();
+      final saved = (await accounts.load()).active!;
+      expect(saved.profile.baseUrl, 'http://127.0.0.1:8000/v1');
+      expect(saved.profile.model, 'first-model');
+    },
+  );
+
+  testWidgets(
     'directory failure can be retried and changing endpoint drops cached results and the draft key',
     (tester) async {
       await mount(tester);
