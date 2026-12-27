@@ -244,7 +244,10 @@ class _FailingCommit implements ModelConfigurationStore {
   @override
   Future<ModelConfiguration> readConfiguration() => db.readConfiguration();
   @override
-  Future<void> stageCredential(String ref) => db.stageCredential(ref);
+  Future<void> stageCredential(String ref, {Duration? protection}) =>
+      db.stageCredential(ref, protection: protection);
+  @override
+  Future<void> abandonCredential(String ref) => db.abandonCredential(ref);
   @override
   Future<List<String>> pendingCleanup() => db.pendingCleanup();
   @override

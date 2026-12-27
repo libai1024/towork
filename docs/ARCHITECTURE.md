@@ -41,6 +41,10 @@
 
 Android 主 Activity 与透明 AssistActivity 各自创建 Flutter engine，快问使用 `assistMain` 入口。两引擎共用数据库文件，各自持有 `AppDatabase.background` 连接。
 
+两个窗口按同一份本地设置发送消息。引擎首次同步和检测到外部提交时刷新偏好，发送、重试和自动换用前再确认路由选择。账户列表、当前连接、图标和名称在同一读取事务中取得。保存时按打开编辑页时的账户内容检查冲突，后台额度刷新不影响编辑。
+
+写入系统凭据前，先在同一事务登记清理项和两分钟的写入保护。`app_preference_rows` 第 4 行仅记录随机引用和到期时间，提交或失败后释放。另一引擎只回收未被账户引用且保护已过期的项。到期后返回的写入不能绑定到账户。整个过程不跨系统弹窗持有 SQLite 写锁。[凭据清理](../lib/data/local/credential_queue.dart)和[并发测试](../test/data/local/model_account_race_test.dart)
+
 代码补丁运行时按进程加载主入口。主引擎由 `MainFlutterEngine` 在进程内复用，Activity 重建时重新绑定平台通道，维持已加载的代码和工作区。主引擎存活计数跟随进程，快问引擎计数跟随自身销毁，后台主引擎仍被视为可能执行中的同伴。
 
 - 每条后台连接设置五秒 busy timeout 和 WAL。首次 WAL 切换遇到 SQLITE_BUSY 时在五秒范围内重试。

@@ -11,6 +11,7 @@ import '../../domain/settings/model_settings.dart';
 import '../../domain/settings/local_profile.dart';
 
 part 'app_database.g.dart';
+part 'credential_queue.dart';
 
 class ProviderConfigurations extends Table {
   IntColumn get id => integer()();
@@ -694,21 +695,20 @@ class AppDatabase extends _$AppDatabase
 
   int _clockVersion() => DateTime.now().toUtc().microsecondsSinceEpoch;
 
+  late final _credentials = _CredentialQueue(this);
   @override
-  Future<void> stageCredential(String reference) async {
-    await into(credentialCleanup)
-        .insert(CredentialCleanupCompanion.insert(reference: reference));
-  }
-
+  Future<void> stageCredential(String reference, {Duration? protection}) =>
+      _credentials.stage(reference, protection);
   @override
-  Future<List<String>> pendingCleanup() async =>
-      (await select(credentialCleanup).get()).map((r) => r.reference).toList();
+  Future<void> abandonCredential(String reference) =>
+      _credentials.abandon(reference);
   @override
-  Future<void> finishCleanup(String reference) async {
-    await (delete(
-      credentialCleanup,
-    )..where((r) => r.reference.equals(reference))).go();
-  }
+  Future<List<String>> pendingCleanup() => _credentials.pending();
+  @override
+  Future<void> finishCleanup(String reference) =>
+      _credentials.finish(reference);
+  Future<void> requireStagedCredential(String reference) =>
+      _credentials.requireLive(reference);
 
   /// 当前配置关联的账户 ID。
   Future<String?> activeAccountId() async {
@@ -720,21 +720,8 @@ class AppDatabase extends _$AppDatabase
 
   /// 某个 Key 引用不再被当前配置或任何账户使用时，排队等待从系统
   /// 安全存储里删除。仍在使用的引用绝不排队。
-  Future<void> releaseCredential(String? reference) async {
-    if (reference == null) return;
-    final config = await (select(
-      providerConfigurations,
-    )..where((r) => r.id.equals(1))).getSingleOrNull();
-    if (config?.credentialRef == reference) return;
-    final holders = await (select(
-      providerAccounts,
-    )..where((r) => r.credentialRef.equals(reference))).get();
-    if (holders.isNotEmpty) return;
-    await into(credentialCleanup).insert(
-      CredentialCleanupCompanion.insert(reference: reference),
-      mode: InsertMode.insertOrIgnore,
-    );
-  }
+  Future<void> releaseCredential(String? reference) =>
+      _credentials.release(reference);
 
   /// 写入当前配置行。调用方负责版本检查与事务。
   Future<void> writeActiveConfiguration(
@@ -766,6 +753,9 @@ class AppDatabase extends _$AppDatabase
     final old = await readConfiguration();
     if (old.version != expectedVersion || next.version != expectedVersion + 1) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    if (next.credentialRef != null && next.credentialRef != old.credentialRef) {
+      await requireStagedCredential(next.credentialRef!);
     }
     // 直接编辑当前配置时，同步它背后的账户；还没有账户就建一个，
     // 这样账户列表始终包含正在使用的那一个。

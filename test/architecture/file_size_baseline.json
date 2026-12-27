@@ -2,7 +2,7 @@
   "lib/app/business_ui_commands.dart": 518,
   "lib/core/todo/todo_detail_sheet.dart": 787,
   "lib/data/local/agent_tool_executor.dart": 526,
-  "lib/data/local/app_database.dart": 820,
+  "lib/data/local/app_database.dart": 810,
   "lib/data/local/workspace_command_store.dart": 548,
   "lib/data/repositories/data_table_repository.dart": 1005,
   "lib/features/categories/categories_page.dart": 911,

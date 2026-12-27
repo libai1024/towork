@@ -99,9 +99,12 @@ class FakeKimiConfigurationStore
   @override
   Future<ModelConfiguration> readConfiguration() async => configuration;
   @override
-  Future<void> stageCredential(String reference) async {
+  Future<void> stageCredential(String reference, {Duration? protection}) async {
     cleanup.add(reference);
   }
+
+  @override
+  Future<void> abandonCredential(String reference) async => _release(reference);
 
   @override
   Future<List<String>> pendingCleanup() async => cleanup.toList();

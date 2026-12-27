@@ -47,6 +47,29 @@ class ModelSettingsService {
   static bool isPlausibleKey(String key) =>
       key.isNotEmpty && key.length <= 4096 && !RegExp(r'\s').hasMatch(key);
 
+  /// Run inside the existing settings queue. Recording a reservation keeps
+  /// another engine's cleanup from deleting a key between write and commit.
+  Future<T> withCredential<T>({
+    required String? previous,
+    required String? replacement,
+    required Future<T> Function(String? reference) commit,
+  }) async {
+    if (replacement == null) return commit(previous);
+    final reference = newCredentialReference();
+    await store.stageCredential(
+      reference,
+      protection: const Duration(minutes: 2),
+    );
+    try {
+      await vault.write(reference, replacement);
+      return await commit(reference);
+    } catch (_) {
+      await store.abandonCredential(reference);
+      await _cleanup();
+      rethrow;
+    }
+  }
+
   Future<bool> _cleanup() async {
     final active = (await store.readConfiguration()).credentialRef;
     var pending = false;
@@ -122,29 +145,18 @@ class ModelSettingsService {
       if (endpointChanged && key == null && old.credentialRef != null) {
         throw const SettingsFailure(SettingsFailureCode.missingKey);
       }
-      var reference = old.credentialRef;
-      if (key != null) {
-        reference = newCredentialReference();
-        // Queue orphan recovery before crossing the non-transactional vault.
-        await store.stageCredential(reference);
-        try {
-          await vault.write(reference, key);
-        } catch (_) {
-          await _cleanup();
-          rethrow;
-        }
-      }
-      final next = ModelConfiguration(
-        profile: profile.copyWith(revision: expectedVersion + 1),
-        credentialRef: reference,
-        version: expectedVersion + 1,
+      await withCredential(
+        previous: old.credentialRef,
+        replacement: key,
+        commit: (reference) => store.commit(
+          ModelConfiguration(
+            profile: profile.copyWith(revision: expectedVersion + 1),
+            credentialRef: reference,
+            version: expectedVersion + 1,
+          ),
+          expectedVersion: expectedVersion,
+        ),
       );
-      try {
-        await store.commit(next, expectedVersion: expectedVersion);
-      } catch (_) {
-        await _cleanup();
-        rethrow;
-      }
       return _snapshot();
     }),
   );

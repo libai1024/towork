@@ -68,6 +68,114 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  test('另一端打开账户列表时，不会把正在写入的凭据当成遗留项清理', () async {
+    vault.afterWrite = () async {
+      await peer.load();
+    };
+    final saved = await first.save(
+      profile: relay('fresh'),
+      newKey: 'fresh-local-fixture',
+    );
+    expect(vault.values[saved.active!.credentialRef], 'fresh-local-fixture');
+    expect((await first.route())?.credential.secret, 'fresh-local-fixture');
+    expect(await db.pendingCleanup(), isEmpty);
+  });
+
+  test('同时写入由第一个窗口完成，第二个窗口可在提交后重试', () async {
+    vault.afterWrite = () async {
+      await expectLater(
+        peer.save(profile: relay('second'), newKey: 'other-fixture'),
+        conflict,
+      );
+    };
+    final firstSave = await first.save(
+      profile: relay('first'),
+      newKey: 'first-fixture',
+    );
+    expect(firstSave.accounts, hasLength(1));
+    final retry = await peer.save(
+      profile: relay('second'),
+      newKey: 'other-fixture',
+    );
+    expect(retry.accounts, hasLength(2));
+    expect(
+      vault.values.values,
+      unorderedEquals(['first-fixture', 'other-fixture']),
+    );
+    expect(await db.pendingCleanup(), isEmpty);
+  });
+
+  test('保护过期，清理结束后才返回的写入不得发布失效配置', () async {
+    final original = (await first.save(
+      profile: relay('original'),
+      newKey: 'original-fixture',
+    )).active!;
+    vault.afterWrite = () async {
+      await db.customStatement(
+        'UPDATE app_preference_rows SET version = 0 WHERE singleton_id = 4',
+      );
+      await peer.load();
+      expect(vault.values.values, ['original-fixture']);
+    };
+    await expectLater(
+      first.save(
+        id: original.id,
+        profile: original.profile,
+        newKey: 'late-fixture',
+      ),
+      conflict,
+    );
+    expect((await first.load()).active!.credentialRef, original.credentialRef);
+    expect(await db.pendingCleanup(), isEmpty);
+    expect(
+      (await first.settings.runtimeCredential()).secret,
+      'original-fixture',
+    );
+  });
+
+  test('显示名称、图标和优先级修改无需创建写入保护', () async {
+    final original = (await first.save(
+      profile: relay('original'),
+      newKey: 'original-fixture',
+    )).active!;
+    await first.save(profile: relay('backup'), newKey: 'backup-fixture');
+    await peer.reorder([(await peer.load()).accounts.last.id]);
+    final saved = await first.save(
+      id: original.id,
+      expectedAccount: original,
+      profile: original.profile,
+      display: ModelDisplay(name: '自己的连接', icons: {'same-model': 'kimi'}),
+    );
+    expect(saved.byId(original.id)!.position, 1);
+    expect(saved.byId(original.id)!.display.name, '自己的连接');
+    expect(await db.pendingCleanup(), isEmpty);
+    expect(
+      await db
+          .customSelect(
+            'SELECT 1 FROM app_preference_rows WHERE singleton_id = 4',
+          )
+          .get(),
+      isEmpty,
+    );
+  });
+
+  test('单账户设置和多账户界面共用写入保护', () async {
+    vault.afterWrite = () async {
+      await peer.load();
+    };
+    final saved = await first.settings.save(
+      profile: relay('fresh'),
+      newKey: 'fresh-local-fixture',
+      expectedVersion: 0,
+    );
+    expect(saved.hasKey, isTrue);
+    expect(
+      vault.values[saved.configuration.credentialRef],
+      'fresh-local-fixture',
+    );
+    expect(await db.pendingCleanup(), isEmpty);
+  });
+
   test('读取凭据时另一端已修改连接，不能将旧凭据配给新网关', () async {
     final account = (await first.save(
       profile: relay('old'),

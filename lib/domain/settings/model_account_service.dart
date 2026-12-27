@@ -73,46 +73,35 @@ class ModelAccountService {
     if (key == null && (existing == null || endpointChanged)) {
       throw const SettingsFailure(SettingsFailureCode.missingKey);
     }
-    var reference = existing?.credentialRef;
-    if (key != null) {
-      reference = ModelSettingsService.newCredentialReference();
-      // 先登记待清理，再跨越非事务的安全存储：中途崩溃也不会留下孤儿 Key。
-      await settings.store.stageCredential(reference);
-      try {
-        await settings.vault.write(reference, key);
-      } catch (_) {
-        await settings.sweepCredentials();
-        rethrow;
-      }
-    }
-    final account = ModelAccount(
-      id: existing?.id ?? _newId(),
-      profile: profile,
-      display: profile.product == ProviderKind.custom
-          ? display ?? existing?.display ?? const ModelDisplay.empty()
-          : const ModelDisplay.empty(),
-      credentialRef: reference,
-      position: existing?.position ?? before.accounts.length,
-      autoRoute: autoRoute ?? existing?.autoRoute ?? true,
-      // 换了 Key 或端点，旧的冷却与额度不再适用。
-      cooldownUntil: key == null ? existing?.cooldownUntil : null,
-      cooldownReason: key == null ? existing?.cooldownReason : null,
-      quota: key == null && !endpointChanged ? existing?.quota : null,
+    final saved = await settings.withCredential(
+      previous: existing?.credentialRef,
+      replacement: key,
+      commit: (reference) {
+        final account = ModelAccount(
+          id: existing?.id ?? _newId(),
+          profile: profile,
+          display: profile.product == ProviderKind.custom
+              ? display ?? existing?.display ?? const ModelDisplay.empty()
+              : const ModelDisplay.empty(),
+          credentialRef: reference,
+          position: existing?.position ?? before.accounts.length,
+          autoRoute: autoRoute ?? existing?.autoRoute ?? true,
+          // 换了 Key 或端点，旧的冷却与额度不再适用。
+          cooldownUntil: key == null ? existing?.cooldownUntil : null,
+          cooldownReason: key == null ? existing?.cooldownReason : null,
+          quota: key == null && !endpointChanged ? existing?.quota : null,
+        );
+        return store.saveAccount(
+          account,
+          expectedAccount: existing,
+          updateDisplay: display != null,
+          // 第一个账户自动成为当前账户。
+          activate:
+              activate || before.accounts.isEmpty || before.active == null,
+          expectedVersion: before.configuration.version,
+        );
+      },
     );
-    final ModelAccountsSnapshot saved;
-    try {
-      saved = await store.saveAccount(
-        account,
-        expectedAccount: existing,
-        updateDisplay: display != null,
-        // 第一个账户自动成为当前账户。
-        activate: activate || before.accounts.isEmpty || before.active == null,
-        expectedVersion: before.configuration.version,
-      );
-    } catch (_) {
-      await settings.sweepCredentials();
-      rethrow;
-    }
     await settings.sweepCredentials();
     return saved;
   });

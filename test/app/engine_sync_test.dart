@@ -13,6 +13,7 @@ import 'package:towork/domain/ai/agent_run.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/assist/quick_assist.dart';
 import 'package:towork/domain/settings/app_preferences.dart';
+import 'package:towork/domain/settings/model_settings.dart';
 
 class _Peers implements EnginePeers {
   bool others = false;
@@ -179,6 +180,32 @@ void main() {
     expect(stored.autoRoute, isFalse);
     expect(stored.permission, peer.permission);
     expect(stored.version, peer.version + 1);
+  });
+
+  test('两条真实连接只回收过期的写入，不会删除仍在使用的凭据引用', () async {
+    await db.stageCredential('fresh', protection: const Duration(minutes: 2));
+    expect(await other.pendingCleanup(), isEmpty);
+    await expectLater(
+      other.stageCredential('conflict', protection: const Duration(minutes: 2)),
+      throwsA(
+        isA<SettingsFailure>().having(
+          (e) => e.code,
+          'code',
+          SettingsFailureCode.conflict,
+        ),
+      ),
+    );
+    await db.customStatement(
+      'UPDATE app_preference_rows SET version = 0 WHERE singleton_id = 4',
+    );
+    expect(await other.pendingCleanup(), ['fresh']);
+    await other.stageCredential('next', protection: const Duration(minutes: 2));
+    await db.finishCleanup('fresh');
+    await other.requireStagedCredential('next');
+    await other.abandonCredential('next');
+    expect(await db.pendingCleanup(), ['next']);
+    await db.finishCleanup('next');
+    expect(await other.pendingCleanup(), isEmpty);
   });
 
   test('主窗口在首次同步和对端修改后读取偏好，其他轮询跳过重载', () async {

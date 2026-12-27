@@ -100,6 +100,10 @@ class SqliteModelAccountStore implements ModelAccountStore {
         : !_decode(previous, display).matchesRow(expectedAccount)) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
+    if (account.credentialRef != null &&
+        account.credentialRef != previous?.credentialRef) {
+      await db.requireStagedCredential(account.credentialRef!);
+    }
     final activeId = await db.activeAccountId();
     final profile = account.profile;
     if (profile.product == ProviderKind.custom && updateDisplay) {

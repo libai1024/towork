@@ -59,7 +59,11 @@ class ModelRuntimeCredential {
 /// The database never receives the secret itself.
 abstract interface class ModelConfigurationStore {
   Future<ModelConfiguration> readConfiguration();
-  Future<void> stageCredential(String reference);
+
+  /// Reserve the reference during a vault write. An unprotected reference
+  /// is a cleanup item left by a legacy or interrupted operation.
+  Future<void> stageCredential(String reference, {Duration? protection});
+  Future<void> abandonCredential(String reference);
   Future<List<String>> pendingCleanup();
   Future<void> finishCleanup(String reference);
   Future<void> commit(ModelConfiguration next, {required int expectedVersion});
