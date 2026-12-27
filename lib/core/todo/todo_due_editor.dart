@@ -29,10 +29,8 @@ class _DueEditorState extends ConsumerState<TodoDueEditor> {
   bool _showCalendar = false;
 
   DateTime _withCurrentTime(DateTime day) {
-    final due = widget.todo.dueAt?.toLocal();
-    if (due == null) return defaultTodoDeadline(day);
-    if (isSameDay(day, due)) return due;
-    return DateTime(day.year, day.month, day.day, due.hour, due.minute);
+    final due = widget.todo.dueAt;
+    return due == null ? defaultTodoDeadline(day) : localTimeOnDay(due, day);
   }
 
   Future<void> _pickTime() async {

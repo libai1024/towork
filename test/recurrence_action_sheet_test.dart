@@ -9,6 +9,7 @@ import 'package:towork/core/widgets/app_toast.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/local_workspace_session.dart';
 import 'package:towork/app/recurrence_commands.dart';
+import 'package:towork/app/workspace_clock.dart';
 import 'package:towork/app/workspace_ui_commands.dart';
 import 'package:towork/core/widgets/app_button.dart';
 import 'package:towork/core/widgets/app_sheet.dart';
@@ -16,6 +17,8 @@ import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
 import 'package:towork/core/todo/recurrence_action_sheet.dart';
+import 'package:towork/domain/models/todo.dart';
+import 'package:towork/features/visualization/widgets/calendar_card.dart';
 import 'package:towork/theme/app_theme.dart';
 
 class _HeldCommands extends RecurrenceCommands {
@@ -60,6 +63,7 @@ Future<void> _withHarness(
   Future<void> Function(_Harness) body, {
   bool narrow = false,
   bool detail = false,
+  bool calendar = false,
 }) async {
   late _Harness h;
   await tester.runAsync(() async {
@@ -103,7 +107,11 @@ Future<void> _withHarness(
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   }
-  final container = ProviderContainer();
+  final container = ProviderContainer(
+    overrides: [
+      if (calendar) workspaceNowProvider.overrideWithValue(h.service.clock),
+    ],
+  );
   container.read(localWorkspaceSessionProvider.notifier).state = h.session;
   container.read(todoListProvider);
   container.read(categoryListProvider);
@@ -114,26 +122,37 @@ Future<void> _withHarness(
         child: MaterialApp(
           theme: narrow ? AppTheme.dark : AppTheme.light,
           home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => detail
-                    ? showTodoDetailSheet(context, h.id)
-                    : AppSheet.show<void>(
-                        context,
-                        dismissible: false,
-                        child: RecurrenceActionSheet(
-                          service: h.service,
-                          proposal: h.proposal,
+            body: calendar
+                ? ListView(
+                    children: [
+                      Consumer(
+                        builder: (_, ref, _) => CalendarCard(
+                          todos: ref.watch(todoListProvider),
+                          categories: const [],
                         ),
                       ),
-                child: const Text('打开范围预览'),
-              ),
-            ),
+                    ],
+                  )
+                : Builder(
+                    builder: (context) => TextButton(
+                      onPressed: () => detail
+                          ? showTodoDetailSheet(context, h.id)
+                          : AppSheet.show<void>(
+                              context,
+                              dismissible: false,
+                              child: RecurrenceActionSheet(
+                                service: h.service,
+                                proposal: h.proposal,
+                              ),
+                            ),
+                      child: const Text('打开范围预览'),
+                    ),
+                  ),
           ),
         ),
       ),
     );
-    await tester.tap(find.text('打开范围预览'));
+    if (!calendar) await tester.tap(find.text('打开范围预览'));
     await tester.pumpAndSettle();
     await body(h);
     expect(tester.takeException(), isNull);
@@ -169,6 +188,45 @@ Future<void> _until(WidgetTester tester, bool Function() ready) async {
 }
 
 void main() {
+  testWidgets(
+    'moving a recurring card waits for scope and undo restores the whole series',
+    (tester) async {
+      await _withHarness(tester, (h) async {
+        final task = h.session.todos.byId(h.id)!;
+        final old = task.dueAt!.toLocal();
+        final shifted = old.copyWith(day: 28);
+        final day = find.byKey(ValueKey(DateTime(2026, 9, 28)));
+        final destination = tester.widget<DragTarget<Todo>>(day);
+        destination.onAcceptWithDetails!(
+          DragTargetDetails<Todo>(data: task, offset: Offset.zero),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('修改重复待办'), findsOneWidget);
+        expect(find.text('仅本次'), findsOneWidget);
+        expect(find.text('本次及以后'), findsOneWidget);
+        expect(h.session.todos.byId(h.id)!.dueAt!.toLocal(), old);
+        await _tap(tester, '确认修改');
+        await _until(
+          tester,
+          () => h.session.todos.byId(h.id)!.dueAt!.toLocal() == shifted,
+        );
+        expect(h.session.todos.snapshot, hasLength(4));
+        expect(
+          h.session.todos.snapshot
+              .where((t) => t.id != h.id)
+              .every((t) => t.dueAt!.isBefore(shifted)),
+          isTrue,
+        );
+        await _tap(tester, '撤销');
+        await _until(
+          tester,
+          () => h.session.todos.byId(h.id)!.dueAt!.toLocal() == old,
+        );
+        expect(h.session.todos.snapshot, hasLength(4));
+      }, calendar: true);
+    },
+  );
+
   testWidgets(
     'detail can edit again immediately after undo restores its text',
     (tester) async {

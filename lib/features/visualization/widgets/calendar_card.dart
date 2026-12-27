@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,8 +8,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_sheet.dart';
-import '../../../core/widgets/app_toast.dart';
+import '../../../app/todo/async_todo_commands.dart';
+import '../../../core/todo/recurrence_action_sheet.dart';
+import '../../../core/todo/todo_mutation_feedback.dart';
+import '../../../domain/local_calendar.dart' show localTimeOnDay;
 import '../../../app/providers.dart';
+import '../../../app/workspace_clock.dart';
 import '../../../core/workspace_actions.dart';
 import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
@@ -38,18 +44,18 @@ class CalendarCard extends ConsumerStatefulWidget {
 }
 
 class _CalendarCardState extends ConsumerState<CalendarCard> {
-  static const _basePage = 600; // PageView 中点，前后各约 50 年
-  late final PageController _pageController = PageController(
-    initialPage: _basePage,
-  );
-  late DateTime _displayedMonth = _monthOf(_basePage);
-
-  DateTime get _today => dayOnly(DateTime.now());
-
-  DateTime _monthOf(int page) {
-    final now = DateTime.now();
-    return DateTime(now.year, now.month + page - _basePage);
+  static int _pageOf(DateTime instant) {
+    final d = instant.toLocal();
+    return d.year * 12 + d.month - 1;
   }
+
+  static DateTime _monthOf(int page) => DateTime(page ~/ 12, page % 12 + 1);
+
+  late int _page = _pageOf(ref.read(workspaceNowProvider)());
+  late final PageController _pageController = PageController(
+    initialPage: _page,
+    keepPage: false,
+  );
 
   @override
   void dispose() {
@@ -57,39 +63,21 @@ class _CalendarCardState extends ConsumerState<CalendarCard> {
     super.dispose();
   }
 
-  Category? _categoryOf(String? id) {
-    if (id == null) return null;
-    for (final c in widget.categories) {
-      if (c.id == id) return c;
+  void _navigate(int page) {
+    if (!_pageController.hasClients || page < 0) return;
+    if (MediaQuery.disableAnimationsOf(context) || (page - _page).abs() > 2) {
+      _pageController.jumpToPage(page);
+    } else {
+      _pageController.animateToPage(
+        page,
+        duration: AppMotion.tabSwitch,
+        curve: Curves.easeOut,
+      );
     }
-    return null;
   }
 
-  Color _colorOf(String? id) =>
-      _categoryOf(id)?.color ?? AppColors.of(context).fill4;
-
-  List<Todo> _todosOn(DateTime day) {
-    final list = widget.todos
-        .where((t) => t.dueAt != null && sameDay(t.dueAt!, day))
-        .toList();
-    list.sort((a, b) {
-      final aDone = a.status == TodoStatus.done;
-      final bDone = b.status == TodoStatus.done;
-      if (aDone != bDone) return aDone ? 1 : -1;
-      return a.dueAt!.compareTo(b.dueAt!);
-    });
-    return list;
-  }
-
-  void _goToday() {
-    _pageController.animateToPage(
-      _basePage,
-      duration: AppMotion.tabSwitch,
-      curve: Curves.easeOut,
-    );
-  }
-
-  void _openDay(DateTime day) {
+  void _openDay(DateTime day, List<Todo> displayed) {
+    final ids = {for (final todo in displayed) todo.id};
     HapticFeedback.lightImpact();
     AppSheet.show<void>(
       context,
@@ -99,74 +87,89 @@ class _CalendarCardState extends ConsumerState<CalendarCard> {
           day.day,
           weekdayLabel(day),
         ),
-        filter: (t) => t.dueAt != null && sameDay(t.dueAt!, day),
+        filter: (t) =>
+            ids.contains(t.id) &&
+            t.status != TodoStatus.cancelled &&
+            t.dueAt != null &&
+            sameDay(t.dueAt!, day),
       ),
     );
   }
 
-  /// 拖拽改期（05 文档 §5.3）：保留原时:分，立即生效 + Toast 可撤销。
   Future<void> _reschedule(Todo todo, DateTime day) async {
-    final repository = ref.read(todoListProvider.notifier);
-    final current = repository.byId(todo.id);
-    if (current == null) return;
-    final old = current.dueAt;
-    if (old == null || sameDay(old, day)) return;
-    final newDue = DateTime(day.year, day.month, day.day, old.hour, old.minute);
+    final old = todo.dueAt;
+    if (old == null ||
+        sameDay(old, day) ||
+        todo.status == TodoStatus.cancelled) {
+      return;
+    }
+    final newDue = localTimeOnDay(old, day);
+    if (todo.seriesId != null) {
+      await saveTodoEdit(context, ref, todo, todo.rescheduled(newDue));
+      return;
+    }
     final change = await workspaceUi(
       context,
-      () => ref.read(workspaceUiCommandsProvider).editTodoFields([
-        current.id,
+      () => ref.read(asyncTodoCommandsProvider).editSelection([
+        todo,
       ], TodoFieldEdit.reschedule(newDue)),
     );
     if (!mounted || change == null) return;
     HapticFeedback.mediumImpact();
 
     // 冲突轻提示：当天高优先级 ≥ 3 件时追加说明
-    final highOnDay = widget.todos
+    final highOnDay = ref
+        .read(todoListProvider)
         .where(
           (t) =>
               t.id != todo.id &&
               t.dueAt != null &&
               sameDay(t.dueAt!, day) &&
-              t.priority == TodoPriority.high &&
+              (t.priority == TodoPriority.high ||
+                  t.priority == TodoPriority.urgent) &&
               t.isActive,
         )
         .length;
     final suffix = highOnDay >= 3
         ? context.strings.alreadyHighPriorityItemsThatDay(highOnDay)
         : '';
-    AppToast.show(
+    showTodoMutation(
       context,
-      message: context.strings.movedToReschedule(day.month, day.day, suffix),
-      actionLabel: context.strings.undo,
-      onAction: () => workspaceUi(context, change.undo),
+      change,
+      context.strings.movedToReschedule(day.month, day.day, suffix),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final monthHasTodos = widget.todos.any(
-      (t) =>
-          t.dueAt != null &&
-          t.dueAt!.year == _displayedMonth.year &&
-          t.dueAt!.month == _displayedMonth.month,
-    );
+    final now = ref.watch(workspaceClockProvider).now.toLocal();
+    // Stay on the current month across midnight, but don't move a calendar
+    // that the user deliberately paged to another month.
+    ref.listen(workspaceClockProvider.select((time) => _pageOf(time.now)), (
+      previous,
+      next,
+    ) {
+      if (_page == previous && _pageController.hasClients) {
+        _pageController.jumpToPage(next);
+      }
+    });
+    final month = _monthOf(_page);
+    final todayPage = _pageOf(now);
+    final byDay = calendarEntries(widget.todos);
+    final colors = {
+      for (final category in widget.categories) category.id: category.color,
+    };
+    List<Todo> entries(DateTime day) => byDay[day] ?? const [];
+    final monthHasTodos = byDay.keys.any((day) => _pageOf(day) == _page);
 
     return VizCard(
-      title: context.strings.formattedValueBuild2(
-        _displayedMonth.year,
-        _displayedMonth.month,
-      ),
+      title: context.strings.formattedValueBuild2(month.year, month.month),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           AppPressable(
-            onTap: () => _pageController.previousPage(
-              duration: AppMotion.tabSwitch,
-              curve: Curves.easeOut,
-            ),
-
+            onTap: () => _navigate(_page - 1),
             behavior: HitTestBehavior.translucent,
             semanticLabel: context.strings.previousMonthBuild,
             child: Icon(
@@ -176,25 +179,18 @@ class _CalendarCardState extends ConsumerState<CalendarCard> {
             ),
           ),
           AppPressable(
-            onTap:
-                _today.year == _displayedMonth.year &&
-                    _today.month == _displayedMonth.month
-                ? null
-                : _goToday,
-
+            onTap: _page == todayPage ? null : () => _navigate(todayPage),
             behavior: HitTestBehavior.translucent,
             semanticLabel: context.strings.backToToday,
-            child: Text(
-              context.strings.today,
-              style: AppTextStyles.footnote.copyWith(color: c.brand),
+            child: ExcludeSemantics(
+              child: Text(
+                context.strings.today,
+                style: AppTextStyles.footnote.copyWith(color: c.brand),
+              ),
             ),
           ),
           AppPressable(
-            onTap: () => _pageController.nextPage(
-              duration: AppMotion.tabSwitch,
-              curve: Curves.easeOut,
-            ),
-
+            onTap: () => _navigate(_page + 1),
             behavior: HitTestBehavior.translucent,
             semanticLabel: context.strings.nextMonthBuild,
             child: Icon(
@@ -224,21 +220,29 @@ class _CalendarCardState extends ConsumerState<CalendarCard> {
             ],
           ),
           const SizedBox(height: 6),
-          SizedBox(
-            height: _gridHeight(context),
-            child: PageView.builder(
-              controller: _pageController,
-              onPageChanged: (page) =>
-                  setState(() => _displayedMonth = _monthOf(page)),
-              itemBuilder: (context, page) => _MonthGrid(
-                month: _monthOf(page),
-                today: _today,
-                todosOn: _todosOn,
-                colorOf: _colorOf,
-                onTapDay: _openDay,
-                onAccept: _reschedule,
-              ),
-            ),
+          LayoutBuilder(
+            builder: (context, box) {
+              final layout = _CalendarLayout(
+                box.maxWidth / 7,
+                MediaQuery.textScalerOf(context),
+              );
+              return SizedBox(
+                height: layout.height * 6,
+                child: PageView.builder(
+                  controller: _pageController,
+                  onPageChanged: (page) => setState(() => _page = page),
+                  itemBuilder: (context, page) => _MonthGrid(
+                    month: _monthOf(page),
+                    now: now,
+                    layout: layout,
+                    todosOn: entries,
+                    colorOf: (id) => colors[id] ?? c.fill4,
+                    onTapDay: (day) => _openDay(day, entries(day)),
+                    onAccept: _reschedule,
+                  ),
+                ),
+              );
+            },
           ),
           if (!monthHasTodos) ...[
             const SizedBox(height: 8),
@@ -250,11 +254,5 @@ class _CalendarCardState extends ConsumerState<CalendarCard> {
         ],
       ),
     );
-  }
-
-  double _gridHeight(BuildContext context) {
-    // 卡片内宽 = 屏宽 - 页面边距 16×2 - 卡片内边距 16×2
-    final cellW = (MediaQuery.of(context).size.width - 64) / 7;
-    return cellW * 1.26 * 6;
   }
 }

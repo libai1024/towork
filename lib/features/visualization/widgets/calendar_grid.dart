@@ -1,9 +1,31 @@
 part of 'calendar_card.dart';
 
+/// The pager and its rows share the actual card width and scaled type sizes.
+/// Budget room for both draggable tasks and the remaining count on any day.
+class _CalendarLayout {
+  _CalendarLayout(this.width, TextScaler scaler)
+    : dateSize = math.min(
+        math.max(0, width - 8),
+        math.max(24, scaler.scale(13) + 8),
+      ),
+      chipHeight = math.max(16, scaler.scale(12).ceilToDouble() + 4),
+      countHeight = scaler.scale(12).ceilToDouble() + 2;
+
+  final double width, dateSize, chipHeight, countHeight;
+
+  double get height => math
+      .max(
+        math.min(width * 1.1, 108.0),
+        8 + dateSize + 2 + 2 * (chipHeight + 2) + countHeight,
+      )
+      .ceilToDouble();
+}
+
 class _MonthGrid extends StatelessWidget {
   const _MonthGrid({
     required this.month,
-    required this.today,
+    required this.now,
+    required this.layout,
     required this.todosOn,
     required this.colorOf,
     required this.onTapDay,
@@ -11,7 +33,8 @@ class _MonthGrid extends StatelessWidget {
   });
 
   final DateTime month;
-  final DateTime today;
+  final DateTime now;
+  final _CalendarLayout layout;
   final List<Todo> Function(DateTime day) todosOn;
   final Color Function(String? categoryId) colorOf;
   final ValueChanged<DateTime> onTapDay;
@@ -22,9 +45,8 @@ class _MonthGrid extends StatelessWidget {
     final c = AppColors.of(context);
     final first = DateTime(month.year, month.month, 1);
     final start = mondayOf(first);
-    final cellW = (MediaQuery.of(context).size.width - 64) / 7;
-    final cellH = cellW * 1.26;
-    final now = DateTime.now();
+    final dates = List.generate(42, (i) => dayOnly(start, offset: i));
+    final today = dayOnly(now);
 
     return Column(
       children: [
@@ -35,12 +57,12 @@ class _MonthGrid extends StatelessWidget {
               for (var col = 0; col < 7; col++)
                 Expanded(
                   child: _DayCell(
-                    date: start.add(Duration(days: row * 7 + col)),
+                    date: dates[row * 7 + col],
                     month: month,
                     today: today,
                     now: now,
-                    height: cellH,
-                    todos: todosOn(start.add(Duration(days: row * 7 + col))),
+                    layout: layout,
+                    todos: todosOn(dates[row * 7 + col]),
                     colors: c,
                     colorOf: colorOf,
                     onTap: onTapDay,
@@ -60,7 +82,7 @@ class _DayCell extends StatelessWidget {
     required this.month,
     required this.today,
     required this.now,
-    required this.height,
+    required this.layout,
     required this.todos,
     required this.colors,
     required this.colorOf,
@@ -72,7 +94,7 @@ class _DayCell extends StatelessWidget {
   final DateTime month;
   final DateTime today;
   final DateTime now;
-  final double height;
+  final _CalendarLayout layout;
   final List<Todo> todos;
   final AppColors colors;
   final Color Function(String? categoryId) colorOf;
@@ -99,7 +121,11 @@ class _DayCell extends StatelessWidget {
         : c.labelQuaternary;
 
     return DragTarget<Todo>(
-      onWillAcceptWithDetails: (_) => true,
+      key: ValueKey(date),
+      onWillAcceptWithDetails: (details) {
+        final due = details.data.dueAt;
+        return due != null && !sameDay(due, date);
+      },
       onAcceptWithDetails: (details) => onAccept(details.data, date),
       builder: (context, candidates, _) {
         final highlight = candidates.isNotEmpty;
@@ -115,9 +141,10 @@ class _DayCell extends StatelessWidget {
               hasOverdue ? context.strings.overdueItems : '',
             ),
             button: true,
+            excludeSemantics: true,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
-              height: height,
+              height: layout.height,
               decoration: BoxDecoration(
                 color: highlight ? c.brand25 : null,
                 border: Border(
@@ -137,37 +164,27 @@ class _DayCell extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: isToday
-                        ? Container(
-                            decoration: BoxDecoration(
-                              color: c.brand,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '${date.day}',
-                              style: AppTextStyles.footnote.copyWith(
-                                color: dateColor,
-                                height: 1,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          )
-                        : Center(
-                            child: Text(
-                              '${date.day}',
-                              style: AppTextStyles.footnote.copyWith(
-                                color: dateColor,
-                                height: 1,
-                                fontWeight: inMonth
-                                    ? FontWeight.w500
-                                    : FontWeight.w400,
-                              ),
-                            ),
-                          ),
+                  Container(
+                    width: layout.dateSize,
+                    height: layout.dateSize,
+                    padding: const EdgeInsets.all(2),
+                    decoration: isToday
+                        ? BoxDecoration(color: c.brand, shape: BoxShape.circle)
+                        : null,
+                    alignment: Alignment.center,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${date.day}',
+                        style: AppTextStyles.footnote.copyWith(
+                          color: dateColor,
+                          height: 1,
+                          fontWeight: inMonth || isToday
+                              ? FontWeight.w500
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 2),
                   for (final todo in visible)
@@ -177,15 +194,21 @@ class _DayCell extends StatelessWidget {
                         todo: todo,
                         color: colorOf(todo.categoryId),
                         colors: c,
-                        width: double.infinity,
+                        height: layout.chipHeight,
                       ),
                     ),
                   if (overflow > 0)
-                    Text(
-                      '+$overflow',
-                      style: AppTextStyles.caption.copyWith(
-                        color: c.labelTertiary,
-                        height: 1,
+                    SizedBox(
+                      height: layout.countHeight,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '+$overflow',
+                          style: AppTextStyles.caption.copyWith(
+                            color: c.labelSecondary,
+                            height: 1,
+                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -205,13 +228,13 @@ class _TodoChip extends StatelessWidget {
     required this.todo,
     required this.color,
     required this.colors,
-    required this.width,
+    required this.height,
   });
 
   final Todo todo;
   final Color color;
   final AppColors colors;
-  final double width;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -245,8 +268,8 @@ class _TodoChip extends StatelessWidget {
   Widget _buildChip(AppColors c) {
     final done = todo.status == TodoStatus.done;
     return Container(
-      height: 14,
-      width: width,
+      height: height,
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 3),
       decoration: BoxDecoration(
         color: c.categorySurface(color),
@@ -262,7 +285,8 @@ class _TodoChip extends StatelessWidget {
           decorationColor: c.categoryForeground,
         ),
         maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+        softWrap: false,
+        overflow: TextOverflow.fade,
       ),
     );
   }

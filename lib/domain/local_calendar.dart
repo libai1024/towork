@@ -12,6 +12,15 @@ bool isSameDay(DateTime a, DateTime b) {
       first.day == second.day;
 }
 
+/// Move a timestamp by calendar date, retaining local time and precision.
+/// Returning the original local value on the same day also preserves which
+/// occurrence of a repeated hour was chosen.
+DateTime localTimeOnDay(DateTime instant, DateTime day) {
+  final value = instant.toLocal(), date = day.toLocal();
+  if (isSameDay(value, date)) return value;
+  return value.copyWith(year: date.year, month: date.month, day: date.day);
+}
+
 DateTime weekStart(DateTime instant) =>
     dayOnly(instant, offset: DateTime.monday - instant.toLocal().weekday);
 

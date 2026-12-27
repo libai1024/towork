@@ -1,19 +1,33 @@
 import 'package:towork/l10n/strings.dart';
 
+import '../../domain/local_calendar.dart';
 import '../../domain/models/models.dart';
+
+export '../../domain/local_calendar.dart' show dayOnly;
 
 /// 日程可视化派生统计（05-visualization.md §8）。
 /// 纯函数：输入 mock 仓库的原始列表，输出各图表可直接消费的结构。
 
-DateTime dayOnly(DateTime t) => DateTime(t.year, t.month, t.day);
+bool sameDay(DateTime a, DateTime b) => isSameDay(a, b);
+DateTime mondayOf(DateTime day) => weekStart(day);
 
-bool sameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
-/// 所在周的周一（周起点，规范与设计稿均为周一在上）。
-DateTime mondayOf(DateTime day) {
-  final d = dayOnly(day);
-  return d.subtract(Duration(days: d.weekday - DateTime.monday));
+/// Group once per projection instead of rescanning the full repository in
+/// each of the 42 day cells. Preserve the agenda's local date and status rules.
+Map<DateTime, List<Todo>> calendarEntries(Iterable<Todo> todos) {
+  final days = <DateTime, List<Todo>>{};
+  for (final todo in todos) {
+    final due = todo.dueAt;
+    if (due == null || todo.status == TodoStatus.cancelled) continue;
+    (days[dayOnly(due)] ??= []).add(todo);
+  }
+  for (final entries in days.values) {
+    entries.sort((a, b) {
+      if (a.isActive != b.isActive) return a.isActive ? -1 : 1;
+      final time = a.dueAt!.compareTo(b.dueAt!);
+      return time != 0 ? time : a.sortOrder.compareTo(b.sortOrder);
+    });
+  }
+  return days;
 }
 
 /// 热力图统计口径。
