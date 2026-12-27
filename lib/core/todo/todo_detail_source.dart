@@ -46,9 +46,10 @@ extension _TodoDetailSource on _TodoDetailSheetState {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: AppPressable(
-        onTap: () {
-          final source = chatRepo.messageById(todo.sourceMessageId);
-          final currentSession = chatRepo.sessionById(source?.sessionId);
+        onTap: () => _afterDraft((current) {
+          final chat = ref.read(sessionListProvider.notifier);
+          final source = chat.messageById(current.sourceMessageId);
+          final currentSession = chat.sessionById(source?.sessionId);
           if (currentSession == null) {
             AppToast.show(
               context,
@@ -56,11 +57,19 @@ extension _TodoDetailSource on _TodoDetailSheetState {
             );
             return;
           }
-          final router = GoRouter.of(context);
+          final returnSession = widget.onOpenSession;
+          if (returnSession != null) {
+            Navigator.of(context).pop();
+            returnSession(currentSession.id);
+            return;
+          }
+          // Quick Ask runs in a separate engine without a GoRouter. Its host
+          // forwards the same navigation request to the main application.
+          final navigation = ref.read(appNavigationRequestsProvider);
           ref.read(currentSessionIdProvider.notifier).state = currentSession.id;
           Navigator.of(context).pop();
-          router.go(AppRoutes.home);
-        },
+          navigation.go(AppRoutes.home);
+        }),
         behavior: HitTestBehavior.opaque,
         borderRadius: AppRadii.brXl,
         semanticLabel: context.strings.createdFromChatDoubleTapToView(

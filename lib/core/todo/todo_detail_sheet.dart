@@ -5,10 +5,10 @@ import '../../app/workspace_clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/providers.dart';
+import '../../app/navigation_requests.dart';
 import '../../app/routes.dart';
 import '../../app/workspace_state.dart';
 import '../../domain/models/models.dart';
@@ -44,6 +44,7 @@ Future<void> showTodoDetailSheet(
   BuildContext context,
   String todoId, {
   required ValueChanged<Todo> onDeleted,
+  ValueChanged<String>? onOpenSession,
 }) {
   final height = MediaQuery.of(context).size.height * 0.92 - 20;
   return AppSheet.show<void>(
@@ -51,7 +52,11 @@ Future<void> showTodoDetailSheet(
     dismissible: false,
     child: SizedBox(
       height: height,
-      child: TodoDetailSheet(todoId: todoId, onDeleted: onDeleted),
+      child: TodoDetailSheet(
+        todoId: todoId,
+        onDeleted: onDeleted,
+        onOpenSession: onOpenSession,
+      ),
     ),
   );
 }
@@ -61,12 +66,16 @@ class TodoDetailSheet extends ConsumerStatefulWidget {
     super.key,
     required this.todoId,
     required this.onDeleted,
+    this.onOpenSession,
   });
 
   final String todoId;
 
   /// 普通待办的移除和撤销由页面持有；系列范围命令由详情确认并提交。
   final ValueChanged<Todo> onDeleted;
+
+  /// Lets a containing search route return the session through its own result.
+  final ValueChanged<String>? onOpenSession;
 
   @override
   ConsumerState<TodoDetailSheet> createState() => _TodoDetailSheetState();

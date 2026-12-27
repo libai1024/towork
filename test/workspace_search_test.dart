@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:towork/app/providers.dart';
 import 'package:towork/app/workspace_state.dart';
 import 'package:towork/core/widgets/glass_surface.dart';
 import 'package:towork/features/chat/widgets/workspace_search.dart';
@@ -147,6 +148,36 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('opening a task source saves edits and dismisses both layers', (
+    tester,
+  ) async {
+    final (router, container) = await _mount(tester);
+    await tester.enterText(find.byKey(_input), '季度报告');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('search-todo-t1')));
+    await tester.pumpAndSettle();
+    final title = find
+        .descendant(
+          of: find.byType(TodoDetailSheet),
+          matching: find.byType(TextField),
+        )
+        .first;
+    await tester.enterText(title, '季度报告已校对');
+    await tester.ensureVisible(find.text('来自对话'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('来自对话'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TodoDetailSheet), findsNothing);
+    expect(find.byKey(_surface), findsNothing);
+    expect(container.read(currentSessionIdProvider), 's1');
+    expect(
+      container.read(todoListProvider.notifier).byId('t1')!.title,
+      '季度报告已校对',
+    );
+    expect(router.routeInformationProvider.value.uri.path, '/');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'no-result empty state offers an exit action back to the conversation page',

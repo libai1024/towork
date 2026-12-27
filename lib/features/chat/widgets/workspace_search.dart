@@ -103,6 +103,9 @@ class _WorkspaceSearchState extends ConsumerState<_WorkspaceSearch> {
     showTodoDetailSheet(
       context,
       todo.id,
+      onOpenSession: (id) {
+        if (mounted) Navigator.of(context).pop(id);
+      },
       onDeleted: (deleted) async {
         final change = await workspaceUi(
           context,

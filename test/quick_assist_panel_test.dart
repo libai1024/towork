@@ -9,6 +9,7 @@ import 'package:towork/app/routes.dart';
 import 'package:towork/app/speech_provider.dart';
 import 'package:towork/app/workspace_state.dart';
 import 'package:towork/core/widgets/app_toast.dart';
+import 'package:towork/core/todo/todo_detail_sheet.dart';
 import 'package:towork/domain/assist/quick_assist.dart';
 import 'package:towork/domain/speech/speech_input.dart';
 import 'package:towork/app/chat/chat_view_model.dart';
@@ -363,6 +364,27 @@ void main() {
     expect(speech.cancels, contains(id));
     expect(text(tester), '换个话题');
     expect(find.byKey(const ValueKey('voice-live-panel')), findsNothing);
+  });
+
+  testWidgets('快问中的待办来源能在主应用里打开原会话', (tester) async {
+    final host = _Host();
+    await mount(tester, host);
+    unawaited(
+      showTodoDetailSheet(
+        tester.element(find.byType(QuickAssistPanel)),
+        't1',
+        onDeleted: (_) {},
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('来自对话'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('来自对话'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(host.events, ['open']);
+    expect(host.handoff?.sessionId, 's1');
+    expect(host.handoff?.location, AppRoutes.home);
   });
 
   testWidgets('语音唤起直接开始听写', (tester) async {
