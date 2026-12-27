@@ -46,7 +46,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
   final _input = TextEditingController();
   final _focus = FocusNode();
   final _scroll = ScrollController();
-  final _voice = _Pulse();
+  final _voice = VoiceInputSignal();
   late final AssistHost _host;
   late final AppNavigationRequests _requests;
   StreamSubscription<AssistLaunch>? _relaunches;
@@ -114,7 +114,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
       final epoch = _epoch;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && !_leaving && epoch == _epoch && _input.text.isEmpty) {
-          _voice.fire();
+          _voice.start();
         }
       });
       WidgetsBinding.instance.ensureVisualUpdate();
@@ -125,13 +125,12 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
 
   void _relaunch(AssistLaunch launch) {
     if (!mounted) return;
-    setState(() => _epoch++);
-    if (_leaving) {
-      // 面板收在后台等回复时又被唤起：重新亮出来，接着这段对话。
+    setState(() {
+      _epoch++;
       _leaving = false;
-    } else if (!ref.read(chatViewModelProvider).isGenerating) {
-      _newConversation();
-    }
+    });
+    // Only a running reply should carry the old conversation across launches.
+    if (!ref.read(chatViewModelProvider).isGenerating) _newConversation();
     _sheet.currentState?.show();
     _apply(launch);
   }
@@ -144,6 +143,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
     String? attachmentId,
     bool fromVoice = false,
   }) async {
+    if (_leaving) return false;
     final sent = await sendChatMessage(
       ref,
       text,
@@ -225,13 +225,20 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
     await _host.close();
   }
 
-  Future<void> _close() async {
-    if (_leaving) return;
+  Future<int?> _dismiss() async {
+    if (_leaving) return null;
     _leaving = true;
     final epoch = _epoch;
+    _voice.dismiss();
     _focus.unfocus();
-    await _sheet.currentState?.dismiss();
-    if (!mounted || epoch != _epoch) return;
+    final dismissed = await _sheet.currentState?.dismiss();
+    if (!mounted || dismissed != true || epoch != _epoch) return null;
+    return epoch;
+  }
+
+  Future<void> _close() async {
+    final epoch = await _dismiss();
+    if (epoch == null || !mounted || epoch != _epoch) return;
     if (ref.read(chatViewModelProvider).isGenerating) {
       await _host.hide(context.strings.generatingInBackground);
       await _closeWhenIdle(epoch);
@@ -241,16 +248,12 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
   }
 
   Future<void> _openApp({String? location}) async {
-    if (_leaving) return;
-    _leaving = true;
-    final epoch = _epoch;
-    _focus.unfocus();
+    final epoch = await _dismiss();
+    if (epoch == null || !mounted || epoch != _epoch) return;
     final handoff = AssistHandoff(
       sessionId: ref.read(currentSessionIdProvider),
       location: location,
     );
-    await _sheet.currentState?.dismiss();
-    if (!mounted || epoch != _epoch) return;
     final generating = ref.read(chatViewModelProvider).isGenerating;
     await _host.openApp(handoff, keepPanel: generating);
     if (generating) await _closeWhenIdle(epoch);
@@ -315,9 +318,6 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
                   _input.clear();
                 }
                 return accepted;
-              },
-              onVoiceDraft: (text) {
-                if (mounted) _input.text = text;
               },
               onVoiceCancel: _stop,
             ),
@@ -435,11 +435,6 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
       ),
     );
   }
-}
-
-/// 只负责「响一下」的通知器：让输入条开始一次听写。
-class _Pulse extends ChangeNotifier {
-  void fire() => notifyListeners();
 }
 
 /// 工作区还没就绪时面板的样子。

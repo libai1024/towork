@@ -1,0 +1,197 @@
+part of 'chat_input_bar.dart';
+
+/// A host can start dictation or withdraw an unsent recording before its
+/// dismissal animation ends. Already-submitted work is owned by the chat.
+class VoiceInputSignal extends ChangeNotifier {
+  bool _startRequested = false;
+
+  void start() {
+    _startRequested = true;
+    notifyListeners();
+  }
+
+  void dismiss() {
+    _startRequested = false;
+    notifyListeners();
+  }
+}
+
+mixin _ChatInputVoice
+    on
+        ConsumerState<ChatInputBar>,
+        WidgetsBindingObserver,
+        _ChatInputAttachments {
+  SpeechCaptureController? _capture;
+  void Function()? _removeListener;
+  bool _holding = false;
+  VoiceZone _zone = VoiceZone.none;
+  final _voiceTargets = GlobalKey();
+  final _voiceFeedback = VoiceOverlayController();
+  final _voiceGesture = GlobalKey();
+  bool _editingVoice = false;
+  bool _disposing = false;
+  ChatInputMode? _mode;
+
+  void _receiveVoiceSignal() {
+    if (widget.voiceSignal?._startRequested == true) {
+      _startVoice();
+    } else if (_capture != null &&
+        _capture!.snapshot.phase != SpeechPhase.submitting) {
+      _clearCapture();
+    }
+  }
+
+  @override
+  bool get _recording => _capture != null;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final capture = _capture;
+    if (capture == null || state == AppLifecycleState.resumed) return;
+    // The system permission prompt temporarily makes the app inactive.
+    if (state == AppLifecycleState.inactive &&
+        capture.snapshot.phase == SpeechPhase.requesting) {
+      return;
+    }
+    _useKeyboard();
+  }
+
+  /// 已触发「开始录音」震动的相位，避免 recording 期间重复震动。
+  SpeechPhase? _hapticPhase;
+
+  void _startVoice({bool held = false}) {
+    if (_busy || _hasAttachment) return;
+    widget.focusNode.unfocus();
+    _voiceFeedback.composerHeight = context.size?.height;
+    final originSession = ref.read(currentSessionIdProvider);
+    final capture = SpeechCaptureController(
+      input: ref.read(speechInputProvider),
+      hasNetworkRoute: ref.read(speechNetworkRouteProvider),
+      waitForRelease: held,
+      // 按住模式松开即发：缩短待发窗口，微信式即时反馈。
+      autoSendDelay: held
+          ? const Duration(milliseconds: 500)
+          : const Duration(seconds: 2),
+      // Low-end Android devices may need longer than five seconds for a
+      // full minute of offline audio. This timer doesn't block rendering.
+      finalTimeout: const Duration(seconds: 30),
+      submit: (text, id) async {
+        if (!mounted || ref.read(currentSessionIdProvider) != originSession) {
+          return false;
+        }
+        return await widget.onVoiceSubmit?.call(text, id) ?? false;
+      },
+      cancelSubmission: () {
+        if (!_disposing) widget.onVoiceCancel?.call();
+      },
+    );
+    setState(() {
+      _capture = capture;
+      _holding = held;
+      _zone = VoiceZone.none;
+    });
+    _removeListener = capture.addListener((snapshot) {
+      if (!mounted || !identical(_capture, capture)) return;
+      // 进入录音那一下给清晰的开始震动（每次新录音只震一次）。
+      if (snapshot.phase != _hapticPhase) {
+        _hapticPhase = snapshot.phase;
+        if (snapshot.phase == SpeechPhase.recording) {
+          unawaited(HapticFeedback.mediumImpact());
+        }
+      }
+      if (snapshot.phase == SpeechPhase.draft ||
+          snapshot.phase == SpeechPhase.sent ||
+          snapshot.phase == SpeechPhase.cancelled) {
+        if (snapshot.phase == SpeechPhase.draft) {
+          _retainDraft(snapshot.text);
+          if (_editingVoice && snapshot.text.trim().isNotEmpty) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted &&
+                  ref.read(currentSessionIdProvider) == originSession) {
+                widget.focusNode.requestFocus();
+              }
+            });
+          }
+          if (snapshot.problem != null) {
+            // 上屏前经白名单映射：未知 problem 不透传。
+            AppToast.show(
+              context,
+              message: speechProblemMessage(snapshot.problem),
+            );
+          }
+        }
+        // Don't dispose a StateNotifier from inside its own notification.
+        scheduleMicrotask(() {
+          if (mounted && identical(_capture, capture)) _clearCapture();
+        });
+      }
+      _voiceFeedback.refresh();
+      setState(() {});
+    }, fireImmediately: false);
+    unawaited(capture.start());
+  }
+
+  void _retainDraft(String text) {
+    if (text.isEmpty) return;
+    widget.controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    _mode = ChatInputMode.keyboard;
+  }
+
+  void _clearCapture() {
+    _removeListener?.call();
+    _removeListener = null;
+    _hapticPhase = null;
+    final capture = _capture;
+    setState(() {
+      _editingVoice = false;
+      _capture = null;
+      _holding = false;
+      _zone = VoiceZone.none;
+    });
+    capture?.dispose();
+  }
+
+  void _useKeyboard() {
+    final text = _capture?.snapshot.text ?? '';
+    _clearCapture();
+    _retainDraft(text);
+    setState(() => _mode = ChatInputMode.keyboard);
+    widget.focusNode.requestFocus();
+  }
+
+  void _accessibleVoice() {
+    final capture = _capture;
+    if (capture == null) {
+      _startVoice();
+    } else if (capture.snapshot.phase == SpeechPhase.recording) {
+      unawaited(capture.stop());
+    }
+  }
+
+  void _endHold({bool cancelled = false}) {
+    if (!_holding) return;
+    final zone = _zone;
+    final capture = _capture;
+    setState(() {
+      _holding = false;
+      _zone = VoiceZone.none;
+    });
+    _voiceFeedback.refresh();
+    if (capture == null) return;
+    if (cancelled) {
+      // 系统打断（来电、下拉通知栏等）不是用户的取消意图：
+      // 已识别文本按草稿保留，与生命周期打断的行为一致。
+      capture.cancel(keepDraft: true);
+    } else if (zone == VoiceZone.cancel) {
+      _clearCapture();
+    } else if (zone == VoiceZone.revise) {
+      _editingVoice = true;
+      unawaited(capture.stop(forEditing: true));
+    } else {
+      unawaited(capture.stop());
+    }
+  }
+}

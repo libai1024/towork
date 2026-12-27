@@ -373,9 +373,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       }
       return accepted;
     },
-    onVoiceDraft: (text) {
-      if (mounted) _inputController.text = text;
-    },
     onVoiceCancel: _stopGenerating,
     onSend: _send,
     onSendMessage: (content, inputId, attachmentId) =>

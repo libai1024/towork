@@ -10,6 +10,7 @@ import 'package:towork/app/speech_provider.dart';
 import 'package:towork/app/workspace_state.dart';
 import 'package:towork/core/widgets/app_toast.dart';
 import 'package:towork/domain/assist/quick_assist.dart';
+import 'package:towork/domain/speech/speech_input.dart';
 import 'package:towork/app/chat/chat_view_model.dart';
 import 'package:towork/features/chat/widgets/chat_thread.dart';
 import 'package:towork/shell/quick_assist_panel.dart';
@@ -383,6 +384,64 @@ void main() {
     expect((bounds.topLeft - recording.topLeft).distance, lessThan(2));
     expect((bounds.bottomRight - recording.bottomRight).distance, lessThan(2));
     expect(recording.top, greaterThan(0));
+  });
+
+  for (final openApp in [false, true]) {
+    testWidgets('快问待发倒计时结束前离场立即取消录音，跳主应用 $openApp', (tester) async {
+      final host = _Host(const AssistLaunch(voice: true));
+      final container = await mount(tester, host);
+      final id = speech.starts.single;
+      speech.emit(id, SpeechEventKind.finalResult, text: '尚未确认的录音');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1850));
+      if (openApp) {
+        container.read(appNavigationRequestsProvider).go(AppRoutes.settings);
+      } else {
+        await tester.binding.handlePopRoute();
+      }
+      await tester.pump();
+      expect(speech.cancels, contains(id));
+      expect(find.byKey(const ValueKey('voice-live-panel')), findsNothing);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(container.read(currentSessionIdProvider), isNull);
+      expect(container.read(chatViewModelProvider).isGenerating, isFalse);
+      expect(host.events, [openApp ? 'open' : 'close']);
+      speech.emit(id, SpeechEventKind.finalResult, text: '迟到的录音');
+      await tester.pump(const Duration(seconds: 3));
+      expect(container.read(currentSessionIdProvider), isNull);
+    });
+  }
+
+  testWidgets('离开录音页时不等待动画或最终结果便释放麦克风', (tester) async {
+    final host = _Host(const AssistLaunch(voice: true));
+    await mount(tester, host);
+    final id = speech.starts.single;
+    await tester.tapAt(const Offset(48, 88));
+    await tester.pump();
+    expect(speech.cancels, [id]);
+    expect(host.events, isEmpty);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(host.events, ['close']);
+  });
+
+  testWidgets('已完成对话的离场动画被唤起打断时，分享进入新会话', (tester) async {
+    final host = _Host();
+    final container = await mount(tester, host);
+    await tester.tap(suggestion('今天还有什么要做'));
+    await finish(tester);
+    expect(container.read(currentSessionIdProvider), isNotNull);
+    await tester.tap(find.byKey(const ValueKey('quick-assist-close')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    host.again.add(
+      const AssistLaunch(source: AssistSource.share, text: '下一段分享'),
+    );
+    await tester.pumpAndSettle();
+    expect(host.events, isEmpty);
+    expect(container.read(currentSessionIdProvider), isNull);
+    expect(greeting, findsOneWidget);
+    expect(text(tester), '下一段分享');
+    expect(suggestion('总结要点').hitTestable(), findsOneWidget);
   });
 
   testWidgets('生成中关闭：面板收到后台，回复收完才退出', (tester) async {

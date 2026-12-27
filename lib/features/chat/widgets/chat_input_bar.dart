@@ -39,6 +39,7 @@ export 'chat_model_picker.dart' show showChatModels;
 
 part 'chat_attachment_chip.dart';
 part 'chat_input_attachments.dart';
+part 'chat_input_voice.dart';
 
 class ChatInputBar extends ConsumerStatefulWidget {
   const ChatInputBar({
@@ -51,7 +52,6 @@ class ChatInputBar extends ConsumerStatefulWidget {
     this.mobile = false,
     this.isSavingInput = false,
     this.onVoiceSubmit,
-    this.onVoiceDraft,
     this.onVoiceCancel,
     this.onSendMessage,
     this.voiceSignal,
@@ -66,7 +66,6 @@ class ChatInputBar extends ConsumerStatefulWidget {
   final bool mobile;
   final bool isSavingInput;
   final Future<bool> Function(String text, String inputId)? onVoiceSubmit;
-  final ValueChanged<String>? onVoiceDraft;
   final VoidCallback? onVoiceCancel;
 
   /// 发送（可带附件）。附件图片以 [LocalChatRuntime] 的持久附件为准：
@@ -79,9 +78,8 @@ class ChatInputBar extends ConsumerStatefulWidget {
   )?
   onSendMessage;
 
-  /// 每次通知都直接开始一次听写。快捷面板被
-  /// 语音指令键唤起时用它直接进入听写。
-  final Listenable? voiceSignal;
+  /// 半屏快问的语音唤起与退出共用同一条指令通道。
+  final VoiceInputSignal? voiceSignal;
   final bool showModelSelector;
   final GlobalKey? modelAnchorKey, voiceBounds;
   @override
@@ -90,18 +88,7 @@ class ChatInputBar extends ConsumerStatefulWidget {
 
 /// Single glass composer; voice capture stays inline with the normal input.
 class _ChatInputBarState extends ConsumerState<ChatInputBar>
-    with WidgetsBindingObserver, _ChatInputAttachments {
-  SpeechCaptureController? _capture;
-  void Function()? _removeListener;
-  bool _holding = false;
-  VoiceZone _zone = VoiceZone.none;
-  final _voiceTargets = GlobalKey();
-  final _voiceFeedback = VoiceOverlayController();
-  final _voiceGesture = GlobalKey();
-  bool _editingVoice = false;
-  bool _disposing = false;
-  ChatInputMode? _mode;
-
+    with WidgetsBindingObserver, _ChatInputAttachments, _ChatInputVoice {
   late Set<bool Function()> _restartGuards;
   bool _canRestart() =>
       widget.controller.text.isEmpty &&
@@ -119,7 +106,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     WidgetsBinding.instance.addObserver(this);
     widget.controller.addListener(_changed);
     widget.focusNode.addListener(_changed);
-    widget.voiceSignal?.addListener(_startVoice);
+    widget.voiceSignal?.addListener(_receiveVoiceSignal);
     // Cache bundled speech after first paint so the mic tap doesn't wait.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(prefetchOfflineSpeechProvider)();
@@ -137,7 +124,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     _voiceFeedback.dispose();
     widget.controller.removeListener(_changed);
     widget.focusNode.removeListener(_changed);
-    widget.voiceSignal?.removeListener(_startVoice);
+    widget.voiceSignal?.removeListener(_receiveVoiceSignal);
     super.dispose();
   }
 
@@ -154,24 +141,9 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       widget.focusNode.addListener(_changed);
     }
     if (oldWidget.voiceSignal != widget.voiceSignal) {
-      oldWidget.voiceSignal?.removeListener(_startVoice);
-      widget.voiceSignal?.addListener(_startVoice);
+      oldWidget.voiceSignal?.removeListener(_receiveVoiceSignal);
+      widget.voiceSignal?.addListener(_receiveVoiceSignal);
     }
-  }
-
-  @override
-  bool get _recording => _capture != null;
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final capture = _capture;
-    if (capture == null || state == AppLifecycleState.resumed) return;
-    // The system permission prompt temporarily makes the app inactive.
-    if (state == AppLifecycleState.inactive &&
-        capture.snapshot.phase == SpeechPhase.requesting) {
-      return;
-    }
-    _useKeyboard();
   }
 
   void _changed() {
@@ -182,146 +154,6 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
         _mode = ChatInputMode.keyboard;
       }
     });
-  }
-
-  /// 已触发「开始录音」震动的相位，避免 recording 期间重复震动。
-  SpeechPhase? _hapticPhase;
-
-  void _startVoice({bool held = false}) {
-    if (_busy || _hasAttachment) return;
-    widget.focusNode.unfocus();
-    _voiceFeedback.composerHeight = context.size?.height;
-    final originSession = ref.read(currentSessionIdProvider);
-    final capture = SpeechCaptureController(
-      input: ref.read(speechInputProvider),
-      hasNetworkRoute: ref.read(speechNetworkRouteProvider),
-      waitForRelease: held,
-      // 按住模式松开即发：缩短待发窗口，微信式即时反馈。
-      autoSendDelay: held
-          ? const Duration(milliseconds: 500)
-          : const Duration(seconds: 2),
-      // Low-end Android devices may need longer than five seconds for a
-      // full minute of offline audio. This timer doesn't block rendering.
-      finalTimeout: const Duration(seconds: 30),
-      submit: (text, id) async {
-        if (!mounted || ref.read(currentSessionIdProvider) != originSession) {
-          return false;
-        }
-        return await widget.onVoiceSubmit?.call(text, id) ?? false;
-      },
-      cancelSubmission: () {
-        if (!_disposing) widget.onVoiceCancel?.call();
-      },
-    );
-    setState(() {
-      _capture = capture;
-      _holding = held;
-      _zone = VoiceZone.none;
-    });
-    _removeListener = capture.addListener((snapshot) {
-      if (!mounted || !identical(_capture, capture)) return;
-      // 进入录音那一下给清晰的开始震动（每次新录音只震一次）。
-      if (snapshot.phase != _hapticPhase) {
-        _hapticPhase = snapshot.phase;
-        if (snapshot.phase == SpeechPhase.recording) {
-          unawaited(HapticFeedback.mediumImpact());
-        }
-      }
-      if (snapshot.phase == SpeechPhase.draft ||
-          snapshot.phase == SpeechPhase.sent ||
-          snapshot.phase == SpeechPhase.cancelled) {
-        if (snapshot.phase == SpeechPhase.draft) {
-          _retainDraft(snapshot.text);
-          if (_editingVoice && snapshot.text.trim().isNotEmpty) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted &&
-                  ref.read(currentSessionIdProvider) == originSession) {
-                widget.focusNode.requestFocus();
-              }
-            });
-          }
-          if (snapshot.problem != null) {
-            // 上屏前经白名单映射：未知 problem 不透传。
-            AppToast.show(
-              context,
-              message: speechProblemMessage(snapshot.problem),
-            );
-          }
-        }
-        // Don't dispose a StateNotifier from inside its own notification.
-        scheduleMicrotask(() {
-          if (mounted && identical(_capture, capture)) _clearCapture();
-        });
-      }
-      _voiceFeedback.refresh();
-      setState(() {});
-    }, fireImmediately: false);
-    unawaited(capture.start());
-  }
-
-  void _retainDraft(String text) {
-    if (text.isEmpty) return;
-    widget.controller.value = TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-    widget.onVoiceDraft?.call(text);
-    _mode = ChatInputMode.keyboard;
-  }
-
-  void _clearCapture() {
-    _removeListener?.call();
-    _removeListener = null;
-    _hapticPhase = null;
-    final capture = _capture;
-    setState(() {
-      _editingVoice = false;
-      _capture = null;
-      _holding = false;
-      _zone = VoiceZone.none;
-    });
-    capture?.dispose();
-  }
-
-  void _useKeyboard() {
-    final text = _capture?.snapshot.text ?? '';
-    _clearCapture();
-    _retainDraft(text);
-    setState(() => _mode = ChatInputMode.keyboard);
-    widget.focusNode.requestFocus();
-  }
-
-  void _accessibleVoice() {
-    final capture = _capture;
-    if (capture == null) {
-      _startVoice();
-    } else if (capture.snapshot.phase == SpeechPhase.recording) {
-      unawaited(capture.stop());
-    }
-  }
-
-  void _endHold({bool cancelled = false}) {
-    if (!_holding) return;
-    final zone = _zone;
-    final capture = _capture;
-    setState(() {
-      _holding = false;
-      _zone = VoiceZone.none;
-    });
-    _voiceFeedback.refresh();
-    if (capture == null) return;
-    if (cancelled) {
-      // 系统打断（来电、下拉通知栏等）不是用户的取消意图：
-      // 已识别文本按草稿保留，与生命周期打断的行为一致。
-      capture.cancel(keepDraft: true);
-    } else if (zone == VoiceZone.cancel) {
-      _clearCapture();
-    } else if (zone == VoiceZone.revise) {
-      _editingVoice = true;
-      unawaited(capture.stop(forEditing: true));
-    } else {
-      unawaited(capture.stop());
-    }
   }
 
   @override
