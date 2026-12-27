@@ -8,9 +8,7 @@ import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_sheet.dart';
-import '../../../domain/data_tables/business_validation.dart';
 import '../../../domain/models/models.dart';
-import '../../../domain/workspace/workspace_commands.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
@@ -65,17 +63,7 @@ List<String> rowFilterOpsFor(DataColumnDef column) =>
 /// （金额不超过精度位小数），区间比较只要求能解析为有限数字。
 String? validateRowFilterNumber(DataColumnDef column, String op, String text) {
   if (text.isEmpty) return null;
-  final money = column.fieldType == DataFieldType.money;
-  if (op == 'eq') {
-    try {
-      canonicalBusinessDecimal(text, scale: money ? column.scale : null);
-      return null;
-    } on WorkspaceFailure {
-      return money
-          ? strings.enterANumberWithUpToDecimal(column.scale)
-          : strings.enterANumber;
-    }
-  }
+  if (op == 'eq') return parseNumericCell(column, text).error;
   final parsed = double.tryParse(text);
   return parsed != null && parsed.isFinite ? null : strings.enterANumber;
 }
@@ -176,21 +164,17 @@ class _RowFilterSheetState extends State<_RowFilterSheet> {
       final text = value.trim();
       if (column.fieldType == DataFieldType.number ||
           column.fieldType == DataFieldType.money) {
-        if (validateRowFilterNumber(column, condition.op, text) != null) {
-          // 面板内的输入校验已实时提示；这里兜底阻止提交。
+        final parsed = condition.op == 'eq'
+            ? parseNumericCell(column, text)
+            : (
+                value: text,
+                error: validateRowFilterNumber(column, condition.op, text),
+              );
+        if (parsed.error != null) {
           HapticFeedback.heavyImpact();
           return;
         }
-        final money = column.fieldType == DataFieldType.money;
-        applied.add(
-          condition.withValue(
-            condition.op == 'eq' && money
-                ? canonicalBusinessDecimal(text, scale: column.scale)
-                : condition.op == 'eq'
-                ? canonicalBusinessDecimal(text)
-                : text,
-          ),
-        );
+        applied.add(condition.withValue(parsed.value));
         continue;
       }
       applied.add(condition.withValue(text));

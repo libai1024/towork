@@ -15,6 +15,7 @@ import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import 'field_editors.dart';
 import 'formatters.dart';
+import 'optional_boolean_field.dart';
 import 'repository_command.dart';
 
 /// 新增行底部 Sheet（07-data-tables.md §3.2）：字段表单，
@@ -62,12 +63,15 @@ class _AddRowSheetState extends ConsumerState<_AddRowSheet> {
       column: column,
       current: _values[column.name],
     );
-    if (result == null || !mounted) return;
+    if (result != null && mounted) _setValue(column, result);
+  }
+
+  void _setValue(DataColumnDef column, String value) {
     setState(() {
-      if (result.isEmpty) {
+      if (value.isEmpty) {
         _values.remove(column.name);
       } else {
-        _values[column.name] = result;
+        _values[column.name] = value;
       }
       _errors.remove(column.name);
     });
@@ -118,9 +122,7 @@ class _AddRowSheetState extends ConsumerState<_AddRowSheet> {
                     value: _values[column.name],
                     error: _errors.contains(column.name),
                     onTap: () => _editField(column),
-                    onBoolChanged: (v) {
-                      setState(() => _values[column.name] = boolRaw(v));
-                    },
+                    onBoolChanged: (value) => _setValue(column, value),
                   ),
                 const SizedBox(height: 8),
               ],
@@ -154,7 +156,7 @@ class _AddRowField extends StatelessWidget {
   final String? value;
   final bool error;
   final VoidCallback onTap;
-  final ValueChanged<bool> onBoolChanged;
+  final ValueChanged<String> onBoolChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +194,9 @@ class _AddRowField extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          if (isBool)
+          if (isBool && !column.isRequired)
+            OptionalBooleanField(value: value, onChanged: onBoolChanged)
+          else if (isBool)
             Container(
               constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -216,7 +220,7 @@ class _AddRowField extends StatelessWidget {
                   Switch(
                     value: (value ?? '') == 'true',
                     activeTrackColor: c.brand,
-                    onChanged: onBoolChanged,
+                    onChanged: (v) => onBoolChanged(boolRaw(v)),
                   ),
                 ],
               ),

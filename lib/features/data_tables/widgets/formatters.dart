@@ -29,6 +29,30 @@ String relativeTime(DateTime t) {
   return '${t.year}/${t.month}/${t.day}';
 }
 
+/// Keep the working text intact on failure. Parsing via double or stripping
+/// non-digits on paste can silently change the value the user submitted.
+({String value, String? error}) parseNumericCell(
+  DataColumnDef column,
+  String raw,
+) {
+  final text = raw.trim();
+  if (text.isEmpty) return (value: '', error: null);
+  final money = column.fieldType == DataFieldType.money;
+  try {
+    return (
+      value: canonicalBusinessDecimal(text, scale: money ? column.scale : null),
+      error: null,
+    );
+  } on WorkspaceFailure {
+    return (
+      value: raw,
+      error: money
+          ? strings.enterANumberWithUpToDecimal(column.scale)
+          : strings.enterANumber,
+    );
+  }
+}
+
 String _decimalDisplay(String raw, {int? scale}) {
   try {
     final value = canonicalBusinessDecimal(raw, scale: scale);

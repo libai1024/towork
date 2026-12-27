@@ -20,6 +20,7 @@ import '../../../theme/app_text_styles.dart';
 import 'badges.dart';
 import 'field_editors.dart';
 import 'formatters.dart';
+import 'optional_boolean_field.dart';
 import 'repository_command.dart';
 import 'history_sheet.dart';
 import 'local_image_import_page.dart';
@@ -170,28 +171,38 @@ class _FieldRow extends ConsumerWidget {
     );
 
     if (isBool) {
-      final value = raw == 'true';
+      void save(String value) {
+        runDataCommand(context, () async {
+          await ref
+              .read(businessUiCommandsProvider)
+              .updateCell(table, row, column.name, value);
+          if (!context.mounted) return;
+          HapticFeedback.lightImpact();
+          AppToast.show(context, message: context.strings.saved);
+        });
+      }
+
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          children: [
-            Expanded(child: label),
-            Switch(
-              value: value,
-              activeTrackColor: c.brand,
-              onChanged: (v) {
-                runDataCommand(context, () async {
-                  await ref
-                      .read(businessUiCommandsProvider)
-                      .updateCell(table, row, column.name, boolRaw(v));
-                  if (!context.mounted) return;
-                  HapticFeedback.lightImpact();
-                  AppToast.show(context, message: context.strings.saved);
-                });
-              },
-            ),
-          ],
-        ),
+        child: column.isRequired
+            ? Row(
+                children: [
+                  Expanded(child: label),
+                  Switch(
+                    value: raw == 'true',
+                    activeTrackColor: c.brand,
+                    onChanged: (v) => save(boolRaw(v)),
+                  ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  label,
+                  const SizedBox(height: 6),
+                  OptionalBooleanField(value: raw, onChanged: save),
+                ],
+              ),
       );
     }
 

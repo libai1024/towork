@@ -48,6 +48,7 @@ Future<String?> showFieldEditor(
   return AppSheet.show<String>(
     context,
     title: column.name,
+    compactForKeyboard: true,
     child: _SavingEditor(child: SingleChildScrollView(child: editor)),
   );
 }
@@ -82,7 +83,10 @@ class _SavingEditorState extends State<_SavingEditor> {
       absorbing: busy,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [if (busy) const LinearProgressIndicator(), widget.child],
+        children: [
+          if (busy) const LinearProgressIndicator(),
+          Flexible(child: widget.child),
+        ],
       ),
     ),
   );
@@ -186,17 +190,16 @@ class _NumberEditorSheetState extends State<_NumberEditorSheet> {
   }
 
   void _save() {
-    final text = _controller.text.trim();
-    if (text.isEmpty) {
-      _saveField(context, '', widget.onSave);
-      return;
-    }
-    if (!(double.tryParse(text)?.isFinite ?? false)) {
-      setState(() => _error = context.strings.enterANumber);
+    final parsed = parseNumericCell(widget.column, _controller.text);
+    final error = parsed.value.isEmpty && widget.column.isRequired
+        ? context.strings.required
+        : parsed.error;
+    if (error != null) {
+      setState(() => _error = error);
       HapticFeedback.heavyImpact();
       return;
     }
-    _saveField(context, text, widget.onSave);
+    _saveField(context, parsed.value, widget.onSave);
   }
 
   @override
@@ -215,9 +218,6 @@ class _NumberEditorSheetState extends State<_NumberEditorSheet> {
               decimal: true,
               signed: true,
             ),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]')),
-            ],
             style: tabularStyle(
               AppTextStyles.body.copyWith(color: c.labelPrimary),
             ),
@@ -226,6 +226,7 @@ class _NumberEditorSheetState extends State<_NumberEditorSheet> {
               prefixText: widget.money ? '¥ ' : null,
               suffixText: widget.money ? null : unit,
               errorText: _error,
+              errorMaxLines: 3,
             ),
             onChanged: (_) {
               if (_error != null) setState(() => _error = null);
@@ -374,6 +375,13 @@ class _EnumEditorSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final options = column.enumOptions;
+    final canClear = !column.isRequired && (current?.isNotEmpty ?? false);
+    final clear = AppButton(
+      label: context.strings.clear,
+      type: AppButtonType.ghost,
+      icon: LucideIcons.circleX,
+      onPressed: () => _saveField(context, '', onSave),
+    );
     if (options.length <= 5) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -388,6 +396,7 @@ class _EnumEditorSheet extends StatelessWidget {
                 selected: option == current,
                 onTap: () => _saveField(context, option, onSave),
               ),
+            if (canClear) clear,
           ],
         ),
       );
@@ -398,9 +407,12 @@ class _EnumEditorSheet extends StatelessWidget {
       ),
       child: ListView.builder(
         shrinkWrap: true,
-        itemCount: options.length,
+        itemCount: options.length + (canClear ? 1 : 0),
         itemBuilder: (context, i) {
-          final option = options[i];
+          if (canClear && i == 0) {
+            return Align(alignment: Alignment.centerLeft, child: clear);
+          }
+          final option = options[canClear ? i - 1 : i];
           final selected = option == current;
           return InkWell(
             onTap: () => _saveField(context, option, onSave),

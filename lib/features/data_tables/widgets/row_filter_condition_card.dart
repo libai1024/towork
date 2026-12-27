@@ -299,9 +299,6 @@ class _ConditionCardState extends State<_ConditionCard> {
             decimal: true,
             signed: true,
           ),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]')),
-          ],
           onChanged: _reportText,
           style: AppTextStyles.body.copyWith(color: c.labelPrimary),
           cursorColor: c.brand,
@@ -314,6 +311,7 @@ class _ConditionCardState extends State<_ConditionCard> {
                           column.unit.toString(),
                         )),
             errorText: _error,
+            errorMaxLines: 3,
           ),
         );
       case DataFieldType.text:
