@@ -12,6 +12,7 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_pressable.dart';
 import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/clipboard_feedback.dart';
 import '../../app/providers.dart';
 import '../../domain/models/models.dart';
 import '../../theme/app_colors.dart';
@@ -61,8 +62,11 @@ class ReportMenuRow extends StatelessWidget {
 
 /// 复制全文：复制 Markdown 源码（纯客户端行为）。
 void copyReportMarkdown(BuildContext context, Report report) {
-  Clipboard.setData(ClipboardData(text: report.contentMarkdown));
-  AppToast.show(context, message: context.strings.copiedAsMarkdown);
+  copyTextWithFeedback(
+    context,
+    report.contentMarkdown,
+    success: context.strings.copiedAsMarkdown,
+  );
 }
 
 /// 导出 Markdown：报告全文写入应用支持目录/exports 下的 .md 文件。

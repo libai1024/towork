@@ -85,8 +85,11 @@ extension _TodoDetailChoices on _TodoDetailSheetState {
             label: context.strings.copyTitle,
             onTap: () {
               Navigator.of(context).pop();
-              Clipboard.setData(ClipboardData(text: todo.title));
-              AppToast.show(context, message: context.strings.titleCopied);
+              copyTextWithFeedback(
+                context,
+                todo.title,
+                success: context.strings.titleCopied,
+              );
             },
           ),
           TodoOptionRow(

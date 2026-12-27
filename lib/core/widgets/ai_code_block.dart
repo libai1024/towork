@@ -1,13 +1,12 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:markdown/markdown.dart' as md;
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
-import 'app_toast.dart';
+import 'clipboard_feedback.dart';
 
 class AiCodeBlockBuilder extends MarkdownElementBuilder {
   @override
@@ -74,15 +73,11 @@ class AiCodeBlock extends StatelessWidget {
                     minWidth: 48,
                     minHeight: 48,
                   ),
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: code));
-                    if (context.mounted) {
-                      AppToast.show(
-                        context,
-                        message: context.strings.codeCopied,
-                      );
-                    }
-                  },
+                  onPressed: () => copyTextWithFeedback(
+                    context,
+                    code,
+                    success: context.strings.codeCopied,
+                  ),
                   icon: Icon(
                     LucideIcons.copy,
                     size: 16,

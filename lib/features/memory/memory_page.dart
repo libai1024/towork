@@ -19,6 +19,7 @@ import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_pressable.dart';
 import '../../core/widgets/app_skeleton.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/clipboard_feedback.dart';
 import '../../core/widgets/workspace_bottom_bar.dart';
 import '../../core/widgets/workspace_dock_layer.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
@@ -256,8 +257,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
       case MemoryDetailAction.source:
         _openSourceSession(entry);
       case MemoryDetailAction.copy:
-        await copyMemoryContent(entry.content);
-        if (mounted) AppToast.show(context, message: context.strings.copied);
+        await copyTextWithFeedback(context, entry.content);
     }
   }
 
@@ -314,8 +314,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
       case MemoryCardAction.edit:
         await _openEditor(existing: entry);
       case MemoryCardAction.copy:
-        await copyMemoryContent(entry.content);
-        if (mounted) AppToast.show(context, message: context.strings.copied);
+        await copyTextWithFeedback(context, entry.content);
       case MemoryCardAction.delete:
         await _deleteEntry(entry);
     }

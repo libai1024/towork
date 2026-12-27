@@ -3,7 +3,6 @@ import 'package:towork/l10n/strings.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +13,7 @@ import '../../../app/routes.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/clipboard_feedback.dart';
 import '../../../core/widgets/workspace_nav_bar.dart';
 import '../../../domain/reports/report_documents.dart';
 import '../../../theme/app_colors.dart';
@@ -66,11 +66,6 @@ class _ProductionReportDetailViewState
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
-  }
-
-  void _copyMarkdown(ReportDocument report) {
-    Clipboard.setData(ClipboardData(text: reportMarkdown(report)));
-    AppToast.show(context, message: context.strings.markdownCopied);
   }
 
   Future<void> _summarize() async {
@@ -289,7 +284,11 @@ class _ProductionReportDetailViewState
                             label: context.strings.copyMarkdown,
                             icon: LucideIcons.clipboardCopy,
                             type: AppButtonType.ghost,
-                            onPressed: () => _copyMarkdown(report),
+                            onPressed: () => copyTextWithFeedback(
+                              context,
+                              reportMarkdown(report),
+                              success: context.strings.markdownCopied,
+                            ),
                             expand: true,
                           ),
                         ),

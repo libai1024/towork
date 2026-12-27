@@ -1,6 +1,5 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/widgets/app_button.dart';
@@ -485,7 +484,3 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
     );
   }
 }
-
-/// 供页面复用的复制到剪贴板。
-Future<void> copyMemoryContent(String content) =>
-    Clipboard.setData(ClipboardData(text: content));
