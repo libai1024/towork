@@ -2446,23 +2446,23 @@ abstract class AppLocalizations {
   /// **'Time'**
   String get time;
 
-  /// No description provided for @allDay.
-  ///
-  /// In en, this message translates to:
-  /// **'All day'**
-  String get allDay;
-
-  /// No description provided for @clearTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear time'**
-  String get clearTime;
-
   /// No description provided for @addTime.
   ///
   /// In en, this message translates to:
   /// **'Add time'**
   String get addTime;
+
+  /// No description provided for @resetDueTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to 18:00'**
+  String get resetDueTime;
+
+  /// No description provided for @clearRelativeReminderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Clearing the due date removes reminders tied to it. Fixed-time reminders stay scheduled.'**
+  String get clearRelativeReminderHint;
 
   /// No description provided for @clearDueDate.
   ///

@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/notification_coordinator.dart';
+import 'package:towork/domain/models/todo.dart' show defaultTodoDeadline;
+import 'package:towork/data/local/workspace_model_codec.dart';
+import 'package:towork/domain/workspace/todo_field_edit.dart';
 import 'package:towork/data/jobs/local_job_store.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/app_preferences_store.dart';
@@ -92,6 +95,42 @@ void main() {
     await db.close();
     await dir.delete(recursive: true);
   });
+  test('a date-only deadline schedules evening alerts and clearing leaves fixed alerts intact', () async {
+    now = DateTime(2026, 11, 1, 9).toUtc();
+    final fixed = DateTime(2026, 11, 1, 10).toUtc();
+    await todo(
+      patch: {
+        'due_at': defaultTodoDeadline(now).toUtc().toIso8601String(),
+        'remind_rules': [
+          {'id': 'due', 'offset_minutes': 0},
+          {'id': 'before', 'offset_minutes': 15},
+          {'id': 'fixed', 'absolute_at': fixed.toIso8601String()},
+        ],
+      },
+    );
+    await worker.refresh();
+    expect(
+      native.notices.values.map((notice) => notice.at),
+      unorderedEquals([
+        DateTime(2026, 11, 1, 18).toUtc(),
+        DateTime(2026, 11, 1, 17, 45).toUtc(),
+        fixed,
+      ]),
+    );
+    final snapshot = await SqliteWorkspaceCommandStore(db).load();
+    await todo(
+      patch: const TodoFieldEdit.reschedule(null)
+          .patch(workspaceTodo(snapshot.todos.single)),
+    );
+    await worker.refresh();
+    expect(native.notices.values.single.at, fixed);
+    await todo(
+      patch: {'due_at': DateTime(2026, 11, 2, 9).toUtc().toIso8601String()},
+    );
+    await worker.refresh();
+    expect(native.notices.values.single.at, fixed);
+  });
+
   test('schedule, source changes, completion and undo reconcile without repeating unchanged requests', () async {
     await todo();
     await worker.refresh();

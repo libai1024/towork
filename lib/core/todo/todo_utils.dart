@@ -1,8 +1,11 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 
+import '../../domain/local_calendar.dart';
 import '../../domain/models/models.dart';
 import '../../domain/recurrence/recurrence_rule.dart';
+
+export '../../domain/local_calendar.dart';
 
 part 'todo_recurrence_labels.dart';
 
@@ -62,40 +65,27 @@ class TodoGroup {
   final Color? dotColor;
 }
 
-DateTime dayOnly(DateTime t) => DateTime(t.year, t.month, t.day);
-
-bool isSameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
-/// 本周起点（周一）。
-DateTime weekStart(DateTime now) =>
-    dayOnly(now).subtract(Duration(days: now.weekday - 1));
-
-/// 本周终点（周日）。
-DateTime weekEnd(DateTime now) => weekStart(now).add(const Duration(days: 6));
-
-bool _hasTime(DateTime t) => t.hour != 0 || t.minute != 0;
-
 String twoDigits(int v) => v.toString().padLeft(2, '0');
 
 String timeLabel(DateTime t) => '${twoDigits(t.hour)}:${twoDigits(t.minute)}';
 
-/// 截止智能文案（03 §3.2 C 区）：今天 15:00 / 明天 15:00 / 9月25日 / 2027-01-05。
-String dueSmartLabel(DateTime due, DateTime now) {
+/// 截止智能文案（03 §3.2 C 区）：今天 15:00 / 明天 15:00 / 9月25日 15:00 / 2027-01-05 15:00。
+String dueSmartLabel(DateTime instant, DateTime now) {
+  final due = instant.toLocal();
   final day = dayOnly(due);
   final today = dayOnly(now);
-  final suffix = _hasTime(due) ? ' ${timeLabel(due)}' : '';
+  final suffix = ' ${timeLabel(due)}';
   if (day == today) return strings.todayDuesmartlabel(suffix);
-  if (day == today.add(const Duration(days: 1))) {
+  if (day == dayOnly(today, offset: 1)) {
     return strings.tomorrowDuesmartlabel(suffix);
   }
-  if (day == today.subtract(const Duration(days: 1))) {
+  if (day == dayOnly(today, offset: -1)) {
     return strings.yesterday(suffix);
   }
-  if (due.year == now.year) {
+  if (due.year == today.year) {
     return strings.formattedValueDuesmartlabel(due.month, due.day, suffix);
   }
-  return '${due.year}-${twoDigits(due.month)}-${twoDigits(due.day)}';
+  return '${due.year}-${twoDigits(due.month)}-${twoDigits(due.day)}$suffix';
 }
 
 /// 徽标语义色（02 §3.4）：逾期 red / 今天 orange / 已完成弱化 / 默认 fill。
@@ -133,14 +123,15 @@ String? countdownLabel(Todo todo, DateTime now) {
 }
 
 /// 相对时间（溯源卡片、元信息）：今天 14:02 / 昨天 09:30 / 9月15日 / 2025-12-03。
-String relativeTimeLabel(DateTime t, DateTime now) {
+String relativeTimeLabel(DateTime instant, DateTime now) {
+  final t = instant.toLocal();
   final day = dayOnly(t);
   final today = dayOnly(now);
   if (day == today) return strings.todayRelativetimelabel(timeLabel(t));
-  if (day == today.subtract(const Duration(days: 1))) {
+  if (day == dayOnly(today, offset: -1)) {
     return strings.yesterdayRelativetimelabel(timeLabel(t));
   }
-  if (t.year == now.year) return strings.formattedValue(t.month, t.day);
+  if (t.year == today.year) return strings.formattedValue(t.month, t.day);
   return '${t.year}-${twoDigits(t.month)}-${twoDigits(t.day)}';
 }
 
@@ -293,7 +284,7 @@ List<TodoGroup> groupTodos(
       return fromBuckets(defs);
     case TodoGroupBy.due:
       final today = dayOnly(now);
-      final tomorrow = today.add(const Duration(days: 1));
+      final tomorrow = dayOnly(today, offset: 1);
       final sunday = weekEnd(now);
       final overdue = <Todo>[];
       final todayL = <Todo>[];

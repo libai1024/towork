@@ -1,6 +1,4 @@
 import 'package:towork/l10n/strings.dart';
-import 'package:flutter/cupertino.dart'
-    show CupertinoDatePicker, CupertinoDatePickerMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -13,7 +11,7 @@ import '../../domain/models/todo.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import '../widgets/app_day_calendar.dart';
 import '../widgets/app_sheet.dart';
-import '../widgets/app_button.dart';
+import 'todo_time_picker.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/sheet_composer.dart';
 import '../widgets/app_inline_input.dart';
@@ -55,7 +53,7 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
   final _operationId = newWorkspaceId('create');
   bool _saving = false;
   late String? _category = widget.categoryId;
-  late DateTime? _dueAt = widget.dueAt;
+  late DateTime? _dueAt = widget.dueAt?.toLocal();
 
   @override
   void dispose() {
@@ -112,7 +110,10 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
     DateTime due(int days, int hour) =>
         DateTime(now.year, now.month, now.day + days, hour);
     final presets = {
-      _Due.today: (label: context.strings.today, date: due(0, 18)),
+      _Due.today: (
+        label: context.strings.today,
+        date: defaultTodoDeadline(now),
+      ),
       _Due.tomorrow: (label: context.strings.tomorrow, date: due(1, 9)),
       _Due.nextWeek: (
         label: context.strings.nextMonday,
@@ -237,45 +238,11 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
               );
               if (choice == null || !context.mounted) return;
               if (choice == _Due.time) {
-                final date = current ?? due(0, 18);
-                var selection = date;
-                final picked = await AppSheet.show<DateTime>(
+                final picked = await pickTodoTime(
                   context,
-                  title: context.strings.due,
-                  child: Builder(
-                    builder: (sheet) => SingleChildScrollView(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SizedBox(
-                            height: 148,
-                            child: CupertinoDatePicker(
-                              mode: CupertinoDatePickerMode.time,
-                              use24hFormat: true,
-                              initialDateTime: date,
-                              onDateTimeChanged: (value) => selection = value,
-                            ),
-                          ),
-                          AppButton(
-                            label: context.strings.ok,
-                            onPressed: () => Navigator.pop(sheet, selection),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                  current ?? defaultTodoDeadline(now),
                 );
-                if (mounted && picked != null) {
-                  setState(
-                    () => _dueAt = DateTime(
-                      date.year,
-                      date.month,
-                      date.day,
-                      picked.hour,
-                      picked.minute,
-                    ),
-                  );
-                }
+                if (mounted && picked != null) setState(() => _dueAt = picked);
               } else if (choice == _Due.calendar) {
                 final day = await AppSheet.show<DateTime>(
                   context,

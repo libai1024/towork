@@ -35,7 +35,7 @@ extension _TodoDetailSource on _TodoDetailSheetState {
     final session = message == null
         ? null
         : chatRepo.sessionById(message.sessionId);
-    final now = DateTime.now();
+    final now = ref.watch(workspaceClockProvider).now;
 
     if (message == null || session == null) {
       // §6.4 来源消息失效降级

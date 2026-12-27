@@ -9,6 +9,13 @@ enum TodoPriority { none, low, medium, high, urgent }
 
 enum TodoSource { ai, manual }
 
+/// A date selected without a time becomes a concrete local deadline. Never
+/// reinterpret a saved 00:00 as an unspecified time.
+DateTime defaultTodoDeadline(DateTime day, {int offset = 0}) {
+  final local = day.toLocal();
+  return DateTime(local.year, local.month, local.day + offset, 18);
+}
+
 class Todo {
   Todo({
     required this.id,

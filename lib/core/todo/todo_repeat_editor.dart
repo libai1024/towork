@@ -244,8 +244,7 @@ class _RepeatEditorState extends State<TodoRepeatEditor> {
                   selected: _spec.end == e,
                   onTap: () => setState(() {
                     _spec.end = e;
-                    _spec.until ??= dayOnly(DateTime.now())
-                        .add(const Duration(days: 30));
+                    _spec.until ??= dayOnly(DateTime.now(), offset: 30);
                   }),
                 ),
             ],

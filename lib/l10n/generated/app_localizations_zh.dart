@@ -1330,13 +1330,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get time => '时间';
 
   @override
-  String get allDay => '全天截止';
-
-  @override
-  String get clearTime => '清除时间';
-
-  @override
   String get addTime => '添加时间';
+
+  @override
+  String get resetDueTime => '恢复 18:00';
+
+  @override
+  String get clearRelativeReminderHint => '清除截止日期会移除相关提醒，固定时间提醒会保留。';
 
   @override
   String get clearDueDate => '清除截止';

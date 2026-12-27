@@ -8,7 +8,7 @@ extension _TodoDetailFields on _TodoDetailSheetState {
         .read(categoryListProvider.notifier)
         .byId(todo.categoryId);
     final categoryArchived = category != null && category.archived;
-    final now = DateTime.now();
+    final now = ref.watch(workspaceClockProvider).now;
     final countdown = countdownLabel(todo, now);
 
     return Column(

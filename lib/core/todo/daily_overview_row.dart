@@ -35,7 +35,6 @@ class DailyOverviewRow extends StatelessWidget {
     final due = todo.dueAt!.toLocal();
     final earlier = !DateUtils.isSameDay(due, day);
     final late = todo.isOverdue(now);
-    final isTimed = due.hour != 0 || due.minute != 0;
     final dates = Localizations.of<MaterialLocalizations>(
       context,
       MaterialLocalizations,
@@ -53,9 +52,9 @@ class DailyOverviewRow extends StatelessWidget {
             fontWeight: done ? FontWeight.w400 : FontWeight.w500,
           ),
     );
-    final stamp = [if (earlier) date, if (isTimed) timeLabel(due)].join(' ');
+    final stamp = [if (earlier) date, timeLabel(due)].join(' ');
     final deadline = Text(
-      stamp.isEmpty ? s.allDay : stamp,
+      stamp,
       style: caption.copyWith(
         color: late ? c.overdueForeground : c.labelSecondary,
         fontFeatures: const [FontFeature.tabularFigures()],
@@ -65,7 +64,7 @@ class DailyOverviewRow extends StatelessWidget {
       children: [
         TodoCheckbox(
           checked: done,
-          size: winter ? 18 : 18,
+          size: 18,
           cornerRadius: winter ? 4 : null,
           onTap: onToggle,
           semanticLabel: done
@@ -93,7 +92,7 @@ class DailyOverviewRow extends StatelessWidget {
                           (MediaQuery.textScalerOf(context).scale(14) / 14) <
                       (winter ? 190 : 210);
                   final details = <Widget>[
-                    if (stacked && (isTimed || earlier || late)) deadline,
+                    if (stacked) deadline,
                     if (category != null) Text(category!, style: caption),
                     if (todo.steps.isNotEmpty)
                       Text(
@@ -118,15 +117,13 @@ class DailyOverviewRow extends StatelessWidget {
                           textBaseline: TextBaseline.alphabetic,
                           children: [
                             Expanded(child: title),
-                            if (isTimed || earlier || late) ...[
-                              const SizedBox(width: 8),
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxWidth: box.maxWidth * .46,
-                                ),
-                                child: deadline,
+                            const SizedBox(width: 8),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: box.maxWidth * .46,
                               ),
-                            ],
+                              child: deadline,
+                            ),
                           ],
                         ),
                       if (details.isNotEmpty)

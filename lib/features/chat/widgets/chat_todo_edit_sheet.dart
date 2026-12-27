@@ -1,6 +1,9 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/workspace_clock.dart';
 
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_chip.dart';
@@ -11,7 +14,7 @@ import '../../../theme/app_text_styles.dart';
 import 'chat_messages.dart' show formatDue;
 
 /// 「修改」底部 Sheet：标题 / 截止 / 分类内联编辑，预填 AI 解析值。
-class ChatTodoEditSheet extends StatefulWidget {
+class ChatTodoEditSheet extends ConsumerStatefulWidget {
   const ChatTodoEditSheet({
     super.key,
     required this.todo,
@@ -26,10 +29,10 @@ class ChatTodoEditSheet extends StatefulWidget {
   final ValueChanged<Todo> onSave;
 
   @override
-  State<ChatTodoEditSheet> createState() => ChatTodoEditSheetState();
+  ConsumerState<ChatTodoEditSheet> createState() => ChatTodoEditSheetState();
 }
 
-class ChatTodoEditSheetState extends State<ChatTodoEditSheet> {
+class ChatTodoEditSheetState extends ConsumerState<ChatTodoEditSheet> {
   late final TextEditingController _titleController = TextEditingController(
     text: widget.todo.title,
   );
@@ -45,15 +48,11 @@ class ChatTodoEditSheetState extends State<ChatTodoEditSheet> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
+    final now = ref.watch(workspaceClockProvider).now;
     final dueOptions = <(String, DateTime?)>[
-      (context.strings.today, DateTime(today.year, today.month, today.day, 18)),
-      (
-        context.strings.tomorrow,
-        DateTime(today.year, today.month, today.day + 1, 18),
-      ),
-      (context.strings.nextWeekBuild, today.add(const Duration(days: 7))),
+      (context.strings.today, defaultTodoDeadline(now)),
+      (context.strings.tomorrow, defaultTodoDeadline(now, offset: 1)),
+      (context.strings.nextWeekBuild, defaultTodoDeadline(now, offset: 7)),
       (context.strings.noDueDate, null),
     ];
     final selectableCategories =
@@ -86,12 +85,19 @@ class ChatTodoEditSheetState extends State<ChatTodoEditSheet> {
             children: [
               for (final (label, day) in dueOptions)
                 AppChip(
-                  label: day == null ? label : formatDue(day),
+                  label: day == null ? label : formatDue(day, now: now),
                   selected: _dueAt == day,
                   onTap: () => setState(() => _dueAt = day),
                 ),
             ],
           ),
+          if (_dueAt == null &&
+              widget.todo.dueAt != null &&
+              widget.todo.hasRelativeReminders)
+            Text(
+              context.strings.clearRelativeReminderHint,
+              style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
+            ),
           const SizedBox(height: 12),
           Text(
             context.strings.category,

@@ -1370,13 +1370,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get time => '時刻';
 
   @override
-  String get allDay => '終日';
-
-  @override
-  String get clearTime => '時刻を解除';
-
-  @override
   String get addTime => '時刻を追加';
+
+  @override
+  String get resetDueTime => '18:00 に戻す';
+
+  @override
+  String get clearRelativeReminderHint =>
+      '期限を解除すると期限に連動する通知は削除されます。日時を指定した通知は残ります。';
 
   @override
   String get clearDueDate => '期限を解除';

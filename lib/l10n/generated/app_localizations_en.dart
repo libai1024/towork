@@ -1436,13 +1436,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get time => 'Time';
 
   @override
-  String get allDay => 'All day';
-
-  @override
-  String get clearTime => 'Clear time';
-
-  @override
   String get addTime => 'Add time';
+
+  @override
+  String get resetDueTime => 'Reset to 18:00';
+
+  @override
+  String get clearRelativeReminderHint =>
+      'Clearing the due date removes reminders tied to it. Fixed-time reminders stay scheduled.';
 
   @override
   String get clearDueDate => 'Clear due date';

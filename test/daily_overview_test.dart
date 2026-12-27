@@ -79,18 +79,21 @@ class _WinterStore implements AppearanceSkinStore {
 }
 
 void main() {
-  test('timed preview keeps date-only, undefined and later tasks in the original list', () {
-    final input = [
-      task('全天', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
-      task('无时刻', null),
-      task('第一条', 23),
-      task('第二条', 23),
-      task('第三条', 23),
-    ];
-    final result = splitDailyTimedPreview(input);
-    expect(result.timed.map((t) => t.id), ['第一条', '第二条']);
-    expect(result.remaining.map((t) => t.id), ['全天', '无时刻', '第三条']);
-  });
+  test(
+    'timed preview keeps explicit midnight and leaves undated tasks outside',
+    () {
+      final input = [
+        task('零点待办', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
+        task('无时刻', null),
+        task('第一条', 23),
+        task('第二条', 23),
+        task('第三条', 23),
+      ];
+      final result = splitDailyTimedPreview(input);
+      expect(result.timed.map((t) => t.id), ['零点待办', '第一条']);
+      expect(result.remaining.map((t) => t.id), ['无时刻', '第二条', '第三条']);
+    },
+  );
 
   testWidgets(
     'winter desktop timelines show real due times once and use the usual completion',
@@ -100,7 +103,7 @@ void main() {
         size: const Size(1536, 1024),
         winter: true,
         todos: [
-          task('全天', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
+          task('零点待办', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
           task('上午已逾期', 23).copyWith(dueAt: DateTime(2026, 9, 23, 10)),
           for (var i = 0; i < 3; i++)
             task('任务 $i', 23).copyWith(dueAt: DateTime(2026, 9, 23, 13 + i)),
@@ -113,10 +116,11 @@ void main() {
       final timed = find.byType(DailyOverviewTimedRow);
       expect(timed, findsNWidgets(2));
       expect(find.textContaining('截止日期'), findsNWidgets(2));
-      for (final title in ['全天', '上午已逾期', '任务 0', '任务 1', '任务 2']) {
+      for (final title in ['零点待办', '上午已逾期', '任务 0', '任务 1', '任务 2']) {
         expect(find.text(title), findsOneWidget);
       }
       expect(find.text('明天不显示'), findsNothing);
+      expect(find.text('00:00'), findsOneWidget);
       for (final heading in ['待处理', '已完成']) {
         expect(
           find.descendant(

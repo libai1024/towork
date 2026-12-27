@@ -8,6 +8,7 @@ import '../../../theme/winter_home_palette.dart';
 
 import 'package:intl/intl.dart';
 
+import '../../../domain/local_calendar.dart';
 import '../../../domain/models/models.dart';
 
 export 'ai_todo_card.dart';
@@ -16,32 +17,28 @@ import '../../../core/widgets/ai_markdown.dart';
 import '../../../theme/app_text_styles.dart';
 
 /// 截止时间展示：今天 15:00 / 明天 15:00 / 9月24日 09:00。
-String formatDue(DateTime due) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final day = DateTime(due.year, due.month, due.day);
+String formatDue(DateTime instant, {DateTime? now}) {
+  final today = dayOnly(now ?? DateTime.now());
+  final due = instant.toLocal();
+  final day = dayOnly(due);
   final time = DateFormat('HH:mm').format(due);
   if (day == today) return strings.todayRelativetimelabel(time);
-  if (day == today.add(const Duration(days: 1))) {
+  if (day == dayOnly(today, offset: 1)) {
     return strings.tomorrowFormatdue(time);
   }
-  if (day == today.add(const Duration(days: 2))) {
+  if (day == dayOnly(today, offset: 2)) {
     return strings.dayAfterTomorrow(time);
   }
   return strings.formattedValueExportlabel(due.month, due.day, time);
 }
 
 /// 相对时间：09:12 / 昨天 / 周三 / 9月18日。
-String formatRelative(DateTime time) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final day = DateTime(time.year, time.month, time.day);
-  if (day == today) return DateFormat('HH:mm').format(time);
-  if (day == today.subtract(const Duration(days: 1))) {
-    return strings.yesterdayGroup;
-  }
-  final diff = today.difference(day).inDays;
-  if (diff < 7) {
+String formatRelative(DateTime instant, {DateTime? now}) {
+  final time = instant.toLocal();
+  final diff = calendarDaysBetween(time, now ?? DateTime.now());
+  if (diff == 0) return DateFormat('HH:mm').format(time);
+  if (diff == 1) return strings.yesterdayGroup;
+  if (diff > 1 && diff < 7) {
     final names = [
       strings.monFormatrelative,
       strings.tueFormatrelative,
