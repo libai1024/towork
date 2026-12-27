@@ -206,8 +206,8 @@ void main() {
         ModelRouter.adviceFor(ModelFailureCode.rateLimited)!,
       );
     };
-    await expectLater(service.route(), conflict);
     expect(await service.route(), isNull);
+    expect((await peer.load()).activeId, account.id);
   });
 
   test('读取凭据期间另一端收到余额归零结果，不能继续使用旧候选', () async {
@@ -215,8 +215,57 @@ void main() {
       gateway.balance = 0;
       await peer.refreshQuota(account.id);
     };
-    await expectLater(service.route(), conflict);
     expect(await service.route(), isNull);
+    expect((await peer.load()).activeId, account.id);
+  });
+
+  for (final depleted in [true, false]) {
+    test('等待首选账户时${depleted ? '余额归零' : '进入冷却'}，改选仍然可用的备用账户', () async {
+      final fallback = (await peer.save(
+        profile: profile.copyWith(model: 'deepseek-v4-pro'),
+        newKey: 'fallback-fixture',
+      )).accounts.last;
+      vault.beforeReturn = () async {
+        if (depleted) {
+          gateway.balance = 0;
+          await peer.refreshQuota(account.id);
+        } else {
+          await peer.penalize(
+            account.id,
+            ModelRouter.adviceFor(ModelFailureCode.rateLimited)!,
+          );
+        }
+      };
+      final result = await service.route();
+      expect(result?.account.id, fallback.id);
+      expect(result?.credential.secret, 'fallback-fixture');
+      expect((await peer.load()).activeId, fallback.id);
+    });
+  }
+
+  test('重新排序后备用凭据缺失，仍能使用有少量剩余额度的首选账户', () async {
+    final fallback = (await peer.save(
+      profile: profile,
+      newKey: 'fallback-fixture',
+    )).accounts.last;
+    await vault.delete(fallback.credentialRef!);
+    var calls = 0;
+    vault.beforeReturn = () async {
+      calls++;
+      await peer.store.recordQuota(
+        account.id,
+        QuotaSnapshot(
+          fetchedAt: now,
+          windows: const [QuotaWindow(label: '5 小时', usedRatio: .95)],
+        ),
+      );
+      vault.beforeReturn = () async {
+        calls++;
+      };
+    };
+    final result = await service.route();
+    expect(result?.account.id, account.id);
+    expect(calls, 2);
   });
 
   test('额度重置窗口不决定密钥失效时长', () async {

@@ -139,36 +139,13 @@ class ModelAccountService {
     String? model,
     bool? disableThinking,
     ModelAccountsSnapshot? expected,
-    ModelAccountsSnapshot? routedFrom,
-    bool needsVision = false,
-    Set<String> exclude = const {},
+    ModelAccountsSnapshot? checked,
   }) async {
-    final before = await store.readAccounts();
+    final before = checked ?? await store.readAccounts();
     if (expected != null) before.requireUnchanged(expected);
     final account = before.byId(id);
     if (account == null) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
-    }
-    // A second engine may have edited the account while the vault was
-    // reading. Never pair its updated endpoint with the old credential.
-    if (routedFrom != null) {
-      final candidate = routedFrom.byId(id);
-      final current = ModelRouter.candidates(
-        before.accounts,
-        now: _clock(),
-        needsVision: needsVision,
-        exclude: exclude,
-      ).firstOrNull;
-      if (before.configuration.version != routedFrom.configuration.version ||
-          candidate == null ||
-          current?.id != id ||
-          account.position != candidate.position ||
-          !account.matchesConnection(
-            candidate.profile,
-            candidate.credentialRef,
-          )) {
-        throw const SettingsFailure(SettingsFailureCode.conflict);
-      }
     }
     if (!account.hasCredential) {
       throw const SettingsFailure(SettingsFailureCode.missingKey);
@@ -416,37 +393,53 @@ class ModelAccountService {
     bool needsVision = false,
     Set<String> exclude = const {},
     int? expectedVersion,
+    bool requireAutomatic = false,
+    ModelCancellation? cancellation,
   }) => settings.exclusive(() async {
-    final snapshot = await store.readAccounts();
-    if (expectedVersion != null &&
-        snapshot.configuration.version != expectedVersion) {
-      throw const SettingsFailure(SettingsFailureCode.conflict);
-    }
     final skipped = {...exclude};
-    final ranked = ModelRouter.candidates(
-      snapshot.accounts,
-      now: _clock(),
-      needsVision: needsVision,
-      exclude: exclude,
-    );
-    for (final account in ranked) {
-      final String secret;
+    final secrets = <String, String>{};
+    ModelAccountsSnapshot? initial;
+    // Each pass either returns or reads one previously untried account.
+    // Do not hold a database transaction open during a vault read.
+    while (cancellation?.isCancelled != true) {
+      ModelAccount? needsKey;
+      final result = await store.commitSelection<RouteSwitch?>(() async {
+        final current = await store.readAccounts();
+        if (expectedVersion != null &&
+            current.configuration.version != expectedVersion) {
+          throw const SettingsFailure(SettingsFailureCode.conflict);
+        }
+        // Cosmetic edits and quota observations may race with this read.
+        // Connection, priority and manual routing changes require a new send.
+        if (initial != null) {
+          current.requireUnchanged(initial!, includeDisplay: false);
+        }
+        initial ??= current;
+        final winner = ModelRouter.candidates(
+          current.accounts,
+          now: _clock(),
+          needsVision: needsVision,
+          exclude: skipped,
+        ).firstOrNull;
+        if (winner == null || cancellation?.isCancelled == true) return null;
+        final secret = secrets[winner.id];
+        if (secret == null) {
+          needsKey = winner;
+          return null;
+        }
+        final after = await _activate(winner.id, checked: current);
+        return RouteSwitch(
+          after.byId(winner.id)!,
+          ModelRuntimeCredential(after.configuration, secret),
+        );
+      }, requireAutomatic: requireAutomatic);
+      final account = needsKey;
+      if (account == null) return result;
       try {
-        secret = await _secret(account);
+        secrets[account.id] = await _secret(account);
       } on SettingsFailure {
         skipped.add(account.id);
-        continue;
       }
-      final after = await _activate(
-        account.id,
-        routedFrom: snapshot,
-        needsVision: needsVision,
-        exclude: skipped,
-      );
-      return RouteSwitch(
-        after.byId(account.id)!,
-        ModelRuntimeCredential(after.configuration, secret),
-      );
     }
     return null;
   });

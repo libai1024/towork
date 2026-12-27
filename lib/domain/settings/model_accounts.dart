@@ -79,11 +79,13 @@ class ModelAccount {
       display.matches(original.display);
 
   /// A full row write also carries manual-routing and priority fields.
-  bool matchesRow(ModelAccount? original) =>
+  bool matchesRow(ModelAccount? original, {bool includeDisplay = true}) =>
       original != null &&
+      id == original.id &&
       position == original.position &&
       autoRoute == original.autoRoute &&
-      matchesEditor(original);
+      matchesConnection(original.profile, original.credentialRef) &&
+      (!includeDisplay || display.matches(original.display));
 
   bool matchesCooldown(ModelAccount other) =>
       cooldownUntil?.millisecondsSinceEpoch ==
@@ -173,14 +175,20 @@ class ModelAccountsSnapshot {
   }
 
   /// 比较用户在菜单里看到的列表。后台刷新的冷却和额度不影响确认。
-  void requireUnchanged(ModelAccountsSnapshot expected) {
+  void requireUnchanged(
+    ModelAccountsSnapshot expected, {
+    bool includeDisplay = true,
+  }) {
     if (configuration.version != expected.configuration.version ||
         activeId != expected.activeId ||
         accounts.length != expected.accounts.length) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
     for (var i = 0; i < accounts.length; i++) {
-      if (!accounts[i].matchesRow(expected.accounts[i])) {
+      if (!accounts[i].matchesRow(
+        expected.accounts[i],
+        includeDisplay: includeDisplay,
+      )) {
         throw const SettingsFailure(SettingsFailureCode.conflict);
       }
     }

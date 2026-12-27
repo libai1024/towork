@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/data/local/app_database.dart';
+import 'package:towork/data/local/app_preferences_store.dart';
 import 'package:towork/data/local/model_account_store.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/settings/model_account_service.dart';
@@ -212,6 +213,46 @@ void main() {
     await expectLater(first.route(), conflict);
     expect((await first.load()).activeId, second.id);
     expect((await first.load()).activeId, isNot(before.id));
+  });
+
+  test('另一端在读取期间手选当前账户，即便模型版本不变也停止自动换用', () async {
+    final prefs = SqliteAppPreferencesStore(db);
+    final initial = await prefs.loadOrCreate();
+    final automatic = await prefs.update({
+      'auto_route': true,
+    }, expectedVersion: initial.version);
+    await first.save(profile: relay('one'), newKey: 'local-one');
+    final fixed = (await peer.save(
+      profile: relay('two'),
+      newKey: 'local-two',
+      activate: true,
+    )).active!;
+    final version = (await first.load()).configuration.version;
+    vault.afterRead = () async {
+      await peer.selectManual(fixed.id, preferenceVersion: automatic.version);
+    };
+    await expectLater(first.route(requireAutomatic: true), conflict);
+    final current = await first.load();
+    expect(current.activeId, fixed.id);
+    expect(current.configuration.version, version);
+    expect((await prefs.loadOrCreate()).autoRoute, isFalse);
+  });
+
+  test('等待凭据时只改供应商显示名不打断自动路由，返回最新名称', () async {
+    final original = (await first.save(
+      profile: relay('one'),
+      newKey: 'local-one',
+    )).active!;
+    vault.afterRead = () async {
+      await peer.save(
+        id: original.id,
+        profile: original.profile,
+        display: ModelDisplay(name: '新显示名'),
+      );
+    };
+    final routed = await first.route();
+    expect(routed?.account.display.name, '新显示名');
+    expect(routed?.credential.secret, 'local-one');
   });
 
   test('轮换非当前账户凭据期间，另一端的图标和命名不会被覆盖', () async {
