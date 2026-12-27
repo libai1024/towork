@@ -9,6 +9,7 @@ import 'package:towork/app/providers.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
+import 'package:towork/domain/models/todo.dart';
 import 'package:towork/core/todo/create_todo_sheet.dart';
 import 'package:towork/core/widgets/app_sheet.dart';
 import 'package:towork/core/todo/todo_detail_sheet.dart';
@@ -22,6 +23,12 @@ class DelayedWorkspaceStore implements WorkspaceCommandStore {
   Completer<void> settled = Completer<void>();
   bool fail = false;
   final List<String> operationIds = [];
+
+  void holdNext({bool fail = false}) {
+    this.fail = fail;
+    gate = Completer<void>();
+    settled = Completer<void>();
+  }
 
   @override
   Future<WorkspaceSnapshot> load() => delegate.load();
@@ -207,91 +214,158 @@ void main() {
       });
     }
   });
-  testWidgets(
-    'detail close waits for title save and preserves draft on disk failure',
-    (tester) async {
-      late Directory directory;
-      late AppDatabase db;
-      late DelayedWorkspaceStore store;
-      late LocalWorkspaceSession session;
-      await tester.runAsync(() async {
-        directory = await Directory.systemTemp.createTemp('detail-widget');
-        db = AppDatabase.background(File('${directory.path}/db.sqlite'));
-        final disk = SqliteWorkspaceCommandStore(db);
-        await disk.execute(
-          WorkspaceCommand(
-            operationId: 'seed',
-            actions: [
-              WorkspaceMutation(
-                actionId: 'create',
-                kind: WorkspaceEntityKind.todo,
-                entityId: 'task',
-                mutation: WorkspaceMutationKind.create,
-                patch: {'title': '原始标题'},
-              ),
-            ],
-          ),
-        );
-        store = DelayedWorkspaceStore(disk);
-        session = LocalWorkspaceSession(store, await store.load());
-      });
-      final container = ProviderContainer();
-      container.read(localWorkspaceSessionProvider.notifier).state = session;
-      container.read(todoListProvider);
-      container.read(categoryListProvider);
-      try {
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: MaterialApp(
-              theme: AppTheme.light,
-              home: Scaffold(
-                body: Builder(
-                  builder: (context) => TextButton(
-                    onPressed: () =>
-                        showTodoDetailSheet(context, 'task', onDeleted: (_) {}),
-                    child: const Text('打开详情'),
-                  ),
+  Future<void> withDetail(
+    WidgetTester tester,
+    Future<void> Function(DelayedWorkspaceStore, LocalWorkspaceSession)
+    exercise,
+  ) async {
+    late Directory directory;
+    late AppDatabase db;
+    late DelayedWorkspaceStore store;
+    late LocalWorkspaceSession session;
+    await tester.runAsync(() async {
+      directory = await Directory.systemTemp.createTemp('detail-widget');
+      db = AppDatabase.background(File('${directory.path}/db.sqlite'));
+      final disk = SqliteWorkspaceCommandStore(db);
+      await disk.execute(
+        WorkspaceCommand(
+          operationId: 'seed',
+          actions: [
+            WorkspaceMutation(
+              actionId: 'create',
+              kind: WorkspaceEntityKind.todo,
+              entityId: 'task',
+              mutation: WorkspaceMutationKind.create,
+              patch: {'title': '原始标题'},
+            ),
+          ],
+        ),
+      );
+      store = DelayedWorkspaceStore(disk);
+      session = LocalWorkspaceSession(store, await store.load());
+    });
+    final container = ProviderContainer();
+    container.read(localWorkspaceSessionProvider.notifier).state = session;
+    container.read(todoListProvider);
+    container.read(categoryListProvider);
+    try {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () =>
+                      showTodoDetailSheet(context, 'task', onDeleted: (_) {}),
+                  child: const Text('打开详情'),
                 ),
               ),
             ),
           ),
-        );
-        await tester.tap(find.text('打开详情'));
-        await tester.pumpAndSettle();
-        final title = find.byType(TextField).first;
-        await tester.enterText(title, '尚未失焦的新标题');
-        final close = find.byWidgetPredicate(
-          (widget) => widget is AppPressable && widget.semanticLabel == '关闭',
-        );
-        await tester.tap(close);
-        await tester.pump();
-        expect(find.byType(TodoDetailSheet), findsOneWidget);
-        expect(session.todos.byId('task')!.title, '原始标题');
-        store.fail = true;
-        await releaseWrite(tester, store);
-        await tester.pumpAndSettle();
-        expect(find.byType(TodoDetailSheet), findsOneWidget);
-        expect(tester.widget<TextField>(title).controller!.text, '尚未失焦的新标题');
-        store.fail = false;
-        store.gate = Completer<void>();
-        store.settled = Completer<void>();
-        await tester.tap(close);
-        await tester.pump();
-        await releaseWrite(tester, store);
-        await tester.pumpAndSettle();
-        expect(find.byType(TodoDetailSheet), findsNothing);
-        expect(session.todos.byId('task')!.title, '尚未失焦的新标题');
-        expect(tester.takeException(), isNull);
-      } finally {
-        await tester.pumpWidget(const SizedBox());
-        await tester.runAsync(() async {
-          await session.dispose();
-          container.dispose();
-          await db.close();
-          await directory.delete(recursive: true);
-        });
-      }
-    },
+        ),
+      );
+      await tester.tap(find.text('打开详情'));
+      await tester.pumpAndSettle();
+      await exercise(store, session);
+    } finally {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() async {
+        await session.dispose();
+        container.dispose();
+        await db.close();
+        await directory.delete(recursive: true);
+      });
+    }
+  }
+
+  testWidgets(
+    'detail close waits for title save and preserves draft on disk failure',
+    (tester) => withDetail(tester, (store, session) async {
+      final title = find.byType(TextField).first;
+      await tester.enterText(title, '尚未失焦的新标题');
+      final close = find.byWidgetPredicate(
+        (widget) => widget is AppPressable && widget.semanticLabel == '关闭',
+      );
+      await tester.tap(close);
+      await tester.pump();
+      expect(find.byType(TodoDetailSheet), findsOneWidget);
+      expect(session.todos.byId('task')!.title, '原始标题');
+      store.fail = true;
+      await releaseWrite(tester, store);
+      await tester.pumpAndSettle();
+      expect(find.byType(TodoDetailSheet), findsOneWidget);
+      expect(tester.widget<TextField>(title).controller!.text, '尚未失焦的新标题');
+      store.holdNext();
+      await tester.tap(close);
+      await tester.pump();
+      await releaseWrite(tester, store);
+      await tester.pumpAndSettle();
+      expect(find.byType(TodoDetailSheet), findsNothing);
+      expect(session.todos.byId('task')!.title, '尚未失焦的新标题');
+      expect(tester.takeException(), isNull);
+    }),
+  );
+
+  testWidgets(
+    'the picker waits for a slow title receipt and applies its choice on disk',
+    (tester) => withDetail(tester, (store, session) async {
+      await tester.enterText(find.byType(TextField).first, '买牛奶和鸡蛋');
+      await tester.tap(find.text('优先级'));
+      await tester.pump();
+      expect(find.text('高'), findsNothing);
+      expect(store.operationIds, hasLength(1));
+      expect(session.todos.byId('task')!.title, '原始标题');
+      await releaseWrite(tester, store);
+      await tester.pumpAndSettle();
+      expect(session.todos.byId('task')!.title, '买牛奶和鸡蛋');
+      store.holdNext();
+      await tester.tap(find.text('高'));
+      await tester.pump();
+      await releaseWrite(tester, store);
+      await tester.pumpAndSettle();
+      expect(store.operationIds, hasLength(2));
+      final task = session.todos.byId('task')!;
+      expect(task.title, '买牛奶和鸡蛋');
+      expect(task.priority, TodoPriority.high);
+      expect(task.version, 3);
+      final snapshot = await tester.runAsync(store.load);
+      final saved = snapshot!.find(WorkspaceEntityKind.todo, 'task')!;
+      expect(saved.data['title'], task.title);
+      expect(saved.data['priority'], 'high');
+    }),
+  );
+
+  testWidgets(
+    'a failed tag save keeps the editable draft and back retries exactly once',
+    (tester) => withDetail(tester, (store, session) async {
+      final tags = find.text('标签');
+      await tester.ensureVisible(tags);
+      await tester.tap(tags);
+      await tester.pumpAndSettle();
+      final input = find.widgetWithText(TextField, '标签名');
+      await tester.ensureVisible(input);
+      await tester.enterText(input, '留待明天');
+      final controller = tester.widget<TextField>(input).controller!;
+      store.fail = true;
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await releaseWrite(tester, store);
+      await tester.pumpAndSettle();
+      expect(session.todos.byId('task')!.tags, isEmpty);
+      expect(find.byType(TodoDetailSheet), findsOneWidget);
+      expect(controller.text, '留待明天');
+      store.holdNext();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await releaseWrite(tester, store);
+      await tester.pumpAndSettle();
+      expect(store.operationIds, hasLength(2));
+      expect(session.todos.byId('task')!.tags, ['留待明天']);
+      expect(find.byType(TodoDetailSheet), findsNothing);
+    }),
   );
 }

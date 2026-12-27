@@ -101,6 +101,75 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 
 void main() {
   testWidgets(
+    'a property choice keeps the title that lost focus to its sheet',
+    (tester) async {
+      final container = await _open(tester, scale: 1);
+      await tester.enterText(find.byType(TextField).first, '买牛奶和鸡蛋');
+      await _tapVisible(tester, _field('优先级'));
+      await _tapVisible(tester, _action('高'));
+      final todo = container.read(todoListProvider.notifier).byId(_id)!;
+      expect(todo.title, '买牛奶和鸡蛋');
+      expect(todo.priority, TodoPriority.high);
+    },
+  );
+
+  testWidgets('a peer change while the picker is open cannot be overwritten', (
+    tester,
+  ) async {
+    final container = await _open(tester, scale: 1);
+    final todos = container.read(todoListProvider.notifier);
+    await _tapVisible(tester, _field('优先级'));
+    await container
+        .read(workspaceUiCommandsProvider)
+        .updateTodo(todos.byId(_id)!.copyWith(priority: TodoPriority.low));
+    await tester.pump();
+    await _tapVisible(tester, _action('高'));
+    expect(todos.byId(_id)!.priority, TodoPriority.low);
+    expect(find.byType(TodoDetailSheet), findsOneWidget);
+  });
+
+  testWidgets('close drains pending steps and tags in the same visit', (
+    tester,
+  ) async {
+    final container = await _open(tester, scale: 1);
+    await _tapVisible(tester, find.text('添加步骤'));
+    final step = find.descendant(
+      of: find.byKey(const ValueKey('step-add-composer')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(step, '核对发票');
+    await _tapVisible(tester, _field('标签'));
+    final tag = find.widgetWithText(TextField, '标签名');
+    await tester.ensureVisible(tag);
+    await tester.enterText(tag, '#出差');
+    await _tapVisible(tester, _action('关闭'));
+    final todo = container.read(todoListProvider.notifier).byId(_id)!;
+    expect(todo.steps.single.title, '核对发票');
+    expect(todo.tags, ['出差']);
+    expect(find.byType(TodoDetailSheet), findsNothing);
+  });
+
+  for (final close in [true, false]) {
+    testWidgets(
+      'the unfinished tag is saved on ${close ? "close" : "collapse"}',
+      (tester) async {
+        final container = await _open(tester, scale: 1);
+        await _tapVisible(tester, _field('标签'));
+        final tag = find.widgetWithText(TextField, '标签名');
+        await tester.ensureVisible(tag);
+        await tester.enterText(tag, '#出差');
+        await _tapVisible(tester, close ? _action('关闭') : _field('标签'));
+        final todo = container.read(todoListProvider.notifier).byId(_id)!;
+        expect(todo.tags, ['出差']);
+        expect(
+          find.byType(TodoDetailSheet),
+          close ? findsNothing : findsOneWidget,
+        );
+      },
+    );
+  }
+
+  testWidgets(
     'detail source, urgency and countdown are neutral until overdue',
     (tester) async {
       final container = await _open(tester);
