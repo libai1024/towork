@@ -144,6 +144,10 @@ P8 可先把 Toast 等展示逻辑移回界面并完成编辑组件拆分。第�
 | 暂时改选另一种服务商 | 同一编辑页分别保留各服务商的模型 ID 和区域，切换时清空手输密钥。返回自定义服务商后恢复原名称、地址和模型图标。 |
 | 退出编辑 | 系统返回、Esc、下滑、关闭和点遮罩共用放弃编辑确认。改回原值后直接退出。写入完成前阻止误关，保存失败时保留草稿。 |
 | 键盘与横屏 | 输入法组词、选区和焦点跟随正在编辑的字段，横屏可用高度不足时把关闭、保存移到侧边。 |
+| 两级模型菜单 | 返回键或 Esc 先回到供应商原列表位置，点外部直接关闭。打开模型页时从顶部开始显示。慢写入只关闭自己的菜单。 |
+| 调整优先级或删除 | 同一事务写入完整优先级。删除当前账户时同步选定备用账户并释放原凭据。另一窗口修改过列表时，旧操作终止并刷新页面。 |
+| 后台查询 | 迟到的旧余额不覆盖新余额。换密钥后丢弃旧结果。余额恢复只解除对应的额度冷却，限流和鉴权错误独立处理。 |
+| 自动换用 | 发送和重试都排除仅手动、冷却中和已知用尽的账户。没有候选时保留草稿，由用户明确选择模型后再发。 |
 
 **实现记录**
 
@@ -153,6 +157,8 @@ P8 可先把 Toast 等展示逻辑移回界面并完成编辑组件拆分。第�
 4. [编辑页导航测试](../test/features/settings/model_editor_navigation_test.dart)检查未保存草稿、关闭路径和中英日三种语言下的旋转输入。[跨端用例](../integration_test/model_account_identity_test.dart)贯穿真实编辑页、账户服务与 SQLite 重新打开，执行方式见[测试指南](standards/TESTING.md#自定义供应商与模型图标)。
 
 **验收**　在 Android、iOS 和 macOS 上，用两个含相同模型 ID 的自定义账户核对改名和选中状态。只给其中一个模型换图标，确认同账户的其他模型及另一账户不变。刷新目录、切换再切回、重启后复核，再恢复自动。补充[品牌识别](../test/model_brand_test.dart)、[账户持久化](../test/data/local/model_account_store_test.dart)、[编辑页](../test/model_connection_page_test.dart)和[聊天切换](../test/features/chat/chat_model_picker_test.dart)回归，覆盖旧配置、明暗主题、长名称和读屏标签。
+
+[双连接事务测试](../test/data/local/model_account_priority_test.dart)、[额度并发测试](../test/data/local/model_account_quota_race_test.dart)和[菜单导航测试](../test/features/chat/model_picker_navigation_test.dart)使用独立临时库或模拟服务。测试覆盖同名账户、半途写入失败、旧菜单重试和重复触发。浅色对比通过[独立体验包](release/README.md#android-浅色对比包)验证，保留稳定版原有默认值。
 
 ## 五、CI 与验收矩阵
 

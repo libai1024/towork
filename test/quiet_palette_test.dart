@@ -33,6 +33,26 @@ void _expectReadable(
 }
 
 void main() {
+  test('浅色对比保留暖白纸面，降低列表、消息、录音区和选中行的黄色分量', () {
+    final white = AppColors.whiteLight;
+    final paper = AppColors.light;
+    expect(white.bgGround, const Color(0xFFFAF9F5));
+    expect(white.bgPrimary, Colors.white);
+    expect(white.bgGround, isNot(white.bgPrimary));
+    for (final (now, before) in [
+      (white.bgSecondary, paper.bgSecondary),
+      (white.bgTertiary, paper.bgTertiary),
+      (white.fill1, paper.fill1),
+      (white.fill2, paper.fill2),
+    ]) {
+      expect(now.r - now.b, lessThan(before.r - before.b));
+      expect(
+        now.computeLuminance(),
+        lessThan(white.bgGround.computeLuminance()),
+      );
+    }
+  });
+
   for (final (name, colors) in [
     ('light', AppColors.light),
     ('white light preview', AppColors.whiteLight),

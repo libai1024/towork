@@ -192,6 +192,7 @@ class AppColors extends ThemeExtension<AppColors> {
     whitePreview: true,
     bgSecondary: const Color(0xFFF7F6F3),
     bgTertiary: const Color(0xFFF3F3F0),
+    fill1: const Color(0xFFF0F0EC),
     fill2: const Color(0xFFE8E7E2),
     separator: const Color(0xFFE2E1DC),
     labelSecondary: const Color(0xFF585853),
