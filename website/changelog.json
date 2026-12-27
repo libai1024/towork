@@ -1,5 +1,26 @@
 [
   {
+    "build": 21,
+    "patch": 0,
+    "version": "1.3.1",
+    "date": "2026-12-27",
+    "title": "冬日软绒，从聊天到录音",
+    "titleEn": "Winter Plush for chat and voice input",
+    "notes": [
+      "首页两侧的按钮和输入框换上同款绒面。「按住说话」融入输入框，按下时轻轻下陷。",
+      "录音时，转写框和底部操作区跟随皮肤。滑到取消区会显示红色提示，滑到编辑区可修改转写文字。"
+    ],
+    "notesEn": [
+      "The menu, toolbar and composer now share a soft felt texture. Hold to Talk is gently inset and responds to your touch.",
+      "The live transcript and recording controls match your skin. Slide to Cancel for a red warning or to Edit to revise the transcript."
+    ],
+    "titleJa": "チャットから録音まで、冬のぬくもり",
+    "notesJa": [
+      "ホーム上部の左右のボタンと入力欄を同じフェルトの質感で統一しました。音声入力欄は指で押すとそっと沈みます。",
+      "録音中の文字起こしと操作エリアにもスキンが反映されます。キャンセル側にスライドすると赤くなり、編集側では文字を修正できます。"
+    ]
+  },
+  {
     "build": 20,
     "patch": 0,
     "version": "1.3.0",

@@ -16,8 +16,8 @@ enum PlushPlacement { inside, outside }
 
 const _exteriorExtent = 4.5;
 
-/// The dark home skin favors two coherent material surfaces over individual
-/// stitch lines around their child controls or transparent hit areas.
+/// Home draws felt on designated surfaces. Keep incidental interior outlines
+/// off the individual icons, transparent targets and message text.
 class PlushEdgeScope extends InheritedWidget {
   const PlushEdgeScope({
     super.key,

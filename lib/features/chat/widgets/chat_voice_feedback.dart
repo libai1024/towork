@@ -12,6 +12,7 @@ import '../../../theme/app_text_styles.dart';
 import '../view_models/speech_capture_controller.dart';
 import 'chat_voice_control.dart';
 import 'voice_gesture_geometry.dart';
+import 'winter_recording.dart';
 
 export 'voice_gesture_geometry.dart' show VoiceZone, voiceZoneAt;
 
@@ -53,7 +54,12 @@ class VoiceRecordingPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final cancelling = zone == VoiceZone.cancel;
-    final ink = cancelling ? colors.overdueForeground : colors.onBrand;
+    final felt = PlushEdgeScope.referenceHomeOf(context);
+    final ink = cancelling
+        ? colors.overdueForeground
+        : felt
+        ? colors.labelPrimary
+        : colors.onBrand;
     final bubble = cancelling ? colors.overdueSurface : colors.brand;
     final veil = Color.lerp(
       colors.bgGround,
@@ -100,17 +106,21 @@ class VoiceRecordingPanel extends StatelessWidget {
                 key: targets,
                 fit: StackFit.expand,
                 children: [
-                  ColoredBox(color: veil),
-                  CustomPaint(painter: _VoiceArcPainter(zone, colors)),
+                  if (felt)
+                    WinterRecordingBackdrop(geometry: geometry, zone: zone)
+                  else ...[
+                    ColoredBox(color: veil),
+                    CustomPaint(painter: _VoiceArcPainter(zone, colors)),
+                  ],
                   IgnorePointer(
                     child: Align(
                       alignment: const Alignment(0, -.07),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          PlushEdge.around(
-                            context,
+                          RecordingSurface(
                             radius: bubbleRadius,
+                            color: cancelling ? colors.overdueSurface : null,
                             interaction: PlushInteraction(pressed: holding),
                             child: Container(
                               constraints: BoxConstraints(
@@ -121,7 +131,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                                 vertical: small ? 10 : 14,
                               ),
                               decoration: BoxDecoration(
-                                color: bubble,
+                                color: felt ? null : bubble,
                                 borderRadius: bubbleRadius,
                               ),
                               child: ConstrainedBox(
@@ -137,7 +147,9 @@ class VoiceRecordingPanel extends StatelessWidget {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (text.isEmpty && listening) ...[
+                                      if (!felt &&
+                                          text.isEmpty &&
+                                          listening) ...[
                                         _Wave(color: ink, levels: levels),
                                         const SizedBox(width: 7),
                                       ],
@@ -212,7 +224,17 @@ class VoiceRecordingPanel extends StatelessWidget {
                           : context.strings.cancelVoiceInputOrSwitchToThe,
                       onTap: listening ? onActivate : null,
                       onLongPress: listening ? onActivate : null,
-                      child: const SizedBox.expand(),
+                      child: felt && listening
+                          ? Align(
+                              alignment: const Alignment(0, -.26),
+                              child: _Wave(
+                                color: cancelling
+                                    ? colors.overdueForeground
+                                    : colors.labelPrimary,
+                                levels: levels,
+                              ),
+                            )
+                          : const SizedBox.expand(),
                     ),
                   ),
                 ],

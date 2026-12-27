@@ -63,12 +63,12 @@ class _PileGeometry {
     final random = math.Random(562109);
     for (final contour in rim.computeMetrics()) {
       final cap = textured
-          ? 1250
+          ? 1750
           : legacyFelt
           ? 1100
           : 384;
       final spacing = textured
-          ? 1.48
+          ? .92
           : legacyFelt
           ? 1.05
           : 1.40;
@@ -98,15 +98,17 @@ class _PileGeometry {
             width = .56 + random.nextDouble() * .38;
           } else if (tier < .90) {
             // Mid-length gently swept interlacing guard hairs
-            extent = loft * (.54 + .36 * spread) * (.90 + .16 * tuft);
+            extent = loft * (.50 + .32 * spread) * (.90 + .16 * tuft);
             width = .36 + random.nextDouble() * .26;
           } else {
             // Sparse delicate silky stray mohair fibers
-            extent = loft * (.84 + .28 * math.pow(spread, 1.35));
+            extent = loft * (.73 + .21 * math.pow(spread, 1.35));
             width = .22 + random.nextDouble() * .18;
           }
           final drift =
-              (random.nextDouble() - .5) * (extent * 1.05) + tuft * 1.9;
+              (random.nextDouble() - .5) * (extent * 1.1) +
+              tuft * 2.3 +
+              extent * .2;
           final curl = (random.nextDouble() - .5) * (extent * .70);
           fibers.add((
             rim: tangent.position,
