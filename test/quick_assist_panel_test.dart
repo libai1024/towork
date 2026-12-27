@@ -141,6 +141,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('横屏键盘只留出一行空间时仍可编辑和发送多行草稿', (tester) async {
+    final host = _Host();
+    await mount(tester, host);
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 270);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    const draft = '准备评审\n第一项\n第二项\n第三项\n第四项';
+    await tester.enterText(find.byKey(input), draft);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final send = find.byTooltip('发送消息');
+    expect(send.hitTestable(), findsOneWidget);
+    expect(tester.getRect(send).bottom, lessThanOrEqualTo(120));
+    expect(find.byKey(input).hitTestable(), findsOneWidget);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(text(tester), draft);
+    expect(
+      find.byKey(const ValueKey('quick-assist-close')).hitTestable(),
+      findsOneWidget,
+    );
+    await tester.tap(send);
+    await tester.pump();
+    expect(find.text(draft), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('窄屏和大字号下录音入口不挤掉键盘按钮', (tester) async {
+    await mount(tester, _Host(), mode: ChatInputMode.voice);
+    tester.view.physicalSize = const Size(280, 628);
+    tester.platformDispatcher.textScaleFactorTestValue = 2.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byKey(const ValueKey('voice-input')).hitTestable(),
+      findsOneWidget,
+    );
+    final keyboard = find.byKey(const ValueKey('switch-to-keyboard'));
+    expect(keyboard.hitTestable(), findsOneWidget);
+    await tester.tap(keyboard);
+    await tester.pumpAndSettle();
+    expect(find.byKey(input), findsOneWidget);
+  });
+
   testWidgets('上拖展开，下拖收回半屏，半屏再下拖关闭', (tester) async {
     final host = _Host();
     await mount(tester, host);

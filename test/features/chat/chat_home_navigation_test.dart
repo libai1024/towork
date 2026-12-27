@@ -11,6 +11,65 @@ import 'package:towork/main.dart';
 import 'package:towork/shell/router.dart';
 
 void main() {
+  for (final conversation in [false, true]) {
+    testWidgets('横屏键盘打开时多行草稿和发送按钮均可用，已有会话 $conversation', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(844, 390);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const ProviderScope(child: ToWorkApp()));
+      await tester.pumpAndSettle();
+      if (conversation) {
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ToWorkApp)),
+        );
+        container.read(currentSessionIdProvider.notifier).state = container
+            .read(sessionListProvider)
+            .first
+            .id;
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byKey(const ValueKey('switch-to-keyboard')));
+      await tester.pumpAndSettle();
+      tester.view.viewPadding = const FakeViewPadding(top: 24);
+      tester.view.padding = const FakeViewPadding(top: 24);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 236);
+      final input = find.byKey(const ValueKey('chat-text-input'));
+      const draft = '第一行\n第二行\n第三行\n第四行\n第五行';
+      await tester.enterText(input, draft);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final send = find.byTooltip('发送消息');
+      expect(send.hitTestable(), findsOneWidget);
+      expect(tester.getRect(send).bottom, lessThanOrEqualTo(154));
+      expect(input.hitTestable(), findsOneWidget);
+      const selection = TextSelection(baseOffset: 4, extentOffset: 7);
+      final editor = tester.widget<TextField>(input);
+      expect(editor.focusNode!.hasFocus, isTrue);
+      editor.controller!.selection = selection;
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = FakeViewPadding.zero;
+      tester.view.physicalSize = const Size(390, 844);
+      await tester.pumpAndSettle();
+      final restored = tester.widget<TextField>(input);
+      expect(restored.controller!.text, draft);
+      expect(restored.controller!.selection, selection);
+      expect(restored.focusNode!.hasFocus, isTrue);
+      expect(
+        find.byKey(const ValueKey('chat-header-menu')).hitTestable(),
+        findsOneWidget,
+      );
+      tester.view.physicalSize = const Size(844, 390);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 266);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final compact = tester.widget<TextField>(input);
+      expect(compact.controller!.text, draft);
+      expect(compact.controller!.selection, selection);
+      expect(compact.focusNode!.hasFocus, isTrue);
+      expect(send.hitTestable(), findsOneWidget);
+    });
+  }
+
   testWidgets('messages scroll behind the translucent header controls', (
     tester,
   ) async {

@@ -9,39 +9,33 @@ extension _ChatHomeGreeting on _ChatPageState {
     final greeting = copy.hiWhatsOnYourListToday(name);
     if (!desktop) {
       final winter = PlushEdgeScope.referenceHomeOf(context);
-      return Column(
-        children: [
-          Expanded(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const WorkMark(size: 28),
-                    const SizedBox(height: 12),
-                    Text(
-                      greeting,
-                      key: const ValueKey('home-greeting'),
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.display.copyWith(
-                        color: c.labelPrimary,
-                      ),
-                    ),
-                  ],
+      return ChatComposerColumn(
+        content: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const WorkMark(size: 28),
+                const SizedBox(height: 12),
+                Text(
+                  greeting,
+                  key: const ValueKey('home-greeting'),
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.display.copyWith(color: c.labelPrimary),
                 ),
-              ),
+              ],
             ),
           ),
-          Padding(
-            // Give the outside fibers a gutter of their own. The greeting's
-            // expanded paint bounds would otherwise crop the entire top edge.
-            padding: winter
-                ? const EdgeInsets.fromLTRB(18, 24, 18, 14)
-                : const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: _composer(true),
-          ),
-        ],
+        ),
+        composer: Padding(
+          // Give the outside fibers a gutter of their own. The greeting's
+          // expanded paint bounds would otherwise crop the entire top edge.
+          padding: winter
+              ? const EdgeInsets.fromLTRB(18, 24, 18, 14)
+              : const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: _composer(true),
+        ),
       );
     }
     return LayoutBuilder(

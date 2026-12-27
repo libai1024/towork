@@ -17,6 +17,7 @@ import '../domain/assist/quick_assist.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../features/chat/chat_actions.dart';
+import '../features/chat/widgets/chat_composer_layout.dart';
 import '../app/chat/chat_view_model.dart';
 import '../features/chat/widgets/chat_input_bar.dart';
 import '../features/chat/widgets/chat_model_button.dart';
@@ -273,58 +274,54 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
         contentKey: _voiceBounds,
         onDismiss: _close,
         header: _header(c, hasSession: session != null),
-        body: Column(
-          children: [
-            Expanded(
-              child: session == null
-                  ? _empty(c)
-                  : ChatThread(
-                      sessionId: session.id,
-                      controller: _scroll,
-                      horizontalPadding: 16,
-                    ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-              child: ChatInputBar(
-                key: ValueKey(epoch),
-                voiceBounds: _voiceBounds,
-                controller: _input,
-                focusNode: _focus,
-                isGenerating: generation.isGenerating,
-                isSavingInput: generation.isSavingInput,
-                mobile: true,
-                voiceSignal: _voice,
-                onSend: _send,
-                onSendMessage: (content, inputId, attachmentId) => _sendMessage(
-                  content,
-                  inputId: inputId,
-                  attachmentId: attachmentId,
+        body: ChatComposerColumn(
+          content: session == null
+              ? _empty(c)
+              : ChatThread(
+                  sessionId: session.id,
+                  controller: _scroll,
+                  horizontalPadding: 16,
                 ),
-                onStop: _stop,
-                onVoiceSubmit: (text, inputId) async {
-                  if (_leaving || epoch != _epoch) return false;
-                  _input.text = text;
-                  final accepted = await _sendMessage(
-                    text,
-                    inputId: inputId,
-                    fromVoice: true,
-                  );
-                  if (mounted &&
-                      epoch == _epoch &&
-                      accepted &&
-                      _input.text == text) {
-                    _input.clear();
-                  }
-                  return accepted;
-                },
-                onVoiceDraft: (text) {
-                  if (mounted) _input.text = text;
-                },
-                onVoiceCancel: _stop,
+          composer: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: ChatInputBar(
+              key: ValueKey(epoch),
+              voiceBounds: _voiceBounds,
+              controller: _input,
+              focusNode: _focus,
+              isGenerating: generation.isGenerating,
+              isSavingInput: generation.isSavingInput,
+              mobile: true,
+              voiceSignal: _voice,
+              onSend: _send,
+              onSendMessage: (content, inputId, attachmentId) => _sendMessage(
+                content,
+                inputId: inputId,
+                attachmentId: attachmentId,
               ),
+              onStop: _stop,
+              onVoiceSubmit: (text, inputId) async {
+                if (_leaving || epoch != _epoch) return false;
+                _input.text = text;
+                final accepted = await _sendMessage(
+                  text,
+                  inputId: inputId,
+                  fromVoice: true,
+                );
+                if (mounted &&
+                    epoch == _epoch &&
+                    accepted &&
+                    _input.text == text) {
+                  _input.clear();
+                }
+                return accepted;
+              },
+              onVoiceDraft: (text) {
+                if (mounted) _input.text = text;
+              },
+              onVoiceCancel: _stop,
             ),
-          ],
+          ),
         ),
       ),
     );

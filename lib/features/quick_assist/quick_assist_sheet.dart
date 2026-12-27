@@ -279,11 +279,15 @@ class QuickAssistSheetState extends State<QuickAssistSheet>
                             namesRoute: true,
                             explicitChildNodes: true,
                             label: context.strings.quickAsk,
-                            child: Column(
-                              children: [
-                                _header(c),
-                                Expanded(child: widget.body),
-                              ],
+                            child: LayoutBuilder(
+                              builder: (context, box) => Column(
+                                children: [
+                                  // A landscape IME may only leave room for
+                                  // the editor. Keep the same body mounted.
+                                  if (box.maxHeight >= 132) _header(c),
+                                  Expanded(child: widget.body),
+                                ],
+                              ),
                             ),
                           ),
                         ),

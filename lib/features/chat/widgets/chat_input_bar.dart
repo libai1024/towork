@@ -29,6 +29,7 @@ import '../../../core/widgets/app_inline_input.dart';
 import '../../../core/widgets/glass_surface.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import 'chat_composer_controls.dart';
 import 'chat_model_button.dart';
 import 'chat_voice_feedback.dart';
 import 'chat_voice_control.dart';
@@ -682,6 +683,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
         ),
         child: snapshot == null
             ? Center(
+                heightFactor: 1,
                 child: keyboardHold
                     ? const SizedBox.shrink()
                     : Row(
@@ -695,9 +697,14 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                             color: winterVoiceInk(context),
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            context.strings.holdToTalk,
-                            style: winterVoicePrompt(context, widget.mobile),
+                          Flexible(
+                            child: Text(
+                              context.strings.holdToTalk,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: winterVoicePrompt(context, widget.mobile),
+                            ),
                           ),
                         ],
                       ),
@@ -782,44 +789,24 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                   ? .80
                   : .84,
               padding: winterComposerPadding(context, widget.mobile),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (_hasAttachment) _attachmentChip(c),
-                  if (widget.showModelSelector)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: entry,
-                      ),
-                    ),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      circle(
-                        LucideIcons.plus,
-                        context.strings.addAttachment,
-                        _openAttachments,
-                        key: const ValueKey('add-attachment'),
-                      ),
-                      Expanded(
-                        child: widget.showModelSelector
-                            ? Align(
-                                alignment: Alignment.centerLeft,
-                                child: ChatModelButton(
-                                  enabled: !active,
-                                  mobile: widget.mobile,
-                                  anchorKey: widget.modelAnchorKey,
-                                ),
-                              )
-                            : entry,
-                      ),
-                      const SizedBox(width: 8),
-                      trailing,
-                    ],
-                  ),
-                ],
+              child: ChatComposerControls(
+                attachment: _hasAttachment ? _attachmentChip(c) : null,
+                actionSize: targetSize,
+                entry: entry,
+                leading: circle(
+                  LucideIcons.plus,
+                  context.strings.addAttachment,
+                  _openAttachments,
+                  key: const ValueKey('add-attachment'),
+                ),
+                model: widget.showModelSelector
+                    ? ChatModelButton(
+                        enabled: !active,
+                        mobile: widget.mobile,
+                        anchorKey: widget.modelAnchorKey,
+                      )
+                    : null,
+                trailing: trailing,
               ),
             ),
     );

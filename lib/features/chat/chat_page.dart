@@ -100,6 +100,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         .sessionById(_currentSessionId);
     final desktop = MediaQuery.sizeOf(context).width >= desktopBreakpoint;
     final empty = session == null;
+    final content = empty ? _emptyHome(c, desktop) : _conversation(c, desktop);
+    final header = _header(c, desktop, session?.title);
     final page = Scaffold(
       backgroundColor: c.bgGround,
       body: SafeArea(
@@ -129,21 +131,22 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ],
               ),
             Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: empty
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 60),
-                            child: _emptyHome(c, desktop),
-                          )
-                        : _conversation(c, desktop),
-                  ),
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: _header(c, desktop, session?.title),
-                  ),
-                ],
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final clearance = chatHeaderClearance(box);
+                  return Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Padding(
+                          padding: EdgeInsets.only(top: empty ? clearance : 0),
+                          child: content,
+                        ),
+                      ),
+                      if (clearance > 0)
+                        Align(alignment: Alignment.topCenter, child: header),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -421,14 +424,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     ],
                   ),
                 ),
-              Padding(
-                padding: EdgeInsets.only(
-                  left: side,
-                  top: felt && generation.error != null ? 24 : 0,
-                  right: side,
-                  bottom: winter ? 35 : (felt ? 14 : 8),
+              Flexible(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    left: side,
+                    top: felt && generation.error != null ? 24 : 0,
+                    right: side,
+                    bottom: winter ? 35 : (felt ? 14 : 8),
+                  ),
+                  child: _composer(!desktop),
                 ),
-                child: _composer(!desktop),
               ),
             ],
           ),
