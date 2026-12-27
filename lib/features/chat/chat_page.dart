@@ -72,7 +72,21 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final desktop = MediaQuery.sizeOf(context).width >= desktopBreakpoint;
     final empty = session == null;
     final content = empty ? _emptyHome(c, desktop) : _conversation(c, desktop);
-    final header = _header(c, desktop, session?.title);
+    // The floating header paints after the composer. Hide its actions from
+    // assistive technology as well as the content below the recording panel.
+    final recording = ref
+        .watch(chatDraftsProvider)
+        .forSession(_currentSessionId)
+        .recording;
+    Widget behindRecording(Widget child) => ValueListenableBuilder<bool>(
+      valueListenable: recording,
+      child: child,
+      builder: (context, active, child) => ExcludeSemantics(
+        excluding: active,
+        child: ExcludeFocus(excluding: active, child: child!),
+      ),
+    );
+    final header = behindRecording(_header(c, desktop, session?.title));
     final page = Scaffold(
       backgroundColor: c.bgGround,
       body: SafeArea(
@@ -136,11 +150,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         },
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final panel = SizedBox(
-              width: overviewWidth,
-              child: DailyOverviewPanel(
-                onClose: closeOverview,
-                showTimedPreview: winter,
+            final panel = behindRecording(
+              SizedBox(
+                width: overviewWidth,
+                child: DailyOverviewPanel(
+                  onClose: closeOverview,
+                  showTimedPreview: winter,
+                ),
               ),
             );
             if (constraints.maxWidth >= 850) {

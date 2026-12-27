@@ -74,6 +74,7 @@ class VoiceRecordingPanel extends StatelessWidget {
       .38,
     )!.withValues(alpha: .91);
     final listening = snapshot.phase == SpeechPhase.recording;
+    final submitting = snapshot.phase == SpeechPhase.submitting;
     final canFinish = listening && !holding;
     final copy = context.strings;
     Widget voiceAction(Widget child) => Semantics(
@@ -81,13 +82,17 @@ class VoiceRecordingPanel extends StatelessWidget {
       container: true,
       excludeSemantics: true,
       button: true,
-      enabled: listening,
+      enabled: canFinish,
       label: voiceControlLabel(copy, snapshot.phase),
-      hint: listening
+      hint: submitting
+          ? copy.stopGenerating
+          : holding
+          ? _caption(copy)
+          : listening
           ? copy.activateToFinishRecordingAndSendThe
           : copy.cancelVoiceInputOrSwitchToThe,
-      onTap: listening ? onActivate : null,
-      onLongPress: listening ? onActivate : null,
+      onTap: canFinish ? onActivate : null,
+      onLongPress: canFinish ? onActivate : null,
       child: child,
     );
     final base = (felt || white) && listening
@@ -190,7 +195,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                       ],
                     ),
                   ),
-                  for (final left in [true, false])
+                  for (final left in [true, if (!submitting) false])
                     Positioned(
                       left: geometry.labelX(left) - size.width * .16,
                       top: geometry.actionTop,
@@ -198,6 +203,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                       height: VoiceGestureGeometry.actionHeight,
                       child: _WingLabel(
                         left: left,
+                        submitting: submitting,
                         selected: left
                             ? zone == VoiceZone.cancel
                             : zone == VoiceZone.revise,
@@ -277,19 +283,40 @@ class _FinishRecording extends StatelessWidget {
 class _WingLabel extends StatelessWidget {
   const _WingLabel({
     required this.left,
+    required this.submitting,
     required this.selected,
     required this.action,
   });
-  final bool left, selected;
+  final bool left, selected, submitting;
   final VoidCallback? action;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final label = left
+    final label = submitting
+        ? context.strings.stopGenerating
+        : left
         ? context.strings.cancelVoiceInput
         : context.strings.editTranscript;
-    final content = Semantics(
+    final content = Center(
+      child: Transform.rotate(
+        angle: left ? -.14 : .14,
+        child: Text(
+          submitting
+              ? context.strings.stop
+              : left
+              ? context.strings.cancel
+              : context.strings.edit,
+          key: left ? null : const ValueKey('switch-to-keyboard'),
+          style: AppTextStyles.body.copyWith(
+            color: selected ? colors.onBrand : colors.labelSecondary,
+            fontSize: 15,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+    return Semantics(
       key: ValueKey(left ? 'voice-target-cancel' : 'voice-target-revise'),
       container: true,
       excludeSemantics: true,
@@ -297,31 +324,18 @@ class _WingLabel extends StatelessWidget {
       selected: selected,
       button: action != null,
       onTap: action,
-      child: Center(
-        child: Transform.rotate(
-          angle: left ? -.14 : .14,
-          child: Text(
-            left ? context.strings.cancel : context.strings.edit,
-            key: left ? null : const ValueKey('switch-to-keyboard'),
-            style: AppTextStyles.body.copyWith(
-              color: selected ? colors.onBrand : colors.labelSecondary,
-              fontSize: 15,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      child: action == null
+          ? content
+          : Tooltip(
+              message: left ? label : context.strings.switchToKeyboard,
+              excludeFromSemantics: true,
+              child: AppPressable(
+                onTap: action,
+                borderRadius: BorderRadius.circular(24),
+                plushPlacement: null,
+                child: content,
+              ),
             ),
-          ),
-        ),
-      ),
-    );
-    if (action == null) return content;
-    return Tooltip(
-      message: left ? label : context.strings.switchToKeyboard,
-      excludeFromSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTap: action,
-        child: content,
-      ),
     );
   }
 }

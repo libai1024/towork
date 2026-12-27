@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../view_models/chat_drafts.dart';
 import '../view_models/speech_capture_controller.dart';
 import '../../../app/attachment_provider.dart';
 import '../../../app/speech_provider.dart';
@@ -23,6 +24,7 @@ import '../../../core/widgets/app_toast.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/workspace_state.dart';
@@ -123,8 +125,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     _resetAttachments();
     _restartGuards.remove(_canRestart);
     WidgetsBinding.instance.removeObserver(this);
-    _removeListener?.call();
-    _capture?.dispose();
+    _detachCapture(interrupted: true);
     _voiceFeedback.dispose();
     widget.controller.removeListener(_changed);
     widget.focusNode.removeListener(_changed);
@@ -136,6 +137,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
   void didUpdateWidget(ChatInputBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
+      _detachCapture(interrupted: true);
       oldWidget.controller.removeListener(_changed);
       widget.controller.addListener(_changed);
       _resetAttachments();
@@ -203,7 +205,8 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       widget.focusNode.unfocus();
     });
     // 会话切换即放弃待发附件（未发送的图片同步清理暂存文件）。
-    ref.listen(currentSessionIdProvider, (_, _) {
+    ref.listen(currentSessionIdProvider, (previous, next) {
+      if (previous != next) _interruptVoice();
       final hadAttachment = _hasAttachment;
       _resetAttachments();
       if (hadAttachment) setState(() {});
@@ -219,6 +222,12 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
         !widget.isSavingInput;
     final snapshot = _capture?.snapshot;
     final active = snapshot != null;
+    if (active && ModalRoute.isCurrentOf(context) == false) {
+      final capture = _capture;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && identical(_capture, capture)) _interruptVoice();
+      });
+    }
     final targetSize = widget.mobile && widget.showModelSelector ? 48.0 : 44.0;
     final inputStyle = AppTextStyles.chatInput.copyWith(color: c.labelPrimary);
     // Keep the IME attached while saving. The submit guard blocks duplicate
@@ -430,7 +439,10 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                       holding: _holding,
                       onActivate: _accessibleVoice,
                       onCancel: _holding ? null : _clearCapture,
-                      onEdit: _holding ? null : _useKeyboard,
+                      onEdit:
+                          _holding || snapshot.phase == SpeechPhase.submitting
+                          ? null
+                          : _useKeyboard,
                     ),
             )
           : GlassSurface(

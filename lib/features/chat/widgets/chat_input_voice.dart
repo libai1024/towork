@@ -22,6 +22,7 @@ mixin _ChatInputVoice
         WidgetsBindingObserver,
         _ChatInputAttachments {
   SpeechCaptureController? _capture;
+  void Function(String?)? _releaseVoice;
   void Function()? _removeListener;
   bool _holding = false;
   VoiceZone _zone = VoiceZone.none;
@@ -65,6 +66,10 @@ mixin _ChatInputVoice
     widget.focusNode.unfocus();
     _voiceFeedback.composerHeight = context.size?.height;
     final originSession = ref.read(currentSessionIdProvider);
+    final originEditor = widget.controller;
+    final route = ModalRoute.of(context);
+    final navigation = GoRouter.maybeOf(context)?.routeInformationProvider;
+    final originUri = navigation?.value.uri;
     final capture = SpeechCaptureController(
       input: ref.read(speechInputProvider),
       waitForRelease: held,
@@ -76,21 +81,38 @@ mixin _ChatInputVoice
       // full minute of offline audio. This timer doesn't block rendering.
       finalTimeout: const Duration(seconds: 30),
       submit: (text, id) async {
-        if (!mounted || ref.read(currentSessionIdProvider) != originSession) {
+        if (!mounted ||
+            route?.isCurrent == false ||
+            navigation?.value.uri != originUri ||
+            widget.controller != originEditor ||
+            ref.read(currentSessionIdProvider) != originSession) {
           return false;
         }
         return await widget.onVoiceSubmit?.call(text, id) ?? false;
       },
       cancelSubmission: () {
-        if (!_disposing) widget.onVoiceCancel?.call();
+        if (!_disposing && widget.controller == originEditor) {
+          widget.onVoiceCancel?.call();
+        }
       },
     );
+    if (originEditor is ChatDraft) _releaseVoice = originEditor.beginVoice();
     setState(() {
       _capture = capture;
       _holding = held;
       _zone = VoiceZone.none;
     });
-    _removeListener = capture.addListener((snapshot) {
+    // A notification can request a new route in the last milliseconds of
+    // auto-send, before the next frame updates ModalRoute.isCurrent.
+    void onNavigate() {
+      if (navigation?.value.uri == originUri) return;
+      scheduleMicrotask(() {
+        if (mounted && identical(capture, _capture)) _interruptVoice();
+      });
+    }
+
+    navigation?.addListener(onNavigate);
+    final unsubscribe = capture.addListener((snapshot) {
       if (!mounted || !identical(_capture, capture)) return;
       // 进入录音那一下给清晰的开始震动（每次新录音只震一次）。
       final phaseChanged = snapshot.phase != _lastPhase;
@@ -131,6 +153,10 @@ mixin _ChatInputVoice
       _voiceFeedback.refresh();
       if (phaseChanged) setState(() {});
     }, fireImmediately: false);
+    _removeListener = () {
+      navigation?.removeListener(onNavigate);
+      unsubscribe();
+    };
     unawaited(capture.start());
   }
 
@@ -143,21 +169,53 @@ mixin _ChatInputVoice
     _mode = ChatInputMode.keyboard;
   }
 
-  void _clearCapture() {
+  void _interruptVoice() {
+    final capture = _capture;
+    if (capture == null || capture.snapshot.phase == SpeechPhase.submitting) {
+      return;
+    }
+    if (widget.controller is ChatDraft) {
+      setState(() => _detachCapture(interrupted: true));
+    } else {
+      _clearCapture();
+    }
+  }
+
+  void _clearCapture() => setState(() => _detachCapture());
+
+  void _detachCapture({bool interrupted = false}) {
     _removeListener?.call();
     _removeListener = null;
     _lastPhase = null;
     final capture = _capture;
-    setState(() {
-      _editingVoice = false;
-      _capture = null;
-      _holding = false;
-      _zone = VoiceZone.none;
-    });
+    final snapshot = capture?.snapshot;
+    final release = _releaseVoice;
+    _releaseVoice = null;
+    _editingVoice = false;
+    _capture = null;
+    _holding = false;
+    _zone = VoiceZone.none;
     capture?.dispose();
+    if (release == null) return;
+    if (!interrupted) {
+      release(null);
+      return;
+    }
+    final text = switch (snapshot?.phase) {
+      SpeechPhase.starting ||
+      SpeechPhase.recording ||
+      SpeechPhase.finalizing ||
+      SpeechPhase.pending => snapshot?.text,
+      _ => null,
+    };
+    // Navigation can unmount us while the framework is finalizing the tree.
+    scheduleMicrotask(() => release(text));
   }
 
   void _useKeyboard({bool focus = true}) {
+    // The local send may already have committed. A stale tap from the
+    // preceding countdown frame cannot turn it into an unsent draft.
+    if (_capture?.snapshot.phase == SpeechPhase.submitting) return;
     final text = _capture?.snapshot.text ?? '';
     _clearCapture();
     _retainDraft(text);

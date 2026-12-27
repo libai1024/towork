@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -45,7 +46,7 @@ class ChatDrafts {
   /// Looking at the history must not allocate an editor for every session.
   ChatDraft? existing(String? id) => _editors[id];
 
-  bool isEmpty() => _editors.values.every((editor) => editor.text.isEmpty);
+  bool isEmpty() => _editors.values.every((editor) => editor._empty);
 
   /// The first message creates a session. Carry its editor across the layout
   /// change, so that the keyboard and any subsequent typing stay attached.
@@ -58,7 +59,7 @@ class ChatDrafts {
     _editors[previous]?.clearComposing();
     // Also release inactive editors cleared by a late receipt.
     for (final id in _editors.keys.toList()) {
-      if (id != next && _editors[id]!.text.isEmpty) _remove(id);
+      if (id != next && _editors[id]!._empty) _remove(id);
     }
   }
 
@@ -85,6 +86,33 @@ class ChatDrafts {
 class ChatDraft extends TextEditingController {
   int _revision = 0;
   bool _disposed = false;
+  final _recording = ValueNotifier(false);
+  Object? _owner;
+
+  ValueListenable<bool> get recording => _recording;
+  bool get _empty => text.isEmpty && !_recording.value;
+
+  /// Keep the origin editor alive across a session change. Hold no audio or
+  /// intermediate transcripts. Only an interruption supplies text on release.
+  void Function(String?) beginVoice() {
+    final owner = _owner = Object();
+    final revision = _revision;
+    _recording.value = true;
+    return (String? transcript) {
+      if (_disposed || !identical(owner, _owner)) return;
+      _owner = null;
+      if (transcript != null &&
+          transcript.trim().isNotEmpty &&
+          _revision == revision &&
+          text.isEmpty) {
+        value = TextEditingValue(
+          text: transcript,
+          selection: TextSelection.collapsed(offset: transcript.length),
+        );
+      }
+      _recording.value = false;
+    };
+  }
 
   @override
   set value(TextEditingValue next) {
@@ -106,6 +134,7 @@ class ChatDraft extends TextEditingController {
   @override
   void dispose() {
     _disposed = true;
+    _recording.dispose();
     super.dispose();
   }
 }

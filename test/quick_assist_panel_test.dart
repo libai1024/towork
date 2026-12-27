@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/assist_provider.dart';
@@ -14,6 +16,7 @@ import 'package:towork/domain/assist/quick_assist.dart';
 import 'package:towork/domain/speech/speech_input.dart';
 import 'package:towork/app/chat/chat_view_model.dart';
 import 'package:towork/features/chat/widgets/chat_thread.dart';
+import 'package:towork/features/chat/widgets/chat_voice_feedback.dart';
 import 'package:towork/shell/quick_assist_panel.dart';
 import 'package:towork/shell/quick_assist_app.dart';
 
@@ -385,6 +388,75 @@ void main() {
     expect(host.events, ['open']);
     expect(host.handoff?.sessionId, 's1');
     expect(host.handoff?.location, AppRoutes.home);
+  });
+
+  testWidgets('录音层只暴露自身的读屏操作，取消后恢复建议词', (tester) async {
+    final handle = tester.ensureSemantics();
+    await mount(tester, _Host(const AssistLaunch(voice: true)));
+    final cancel = find.byKey(const ValueKey('voice-target-cancel'));
+    final owner = tester.getSemantics(cancel).owner!;
+    String tree() => owner.rootSemanticsNode!.toStringDeep();
+    expect(tree(), contains('取消语音输入'));
+    expect(tree(), contains('编辑'));
+    expect(tree(), isNot(contains('今天还有什么要做')));
+    expect(tree(), isNot(contains('记一条待办')));
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    expect(tree(), contains('今天还有什么要做'));
+    expect(speech.cancels, speech.starts);
+    handle.dispose();
+  });
+
+  testWidgets('建议词已有焦点时开始听写，回车不能穿透录音层', (tester) async {
+    final scope = await mount(tester, _Host(), mode: ChatInputMode.voice);
+    final behind = Focus.of(tester.element(find.text('今天还有什么要做')));
+    behind.requestFocus();
+    await tester.pump();
+    expect(behind.hasPrimaryFocus, isTrue);
+    final action = tester.getSemantics(
+      find.byKey(const ValueKey('voice-input')),
+    );
+    action.owner!.performAction(action.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(speech.starts, hasLength(1));
+    expect(behind.hasFocus, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(scope.read(currentSessionIdProvider), isNull);
+    await tester.tap(find.byKey(const ValueKey('voice-target-cancel')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Tab 和反向 Tab 在录音操作之间循环，Escape 退出后不发送', (tester) async {
+    final host = _Host(const AssistLaunch(voice: true));
+    final scope = await mount(tester, host);
+    final visited = <FocusNode>{};
+    for (final reverse in [false, true]) {
+      if (reverse) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      for (var i = 0; i < 7; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        final node = FocusManager.instance.primaryFocus!;
+        final inside = node.context
+            ?.findAncestorWidgetOfExactType<VoiceRecordingPanel>();
+        expect(
+          inside,
+          isNotNull,
+          reason: 'Tab escaped the voice overlay: ${node.debugLabel}',
+        );
+        visited.add(node);
+      }
+      if (reverse) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    }
+    expect(visited, hasLength(3));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(speech.cancels, speech.starts);
+    expect(find.byKey(const ValueKey('voice-live-panel')), findsNothing);
+    expect(scope.read(currentSessionIdProvider), isNull);
+    expect(host.events, isEmpty);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('语音唤起直接开始听写', (tester) async {

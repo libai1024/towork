@@ -740,6 +740,38 @@ void main() {
       expect(text.text, isEmpty);
     },
   );
+  testWidgets(
+    'a submitted recording can no longer be turned back into an editable draft',
+    (tester) async {
+      final pending = Completer<bool>();
+      var cancelled = 0;
+      await mount(tester, pending: pending, onCancel: () => cancelled++);
+      await start(tester);
+      final edit = find.byKey(const ValueKey('voice-target-revise'));
+      input.emit(
+        input.starts.single,
+        SpeechEventKind.finalResult,
+        text: '确认发送',
+      );
+      await tester.pump();
+      final point = tester.getCenter(edit);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump();
+      expect(sent, hasLength(1));
+      await tester.tapAt(point);
+      await tester.pump();
+      expect(cancelled, 0);
+      expect(text.text, isEmpty);
+      expect(focus.hasFocus, isFalse);
+      expect(find.text('编辑'), findsNothing);
+      expect(find.byTooltip('切换键盘'), findsNothing);
+      pending.complete(true);
+      await tester.pumpAndSettle();
+      expect(sent, hasLength(1));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('a reported offline route does not block the local commit', (
     tester,
   ) async {
