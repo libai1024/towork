@@ -27,7 +27,7 @@ import '../../app/chat/chat_view_model.dart';
 
 String chatFailureMessage(Object? error) => switch (error) {
   SettingsFailure(code: SettingsFailureCode.missingKey) =>
-    strings.saveAKimiApiKeyInModel,
+    strings.modelApiKeyRequired,
   SettingsFailure(code: SettingsFailureCode.conflict) =>
     strings.modelSettingsChangedSendANewRequest,
   ModelFailure(code: ModelFailureCode.contextBudget) =>

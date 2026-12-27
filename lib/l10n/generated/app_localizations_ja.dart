@@ -372,7 +372,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get endBoundarySet => '終了条件を設定済み';
 
   @override
-  String get saveAKimiApiKeyInModel => '送信するには、モデル接続設定でKimiのAPIキーを保存してください。';
+  String get modelApiKeyRequired => 'モデル接続で現在のモデルの API キーを保存してください。';
 
   @override
   String get modelSettingsChangedSendANewRequest =>
@@ -4542,8 +4542,8 @@ class AppLocalizationsJa extends AppLocalizations {
       'まとめを生成できませんでした。スナップショットは保持されています。';
 
   @override
-  String get kimiWritesTheSummaryUsingTheFigures =>
-      'Kimiがこのページの集計時点の数値を使って作成します。';
+  String get reportSummaryDisclosure =>
+      '生成時に、今期と前期の集計値と関連するカテゴリ名を現在のモデルに送信します。タスクの本文は送信しません。';
 
   @override
   String get retrySummary => 'まとめを再生成';

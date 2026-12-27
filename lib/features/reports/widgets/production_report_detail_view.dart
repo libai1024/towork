@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../app/model_settings_provider.dart';
 import '../../../app/report_generation.dart';
 import '../../../app/routes.dart';
 import '../../../core/widgets/app_button.dart';
@@ -16,6 +17,7 @@ import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/clipboard_feedback.dart';
 import '../../../core/widgets/workspace_nav_bar.dart';
 import '../../../domain/reports/report_documents.dart';
+import '../../../domain/settings/model_settings.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_spacing.dart';
@@ -23,7 +25,7 @@ import '../../../theme/app_text_styles.dart';
 import '../report_export.dart';
 import '../report_production.dart';
 import 'report_poster.dart';
-import 'report_common.dart';
+import 'production_report_summary.dart';
 
 part 'report_stat_card.dart';
 
@@ -41,7 +43,7 @@ class ProductionReportDetailView extends ConsumerStatefulWidget {
 
 class _ProductionReportDetailViewState
     extends ConsumerState<ProductionReportDetailView> {
-  bool _summarizing = false;
+  ReportModelTarget? _summarizing;
   bool _exporting = false;
   final GlobalKey _posterKey = GlobalKey();
 
@@ -68,11 +70,15 @@ class _ProductionReportDetailViewState
     }
   }
 
-  Future<void> _summarize(ReportDocument report) async {
-    if (_summarizing) return;
+  Future<void> _summarize(
+    ReportDocument report,
+    ReportModelTarget target,
+  ) async {
+    if (_summarizing != null) return;
     final route = ModalRoute.of(context);
+    final strings = context.strings;
     bool current() => widget.reportId == report.id && route?.isCurrent != false;
-    setState(() => _summarizing = true);
+    setState(() => _summarizing = target);
     ReportGenerationService? service;
     try {
       final state = ref.read(reportGenerationProvider);
@@ -82,24 +88,35 @@ class _ProductionReportDetailViewState
       service = await ref.read(reportGenerationProvider.future);
       if (!mounted || !current()) return;
       if (service == null) {
-        AppToast.show(
-          context,
-          message: context.strings.reportServiceUnavailable,
-        );
+        AppToast.show(context, message: strings.reportServiceUnavailable);
         return;
       }
-      await service.summarize(report);
+      await service.summarize(report, expectedVersion: target.version);
+    } on SettingsFailure catch (error) {
+      if (!mounted || !current()) return;
+      if (error.code == SettingsFailureCode.conflict) {
+        ref.invalidate(modelAccountsProvider);
+      }
+      AppToast.show(
+        context,
+        message: switch (error.code) {
+          SettingsFailureCode.missingKey => strings.modelApiKeyRequired,
+          SettingsFailureCode.conflict =>
+            strings.modelSettingsChangedDuringTheRequestRetry,
+          _ => strings.checkYourModelCredentialsAndAccessIn,
+        },
+      );
     } on Object {
       if (mounted && current()) {
         AppToast.show(
           context,
           message: service == null
-              ? context.strings.reportServiceUnavailable
-              : context.strings.summaryFailedYouCanRetry,
+              ? strings.reportServiceUnavailable
+              : strings.summaryFailedYouCanRetry,
         );
       }
     } finally {
-      if (mounted) setState(() => _summarizing = false);
+      if (mounted) setState(() => _summarizing = null);
     }
   }
 
@@ -240,7 +257,11 @@ class _ProductionReportDetailViewState
                 child: _dataRowsCard(c, report),
               ),
               const SizedBox(height: AppSpacing.sm),
-              _summarySection(c, report),
+              ProductionReportSummary(
+                report: report,
+                pending: _summarizing,
+                onGenerate: (target) => _summarize(report, target),
+              ),
               const SizedBox(height: AppSpacing.sm),
               _section(
                 c,
@@ -517,93 +538,6 @@ class _ProductionReportDetailViewState
       ),
     );
   }
-
-  // ---------------------------------------------------------------------------
-  // 总结区（用户主动触发）
-  // ---------------------------------------------------------------------------
-
-  Widget _summarySection(AppColors c, ReportDocument report) {
-    final failed = report.status == ReportDocumentStatus.failed;
-    final ready = report.status == ReportDocumentStatus.summaryReady;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const AiBadge(),
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              context.strings.aiSummary,
-              style: AppTextStyles.caption.copyWith(
-                color: c.labelTertiary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          decoration: BoxDecoration(
-            color: c.bgPrimary,
-            borderRadius: AppRadii.brLg,
-          ),
-          child: ready && report.summary != null
-              ? Text(
-                  report.summary!,
-                  key: const ValueKey('report-summary'),
-                  style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (failed) ...[
-                      Row(
-                        children: [
-                          Icon(
-                            LucideIcons.triangleAlert,
-                            size: 14,
-                            color: c.overdueForeground,
-                          ),
-                          const SizedBox(width: AppSpacing.xs),
-                          Expanded(
-                            child: Text(
-                              context.strings.summaryFailedSnapshotRetained,
-                              style: AppTextStyles.footnote.copyWith(
-                                color: c.labelPrimary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                    ] else
-                      Text(
-                        context.strings.kimiWritesTheSummaryUsingTheFigures,
-                        style: AppTextStyles.footnote.copyWith(
-                          color: c.labelTertiary,
-                        ),
-                      ),
-                    const SizedBox(height: AppSpacing.xs),
-                    AppButton(
-                      label: failed
-                          ? context.strings.retrySummary
-                          : context.strings.generatingSummary,
-                      type: AppButtonType.secondary,
-                      onPressed: () => _summarize(report),
-                      loading: _summarizing,
-                    ),
-                  ],
-                ),
-        ),
-      ],
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // 通用
-  // ---------------------------------------------------------------------------
 
   Widget _section(
     AppColors c, {

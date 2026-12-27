@@ -8,7 +8,7 @@
   "lib/features/data_tables/data_table_detail_page.dart": 813,
   "lib/features/data_tables/widgets/screenshot_flow_page.dart": 523,
   "lib/features/memory/memory_page.dart": 525,
-  "lib/features/reports/widgets/production_report_detail_view.dart": 633,
+  "lib/features/reports/widgets/production_report_detail_view.dart": 567,
   "lib/features/reports/widgets/report_markdown.dart": 601,
   "lib/features/todo/todo_list_page.dart": 1216
 }

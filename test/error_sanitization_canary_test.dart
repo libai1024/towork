@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/core/agent/agent_run_card.dart';
+import 'package:towork/domain/settings/model_settings.dart';
 import 'package:towork/features/chat/widgets/chat_input_bar.dart';
 
 /// 错误脱敏 canary：UI 边界文案永不携带原始异常。
@@ -12,6 +13,14 @@ void main() {
       'NoSuchFileException: /Users/fixture/secret/credentials.json '
       'Bearer sk-abcdef1234567890 upstream body '
       '{"error":{"message":"Invalid API key provided","code":401}}';
+
+  test('missing-key guidance works for any selected provider', () {
+    final message = chatFailureMessage(
+      const SettingsFailure(SettingsFailureCode.missingKey),
+    );
+    expect(message, contains('模型连接'));
+    expect(message, isNot(contains('Kimi')));
+  });
 
   test('chatFailureMessage never surfaces raw error text', () {
     final messages = [

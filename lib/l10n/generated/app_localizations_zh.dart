@@ -361,7 +361,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get endBoundarySet => '已设定停止边界';
 
   @override
-  String get saveAKimiApiKeyInModel => '请先在模型连接中保存 Kimi API Key，再发送。';
+  String get modelApiKeyRequired => '请先在模型连接中为当前模型保存 API Key。';
 
   @override
   String get modelSettingsChangedSendANewRequest => '模型配置已改变，请发送新请求；已完成的操作会保留。';
@@ -4468,8 +4468,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get summaryFailedSnapshotRetained => '总结生成失败，快照已保留。';
 
   @override
-  String get kimiWritesTheSummaryUsingTheFigures =>
-      '由 Kimi 根据本页冻结的数字撰写，只会引用已有数字。';
+  String get reportSummaryDisclosure =>
+      '点击生成后，会将本期和上期的统计数字、相关分类名称发给当前模型，不含待办原文。';
 
   @override
   String get retrySummary => '重试总结';

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/native.dart' show NativeDatabase;
@@ -13,12 +14,14 @@ import 'package:towork/app/providers.dart'
     show categoryListProvider, todoListProvider;
 import 'package:towork/app/report_generation.dart';
 import 'package:towork/app/model_transmission.dart';
+import 'package:towork/core/ai/brand_logos.dart';
 import 'package:towork/core/widgets/app_button.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/report_store.dart';
 import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/reports/report_documents.dart';
+import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
 import 'package:towork/features/reports/report_detail_page.dart';
@@ -36,6 +39,7 @@ class _ScriptedSummaryGateway implements ModelGateway {
   int calls = 0;
   bool failNext = false;
   Completer<void>? waitForReply;
+  ModelRequest? lastRequest;
 
   @override
   Stream<ModelEvent> stream(
@@ -44,6 +48,7 @@ class _ScriptedSummaryGateway implements ModelGateway {
     ModelCancellation? cancellation,
   }) async* {
     calls++;
+    lastRequest = request;
     if (waitForReply case final pending?) await pending.future;
     if (failNext) {
       failNext = false;
@@ -123,6 +128,17 @@ Future<_Harness> _createHarness(
               'icon_key': 'briefcase',
             },
           ),
+          WorkspaceMutation(
+            actionId: 'unused_category',
+            kind: WorkspaceEntityKind.category,
+            entityId: 'unused',
+            mutation: WorkspaceMutationKind.create,
+            patch: const {
+              'name': '未使用的私人分类',
+              'color_value': 0xff3366cc,
+              'icon_key': 'briefcase',
+            },
+          ),
           // 周内创建、周内完成。
           WorkspaceMutation(
             actionId: 'done_in',
@@ -171,6 +187,7 @@ Future<ProviderContainer> _pump(
   String initialLocation = '/reports',
   Future<List<ReportDocument>> Function(Ref ref)? listOverride,
   Future<ReportGenerationService?> Function(Ref ref)? serviceOverride,
+  ModelAccountsSnapshot? accounts,
 }) async {
   final router = GoRouter(
     initialLocation: initialLocation,
@@ -203,6 +220,8 @@ Future<ProviderContainer> _pump(
       reportGenerationProvider.overrideWith(
         serviceOverride ?? (ref) async => harness.service,
       ),
+      if (accounts != null)
+        modelAccountsProvider.overrideWith((ref) => Stream.value(accounts)),
       if (listOverride != null)
         productionReportListProvider.overrideWith(
           (ref) => Stream.fromFuture(listOverride(ref)),
@@ -261,6 +280,7 @@ Future<ProviderContainer> _openSummary(
   WidgetTester tester,
   _Harness harness, {
   Future<ReportGenerationService?> Function(Ref ref)? serviceOverride,
+  ModelAccountsSnapshot? accounts,
 }) async {
   final doc = await harness.service.generate(
     kind: ReportPeriodKind.weekly,
@@ -271,6 +291,7 @@ Future<ProviderContainer> _openSummary(
     harness,
     initialLocation: '/reports/${doc.id}',
     serviceOverride: serviceOverride,
+    accounts: accounts,
   );
   await _scrollDetailTo(tester, find.text('生成总结'));
   await tester.ensureVisible(find.text('生成总结').last);
@@ -363,6 +384,96 @@ void main() {
       _inDetail(find.byKey(const ValueKey('report-summary'))),
       findsOneWidget,
     );
+  });
+
+  Future<ModelAccountsSnapshot> customAccount(_Harness harness) async {
+    final profile = ModelProfile(
+      product: ProviderKind.custom,
+      model: 'reasoner-01',
+      baseUrl: 'https://example.invalid/v1',
+    );
+    final settings = await harness.settings.save(
+      profile: profile,
+      expectedVersion: 1,
+      newKey: 'synthetic-account-key',
+    );
+    final account = ModelAccount(
+      id: 'trial',
+      profile: profile,
+      credentialRef: settings.configuration.credentialRef,
+      display: ModelDisplay(name: '设计组', icons: {'reasoner-01': 'claude'}),
+    );
+    return ModelAccountsSnapshot(
+      configuration: settings.configuration,
+      accounts: [account],
+      activeId: account.id,
+    );
+  }
+
+  _reportTest('总结使用当前自定义连接的名称和图标，只发送所需统计', (tester, harness) async {
+    final accounts = await customAccount(harness);
+    await _openSummary(tester, harness, accounts: accounts);
+    expect(find.text('设计组 / reasoner-01'), findsOneWidget);
+    expect(
+      tester.widget<BrandLogo>(_inDetail(find.byType(BrandLogo)).first).brand,
+      AiBrand.claude,
+    );
+    expect(_inDetail(find.textContaining('待办原文')), findsOneWidget);
+    expect(harness.gateway.calls, 0);
+    final pending = harness.gateway.waitForReply = Completer<void>();
+    final button = find.text('生成总结').last;
+    final before = tester.getCenter(button).dy;
+    await tester.tap(button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('设计组 / reasoner-01'), findsOneWidget);
+    expect(tester.getCenter(button).dy, closeTo(before, 1));
+    pending.complete();
+    await tester.pumpAndSettle();
+    final request = harness.gateway.lastRequest!;
+    expect(request.profile.model, 'reasoner-01');
+    final payload =
+        jsonDecode(request.messages.last['content']! as String) as Map;
+    expect(payload, isNot(contains('nickname')));
+    final categories = payload['by_category'] as List;
+    expect(
+      categories,
+      unorderedEquals([
+        {'name': '工作', 'created': 1, 'completed': 1},
+        {'name': '未分类', 'created': 1, 'completed': 0},
+      ]),
+    );
+    for (final raw in categories) {
+      expect(
+        (raw as Map).keys,
+        unorderedEquals(['name', 'created', 'completed']),
+      );
+    }
+    expect(payload['created'], 2);
+    expect(payload['completed'], 1);
+    expect(payload.toString(), isNot(contains('周内完成')));
+    expect(payload.toString(), isNot(contains('设计组')));
+    expect(payload.toString(), isNot(contains('catwork')));
+    expect(_inDetail(find.text('设计组 / reasoner-01')), findsNothing);
+  }, seedTodos: true);
+
+  _reportTest('其他窗口切换连接后，旧页面无法把总结误发给另一个模型', (tester, harness) async {
+    final accounts = await customAccount(harness);
+    await _openSummary(tester, harness, accounts: accounts);
+    await harness.settings.save(
+      profile: ModelProfile(
+        product: ProviderKind.deepseek,
+        model: 'deepseek-chat',
+      ),
+      expectedVersion: accounts.configuration.version,
+      newKey: 'other-fixture-key',
+    );
+    await tester.tap(find.text('生成总结').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(harness.gateway.calls, 0);
+    expect(find.textContaining('模型配置'), findsWidgets);
+    await tester.pump(const Duration(seconds: 3));
   });
 
   _reportTest('生成本周周报：空态 → 卡片 → 详情；同周期重跑幂等', (tester, harness) async {

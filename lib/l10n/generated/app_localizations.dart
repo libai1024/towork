@@ -760,11 +760,11 @@ abstract class AppLocalizations {
   /// **'End boundary set'**
   String get endBoundarySet;
 
-  /// No description provided for @saveAKimiApiKeyInModel.
+  /// No description provided for @modelApiKeyRequired.
   ///
   /// In en, this message translates to:
-  /// **'Save a Kimi API key in Model connections before sending.'**
-  String get saveAKimiApiKeyInModel;
+  /// **'Save an API key for the current model in Model connections.'**
+  String get modelApiKeyRequired;
 
   /// No description provided for @modelSettingsChangedSendANewRequest.
   ///
@@ -7929,11 +7929,11 @@ abstract class AppLocalizations {
   /// **'Summary failed. Snapshot retained.'**
   String get summaryFailedSnapshotRetained;
 
-  /// No description provided for @kimiWritesTheSummaryUsingTheFigures.
+  /// No description provided for @reportSummaryDisclosure.
   ///
   /// In en, this message translates to:
-  /// **'Kimi writes the summary using the figures captured in this report.'**
-  String get kimiWritesTheSummaryUsingTheFigures;
+  /// **'Generating a summary sends totals for both periods and relevant category names to the current model. Task text stays on this device.'**
+  String get reportSummaryDisclosure;
 
   /// No description provided for @retrySummary.
   ///

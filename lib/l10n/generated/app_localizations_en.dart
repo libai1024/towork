@@ -405,8 +405,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get endBoundarySet => 'End boundary set';
 
   @override
-  String get saveAKimiApiKeyInModel =>
-      'Save a Kimi API key in Model connections before sending.';
+  String get modelApiKeyRequired =>
+      'Save an API key for the current model in Model connections.';
 
   @override
   String get modelSettingsChangedSendANewRequest =>
@@ -4735,8 +4735,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Summary failed. Snapshot retained.';
 
   @override
-  String get kimiWritesTheSummaryUsingTheFigures =>
-      'Kimi writes the summary using the figures captured in this report.';
+  String get reportSummaryDisclosure =>
+      'Generating a summary sends totals for both periods and relevant category names to the current model. Task text stays on this device.';
 
   @override
   String get retrySummary => 'Retry summary';
