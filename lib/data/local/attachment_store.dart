@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
 import '../../domain/ai/context_window.dart';
+import '../../domain/attachments/image_tool_scope.dart';
 import '../../domain/attachments/local_image.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/workspace/workspace_commands.dart';
@@ -115,7 +116,7 @@ class AttachmentStore {
   }
 
   /// 对话直传图片：不属于任何业务表（tableId 存空串作标记）。
-  /// prepare 跳过表存在性校验，hydrate 不做数据表工具裁剪。
+  /// 只提供识别、澄清和等待确认的待办新增能力。
   Future<ImageAttachment> importForChat(SelectedImage selected) =>
       _register(selected, '', requireTable: false);
 
@@ -370,20 +371,12 @@ class AttachmentStore {
     final latestUser = request.messages.lastWhere((m) => m['role'] == 'user');
     if (latestUser['_towork_attachment_id'] case final String id) {
       final image = await read(id);
-      // 对话直传（tableId 为空串）不裁剪工具；截图导入才收敛到目标表。
-      if (image.tableId.isNotEmpty) {
-        tools = [
-          for (final tool in tools)
-            if ({
-              'data_table_get',
-              'data_row_list',
-              'data_row_get',
-              'data_row_create',
-              'data_row_update',
-            }.contains((tool['function']! as Map)['name']))
-              _scopeTool(tool, image.tableId),
-        ];
-      }
+      final scope = ImageToolScope(image.tableId);
+      tools = [
+        for (final tool in tools)
+          if (scope.allows((tool['function']! as Map)['name']))
+            scope.isImport ? _scopeTool(tool, scope) : tool,
+      ];
     }
     return ModelRequest(
       profile: request.profile,
@@ -393,7 +386,7 @@ class AttachmentStore {
     );
   }
 
-  JsonObject _scopeTool(JsonObject tool, String tableId) {
+  JsonObject _scopeTool(JsonObject tool, ImageToolScope scope) {
     final function = tool['function']! as JsonObject;
     final params = function['parameters']! as JsonObject;
     final props = params['properties']! as JsonObject;
@@ -407,15 +400,12 @@ class AttachmentStore {
             ...props,
             'table_id': {
               'type': 'string',
-              'enum': [tableId],
+              'enum': [scope.tableId],
             },
           },
           'required': [
             ...params['required']! as List,
-            if ({
-              'data_row_create',
-              'data_row_update',
-            }.contains(function['name']))
+            if (scope.requiresUncertainty(function['name']))
               'uncertain_field_ids',
           ],
         },

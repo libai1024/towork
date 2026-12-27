@@ -144,11 +144,13 @@ memory 包含 id/version/content/type、source_message_id/source_record_id、显
 
 `ChatPersistence.prepare(..., attachmentId)` 验证 ready、input_id 绑定、选中表有效，并与会话/run 原子登记。持久 history 的用户消息保持可见文本，另存 `_towork_attachment_id`；图片 Base64 只在配置校验后的请求边界由 `AttachmentStore.hydrate` 临时展开，数据库和运行日志不保存图片 Base64。本地 ContextWindow 每图预留 16000 单位，最多同时展开 4 张图；这是保守本地预算，不是供应商实际视觉 token 数或套餐余额。
 
+普通聊天附图不指定表。纯聊天可以用 `show_question` 澄清疑点。启用工作区操作时还可计算、换算日期和提出新待办，提案在三档权限下都需要用户逐项或整批确认。当前图片不授权读取工作区列表、查写记忆或修改既有记录。发送端与本地执行器共用[图片工具范围](../../../lib/domain/attachments/image_tool_scope.dart)，本地先校验整批操作，再计算工具结果。[聊天图片用例](../../../test/agent/chat_image_scope_test.dart)覆盖真实图片副本、待办预览、部分接受、拒绝、撤销和越界混批。
+
 图片导入只向模型公开所选表的 data_table_get、data_row_list/get/create/update；工具 schema 把 table_id 固定为该表。执行器再次基于本地附件输入绑定校验范围，拒绝其他表、待办、删除或结构工具，图片文字不构成扩大权限的依据。新行 source_message_id 自动绑定此 input，编辑仍保留原创建来源；所有本次修改可通过 run receipts 与 workspace_operations 关联到原图。
 
 图片 create/update 必须返回 `uncertain_field_ids`：空数组表示模型声明所提供字段清晰，非空触发 `requires_review`，在三档下都先进入共享确认卡。它是模型的不确定性声明，不是校准过的置信概率。缺失必填/未知字段/错误值继续整批拒绝；提示要求模型先询问，不使用 0/false 或编造文本凑齐。用户批准仍绑定表/行版本、提案摘要，沿用 FC2 部分接受/拒绝、刷新和多批撤销。
 
-`LocalImageImportPage` 提供真实本地预览、导入要求、明确发送提示、已保存图片、恢复待确认结果、停止识别和共享 AgentRunCard。同一识别运行可在聊天历史中查看。行详情“查看来源图片”通过真实提交历史找图片，可查看完整原始字节；撤销业务修改不会清掉来源图。选择图片不会调用模型；按分析才使用用户当前 Kimi 配置，Code 仍为个人主动交互，不后台自动补跑。
+`LocalImageImportPage` 提供真实本地预览、导入要求、明确发送提示、已保存图片、恢复待确认结果、停止识别和共享 AgentRunCard。同一识别运行可在聊天历史中查看。行详情“查看来源图片”通过真实提交历史找图片，可查看完整原始字节；撤销业务修改不会清掉来源图。选中图片只做本地预览。点「分析并导入」后才按当前手选或自动换用设置发送，始终单独建立识别会话，保留原聊天和草稿。找不到可用看图模型时保留图片和说明。网络失败后由用户主动重试，复用同一识别记录。
 
 ### 依据与验证边界
 

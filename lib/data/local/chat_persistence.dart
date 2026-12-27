@@ -200,8 +200,8 @@ class ChatPersistence {
         image = await (db.select(
           db.localAttachments,
         )..where((r) => r.id.equals(attachmentId))).getSingleOrNull();
-        if (!agentEnabled ||
-            image == null ||
+        if (image == null ||
+            (!agentEnabled && image.tableId.isNotEmpty) ||
             image.state != 'ready' ||
             image.inputId != inputId) {
           throw const AgentFailure(AgentFailureCode.invalid);

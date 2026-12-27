@@ -180,7 +180,7 @@ void main() {
       expect(await store.bytes(r.id, original: true), png);
     }
   });
-  test('chat attachments skip table binding, prepare without a table and keep the full tool list', () async {
+  test('chat images use reviewed task creation and table imports stay bound to their table', () async {
     final row = await store.importForChat(SelectedImage('截图.png', png));
     expect(row.tableId, '');
     expect(row.state, 'ready');
@@ -217,12 +217,21 @@ void main() {
           '_towork_attachment_id': attachmentId,
         },
       ],
-      tools: [tool('todo_create'), tool('data_row_list')],
+      tools: [
+        tool('todo_create'),
+        tool('show_question'),
+        tool('todo_delete'),
+        tool('memory_search'),
+        tool('data_row_list'),
+      ],
     );
 
-    // 对话直传：图片进传输层，工具清单完整保留。
+    // 对话直传不绑定表，也不公开读取其他数据或删除的工具。
     final chat = await store.hydrate(request(row.id));
-    expect(chat.tools, hasLength(2), reason: '对话直传不裁剪工具');
+    expect(chat.tools.map((t) => (t['function']! as Map)['name']), [
+      'todo_create',
+      'show_question',
+    ]);
     final chatContent = chat.messages[1]['content'];
     expect(
       chatContent,

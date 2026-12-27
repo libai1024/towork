@@ -48,6 +48,7 @@ class TodoAgentTools {
     DateTime now, {
     Map<String, Object?> precomputed = const {},
     Duration? localOffset,
+    bool reviewTodoWrites = false,
   }) {
     final context = AgentToolContext(
       snapshot: snapshot,
@@ -317,7 +318,8 @@ class TodoAgentTools {
             : 'edit',
         'before': before?.toJson(),
         'after': deleting ? null : afterData,
-        if (record != null ||
+        if (reviewTodoWrites ||
+            record != null ||
             patch.containsKey('steps') ||
             (complete &&
                 (before?.data['steps'] as List? ?? []).any(

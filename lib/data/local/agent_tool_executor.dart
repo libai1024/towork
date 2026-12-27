@@ -10,6 +10,7 @@ import '../../agent/agent_tool_changes.dart';
 import '../../agent/recurrence_agent_tools.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/attachments/image_tool_scope.dart';
 import '../../domain/data_tables/business_queries.dart';
 import '../../domain/repositories/memory_persistence.dart';
 import '../../domain/settings/app_preferences.dart';
@@ -23,6 +24,7 @@ import 'sqlite_row_query.dart';
 import 'workspace_command_store.dart';
 
 part 'agent_memory_execution.dart';
+part 'agent_image_scope.dart';
 
 /// Network and user interaction stay outside SQLite transactions. All business
 /// effects and their tool messages are committed on the same database connection.
@@ -145,11 +147,13 @@ class SqliteAgentToolExecutor
         final store = SqliteAgentRunStore(db);
         final persisted = await store.read(run.id);
         if (persisted.revision != run.revision ||
+            persisted.inputId != run.inputId ||
             persisted.memoryWriteEpoch != run.memoryWriteEpoch) {
           throw const AgentFailure(AgentFailureCode.conflict);
         }
         final commandStore = SqliteWorkspaceCommandStore(db);
         final rawCalls = completion.assistantMessage['tool_calls'];
+        final image = await _validateImageCalls(persisted, rawCalls);
         final pureRead =
             rawCalls is List &&
             rawCalls.every(
@@ -191,50 +195,13 @@ class SqliteAgentToolExecutor
             );
           }
         }
-        // Image import has a locally selected table scope. Image text cannot
-        // authorize deletes, todo actions or another table, even in auto mode.
-        final image = await (db.select(
-          db.localAttachments,
-        )..where((r) => r.inputId.equals(run.inputId))).getSingleOrNull();
-        if (image != null) {
-          final calls = completion.assistantMessage['tool_calls'];
-          if (calls is! List) {
-            throw const AgentFailure(AgentFailureCode.invalid);
-          }
-          for (final raw in calls) {
-            if (raw is! Map || raw['function'] is! Map) {
-              throw const AgentFailure(AgentFailureCode.invalid);
-            }
-            final function = raw['function'] as Map;
-            if (!{
-                  'data_table_get',
-                  'data_row_list',
-                  'data_row_get',
-                  'data_row_create',
-                  'data_row_update',
-                }.contains(function['name']) ||
-                function['arguments'] is! String) {
-              throw const AgentFailure(AgentFailureCode.invalid);
-            }
-            final args = jsonDecode(function['arguments'] as String);
-            if ({
-                  'data_row_create',
-                  'data_row_update',
-                }.contains(function['name']) &&
-                (args is! Map || args['uncertain_field_ids'] is! List)) {
-              throw const AgentFailure(AgentFailureCode.invalid);
-            }
-            if (args is! Map || args['table_id'] != image.tableId) {
-              throw const AgentFailure(AgentFailureCode.invalid);
-            }
-          }
-        }
         final proposal = TodoAgentTools.prepare(
           run,
           completion,
           snapshot,
           _clock().toUtc(),
           precomputed: precomputed,
+          reviewTodoWrites: image,
           localOffset: _clock().timeZoneOffset,
         );
         if (utf8.encode(jsonEncode(proposal)).length > 2 * 1024 * 1024) {
