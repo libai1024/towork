@@ -37,6 +37,28 @@ class SettingsInputField extends StatefulWidget {
 
 class _SettingsInputFieldState extends State<SettingsInputField> {
   final _focus = FocusNode();
+  final _editor = GlobalKey();
+  (Size, double, double)? _viewport;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = (
+      MediaQuery.sizeOf(context),
+      MediaQuery.viewInsetsOf(context).bottom,
+      MediaQuery.textScalerOf(context).scale(14),
+    );
+    if (next == _viewport) return;
+    _viewport = next;
+    if (!_focus.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final editor = _editor.currentContext;
+      if (!mounted || !_focus.hasFocus || editor == null || _viewport != next) {
+        return;
+      }
+      Scrollable.ensureVisible(editor, alignment: 0.5);
+    });
+  }
 
   @override
   void dispose() {
@@ -75,6 +97,7 @@ class _SettingsInputFieldState extends State<SettingsInputField> {
                   bounds.maxWidth < (widget.prefix == null ? 170 : 236) ||
                   MediaQuery.textScalerOf(context).scale(14) >= 23;
               final editor = Semantics(
+                key: _editor,
                 label: widget.label,
                 child: TextField(
                   key: widget.fieldKey,

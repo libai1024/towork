@@ -84,6 +84,56 @@ void main() {
     expect(_editor, findsOneWidget);
   }
 
+  for (final language in ['zh', 'en', 'ja']) {
+    testWidgets(
+      'compact $language editor keeps draft, focus and IME through rotation',
+      (tester) async {
+        tester.platformDispatcher.localesTestValue = [Locale(language)];
+        addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await mount(tester);
+        final field = _key('custom-provider-name');
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
+        await tester.showKeyboard(field);
+        const value = TextEditingValue(
+          text: '开发wang',
+          selection: TextSelection.collapsed(offset: 6),
+          composing: TextRange(start: 2, end: 6),
+        );
+        tester.testTextInput.updateEditingValue(value);
+        await tester.pumpAndSettle();
+        final controller = tester.widget<TextField>(field).controller;
+        final focus = tester.widget<TextField>(field).focusNode;
+        for (final (size, keyboard) in [
+          (const Size(320, 568), 395.0),
+          (const Size(844, 320), 236.0),
+          (const Size(390, 844), 310.0),
+        ]) {
+          tester.view.physicalSize = size;
+          tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: '$size');
+          expect(tester.widget<TextField>(field).controller, same(controller));
+          expect(controller!.value, value);
+          expect(focus!.hasFocus, isTrue);
+          expect(field.hitTestable(), findsOneWidget, reason: '$size');
+          expect(
+            tester.getRect(_editor).bottom,
+            lessThanOrEqualTo(size.height - keyboard),
+          );
+          final save = _key('model-save');
+          expect(save.hitTestable(), findsOneWidget, reason: '$size');
+        }
+        tester.view.resetViewInsets();
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final entry in ['barrier', 'close', 'swipe', 'back', 'escape']) {
     testWidgets(
       'keep an edited model icon on $entry until explicitly discarded',
