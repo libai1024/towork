@@ -24,6 +24,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../core/ai/brand_logos.dart';
+import '../../core/ai/model_identity_label.dart';
 import '../../core/ai/model_failure_text.dart';
 import '../../core/ai/model_identity.dart';
 import '../../core/ai/quota_widgets.dart';
@@ -177,7 +178,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
     AppSheet.show<void>(
       context,
       titleLeading: BrandLogo(brand: account.iconFor()),
-      title: '$providerName ${shortModelLabel(account.profile.model)}',
+      title: '$providerName ${account.modelLabel}',
       child: Builder(
         builder: (sheet) {
           void close() => Navigator.of(sheet).pop();

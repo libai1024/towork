@@ -7,6 +7,7 @@ import '../../../app/model_settings_provider.dart';
 import '../../../core/ai/quota_widgets.dart';
 import '../../../core/ai/brand_logos.dart';
 import '../../../core/ai/model_identity.dart';
+import '../../../core/ai/model_identity_label.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/winter_home_palette.dart';
@@ -98,14 +99,12 @@ class SidebarQuotaStrip extends ConsumerWidget {
                   BrandLogo(brand: account.iconFor(), size: 16),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      name,
+                    child: ModelIdentityLabel(
+                      provider: name,
                       style: AppTextStyles.footnote.copyWith(
                         color: c.labelPrimary,
                         fontWeight: FontWeight.w600,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (windows.isNotEmpty && unavailable)

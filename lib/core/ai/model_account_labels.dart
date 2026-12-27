@@ -5,6 +5,11 @@ import '../../l10n/strings.dart';
 String productLabel(ProviderKind product) =>
     localizedBuiltin(ProviderCatalog.of(product).shortLabel);
 
+extension ModelAccountTitle on ModelAccount {
+  String get modelLabel =>
+      descriptor.preset(profile.model)?.label ?? profile.model;
+}
+
 /// Name duplicate connections by their position within the namesake group.
 /// The account ID, endpoint and credential reference never form part of a label.
 extension ModelAccountLabels on ModelAccountsSnapshot {
@@ -15,21 +20,34 @@ extension ModelAccountLabels on ModelAccountsSnapshot {
     String display(ModelAccount item) =>
         item.display.name.isEmpty ? fallback : item.display.name;
     final name = display(account);
+    final reserved = <String>{};
     var count = 0;
     int? index;
     for (final item in accounts) {
-      if (item.profile.product != kind || display(item) != name) continue;
+      if (item.profile.product != kind) continue;
+      final label = display(item);
+      reserved.add(label);
+      if (label != name) continue;
       count++;
       if (item.id == account.id) index = count;
     }
-    return count > 1 && index != null ? '$name ($index)' : name;
+    if (count < 2 || index == null) return name;
+    // A user-entered “研发 (1)” keeps its spelling. Number the other
+    // “研发” connections in priority order using the remaining labels.
+    var number = 0;
+    for (var position = 0; position < index; position++) {
+      do {
+        number++;
+      } while (reserved.contains('$name ($number)'));
+    }
+    return '$name ($number)';
   }
 
   String connectionModel(ModelAccount account, {bool compact = false}) {
     final profile = account.profile;
-    final model = compact
+    final model = compact && profile.product != ProviderKind.custom
         ? ProviderCatalog.modelLabel(profile.model, kind: profile.product)
-        : account.descriptor.preset(profile.model)?.label ?? profile.model;
+        : account.modelLabel;
     return profile.product == ProviderKind.custom
         ? '${providerName(account)} / $model'
         : model;

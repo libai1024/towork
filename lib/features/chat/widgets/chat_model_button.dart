@@ -10,6 +10,8 @@ import '../../../app/local_chat_runtime.dart';
 import '../../../app/workspace_state.dart';
 import '../../../core/ai/brand_logos.dart';
 import '../../../core/ai/model_identity.dart';
+import '../../../core/ai/model_identity_label.dart';
+import '../../../domain/ai/model_gateway.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
@@ -55,7 +57,10 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
         : live
         ? context.strings.connectModel
         : model;
+    final custom =
+        !automatic && account?.profile.product == ProviderKind.custom;
     return Tooltip(
+      excludeFromSemantics: true,
       message: context.strings.chooseModel,
       child: AppPressable(
         key: widget.anchorKey ?? _anchor,
@@ -69,54 +74,57 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
               )
             : null,
         borderRadius: BorderRadius.circular(16),
-        child: Container(
-          margin: raised
-              ? EdgeInsets.symmetric(vertical: widget.mobile ? 6 : 4)
-              : EdgeInsets.zero,
-          constraints: BoxConstraints(minHeight: raised ? 36 : 44),
-          decoration: raised
-              ? BoxDecoration(
-                  color: colors.bgTertiary,
-                  borderRadius: BorderRadius.circular(20),
-                )
-              : null,
-          padding: EdgeInsets.symmetric(horizontal: raised ? 12 : 8),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (automatic) ...[
-                  Icon(
-                    LucideIcons.route,
-                    size: 15,
-                    color: colors.labelSecondary,
-                  ),
-                  const SizedBox(width: 5),
-                ] else if (account != null || !live) ...[
-                  BrandLogo(
-                    brand: account == null
-                        ? brandOfModel(model)
-                        : account.iconFor(),
-                    size: 15,
-                  ),
-                  const SizedBox(width: 5),
-                ],
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.modelLabel.copyWith(
-                      color: raised
-                          ? colors.labelPrimary
-                          : colors.labelSecondary,
+        child: ExcludeSemantics(
+          child: Container(
+            margin: raised
+                ? EdgeInsets.symmetric(vertical: widget.mobile ? 6 : 4)
+                : EdgeInsets.zero,
+            constraints: BoxConstraints(minHeight: raised ? 36 : 44),
+            decoration: raised
+                ? BoxDecoration(
+                    color: colors.bgTertiary,
+                    borderRadius: BorderRadius.circular(20),
+                  )
+                : null,
+            padding: EdgeInsets.symmetric(horizontal: raised ? 12 : 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (automatic) ...[
+                    Icon(
+                      LucideIcons.route,
+                      size: 15,
+                      color: colors.labelSecondary,
+                    ),
+                    const SizedBox(width: 5),
+                  ] else if (account != null || !live) ...[
+                    BrandLogo(
+                      brand: account == null
+                          ? brandOfModel(model)
+                          : account.iconFor(),
+                      size: 15,
+                    ),
+                    const SizedBox(width: 5),
+                  ],
+                  Flexible(
+                    child: ModelIdentityLabel(
+                      provider: custom
+                          ? accounts!.providerName(account!)
+                          : null,
+                      model: custom ? account!.profile.model : label,
+                      style: AppTextStyles.modelLabel.copyWith(
+                        color: raised
+                            ? colors.labelPrimary
+                            : colors.labelSecondary,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

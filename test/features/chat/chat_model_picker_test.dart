@@ -175,7 +175,20 @@ void main() {
       await tester.tap(menuText(model));
       await tester.pumpAndSettle();
       expect((await service.load()).activeId, office);
-      expect(find.text('$officeName / $model'), findsOneWidget);
+      final compact = find.descendant(
+        of: find.byType(ChatModelButton),
+        matching: find.byType(Text),
+      );
+      final text = tester.widget<Text>(compact);
+      expect(text.semanticsLabel, '$officeName / $model');
+      expect(
+        text.data,
+        allOf(startsWith('公司'), contains(' / '), endsWith('chat')),
+      );
+      expect(
+        find.bySemanticsLabel('选择模型，$officeName / $model'),
+        findsOneWidget,
+      );
       expect(
         tester.widget<BrandLogo>(find.byType(BrandLogo)).brand,
         AiBrand.qwen,

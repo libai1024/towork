@@ -55,7 +55,7 @@ class _AccountCard extends StatelessWidget {
         : hasQuotaApi
         ? context.strings.quotaNotCheckedYet
         : context.strings.checkProviderConsole;
-    final model = shortModelLabel(account.profile.model);
+    final model = account.modelLabel;
     return AppPressable(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -78,31 +78,35 @@ class _AccountCard extends StatelessWidget {
                 BrandLogo(brand: account.iconFor(), size: 18),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          providerName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.footnote.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: c.labelPrimary,
-                          ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 2,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: ModelIdentityLabel(
+                                provider: providerName,
+                                style: AppTextStyles.footnote.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: c.labelPrimary,
+                                ),
+                              ),
+                            ),
+                            BillingMark(descriptor: account.descriptor),
+                          ],
                         ),
-                      ),
-                      BillingMark(descriptor: account.descriptor),
-                      Flexible(
-                        child: Text(
-                          model,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        ModelIdentityLabel(
+                          model: model,
                           style: AppTextStyles.caption.copyWith(
                             color: c.labelSecondary,
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 if (active)

@@ -15,12 +15,13 @@ class ChatModelPickerRow extends StatelessWidget {
     this.selected = false,
     this.next = false,
     this.semanticLabel,
+    this.showFullLabel = false,
   });
 
   final String label;
   final VoidCallback? onTap;
   final Widget? leading;
-  final bool selected, next;
+  final bool selected, next, showFullLabel;
   final String? semanticLabel;
 
   @override
@@ -44,8 +45,10 @@ class ChatModelPickerRow extends StatelessWidget {
                 Expanded(
                   child: Text(
                     label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: showFullLabel ? null : 2,
+                    overflow: showFullLabel
+                        ? TextOverflow.clip
+                        : TextOverflow.ellipsis,
                     style: AppTextStyles.modelLabel.copyWith(color: color),
                   ),
                 ),

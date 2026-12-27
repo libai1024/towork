@@ -245,6 +245,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
                 : 'provider-custom-${group.$2}',
           ),
           label: _groupLabel(group, snapshot),
+          showFullLabel: group.$2 != null,
           leading: BrandLogo(
             brand: group.$2 == null
                 ? brandOfProduct(group.$1)
@@ -311,6 +312,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
           ChatModelPickerRow(
             key: ValueKey('model-${account.id}-$model'),
             label: account.descriptor.preset(model)?.label ?? model,
+            showFullLabel: account.profile.product == ProviderKind.custom,
             leading: BrandLogo(brand: account.iconFor(model)),
             semanticLabel: account.profile.product == ProviderKind.custom
                 ? '${snapshot.providerName(account)}，$model'
