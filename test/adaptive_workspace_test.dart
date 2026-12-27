@@ -280,6 +280,13 @@ void main() {
       routerOf(tester).go('/');
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('chat-text-input')), findsOneWidget);
+      final field = tester.widget<TextField>(
+        find.byKey(const ValueKey('chat-text-input')),
+      );
+      expect(field.controller!.text, '提醒我明天下午三点前把季度报告发给王总');
+      expect(find.text('按住转文字'), findsNothing);
+      field.controller!.clear();
+      await tester.pumpAndSettle();
       expect(find.text('按住转文字'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('voice-input')));
       await tester.pumpAndSettle();

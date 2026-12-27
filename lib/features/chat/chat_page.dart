@@ -18,6 +18,7 @@ import '../../core/widgets/work_mark.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import 'chat_actions.dart';
+import 'view_models/chat_drafts.dart';
 import 'widgets/chat_composer_layout.dart';
 import 'widgets/chat_drawer.dart';
 import 'widgets/chat_header.dart';
@@ -40,7 +41,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   final _revealKey = GlobalKey<MobileSidebarRevealState>();
   final _modelAnchorKey = GlobalKey();
   bool _desktopOverviewOpen = false;
-  final _inputController = TextEditingController();
   final _focusNode = FocusNode();
   final _scrollController = ScrollController();
   String? get _currentSessionId => ref.read(currentSessionIdProvider);
@@ -48,34 +48,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       ref.read(currentSessionIdProvider.notifier).state = value;
   @override
   void dispose() {
-    _inputController.dispose();
     _focusNode.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  Future<void> _send() async {
-    final text = _inputController.text;
-    final sent = await _sendPersisted(text);
-    if (!mounted) return;
-    if (sent && _inputController.text == text) _inputController.clear();
-  }
-
-  /// 统一发送入口：文本或带附件（附件图片用其专属 inputId 保证重试幂等）。
-  Future<bool> _sendPersisted(
-    String text, {
-    String? inputId,
-    String? attachmentId,
-    bool fromVoice = false,
-  }) async {
-    final sent = await sendChatMessage(
-      ref,
-      text,
-      inputId: inputId,
-      attachmentId: attachmentId,
-      fromVoice: fromVoice,
-    );
-    return sent;
   }
 
   void _stopGenerating() => ref.read(chatViewModelProvider.notifier).cancel();
@@ -89,9 +64,6 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     ref.listen<String?>(currentSessionIdProvider, (previous, next) {
       if (previous != next) {
         _revealKey.currentState?.close();
-      }
-      if (!ref.read(chatViewModelProvider).isSavingInput) {
-        _inputController.clear();
       }
     });
     final session = ref
@@ -349,38 +321,42 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     Future.delayed(const Duration(milliseconds: 400), controller.dispose);
   }
 
-  Widget _composer(bool mobile) => ChatInputBar(
-    key: ValueKey('composer-${_currentSessionId ?? 'new'}'),
-    controller: _inputController,
-    focusNode: _focusNode,
-    isGenerating: ref.watch(chatActivityProvider).isGenerating,
-    isSavingInput: ref.watch(chatActivityProvider).isSavingInput,
-    onVoiceSubmit: (text, inputId) async {
-      final sessionId = _currentSessionId;
-      _inputController.text = text;
-      final accepted = await sendChatMessage(
+  Widget _composer(bool mobile) {
+    final draft = ref.watch(chatDraftsProvider).forSession(_currentSessionId);
+    final activity = ref.watch(chatActivityProvider);
+    Future<bool> submit(
+      String content,
+      String? inputId,
+      String? attachmentId, {
+      bool fromVoice = false,
+    }) => draft.submit(
+      () => sendChatMessage(
         ref,
-        text,
+        content,
         inputId: inputId,
-        fromVoice: true,
-      );
-      if (mounted &&
-          accepted &&
-          _inputController.text == text &&
-          (sessionId == null || _currentSessionId == sessionId)) {
-        _inputController.clear();
-      }
-      return accepted;
-    },
-    onVoiceCancel: _stopGenerating,
-    onSend: _send,
-    onSendMessage: (content, inputId, attachmentId) =>
-        _sendPersisted(content, inputId: inputId, attachmentId: attachmentId),
-    onStop: _stopGenerating,
-    mobile: mobile,
-    showModelSelector: true,
-    modelAnchorKey: _modelAnchorKey,
-  );
+        attachmentId: attachmentId,
+        fromVoice: fromVoice,
+      ),
+    );
+    return ChatInputBar(
+      key: GlobalObjectKey(draft),
+      controller: draft,
+      focusNode: _focusNode,
+      isGenerating: activity.isGenerating,
+      isSavingInput: activity.isSavingInput,
+      onVoiceSubmit: (text, inputId) {
+        draft.text = text;
+        return submit(text, inputId, null, fromVoice: true);
+      },
+      onVoiceCancel: _stopGenerating,
+      onSend: () => submit(draft.text, null, null),
+      onSendMessage: submit,
+      onStop: _stopGenerating,
+      mobile: mobile,
+      showModelSelector: true,
+      modelAnchorKey: _modelAnchorKey,
+    );
+  }
 
   Widget _conversation(AppColors c, bool desktop) {
     final generation = ref.watch(chatActivityProvider);

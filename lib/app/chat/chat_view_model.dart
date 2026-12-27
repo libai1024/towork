@@ -46,11 +46,23 @@ class _ChatRequest {
   final bool agentEnabled;
 }
 
+/// Emitted only when a successful first send assigns the new conversation
+/// its ID. Ordinary navigation to a saved chat must leave the draft behind.
+final chatSessionCreatedProvider = StateProvider<String?>((ref) => null);
+
 /// Shared for the workspace lifetime. Navigating to another tool may keep a
 /// reply running, but selecting another conversation explicitly cancels it.
 final chatViewModelProvider =
     StateNotifierProvider<ChatViewModel, ChatGenerationState>((ref) {
       final runtime = ref.watch(localChatRuntimeProvider);
+      void selectSession(String? id) {
+        final current = ref.read(currentSessionIdProvider.notifier);
+        if (id != null && current.state == null) {
+          ref.read(chatSessionCreatedProvider.notifier).state = id;
+        }
+        current.state = id;
+      }
+
       final controller = runtime == null
           ? ChatViewModel(
               chats: ref.watch(sessionListProvider.notifier),
@@ -58,8 +70,7 @@ final chatViewModelProvider =
               gateway: ref.watch(chatGatewayProvider),
               workspace: ref.watch(workspaceUiCommandsProvider),
               currentSession: () => ref.read(currentSessionIdProvider),
-              selectSession: (id) =>
-                  ref.read(currentSessionIdProvider.notifier).state = id,
+              selectSession: selectSession,
             )
           : LiveChatViewModel(
               runtime: runtime,
@@ -69,8 +80,7 @@ final chatViewModelProvider =
                   .readAutoRoute,
               todos: ref.watch(todoListProvider.notifier),
               currentSession: () => ref.read(currentSessionIdProvider),
-              selectSession: (id) =>
-                  ref.read(currentSessionIdProvider.notifier).state = id,
+              selectSession: selectSession,
             );
       ref.listen(currentSessionIdProvider, (previous, next) {
         if (previous != next) controller.cancel();

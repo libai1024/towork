@@ -107,6 +107,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     super.initState();
     _restartGuards = ref.read(updateRestartGuardsProvider)..add(_canRestart);
     WidgetsBinding.instance.addObserver(this);
+    if (widget.controller.text.isNotEmpty) _mode = ChatInputMode.keyboard;
     widget.controller.addListener(_changed);
     widget.focusNode.addListener(_changed);
     widget.voiceSignal?.addListener(_receiveVoiceSignal);
@@ -220,9 +221,10 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     final active = snapshot != null;
     final targetSize = widget.mobile && widget.showModelSelector ? 48.0 : 44.0;
     final inputStyle = AppTextStyles.chatInput.copyWith(color: c.labelPrimary);
+    // Keep the IME attached while saving. The submit guard blocks duplicate
+    // sends and the draft revision protects edits made during the write.
     final input = TextField(
       key: const ValueKey('chat-text-input'),
-      readOnly: widget.isSavingInput,
       controller: widget.controller,
       focusNode: widget.focusNode,
       minLines: 1,
