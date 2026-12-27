@@ -7,6 +7,7 @@ import '../../../core/widgets/sheet_composer.dart';
 import '../../../core/widgets/workspace_action_menu.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../domain/models/models.dart';
+import 'memory_kind_label.dart';
 
 /// 编辑/手动新增弹层结果（08-memory.md §5.4、§8.4：仅 content/type/expiresAt 可改）。
 class MemoryDraft {
@@ -69,9 +70,15 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
   late final TextEditingController _controller = TextEditingController(
     text: widget.existing?.content ?? '',
   );
-  late MemoryType _type = widget.existing?.type ?? MemoryType.fact;
-  late String _kindId;
-  late final String _initialKind;
+  late final MemoryKind _initialKind = memoryEditorKind(
+    widget.kinds,
+    existing: widget.existing,
+    initialKindId: widget.initialKindId,
+  );
+  late MemoryKind _kind = _initialKind;
+  late final MemoryType _initialType =
+      _initialKind.semanticType ?? widget.existing?.type ?? MemoryType.fact;
+  late MemoryType _type = _initialType;
   late DateTime? _expiresAt = widget.existing?.expiresAt;
   bool _customExpiry = false;
   bool _saving = false;
@@ -80,11 +87,6 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
   void initState() {
     super.initState();
     _customExpiry = _expiresAt != null;
-    final requested = widget.existing?.typeScopeId ?? widget.initialKindId;
-    _kindId = widget.kinds.any((kind) => kind.id == requested)
-        ? requested!
-        : _type.name;
-    _initialKind = _kindId;
     _controller.addListener(() => setState(() {}));
   }
 
@@ -125,9 +127,7 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
   MemoryDraft get _draft => MemoryDraft(
     content: _controller.text.trim(),
     type: _type,
-    customTypeId: MemoryType.values.any((type) => type.name == _kindId)
-        ? null
-        : _kindId,
+    customTypeId: _kind.isBuiltIn ? null : _kind.id,
     expiresAt: _customExpiry ? _expiresAt : null,
   );
 
@@ -151,7 +151,6 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
 
   @override
   Widget build(BuildContext context) {
-    final kind = widget.kinds.where((kind) => kind.id == _kindId).firstOrNull;
     return SheetComposer(
       title: widget.existing == null
           ? context.strings.newMemory
@@ -165,28 +164,28 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
       isSaving: () => _saving,
       hasChanges: () =>
           _controller.text != (widget.existing?.content ?? '') ||
-          _kindId != _initialKind ||
+          _kind != _initialKind ||
+          _type != _initialType ||
           _expiresAt != widget.existing?.expiresAt,
       onCommit: _submit,
       tools: [
         SheetChoice(
           icon: LucideIcons.tag,
           label: context.strings.memoryType,
-          value: kind?.label ?? context.strings.type,
+          value: _kind.displayLabel,
           onOpen: (anchor) async {
-            final next = await showWorkspaceActionMenu<String>(
+            final next = await showWorkspaceActionMenu<MemoryKind>(
               anchor,
-              selected: _kindId,
+              selected: _kind,
               items: [
                 for (final k in widget.kinds)
-                  (value: k.id, label: k.label, icon: LucideIcons.tag),
+                  (value: k, label: k.displayLabel, icon: LucideIcons.tag),
               ],
             );
             if (mounted && next != null) {
-              final selected = widget.kinds.firstWhere((k) => k.id == next);
               setState(() {
-                _kindId = next;
-                _type = selected.semanticType ?? _type;
+                _kind = next;
+                _type = next.semanticType ?? _type;
               });
             }
           },

@@ -32,6 +32,49 @@ void main() {
     return container;
   }
 
+  testWidgets('仅编辑导入记忆的内容保留未知分类标识', (tester) async {
+    final fake = FakeMemoryPersistence();
+    await fake.remember(content: '导入的项目术语', kindId: 'custom_glossary');
+    await pumpProduction(tester, fake);
+    await tester.tap(find.byType(MemoryListRow));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '补充后的术语');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    final entry = (await fake.list()).single;
+    expect(entry.content, '补充后的术语');
+    expect(entry.kindId, 'custom_glossary');
+  });
+
+  for (final (label, kindId) in [
+    ('偏好', 'preference'),
+    ('事件', 'event'),
+    ('画像', 'profile'),
+  ]) {
+    testWidgets('从$label筛选新增记忆时，保存和列表都沿用当前类型', (tester) async {
+      final fake = FakeMemoryPersistence();
+      await fake.remember(content: '已存在的条目', kindId: kindId);
+      await pumpProduction(tester, fake);
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('新增记忆').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '新条目');
+      await tester.pump();
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      final inserted = (await fake.list()).singleWhere(
+        (e) => e.content == '新条目',
+      );
+      expect(inserted.kindId, kindId);
+      expect(find.text('$label 2'), findsOneWidget);
+      expect(find.byType(MemoryListRow), findsNWidgets(2));
+    });
+  }
+
   testWidgets('生产列表来自持久层且新增落库（不经过演示 store）', (tester) async {
     final fake = FakeMemoryPersistence();
     await fake.remember(content: '用户常驻上海', kindId: 'fact');

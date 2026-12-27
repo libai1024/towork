@@ -7,7 +7,7 @@
   "lib/features/chat/widgets/chat_drawer.dart": 569,
   "lib/features/data_tables/data_table_detail_page.dart": 785,
   "lib/features/data_tables/widgets/screenshot_flow_page.dart": 523,
-  "lib/features/memory/memory_page.dart": 525,
+  "lib/features/memory/memory_page.dart": 519,
   "lib/features/reports/widgets/report_markdown.dart": 601,
   "lib/features/todo/todo_list_page.dart": 850
 }

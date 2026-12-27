@@ -61,7 +61,7 @@ extension _MemoryListContent on _MemoryPageState {
           return Padding(
             padding: EdgeInsets.only(top: index == 0 ? 4 : 12, bottom: 2),
             child: Text(
-              '${item.kind.label} ${item.entries.length}',
+              '${item.kind.displayLabel} ${item.entries.length}',
               style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
             ),
           );

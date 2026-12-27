@@ -31,6 +31,7 @@ import '../../theme/app_text_styles.dart';
 import 'view_models/memory_library.dart';
 import 'widgets/memory_detail_sheet.dart';
 import 'widgets/memory_edit_sheet.dart';
+import 'widgets/memory_kind_label.dart';
 import 'widgets/memory_list_row.dart';
 import 'widgets/memory_sheets.dart';
 import 'widgets/memory_type_sheet.dart';
@@ -238,15 +239,10 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     final kinds = _vault == null
         ? ref.read(memoryTypesProvider)
         : MemoryKind.builtIn;
-    final matching = kinds.where((kind) => kind.id == entry.typeScopeId);
     final action = await showMemoryDetailSheet(
       context,
       entry: entry,
-      typeLabel: matching.isEmpty
-          ? localizedBuiltin(entry.typeLabel)
-          : matching.first.isBuiltIn
-          ? localizedBuiltin(matching.first.label)
-          : matching.first.label,
+      typeLabel: memoryEditorKind(kinds, existing: entry).displayLabel,
     );
     if (!mounted || action == null) return;
     switch (action) {
@@ -480,9 +476,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
                     for (final kind in kinds)
                       WorkspaceScopeItem(
                         id: kind.id,
-                        label: kind.isBuiltIn
-                            ? localizedBuiltin(kind.label)
-                            : kind.label,
+                        label: kind.displayLabel,
                         count: library.counts[kind.id],
                       ),
                   ],
