@@ -2736,6 +2736,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatHistory => 'Chat history';
 
   @override
+  String get chatDraft => 'Draft';
+
+  @override
   String get noChatsYet => 'No chats yet';
 
   @override

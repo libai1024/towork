@@ -748,6 +748,7 @@
   "expandCategories": "カテゴリを展開",
   "reorderCategoriesBuild": "カテゴリの並べ替え",
   "chatHistory": "チャット履歴",
+  "chatDraft": "下書き",
   "noChatsYet": "チャットはありません",
   "toggleLightOrDarkTheme": "ライト／ダークモードを切り替え",
   "editCategorylist": "{v0}を編集",

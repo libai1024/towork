@@ -4588,6 +4588,12 @@ abstract class AppLocalizations {
   /// **'Chat history'**
   String get chatHistory;
 
+  /// No description provided for @chatDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get chatDraft;
+
   /// No description provided for @noChatsYet.
   ///
   /// In en, this message translates to:

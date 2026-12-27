@@ -54,30 +54,17 @@ extension _ChatDrawerCategories on _ChatDrawerState {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (trailing != null)
+            if (trailing != null) ...[
+              const SizedBox(width: 6),
               Text(
                 trailing,
-                style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
+                style: AppTextStyles.caption.copyWith(color: c.accentText),
               ),
+            ],
           ],
         ),
       ),
     );
-  }
-
-  String _group(DateTime date) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final days = today
-        .difference(DateTime(date.year, date.month, date.day))
-        .inDays;
-    return days <= 0
-        ? context.strings.today
-        : days == 1
-        ? context.strings.yesterdayGroup
-        : days < 7
-        ? context.strings.lastDays
-        : context.strings.earlier;
   }
 
   Widget _feature(

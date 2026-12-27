@@ -19,6 +19,8 @@ import '../../../theme/winter_home_palette.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/membership/membership_badge.dart';
 import '../../../app/providers.dart';
+import '../../../app/workspace_clock.dart';
+import '../view_models/chat_drafts.dart';
 import '../../../core/workspace_actions.dart';
 import '../../../domain/models/models.dart';
 import '../../../domain/use_cases/category_actions.dart';
@@ -33,6 +35,7 @@ import 'sidebar_quota_strip.dart';
 
 import 'package:flutter/services.dart';
 part 'chat_drawer_categories.dart';
+part 'chat_drawer_history.dart';
 
 List<(IconData, String, String)> get workspaceEntries => [
   (LucideIcons.listTodo, strings.task, AppRoutes.todos),
@@ -122,15 +125,17 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
       },
       onCollapse: widget.onCollapse,
     );
-    final content = ListView(
-      key: const ValueKey('sidebar-list'),
+    final content = _sidebarList(
+      c,
+      sessions,
+      route,
       padding: EdgeInsets.fromLTRB(
         winter ? 19 : 12,
         widget.desktop ? (winter ? 7 : 4) : controlHeight + 14,
         winter ? 14 : 12,
         controlHeight + 16,
       ),
-      children: [
+      leading: [
         SidebarQuotaStrip(onOpen: () => _go(AppRoutes.modelAccounts)),
         GridView.count(
           key: const ValueKey('sidebar-feature-grid'),
@@ -226,36 +231,6 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
             style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
           ),
         ),
-        if (sessions.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              context.strings.noChatsYet,
-              style: AppTextStyles.footnote.copyWith(color: c.labelTertiary),
-            ),
-          ),
-        for (var i = 0; i < sessions.length; i++) ...[
-          if (i == 0 ||
-              _group(sessions[i].updatedAt) !=
-                  _group(sessions[i - 1].updatedAt))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-              child: Text(
-                _group(sessions[i].updatedAt),
-                style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-              ),
-            ),
-          _row(
-            c,
-            label: sessions[i].title,
-            selected:
-                route.path == '/' && widget.currentSessionId == sessions[i].id,
-            onTap: () {
-              _close();
-              widget.onSessionSelected(sessions[i].id);
-            },
-          ),
-        ],
       ],
     );
     return Material(

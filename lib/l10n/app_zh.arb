@@ -748,6 +748,7 @@
   "expandCategories": "展开分类",
   "reorderCategoriesBuild": "分类排序",
   "chatHistory": "历史会话",
+  "chatDraft": "草稿",
   "noChatsYet": "暂无会话",
   "toggleLightOrDarkTheme": "切换明暗主题",
   "editCategorylist": "编辑{v0}",

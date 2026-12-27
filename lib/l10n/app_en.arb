@@ -1853,6 +1853,7 @@
   "expandCategories": "Expand categories",
   "reorderCategoriesBuild": "Reorder categories",
   "chatHistory": "Chat history",
+  "chatDraft": "Draft",
   "noChatsYet": "No chats yet",
   "toggleLightOrDarkTheme": "Toggle light or dark theme",
   "editCategorylist": "Edit {v0}",

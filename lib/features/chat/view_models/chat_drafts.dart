@@ -42,6 +42,9 @@ class ChatDrafts {
 
   ChatDraft forSession(String? id) => _editors.putIfAbsent(id, ChatDraft.new);
 
+  /// Looking at the history must not allocate an editor for every session.
+  ChatDraft? existing(String? id) => _editors[id];
+
   bool isEmpty() => _editors.values.every((editor) => editor.text.isEmpty);
 
   /// The first message creates a session. Carry its editor across the layout

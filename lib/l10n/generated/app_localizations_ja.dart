@@ -2607,6 +2607,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatHistory => 'チャット履歴';
 
   @override
+  String get chatDraft => '下書き';
+
+  @override
   String get noChatsYet => 'チャットはありません';
 
   @override

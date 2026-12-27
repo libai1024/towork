@@ -2549,6 +2549,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatHistory => '历史会话';
 
   @override
+  String get chatDraft => '草稿';
+
+  @override
   String get noChatsYet => '暂无会话';
 
   @override
