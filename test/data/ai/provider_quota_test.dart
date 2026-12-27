@@ -12,6 +12,127 @@ JsonObject _json(String source) =>
 void main() {
   final now = DateTime.utc(2026, 11, 13, 8);
 
+  group('额度接口边界值', () {
+    final protocol = throwsA(
+      isA<ModelFailure>().having(
+        (error) => error.code,
+        'code',
+        ModelFailureCode.protocol,
+      ),
+    );
+    for (final invalid in [
+      'NaN',
+      'Infinity',
+      '-Infinity',
+      '1e600',
+      double.nan,
+      double.infinity,
+    ]) {
+      test('不把无效数值 $invalid (${invalid.runtimeType}) 写入缓存', () {
+        expect(
+          () => ProviderQuotaGateway.parseMoonshot({
+            'data': {'available_balance': invalid},
+          }, now),
+          protocol,
+        );
+        expect(
+          () => ProviderQuotaGateway.parseDeepSeek({
+            'balance_infos': [
+              {'currency': 'CNY', 'total_balance': invalid},
+            ],
+          }, now),
+          protocol,
+        );
+        expect(
+          () => ProviderQuotaGateway.parseZhipuCoding({
+            'limits': [
+              {'percentage': invalid},
+            ],
+          }, now),
+          protocol,
+        );
+        expect(
+          () => ProviderQuotaGateway.parseKimiCode({
+            'usages': {
+              'limit_5h': {'used_ratio': invalid},
+            },
+          }, now),
+          protocol,
+        );
+      });
+    }
+    test('重置时间兼容秒、毫秒、数字字符串与带时区日期', () {
+      final reset = DateTime.utc(2026, 12, 28, 3, 0, 12);
+      final ms = reset.millisecondsSinceEpoch;
+      for (final value in [
+        ms,
+        '$ms',
+        ms ~/ 1000,
+        ' ${ms ~/ 1000} ',
+        '2026-12-28T11:00:12+08:00',
+      ]) {
+        final quota = ProviderQuotaGateway.parseZhipuCoding({
+          'limits': [
+            {'percentage': 74, 'nextResetTime': value},
+          ],
+        }, now);
+        expect(quota.windows.single.resetAt, reset, reason: '$value');
+        final other = ProviderQuotaGateway.parseKimiCode({
+          'usage': {'limit': '500', 'used': '124', 'reset_time': value},
+        }, now);
+        expect(other.windows.single.resetAt, reset, reason: '$value');
+      }
+      final remaining = ProviderQuotaGateway.parseKimiCode({
+        'usages': {
+          'limit_5h': {'used_ratio': .6, 'resetTime': '${ms ~/ 1000}.125'},
+        },
+      }, now);
+      expect(
+        remaining.windows.first.resetAt,
+        reset.add(const Duration(milliseconds: 125)),
+      );
+    });
+    test('坏时间戳与坏金额行不影响同一次响应中可用的读数', () {
+      final quota = ProviderQuotaGateway.parseKimiCode({
+        'usage': {'limit': 100, 'used': 99, 'resetTime': 1e99},
+      }, now);
+      expect(quota.windows.single.resetAt, isNull);
+      expect(quota.windows.single.usedRatio, .99);
+      final other = ProviderQuotaGateway.parseDeepSeek({
+        'balance_infos': [
+          {'currency': 'CNY', 'total_balance': 'NaN'},
+          {'currency': 'USD', 'total_balance': '-0.25'},
+        ],
+      }, now);
+      expect(other.balance, -.25);
+      expect(other.currency, 'USD');
+    });
+    test('优先使用有效的精确次数，拒绝负用量和超出上限的剩余次数', () {
+      final credit = ProviderQuotaGateway.parseZhipuCoding({
+        'limits': [
+          {'usage': 1000, 'remaining': '1', 'percentage': 100},
+          {'usage': 1000, 'currentValue': -1, 'remaining': 1234},
+        ],
+      }, now);
+      expect(credit.windows.single.used, 999);
+      expect(credit.exhausted, isFalse);
+      expect(
+        () => ProviderQuotaGateway.parseKimiCode({
+          'usage': {'limit': 100, 'remaining': 101},
+        }, now),
+        protocol,
+      );
+      expect(
+        () => ProviderQuotaGateway.parseKimiCode({
+          'usages': {
+            'limit_5h': {'used_ratio': -.1},
+          },
+        }, now),
+        protocol,
+      );
+    });
+  });
+
   group('GLM Coding Plan', () {
     test('wrapped response with 5-hour and weekly credit windows', () {
       final quota = ProviderQuotaGateway.parseZhipuCoding(

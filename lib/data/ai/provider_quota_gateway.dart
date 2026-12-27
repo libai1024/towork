@@ -104,21 +104,39 @@ class ProviderQuotaGateway implements QuotaGateway {
   static JsonObject? _map(Object? value) =>
       value is Map ? value.cast<String, Object?>() : null;
 
-  static num? _num(Object? value) => switch (value) {
-    num number => number,
-    String text => num.tryParse(text.trim()),
-    _ => null,
-  };
+  static num? _num(Object? value) {
+    final number = switch (value) {
+      num number => number,
+      String text => num.tryParse(text.trim()),
+      _ => null,
+    };
+    return number != null && number.isFinite ? number : null;
+  }
+
+  static num? _used(Object? value, Object? remaining, num? limit) {
+    final recorded = _num(value);
+    if (recorded != null && recorded >= 0) return recorded;
+    final left = _num(remaining);
+    if (limit == null ||
+        limit <= 0 ||
+        left == null ||
+        left < 0 ||
+        left > limit) {
+      return null;
+    }
+    return limit - left;
+  }
 
   static DateTime? _time(Object? value) {
-    if (value is String) return DateTime.tryParse(value)?.toUtc();
     final number = _num(value);
-    if (number == null || number <= 0) return null;
-    // 13 位是毫秒，10 位是秒。
-    final millis = number > 100000000000
-        ? number.toInt()
-        : number.toInt() * 1000;
-    return DateTime.fromMillisecondsSinceEpoch(millis, isUtc: true);
+    if (number == null) {
+      return value is String ? DateTime.tryParse(value.trim())?.toUtc() : null;
+    }
+    // Epoch seconds and milliseconds may both arrive as strings. Ignore a
+    // malformed timestamp without dropping a usable counter in the same row.
+    if (number <= 0 || number > 8640000000000000) return null;
+    final millis = number >= 100000000000 ? number : number * 1000;
+    return DateTime.fromMillisecondsSinceEpoch(millis.round(), isUtc: true);
   }
 
   static double _ratio(num used, num limit) =>
@@ -149,12 +167,12 @@ class ProviderQuotaGateway implements QuotaGateway {
         },
       };
       final limit = _num(item['usage']);
-      final used = _num(item['currentValue']);
+      final used = _used(item['currentValue'], item['remaining'], limit);
       final percentage = _num(item['percentage']);
       final double ratio;
       if (limit != null && used != null && limit > 0) {
         ratio = _ratio(used, limit);
-      } else if (percentage != null) {
+      } else if (percentage != null && percentage >= 0) {
         ratio = (percentage / 100).clamp(0.0, 1.0).toDouble();
       } else {
         continue;
@@ -184,7 +202,7 @@ class ProviderQuotaGateway implements QuotaGateway {
   static String _kimiWindowLabel(JsonObject? window) {
     final duration = _num(window?['duration']);
     final unit = window?['timeUnit'];
-    if (duration == null || unit is! String) return '额度';
+    if (duration == null || duration <= 0 || unit is! String) return '额度';
     if (duration == 1 && unit == 'TIME_UNIT_MONTH') return '每月';
     if (duration == 1 && unit == 'TIME_UNIT_WEEK') return '每周';
     final minutes = switch (unit) {
@@ -193,7 +211,12 @@ class ProviderQuotaGateway implements QuotaGateway {
       'TIME_UNIT_DAY' => duration * 60 * 24,
       _ => null,
     };
-    if (minutes == null) return '额度';
+    if (minutes == null ||
+        !minutes.isFinite ||
+        minutes <= 0 ||
+        minutes % 1 != 0) {
+      return '额度';
+    }
     if (minutes == 7 * 24 * 60) return '每周';
     if (minutes == 24 * 60) return '每日';
     if (minutes % (24 * 60) == 0) return '${minutes ~/ (24 * 60)} 天';
@@ -205,27 +228,29 @@ class ProviderQuotaGateway implements QuotaGateway {
     if (detail == null) return null;
     final limit = _num(detail['limit']);
     if (limit == null || limit <= 0) return null;
-    final remaining = _num(detail['remaining']);
-    final used =
-        _num(detail['used']) ?? (remaining == null ? null : limit - remaining);
+    final used = _used(detail['used'], detail['remaining'], limit);
     if (used == null) return null;
     return QuotaWindow(
       label: label,
       usedRatio: _ratio(used, limit),
       used: used,
       limit: limit,
-      resetAt: _time(detail['resetTime']),
+      resetAt: _time(
+        detail['resetTime'] ?? detail['reset_time'] ?? detail['resetAt'],
+      ),
     );
   }
 
   static QuotaWindow? _kimiRatio(String label, JsonObject? entry) {
     if (entry == null) return null;
     final ratio = _num(entry['used_ratio'] ?? entry['usedRatio']);
-    if (ratio == null) return null;
+    if (ratio == null || ratio < 0) return null;
     return QuotaWindow(
       label: label,
       usedRatio: ratio.clamp(0.0, 1.0).toDouble(),
-      resetAt: _time(entry['reset_time'] ?? entry['resetAt']),
+      resetAt: _time(
+        entry['reset_time'] ?? entry['resetAt'] ?? entry['resetTime'],
+      ),
     );
   }
 
@@ -281,9 +306,12 @@ class ProviderQuotaGateway implements QuotaGateway {
     JsonObject? chosen;
     for (final raw in infos) {
       final item = _map(raw);
-      if (item == null) continue;
+      if (item == null || _num(item['total_balance']) == null) continue;
       chosen ??= item;
-      if (item['currency'] == 'CNY') chosen = item;
+      if (item['currency'] == 'CNY') {
+        chosen = item;
+        break;
+      }
     }
     final balance = _num(chosen?['total_balance']);
     if (balance == null) throw const ModelFailure(ModelFailureCode.protocol);
