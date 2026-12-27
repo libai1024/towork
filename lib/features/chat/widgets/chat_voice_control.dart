@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
 import '../view_models/speech_capture_controller.dart';
+import 'voice_input_surface.dart';
 
 String voiceControlLabel(
   AppLocalizations copy,
@@ -140,28 +141,43 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
                 widget.onCancel();
               }
             : null,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: _focused
-                ? Border.all(color: AppColors.of(context).labelPrimary)
-                : null,
-          ),
-          child: PlushEdge.around(
-            context,
-            radius: BorderRadius.circular(14),
-            interaction: widget.enabled
-                ? PlushInteraction(
-                    pressed: _keyHeld || _touchHeld,
-                    contact: _contact,
-                    pressSerial: _pressSerial,
-                    highlighted: _focused,
-                  )
-                : null,
-            child: widget.child,
-          ),
-        ),
+        child: _surface(context),
       ),
     ),
   );
+
+  Widget _surface(BuildContext context) {
+    final inset =
+        !widget.keyboardEntry &&
+        widget.phase == null &&
+        PlushEdgeScope.referenceHomeOf(context);
+    final radius = BorderRadius.circular(inset ? 20 : 14);
+    final interaction = PlushInteraction(
+      pressed: widget.enabled && (_keyHeld || _touchHeld),
+      contact: _contact,
+      pressSerial: _pressSerial,
+      highlighted: _focused,
+    );
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: _focused
+            ? Border.all(color: AppColors.of(context).labelPrimary)
+            : null,
+      ),
+      child: inset
+          ? WinterVoiceInset(
+              radius: radius,
+              interaction: interaction,
+              child: widget.child,
+            )
+          : PlushEdge.around(
+              context,
+              radius: radius,
+              interaction: widget.enabled ? interaction : null,
+              child: widget.child,
+            ),
+    );
+  }
 }

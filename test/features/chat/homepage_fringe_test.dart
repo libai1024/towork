@@ -9,6 +9,7 @@ import 'package:towork/domain/models/chat.dart';
 import 'package:towork/domain/settings/appearance_skin.dart';
 import 'package:towork/features/chat/widgets/chat_header.dart';
 import 'package:towork/features/chat/widgets/chat_input_bar.dart';
+import 'package:towork/features/chat/widgets/voice_input_surface.dart';
 import 'package:towork/features/chat/widgets/chat_messages.dart';
 import 'package:towork/l10n/strings.dart';
 import 'package:towork/theme/app_theme.dart';
@@ -99,6 +100,9 @@ void main() {
           await tester.pumpAndSettle();
         }
 
+        final menu = find.byKey(const ValueKey('chat-header-menu'));
+        final voice = find.byKey(const ValueKey('voice-input'));
+        final voiceFace = find.byType(WinterVoiceInset);
         final header = find.byKey(const ValueKey('chat-header-glass'));
         final composer = find.byKey(const ValueKey('chat-composer'));
         final bubble = find.byType(UserBubble);
@@ -135,16 +139,49 @@ void main() {
               widget.placement == PlushPlacement.inside &&
               widget.ink != null,
         );
-        expect(fabricOn(header), isFalse);
-        expect(fabricOn(composer), isFalse);
-        await mount(AppearanceSkin.winterPlush);
-        expect(fabricOn(header), isTrue);
-        expect(fabricOn(composer), isTrue);
+        final surfaces = [if (compact) menu, header, composer];
+        for (final surface in surfaces) {
+          expect(fabricOn(surface), isFalse);
+        }
+        expect(voiceFace, findsNothing);
+        final standardVoice = tester.getSize(voice);
+        for (final dark in [false, true]) {
+          await mount(AppearanceSkin.winterPlush, dark: dark);
+          final felt = ReferenceFelt.readyFor(
+            dark ? Brightness.dark : Brightness.light,
+          )!;
+          expect(voiceFace, findsOneWidget);
+          for (final surface in surfaces) {
+            expect(fabricOn(surface), isTrue);
+            expect(fringe(surface).ink, isNotNull);
+            expect(fringe(surface).placement, PlushPlacement.outside);
+            expect(
+              fringe(surface).materialTexture,
+              same(surface == composer ? felt.edge : felt.rail),
+            );
+          }
+          if (compact) {
+            expect(fringe(menu).materialLoft, fringe(header).materialLoft);
+            expect(tester.getSize(menu), const Size.square(48));
+          }
+          expect(
+            tester.getSize(voice).height,
+            greaterThanOrEqualTo(standardVoice.height),
+          );
+          expect(
+            find.descendant(of: voice, matching: find.byType(PlushEdge)),
+            findsNothing,
+          );
+        }
         expect(
           fringe(composer).materialLoft,
           greaterThan(fringe(header).materialLoft),
         );
         expect(generic, findsNothing);
+        await mount(AppearanceSkin.winterPlush, contrast: true);
+        expect(voiceFace, findsNothing);
+        expect(fabricOn(menu), isFalse);
+        await mount(AppearanceSkin.winterPlush);
         expect(
           geometry().last.size.width,
           greaterThanOrEqualTo(original.last.size.width),
@@ -163,10 +200,6 @@ void main() {
           find.descendant(of: bubble, matching: find.byType(PlushEdge)),
           findsNothing,
         );
-        for (final surface in [header, composer]) {
-          expect(fringe(surface).ink, isNotNull);
-          expect(fringe(surface).placement, PlushPlacement.outside);
-        }
 
         final button = find
             .descendant(of: header, matching: find.byType(IconButton))
@@ -181,6 +214,7 @@ void main() {
 
         await tester.tap(find.byKey(const ValueKey('switch-to-keyboard')));
         await tester.pumpAndSettle();
+        expect(voiceFace, findsNothing);
         await tester.enterText(find.byType(TextField), 'a live draft');
         final editable = tester.state<EditableTextState>(
           find.byType(EditableText),

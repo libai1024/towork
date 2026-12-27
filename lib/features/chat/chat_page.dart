@@ -385,7 +385,9 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   Widget _conversation(AppColors c, bool desktop) {
     final generation = ref.watch(chatViewModelProvider);
-    final winter = desktop && PlushEdgeScope.referenceHomeOf(context);
+    final felt = PlushEdgeScope.referenceHomeOf(context);
+    final winter = desktop && felt;
+    final side = desktop ? (winter ? 47.0 : 28.0) : (felt ? 18.0 : 16.0);
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: winter ? 860 : 760),
@@ -420,12 +422,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                   ),
                 ),
               Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: winter ? 47 : (desktop ? 28 : 16),
+                padding: EdgeInsets.only(
+                  left: side,
+                  top: felt && generation.error != null ? 24 : 0,
+                  right: side,
+                  bottom: winter ? 35 : (felt ? 14 : 8),
                 ),
                 child: _composer(!desktop),
               ),
-              SizedBox(height: winter ? 35 : 8),
             ],
           ),
         ),

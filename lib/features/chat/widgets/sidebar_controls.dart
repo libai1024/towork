@@ -20,6 +20,32 @@ import '../../../theme/winter_home_palette.dart';
 double _tint(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark ? .54 : .68;
 
+/// Both widths of the desktop sidebar replace the phone's menu button.
+class SidebarHomeToolbar extends StatelessWidget {
+  const SidebarHomeToolbar({
+    super.key,
+    required this.child,
+    this.expanded = false,
+  });
+
+  final Widget child;
+  final bool expanded;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!PlushEdgeScope.referenceHomeOf(context)) return child;
+    return GlassSurface(
+      key: const ValueKey('sidebar-home-toolbar'),
+      winterSurface: WinterSurface.rail,
+      radius: 24,
+      padding: expanded
+          ? const EdgeInsets.symmetric(horizontal: 6)
+          : EdgeInsets.zero,
+      child: child,
+    );
+  }
+}
+
 class SidebarHeader extends StatelessWidget {
   const SidebarHeader({
     super.key,
@@ -41,11 +67,12 @@ class SidebarHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final winter = desktop && PlushEdgeScope.referenceHomeOf(context);
+    final felt = PlushEdgeScope.referenceHomeOf(context);
+    final winter = desktop && felt;
     final darkWinter =
         winter && Theme.of(context).brightness == Brightness.dark;
     final tint = _tint(context);
-    return Row(
+    final controls = Row(
       children: [
         if (desktop) ...[
           WorkMark(
@@ -79,6 +106,7 @@ class SidebarHeader extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: GlassSurface(
                   key: const ValueKey('sidebar-profile'),
+                  winterSurface: felt ? WinterSurface.rail : null,
                   radius: height / 2,
                   opacity: tint,
                   blur: 18,
@@ -160,6 +188,7 @@ class SidebarHeader extends StatelessWidget {
         else
           GlassIconButton(
             key: const ValueKey('sidebar-new-conversation'),
+            winterSurface: felt ? WinterSurface.rail : null,
             icon: LucideIcons.messageCirclePlus,
             label: context.strings.newChatBuild,
             size: 44,
@@ -171,6 +200,9 @@ class SidebarHeader extends StatelessWidget {
           ),
       ],
     );
+    return desktop
+        ? SidebarHomeToolbar(expanded: true, child: controls)
+        : controls;
   }
 }
 

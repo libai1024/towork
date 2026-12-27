@@ -11,6 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../core/widgets/work_mark.dart';
 import '../core/widgets/plush_edge.dart';
 import '../features/chat/widgets/chat_drawer.dart';
+import '../features/chat/widgets/sidebar_controls.dart';
 import '../features/chat/widgets/workspace_search.dart';
 import '../theme/app_colors.dart';
 import '../app/workspace_state.dart';
@@ -75,20 +76,27 @@ class WorkspaceShell extends ConsumerWidget {
                             const SizedBox(height: 16),
                             const WorkMark(size: 30),
                             const SizedBox(height: 18),
-                            IconButton(
-                              tooltip: context.strings.expandSidebar,
-                              onPressed: toggle,
-                              icon: const Icon(
-                                LucideIcons.panelLeftOpen,
-                                size: 20,
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: context.strings.newChatBuild,
-                              onPressed: newChat,
-                              icon: const Icon(
-                                LucideIcons.messageCirclePlus,
-                                size: 20,
+                            SidebarHomeToolbar(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: context.strings.expandSidebar,
+                                    onPressed: toggle,
+                                    icon: const Icon(
+                                      LucideIcons.panelLeftOpen,
+                                      size: 20,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: context.strings.newChatBuild,
+                                    onPressed: newChat,
+                                    icon: const Icon(
+                                      LucideIcons.messageCirclePlus,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             const SizedBox(height: 20),

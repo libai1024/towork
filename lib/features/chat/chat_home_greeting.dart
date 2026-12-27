@@ -8,6 +8,7 @@ extension _ChatHomeGreeting on _ChatPageState {
         .displayName(copy.defaultNickname);
     final greeting = copy.hiWhatsOnYourListToday(name);
     if (!desktop) {
+      final winter = PlushEdgeScope.referenceHomeOf(context);
       return Column(
         children: [
           Expanded(
@@ -33,10 +34,13 @@ extension _ChatHomeGreeting on _ChatPageState {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            // Give the outside fibers a gutter of their own. The greeting's
+            // expanded paint bounds would otherwise crop the entire top edge.
+            padding: winter
+                ? const EdgeInsets.fromLTRB(18, 24, 18, 14)
+                : const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: _composer(true),
           ),
-          const SizedBox(height: 10),
         ],
       );
     }

@@ -15,29 +15,37 @@ import 'quick_assist_felt_face.dart';
 
 enum WinterSurface { rail, composer }
 
-EdgeInsets winterComposerPadding(BuildContext context, bool mobile) =>
-    !mobile && PlushEdgeScope.referenceHomeOf(context)
-    ? const EdgeInsets.symmetric(horizontal: 12, vertical: 11)
-    : const EdgeInsets.symmetric(horizontal: 6, vertical: 4);
+EdgeInsets winterComposerPadding(BuildContext context, bool mobile) {
+  if (!PlushEdgeScope.referenceHomeOf(context)) {
+    return const EdgeInsets.symmetric(horizontal: 6, vertical: 4);
+  }
+  return mobile
+      ? const EdgeInsets.fromLTRB(6, 10, 6, 4)
+      : const EdgeInsets.symmetric(horizontal: 12, vertical: 11);
+}
 
 double winterComposerRadius(BuildContext context, bool mobile) =>
-    !mobile && PlushEdgeScope.referenceHomeOf(context) ? 43 : 24;
+    PlushEdgeScope.referenceHomeOf(context) ? (mobile ? 30 : 43) : 24;
 
 Color winterVoiceInk(BuildContext context) {
   final c = AppColors.of(context);
-  return PlushEdgeScope.referenceHomeOf(context)
-      ? c.labelPrimary
-      : c.labelSecondary;
+  if (!PlushEdgeScope.referenceHomeOf(context)) return c.labelSecondary;
+  return Color.lerp(
+    c.labelPrimary,
+    WinterHomePalette.of(context).secondary,
+    .72,
+  )!;
 }
 
-TextStyle winterVoicePrompt(BuildContext context, bool mobile) =>
-    (!mobile && PlushEdgeScope.referenceHomeOf(context)
-            ? AppTextStyles.title3
-            : AppTextStyles.body)
-        .copyWith(
-          color: AppColors.of(context).labelPrimary,
-          fontWeight: FontWeight.w500,
-        );
+TextStyle winterVoicePrompt(BuildContext context, bool mobile) {
+  final ink = AppColors.of(context).labelPrimary;
+  if (!PlushEdgeScope.referenceHomeOf(context)) {
+    return AppTextStyles.body.copyWith(color: ink, fontWeight: FontWeight.w500);
+  }
+  return (mobile ? AppTextStyles.body : AppTextStyles.controlTitle).copyWith(
+    color: Color.lerp(ink, WinterHomePalette.of(context).secondary, .4),
+  );
+}
 
 /// Floating navigation and controls, not the material for content beneath them.
 ///
@@ -62,20 +70,16 @@ class GlassSurface extends StatelessWidget {
   final double? opacity;
   final bool elevated;
 
-  /// Opt-in for the homepage's two floating controls, not all glass surfaces.
+  /// Only the opted-in home controls and the Quick Ask composer use felt.
   final WinterSurface? winterSurface;
 
   @override
   Widget build(BuildContext context) {
     if (winterSurface == null) return _surface(context, null);
-    final brightness = Theme.of(context).brightness;
-    final enabled = PlushEdgeScope.referenceHomeOf(context);
-    return FutureBuilder<ReferenceFelt>(
-      future: enabled ? ReferenceFelt.forBrightness(brightness) : null,
-      builder: (context, _) => _surface(
-        context,
-        enabled ? ReferenceFelt.readyFor(brightness) : null,
-      ),
+    return ReferenceFelt.buildWith(
+      context,
+      enabled: PlushEdgeScope.referenceHomeOf(context),
+      builder: _surface,
     );
   }
 
@@ -201,10 +205,10 @@ class GlassSurface extends StatelessWidget {
     return _GlassMaterialFringe(
       visible: fringe,
       tone: homeMaterial
-          ? palette.pile.withValues(alpha: full ? 1 : .76)
+          ? palette.pile
           : Color.lerp(matte, c.labelPrimary, full ? .30 : .24)!,
       loft: homeMaterial
-          ? (dark ? (full ? 17.2 : 10.2) : (full ? 14.2 : 7.2))
+          ? (dark ? (full ? 15.5 : 9.5) : (full ? 14.2 : 9))
           : (full ? 9.6 : 5.4),
       texture: full ? reference?.edge : reference?.rail,
       outline: outline,
@@ -237,9 +241,9 @@ LinearGradient _winterFaceGradient({
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
-        Color.lerp(palette.rail, Colors.white, .32)!,
+        Color.lerp(palette.rail, Colors.white, .45)!,
         palette.rail,
-        Color.lerp(palette.rail, palette.center, .45)!,
+        Color.lerp(palette.rail, palette.bubbleLine, .55)!,
       ],
       stops: const [0, .58, 1],
     );
@@ -249,9 +253,9 @@ LinearGradient _winterFaceGradient({
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [
-      Color.lerp(palette.composer, palette.pile, .30)!,
+      Color.lerp(palette.composer, palette.pile, .42)!,
       palette.composer,
-      Color.lerp(palette.composer, palette.bubbleLine, .22)!,
+      Color.lerp(palette.composer, palette.warmMarker, .14)!,
     ],
     stops: const [0, .38, 1],
   );
@@ -281,13 +285,13 @@ List<BoxShadow> _winterShadows({
   if (!full) {
     return [
       BoxShadow(
-        color: palette.warmMarker.withValues(alpha: .11),
+        color: palette.warmMarker.withValues(alpha: .27),
         blurRadius: 12,
         spreadRadius: -1,
         offset: const Offset(0, 3),
       ),
       BoxShadow(
-        color: palette.warmMarker.withValues(alpha: .06),
+        color: palette.warmMarker.withValues(alpha: .22),
         blurRadius: 3,
         offset: const Offset(0, 1),
       ),
@@ -340,7 +344,9 @@ class _GlassMaterialFringeState extends State<_GlassMaterialFringe> {
   int _serial = 0;
 
   void _release(PointerEvent event) {
-    if (event.pointer == _pointer) setState(() => _pointer = null);
+    // A long press replaces the composer with the recording overlay. The
+    // original hit-test path still receives the final up or cancel event.
+    if (mounted && event.pointer == _pointer) setState(() => _pointer = null);
   }
 
   @override
@@ -398,6 +404,7 @@ class GlassIconButton extends StatelessWidget {
     this.elevated = true,
     this.opacity,
     this.blur = 12,
+    this.winterSurface,
   });
 
   final IconData icon;
@@ -409,12 +416,14 @@ class GlassIconButton extends StatelessWidget {
   final bool elevated;
   final double? opacity;
   final double blur;
+  final WinterSurface? winterSurface;
 
   @override
   Widget build(BuildContext context) => Tooltip(
     message: label,
     child: GlassSurface(
       radius: 999,
+      winterSurface: winterSurface,
       elevated: elevated,
       opacity: opacity,
       blur: blur,

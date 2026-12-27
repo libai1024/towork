@@ -59,7 +59,7 @@ void _paintFeltExterior(
           a * .82,
         );
       } else {
-        final railGain = isComposer ? 1.0 : .68;
+        final railGain = isComposer ? 1.0 : .94;
         final a = (.76 + .20 * topFactor) * railGain;
         rootTint = Colors.white.withValues(alpha: a);
         tipTint = Colors.white.withValues(alpha: a * .85);
@@ -158,22 +158,22 @@ void _paintFeltExterior(
       const Color(0xFF726B64).withValues(alpha: .26 * gain),
       const Color(0xFF91887F).withValues(alpha: .29 * gain),
     ];
-    rootWidths = isComposer ? const [1.00, .80, .64] : const [.86, .70, .54];
-    tipWidths = isComposer ? const [.33, .27, .21] : const [.29, .24, .18];
+    rootWidths = isComposer ? const [.82, .66, .52] : const [.72, .58, .46];
+    tipWidths = isComposer ? const [.30, .24, .19] : const [.26, .21, .16];
   } else {
-    final gain = isComposer ? 1.0 : .36;
+    final gain = isComposer ? 1.0 : .95;
     rootColors = [
-      const Color(0xFFE0D2C2).withValues(alpha: .46 * gain),
-      const Color(0xFFEAE0D4).withValues(alpha: .54 * gain),
-      const Color(0xFFF3EADF).withValues(alpha: .60 * gain),
+      const Color(0xFFCDB9A5).withValues(alpha: .46 * gain),
+      const Color(0xFFDCC9B4).withValues(alpha: .54 * gain),
+      const Color(0xFFE6D8C8).withValues(alpha: .60 * gain),
     ];
     tipColors = [
       const Color(0xFFE8DDD0).withValues(alpha: .26 * gain),
       const Color(0xFFF0E6DC).withValues(alpha: .30 * gain),
       const Color(0xFFF6EFE6).withValues(alpha: .34 * gain),
     ];
-    rootWidths = isComposer ? const [1.30, 1.04, .82] : const [1.05, .86, .68];
-    tipWidths = isComposer ? const [.66, .52, .40] : const [.54, .42, .32];
+    rootWidths = isComposer ? const [.86, .68, .54] : const [.76, .62, .48];
+    tipWidths = isComposer ? const [.38, .30, .23] : const [.33, .27, .20];
   }
 
   canvas.save();
@@ -189,8 +189,8 @@ void _paintFeltExterior(
     BlendMode.modulate,
     undercoat,
   );
-  final rootBlur = MaskFilter.blur(BlurStyle.normal, dark ? .55 : 1.15);
-  final tipBlur = dark ? null : const MaskFilter.blur(BlurStyle.normal, .65);
+  final rootBlur = MaskFilter.blur(BlurStyle.normal, dark ? .48 : .5);
+  final tipBlur = dark ? null : const MaskFilter.blur(BlurStyle.normal, .26);
   for (var i = 0; i < 3; i++) {
     strandPaint
       ..color = rootColors[i]

@@ -9,9 +9,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import '../../../theme/winter_home_palette.dart';
 import '../view_models/speech_capture_controller.dart';
 import 'chat_voice_control.dart';
 import 'voice_gesture_geometry.dart';
+import 'winter_recording.dart';
 
 export 'voice_gesture_geometry.dart' show VoiceZone, voiceZoneAt;
 
@@ -53,8 +55,22 @@ class VoiceRecordingPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final cancelling = zone == VoiceZone.cancel;
-    final ink = cancelling ? colors.overdueForeground : colors.onBrand;
-    final bubble = cancelling ? colors.overdueSurface : colors.brand;
+    final felt = PlushEdgeScope.referenceHomeOf(context);
+    final palette = WinterHomePalette.of(context);
+    final (bubble, ink) = switch ((
+      cancelling,
+      felt,
+      Theme.of(context).brightness,
+    )) {
+      (true, _, _) => (colors.overdueSurface, colors.overdueForeground),
+      (_, false, _) => (colors.brand, colors.onBrand),
+      (_, true, Brightness.dark) => (palette.rail, colors.labelPrimary),
+      // Shade the same oatmeal as the composer and use its voice prompt ink.
+      (_, true, Brightness.light) => (
+        Color.lerp(palette.composer, palette.warmMarker, .25)!,
+        Color.lerp(colors.labelPrimary, palette.secondary, .4)!,
+      ),
+    };
     final veil = Color.lerp(
       colors.bgGround,
       colors.fill2,
@@ -100,17 +116,21 @@ class VoiceRecordingPanel extends StatelessWidget {
                 key: targets,
                 fit: StackFit.expand,
                 children: [
-                  ColoredBox(color: veil),
-                  CustomPaint(painter: _VoiceArcPainter(zone, colors)),
+                  if (felt)
+                    WinterRecordingBackdrop(geometry: geometry, zone: zone)
+                  else ...[
+                    ColoredBox(color: veil),
+                    CustomPaint(painter: _VoiceArcPainter(zone, colors)),
+                  ],
                   IgnorePointer(
                     child: Align(
                       alignment: const Alignment(0, -.07),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          PlushEdge.around(
-                            context,
+                          RecordingSurface(
                             radius: bubbleRadius,
+                            color: bubble,
                             interaction: PlushInteraction(pressed: holding),
                             child: Container(
                               constraints: BoxConstraints(
@@ -121,7 +141,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                                 vertical: small ? 10 : 14,
                               ),
                               decoration: BoxDecoration(
-                                color: bubble,
+                                color: felt ? null : bubble,
                                 borderRadius: bubbleRadius,
                               ),
                               child: ConstrainedBox(
@@ -137,7 +157,9 @@ class VoiceRecordingPanel extends StatelessWidget {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      if (text.isEmpty && listening) ...[
+                                      if (!felt &&
+                                          text.isEmpty &&
+                                          listening) ...[
                                         _Wave(color: ink, levels: levels),
                                         const SizedBox(width: 7),
                                       ],
@@ -212,7 +234,17 @@ class VoiceRecordingPanel extends StatelessWidget {
                           : context.strings.cancelVoiceInputOrSwitchToThe,
                       onTap: listening ? onActivate : null,
                       onLongPress: listening ? onActivate : null,
-                      child: const SizedBox.expand(),
+                      child: felt && listening
+                          ? Align(
+                              alignment: const Alignment(0, -.26),
+                              child: _Wave(
+                                color: cancelling
+                                    ? colors.overdueForeground
+                                    : colors.labelPrimary,
+                                levels: levels,
+                              ),
+                            )
+                          : const SizedBox.expand(),
                     ),
                   ),
                 ],

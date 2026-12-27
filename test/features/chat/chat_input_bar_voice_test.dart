@@ -7,10 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/speech_provider.dart';
 import 'package:towork/core/widgets/app_toast.dart';
+import 'package:towork/core/widgets/felt_face.dart';
 import 'package:towork/core/widgets/plush_edge.dart';
 import 'package:towork/domain/speech/speech_input.dart';
 import 'package:towork/domain/settings/appearance_skin.dart';
 import 'package:towork/features/chat/widgets/chat_input_bar.dart';
+import 'package:towork/features/chat/widgets/voice_input_surface.dart';
+import 'package:towork/features/chat/widgets/winter_recording.dart';
 import 'package:towork/features/chat/widgets/voice_gesture_geometry.dart';
 import 'package:towork/features/settings/widgets/speech_diagnostics_sheet.dart';
 import 'package:towork/l10n/strings.dart';
@@ -112,57 +115,115 @@ void main() {
     expect(find.text('按住开始录音，松开发送'), findsOneWidget);
   });
 
-  testWidgets('winter edge borrows real voice hold, release and cancel', (
-    tester,
-  ) async {
-    await mount(tester, skin: AppearanceSkin.winterPlush);
-    PlushEdge edge() => tester.widget<PlushEdge>(
-      find.descendant(of: voice, matching: find.byType(PlushEdge)).first,
-    );
-    expect(edge().ink, isNotNull);
-    expect(edge().interaction?.pressed, isFalse);
-    final hold = await tester.startGesture(tester.getCenter(voice));
-    await tester.pump(const Duration(milliseconds: 90));
-    expect(input.starts, isEmpty);
-    expect(edge().interaction?.pressed, isTrue);
-    expect(edge().interaction?.contact, isNotNull);
-    await tester.pump(const Duration(milliseconds: 510));
-    await tester.pumpAndSettle();
-    expect(input.starts, hasLength(1));
-    PlushEdge bubble() => tester.widget<PlushEdge>(
-      find
-          .ancestor(
-            of: find.byKey(const ValueKey('voice-live-text')),
-            matching: find.byType(PlushEdge),
-          )
-          .first,
-    );
-    expect(bubble().ink, isNotNull);
-    expect(bubble().interaction?.pressed, isTrue);
-    final recording = tester.element(voice).strings.recording;
-    expect(find.bySemanticsLabel(recording), findsOneWidget);
-    final id = input.starts.single;
-    input.emit(id, SpeechEventKind.finalResult, text: '演示语音');
-    await tester.pump();
-    await hold.up();
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-    expect(edge().interaction?.pressed, isFalse);
-    expect(sent, [('演示语音', id)]);
+  for (final home in [false, true]) {
+    testWidgets('winter voice hold, release and cancel (home: $home)', (
+      tester,
+    ) async {
+      if (home) {
+        await tester.runAsync(
+          () => ReferenceFelt.forBrightness(Brightness.light),
+        );
+      }
+      await mount(
+        tester,
+        skin: AppearanceSkin.winterPlush,
+        composerScope: home
+            ? (_, child) => PlushEdgeScope(quietInwardEdges: true, child: child)
+            : null,
+      );
+      final face = find.byType(WinterVoiceInset);
+      expect(face, home ? findsOneWidget : findsNothing);
+      PlushEdge edge() => tester.widget<PlushEdge>(
+        find.descendant(of: voice, matching: find.byType(PlushEdge)).first,
+      );
+      if (!home) expect(edge().ink, isNotNull);
+      PlushInteraction touch() => home
+          ? tester.widget<WinterVoiceInset>(face).interaction
+          : edge().interaction!;
+      expect(touch().pressed, isFalse);
+      final hold = await tester.startGesture(tester.getCenter(voice));
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(input.starts, isEmpty);
+      expect(touch().pressed, isTrue);
+      expect(touch().contact, isNotNull);
+      await tester.pump(const Duration(milliseconds: 510));
+      await tester.pumpAndSettle();
+      expect(input.starts, hasLength(1));
+      PlushEdge bubble() => tester.widget<PlushEdge>(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('voice-live-text')),
+              matching: find.byType(PlushEdge),
+            )
+            .first,
+      );
+      expect(bubble().ink, isNotNull);
+      expect(face, findsNothing);
+      expect(
+        find.byType(WinterRecordingBackdrop),
+        home ? findsOneWidget : findsNothing,
+      );
+      if (home) {
+        expect(
+          bubble().materialTexture,
+          same(ReferenceFelt.readyFor(Brightness.light)!.rail),
+        );
+      }
+      expect(bubble().interaction?.pressed, isTrue);
+      final recording = tester.element(voice).strings.recording;
+      expect(find.bySemanticsLabel(recording), findsOneWidget);
+      final id = input.starts.single;
+      input.emit(id, SpeechEventKind.finalResult, text: '演示语音');
+      await tester.pump();
+      await hold.up();
+      await tester.pump();
+      if (home) {
+        final live = find.byKey(const ValueKey('voice-live-text'));
+        expect(tester.widget<Text>(live).style!.color!.toARGB32(), 0xff37332f);
+        expect(
+          bubble().materialTexture,
+          same(ReferenceFelt.readyFor(Brightness.light)!.rail),
+        );
+      }
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(touch().pressed, isFalse);
+      expect(sent, [('演示语音', id)]);
 
-    final second = await tester.startGesture(tester.getCenter(voice));
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpAndSettle();
-    expect(bubble().interaction?.pressed, isTrue);
-    await second.moveTo(
-      tester.getCenter(find.byKey(const ValueKey('voice-target-cancel'))),
-    );
-    await tester.pump();
-    await second.up();
-    await tester.pumpAndSettle();
-    expect(edge().interaction?.pressed, isFalse);
-    expect(sent, hasLength(1));
-  });
+      final second = await tester.startGesture(tester.getCenter(voice));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(bubble().interaction?.pressed, isTrue);
+      await second.moveTo(
+        tester.getCenter(find.byKey(const ValueKey('voice-target-cancel'))),
+      );
+      await tester.pump();
+      if (home) {
+        expect(bubble().materialTexture, isNotNull);
+        expect(
+          tester
+              .widget<RecordingSurface>(
+                find.byKey(const ValueKey('winter-cancel-wing')),
+              )
+              .interaction
+              .pressed,
+          isTrue,
+        );
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('voice-live-text')))
+              .style!
+              .color,
+          AppColors.light.overdueForeground,
+        );
+      }
+      await second.up();
+      await tester.pumpAndSettle();
+      expect(touch().pressed, isFalse);
+      expect(sent, hasLength(1));
+      expect(face, home ? findsOneWidget : findsNothing);
+    });
+  }
 
   testWidgets('voice control and floating feedback inherit the route scope', (
     tester,

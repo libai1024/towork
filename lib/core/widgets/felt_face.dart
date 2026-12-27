@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Two small glyph-free material samples extracted from the approved concept.
+/// Glyph-free material samples extracted from the approved concept.
 class ReferenceFelt {
   const ReferenceFelt(this.face, this.edge, this.rail);
 
@@ -15,6 +15,19 @@ class ReferenceFelt {
       _loading.putIfAbsent(brightness, () => _load(brightness));
 
   static ReferenceFelt? readyFor(Brightness brightness) => _ready[brightness];
+
+  static Widget buildWith(
+    BuildContext context, {
+    required Widget Function(BuildContext, ReferenceFelt?) builder,
+    bool enabled = true,
+  }) {
+    final brightness = Theme.of(context).brightness;
+    return FutureBuilder<ReferenceFelt>(
+      future: enabled ? forBrightness(brightness) : null,
+      builder: (context, _) =>
+          builder(context, enabled ? readyFor(brightness) : null),
+    );
+  }
 
   final ui.Image face, edge, rail;
 
@@ -78,12 +91,15 @@ class FeltFacePainter extends CustomPainter {
     final grainPaint = Paint()
       ..shader = shader
       ..filterQuality = FilterQuality.medium;
-    if (!dark && !composer) {
-      // Keep the airy light top rail delicate and luminous.
-      grainPaint.colorFilter = const ColorFilter.mode(
-        Color(0x66FFFFFF),
-        BlendMode.dstIn,
-      );
+    if (!dark) {
+      // The pale wool sample contains very low-alpha strands. Keep enough
+      // contrast for them to survive filtering on a high-density display.
+      grainPaint.colorFilter = const ColorFilter.matrix([
+        1, 0, 0, 0, 0, // Red
+        0, 1, 0, 0, 0, // Green
+        0, 0, 1, 0, 0, // Blue
+        0, 0, 0, 1.6, 0, // Alpha
+      ]);
     }
     canvas.drawRect(face, grainPaint);
 
