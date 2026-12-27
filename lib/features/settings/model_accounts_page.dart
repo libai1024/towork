@@ -235,6 +235,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                             appPreferencesControllerProvider,
                           ),
                           accountId: account.id,
+                          expected: snapshot,
                         ),
                         done: context.strings.switchedToOpenmenu(providerName),
                       );

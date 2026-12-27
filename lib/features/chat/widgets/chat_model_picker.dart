@@ -15,6 +15,8 @@ import '../../../app/workspace_state.dart';
 import '../../../domain/ai/model_gateway.dart';
 import '../../../domain/settings/model_account_service.dart';
 import '../../../domain/settings/model_accounts.dart';
+import '../../../domain/settings/model_settings.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/ai/quota_widgets.dart';
 import '../../../core/ai/brand_logos.dart';
 import '../../../core/ai/model_identity.dart';
@@ -36,6 +38,7 @@ Future<void> showChatModels(
     context,
     anchorKey: anchorKey,
     maxWidth: 208,
+    scrollContent: false,
     barrierColor: Colors.transparent,
     builder: (_) => _ModelSwitcherPopover(demo: demo),
   );
@@ -79,12 +82,21 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
     setState(() => _saving = true);
     try {
       await work();
-      if (mounted && close) Navigator.of(context).pop();
+      if (mounted && close) AppSheet.finish<void>(context);
     } catch (error) {
       if (mounted) {
+        final stale =
+            error is SettingsFailure &&
+            error.code == SettingsFailureCode.conflict;
+        if (stale || error is ModelSelectionRestoreFailure) {
+          ref.invalidate(modelAccountsProvider);
+          setState(() => _group = null);
+        }
         AppToast.show(
           context,
-          message: error is ModelSelectionRestoreFailure
+          message: stale
+              ? context.strings.modelAccountsChanged
+              : error is ModelSelectionRestoreFailure
               ? context.strings.couldntSwitchModelsTurnAutomaticFallbackBack
               : context.strings.couldntSwitchTryAgainLater,
         );
@@ -94,11 +106,16 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
     }
   }
 
-  Future<void> _selectAccount(ModelAccount account, String model) => _save(
+  Future<void> _selectAccount(
+    ModelAccountsSnapshot snapshot,
+    ModelAccount account,
+    String model,
+  ) => _save(
     () => selectChatModel(
       accounts: _service!,
       preferences: ref.read(appPreferencesControllerProvider),
       accountId: account.id,
+      expected: snapshot,
       model: model,
     ),
   );
@@ -132,67 +149,90 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
             : null);
     final ready = widget.demo || (accounts != null && _service != null);
     final c = AppColors.of(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 300),
-      child: GlassSurface(
-        key: const ValueKey('model-picker'),
-        radius: 14,
-        padding: const EdgeInsets.all(4),
-        child: !ready
-            ? SizedBox(
-                height: error == null ? 52 : null,
-                child: Center(
-                  heightFactor: 1,
-                  child: error == null
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(error, style: AppTextStyles.modelLabel),
-                            TextButton(
-                              onPressed: () {
-                                ref.invalidate(modelAccountsProvider);
-                                ref.invalidate(modelAccountServiceProvider);
-                                _load();
-                              },
-                              child: Text(context.strings.retry),
-                            ),
-                          ],
-                        ),
-                ),
-              )
-            : SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_group == null)
-                      ..._providers(accounts)
-                    else ...[
-                      ChatModelPickerRow(
-                        key: const ValueKey('model-picker-back'),
-                        label: _groupLabel(_group!, accounts),
-                        leading: Icon(
-                          LucideIcons.chevronLeft,
-                          size: 16,
-                          color: c.labelPrimary,
-                        ),
-                        semanticLabel: context.strings.backToProviders,
-                        onTap: _saving
-                            ? null
-                            : () => setState(() => _group = null),
+    return PopScope<void>(
+      canPop: _group == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _group != null) setState(() => _group = null);
+      },
+      child: TapRegion(
+        // Back navigates the two levels. A direct outside tap closes both.
+        enabled: _group != null && ModalRoute.isCurrentOf(context) == true,
+        consumeOutsideTaps: true,
+        onTapOutside: (_) => AppSheet.finish<void>(context),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 300),
+          child: GlassSurface(
+            key: const ValueKey('model-picker'),
+            radius: 14,
+            padding: const EdgeInsets.all(4),
+            child: !ready
+                ? SingleChildScrollView(
+                    child: SizedBox(
+                      height: error == null ? 52 : null,
+                      child: Center(
+                        heightFactor: 1,
+                        child: error == null
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(error, style: AppTextStyles.modelLabel),
+                                  TextButton(
+                                    onPressed: () {
+                                      ref.invalidate(modelAccountsProvider);
+                                      ref.invalidate(
+                                        modelAccountServiceProvider,
+                                      );
+                                      _load();
+                                    },
+                                    child: Text(context.strings.retry),
+                                  ),
+                                ],
+                              ),
                       ),
-                      _divider(),
-                      if (widget.demo)
-                        ..._demoModels()
-                      else
-                        ..._models(accounts!),
-                    ],
-                  ],
-                ),
-              ),
+                    ),
+                  )
+                : SingleChildScrollView(
+                    key: _group == null
+                        ? const PageStorageKey('providers')
+                        : ValueKey(_group),
+                    primary: false,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (_group == null)
+                          ..._providers(accounts)
+                        else ...[
+                          ChatModelPickerRow(
+                            key: const ValueKey('model-picker-back'),
+                            label: _groupLabel(_group!, accounts),
+                            showFullLabel: _group!.$2 != null,
+                            leading: Icon(
+                              LucideIcons.chevronLeft,
+                              size: 16,
+                              color: c.labelPrimary,
+                            ),
+                            semanticLabel: context.strings.backToProviders,
+                            onTap: _saving
+                                ? null
+                                : () => setState(() => _group = null),
+                          ),
+                          _divider(),
+                          if (widget.demo)
+                            ..._demoModels()
+                          else
+                            ..._models(accounts!),
+                        ],
+                      ],
+                    ),
+                  ),
+          ),
+        ),
       ),
     );
   }
@@ -323,7 +363,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
                 account.profile.model == model,
             onTap: _saving || !account.hasCredential
                 ? null
-                : () => _selectAccount(account, model),
+                : () => _selectAccount(snapshot, account, model),
           ),
       ],
       if (active != null &&
@@ -334,10 +374,10 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
         _thinkingRow(
           !active.profile.disableThinking,
           (value) => _save(() async {
-            await _service!.save(
-              id: active.id,
-              profile: active.profile.copyWith(disableThinking: !value),
-              activate: true,
+            await _service!.activate(
+              active.id,
+              disableThinking: !value,
+              expected: snapshot,
             );
           }, close: false),
         ),

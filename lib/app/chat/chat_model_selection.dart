@@ -1,5 +1,6 @@
 import '../../domain/settings/app_preferences.dart';
 import '../../domain/settings/model_account_service.dart';
+import '../../domain/settings/model_accounts.dart';
 import '../app_preferences_provider.dart';
 
 /// Signals that selecting a model failed and automatic routing could not be
@@ -12,6 +13,7 @@ Future<void> selectChatModel({
   required ModelAccountService accounts,
   required AppPreferencesController preferences,
   required String accountId,
+  ModelAccountsSnapshot? expected,
   String? model,
 }) async {
   final before = await preferences.refresh();
@@ -21,7 +23,7 @@ Future<void> selectChatModel({
         }, expectedVersion: before.version)
       : before;
   try {
-    await accounts.activate(accountId, model: model);
+    await accounts.activate(accountId, model: model, expected: expected);
   } catch (_) {
     if (before.autoRoute) {
       try {

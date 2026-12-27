@@ -79,7 +79,7 @@ void main() {
     );
   }
 
-  for (final action in ['删除账户', '提高优先级', '不参与自动换用']) {
+  for (final action in ['删除账户', '提高优先级', '不参与自动换用', '设为当前使用']) {
     testWidgets('旧菜单执行$action时保留新配置，刷新另一窗口修改的内容', (tester) async {
       await mount(tester);
       await tap(tester, menu(second));
@@ -89,6 +89,7 @@ void main() {
       final current = await service.load();
       expect(current.accounts.map((e) => e.id), [first.id, second.id]);
       expect(current.accounts.last.autoRoute, isTrue);
+      expect(current.activeId, first.id);
       expect(vault.values.values, unorderedEquals(['fixture-a', 'fixture-b']));
       expect(find.text(strings.modelAccountsChanged), findsOneWidget);
       expect(

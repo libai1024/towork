@@ -107,15 +107,29 @@ class ModelAccountService {
   });
 
   /// 切换当前账户，可同时换模型。已经是当前且模型未变时不做任何事。
-  Future<ModelAccountsSnapshot> activate(String id, {String? model}) =>
-      settings.exclusive(() => _activate(id, model: model));
+  Future<ModelAccountsSnapshot> activate(
+    String id, {
+    String? model,
+    bool? disableThinking,
+    ModelAccountsSnapshot? expected,
+  }) => settings.exclusive(
+    () => _activate(
+      id,
+      model: model,
+      disableThinking: disableThinking,
+      expected: expected,
+    ),
+  );
 
   Future<ModelAccountsSnapshot> _activate(
     String id, {
     String? model,
+    bool? disableThinking,
+    ModelAccountsSnapshot? expected,
     ModelAccountsSnapshot? routedFrom,
   }) async {
     final before = await store.readAccounts();
+    if (expected != null) before.requireUnchanged(expected);
     final account = before.byId(id);
     if (account == null) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
@@ -139,12 +153,18 @@ class ModelAccountService {
       throw const SettingsFailure(SettingsFailureCode.missingKey);
     }
     final nextModel = model?.trim();
-    final changed = nextModel != null && nextModel != account.profile.model;
+    final changed =
+        (nextModel != null && nextModel != account.profile.model) ||
+        (disableThinking != null &&
+            disableThinking != account.profile.disableThinking);
     if (before.activeId == id && !changed) return before;
     return store.saveAccount(
       changed
           ? account.copyWith(
-              profile: account.profile.copyWith(model: nextModel),
+              profile: account.profile.copyWith(
+                model: nextModel,
+                disableThinking: disableThinking,
+              ),
             )
           : account,
       expectedAccount: account,

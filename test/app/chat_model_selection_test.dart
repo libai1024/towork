@@ -14,7 +14,12 @@ class _FailingService extends ModelAccountService {
   final Future<void> Function() beforeFailure;
 
   @override
-  Future<ModelAccountsSnapshot> activate(String id, {String? model}) async {
+  Future<ModelAccountsSnapshot> activate(
+    String id, {
+    String? model,
+    bool? disableThinking,
+    ModelAccountsSnapshot? expected,
+  }) async {
     await beforeFailure();
     throw StateError('synthetic activation failure');
   }
