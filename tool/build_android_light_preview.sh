@@ -8,7 +8,7 @@ sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 signer="$(ls -d "$sdk"/build-tools/*/apksigner | sort -V | tail -1)"
 aapt="$(dirname "$signer")/aapt"
 [[ -x "$signer" && -x "$aapt" ]] || { echo "Android build tools are missing" >&2; exit 1; }
-[[ -r android/key.properties ]] || { echo "Configure Android signing first" >&2; exit 1; }
+[[ -r "${TOWORK_ANDROID_SIGNING_FILE:-android/key.properties}" ]] || { echo "Configure Android signing first" >&2; exit 1; }
 
 bash tool/fetch_asr_models.sh
 TOWORK_ANDROID_LIGHT_PREVIEW=1 bash tool/build_android_host.sh

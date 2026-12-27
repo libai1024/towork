@@ -7,7 +7,16 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val keystorePropertiesFile = rootProject.file("key.properties")
+// The patch builder rejects symlinks in source packages. Allow release
+// machines to keep the properties and keystore outside the checkout.
+val keystorePropertiesFile = providers.environmentVariable("TOWORK_ANDROID_SIGNING_FILE")
+    .orNull?.let { path ->
+        val settings = File(path)
+        require(settings.isAbsolute && settings.isFile && settings.canRead()) {
+            "TOWORK_ANDROID_SIGNING_FILE must be an absolute, readable properties file"
+        }
+        settings
+    } ?: rootProject.file("key.properties")
 val keystoreProperties = Properties().apply {
     if (keystorePropertiesFile.exists()) {
         keystorePropertiesFile.inputStream().use { load(it) }
@@ -18,7 +27,7 @@ val keystoreProperties = Properties().apply {
 val releaseSigningProperties = if (keystorePropertiesFile.exists()) {
     listOf("storeFile", "storePassword", "keyAlias", "keyPassword").associateWith { key ->
         keystoreProperties.getProperty(key)?.takeIf { it.isNotBlank() }
-            ?: throw GradleException("android/key.properties is missing required property: $key")
+            ?: throw GradleException("Android signing configuration is missing required property: $key")
     }
 } else {
     null
