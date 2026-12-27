@@ -4256,15 +4256,40 @@
       }
     }
   },
-  "completeComparedWithLastPeriod": "{v0}% complete, compared with last period: ",
-  "@completeComparedWithLastPeriod": {
+  "trendCompletion": "Completion {v0}% ({v1}/{v2})",
+  "@trendCompletion": {
     "placeholders": {
       "v0": {
+        "type": "Object"
+      },
+      "v1": {
+        "type": "Object"
+      },
+      "v2": {
         "type": "Object"
       }
     }
   },
-  "noChange": "No change",
+  "trendCompletionBasis": "Completed ÷ (completed + open at period end)",
+  "trendNoRate": "No eligible tasks this period",
+  "trendNoPrevious": "No comparable tasks last period",
+  "trendIncrease": "Up {v0, plural, =1{1 percentage point} other{{v0} percentage points}} from last period",
+  "@trendIncrease": {
+    "placeholders": {
+      "v0": {
+        "type": "num"
+      }
+    }
+  },
+  "trendDecrease": "Down {v0, plural, =1{1 percentage point} other{{v0} percentage points}} from last period",
+  "@trendDecrease": {
+    "placeholders": {
+      "v0": {
+        "type": "num"
+      }
+    }
+  },
+  "trendUnchanged": "Unchanged from last period",
   "weekCreatedCompleted": "Week {v0}: {v1} created, {v2} completed",
   "@weekCreatedCompleted": {
     "placeholders": {

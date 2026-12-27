@@ -5846,12 +5846,31 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String completeComparedWithLastPeriod(Object v0) {
-    return '完了率$v0%、前期比';
+  String trendCompletion(Object v0, Object v1, Object v2) {
+    return '完了率 $v0%（$v1/$v2）';
   }
 
   @override
-  String get noChange => '変化なし';
+  String get trendCompletionBasis => '完了数 ÷（完了数 + 期末の未完了数）';
+
+  @override
+  String get trendNoRate => '今期は完了率の対象となるタスクがありません';
+
+  @override
+  String get trendNoPrevious => '前期は比較対象がありません';
+
+  @override
+  String trendIncrease(num v0) {
+    return '前期比 $v0 ポイント上昇';
+  }
+
+  @override
+  String trendDecrease(num v0) {
+    return '前期比 $v0 ポイント低下';
+  }
+
+  @override
+  String get trendUnchanged => '前期と同じ';
 
   @override
   String weekCreatedCompleted(Object v0, Object v1, Object v2) {

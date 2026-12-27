@@ -6058,12 +6058,44 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String completeComparedWithLastPeriod(Object v0) {
-    return '$v0% complete, compared with last period: ';
+  String trendCompletion(Object v0, Object v1, Object v2) {
+    return 'Completion $v0% ($v1/$v2)';
   }
 
   @override
-  String get noChange => 'No change';
+  String get trendCompletionBasis =>
+      'Completed ÷ (completed + open at period end)';
+
+  @override
+  String get trendNoRate => 'No eligible tasks this period';
+
+  @override
+  String get trendNoPrevious => 'No comparable tasks last period';
+
+  @override
+  String trendIncrease(num v0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      v0,
+      locale: localeName,
+      other: '$v0 percentage points',
+      one: '1 percentage point',
+    );
+    return 'Up $_temp0 from last period';
+  }
+
+  @override
+  String trendDecrease(num v0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      v0,
+      locale: localeName,
+      other: '$v0 percentage points',
+      one: '1 percentage point',
+    );
+    return 'Down $_temp0 from last period';
+  }
+
+  @override
+  String get trendUnchanged => 'Unchanged from last period';
 
   @override
   String weekCreatedCompleted(Object v0, Object v1, Object v2) {

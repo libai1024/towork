@@ -13,10 +13,11 @@ import 'viz_card.dart';
 /// D4 创建 vs 完成趋势（05 文档 §3.5）：brand 实线 = 创建，green = 完成，
 /// 近 4/8/12 周可切，底部环比结论行；数据跨度 <2 周时降级为文字摘要。
 class TrendCard extends StatefulWidget {
-  const TrendCard({super.key, required this.todos});
+  const TrendCard({super.key, required this.todos, required this.now});
 
   /// 已按全局过滤条过滤后的 Todo。
   final List<Todo> todos;
+  final DateTime now;
 
   @override
   State<TrendCard> createState() => _TrendCardState();
@@ -28,8 +29,7 @@ class _TrendCardState extends State<TrendCard> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final points = weeklyTrend(widget.todos, _weeks);
-    final degraded = dataSpanDays(widget.todos) < 14;
+    final trend = WeeklyTrend.from(widget.todos, _weeks, now: widget.now);
 
     return VizCard(
       title: context.strings.createdVsCompleted,
@@ -43,7 +43,9 @@ class _TrendCardState extends State<TrendCard> {
           setState(() => _weeks = w);
         },
       ),
-      child: degraded ? _buildDegraded(c, points.last) : _buildChart(c, points),
+      child: trend.spanDays < 14
+          ? _buildDegraded(c, trend.points.last)
+          : _buildChart(c, trend),
     );
   }
 
@@ -73,22 +75,25 @@ class _TrendCardState extends State<TrendCard> {
     );
   }
 
-  Widget _buildChart(AppColors c, List<WeekPoint> points) {
+  Widget _buildChart(AppColors c, WeeklyTrend trend) {
+    final points = trend.points;
     var peak = 0;
-    var createdSum = 0, completedSum = 0;
     for (final p in points) {
-      createdSum += p.created;
-      completedSum += p.completed;
       if (p.created > peak) peak = p.created;
       if (p.completed > peak) peak = p.completed;
     }
     final maxY = peak == 0 ? 4.0 : peak.toDouble();
     final yInterval = (maxY / 2).ceilToDouble();
 
-    final prev = previousPeriodTotals(widget.todos, _weeks);
-    final rate = createdSum == 0 ? 0.0 : completedSum / createdSum;
-    final prevRate = prev.created == 0 ? 0.0 : prev.completed / prev.created;
-    final deltaPct = ((rate - prevRate) * 100).round();
+    final l = context.strings;
+    final rate = trend.rate;
+    final difference = switch (trend.changePoints) {
+      null => l.trendNoPrevious,
+      0 => l.trendUnchanged,
+      final n when n < 0 => l.trendDecrease(-n),
+      final n => l.trendIncrease(n),
+    };
+    final caption = AppTextStyles.caption.copyWith(color: c.labelSecondary);
 
     return Column(
       children: [
@@ -207,42 +212,43 @@ class _TrendCardState extends State<TrendCard> {
         ),
         const SizedBox(height: 8),
         Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            context.strings.lastWeeksCreatedCompleted(
-              _weeks,
-              createdSum,
-              completedSum,
-            ),
-            style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Text.rich(
-            TextSpan(
-              style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
-              children: [
-                TextSpan(
-                  text: context.strings.completeComparedWithLastPeriod(
-                    (rate * 100).round(),
-                  ),
+          alignment: AlignmentDirectional.centerStart,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l.lastWeeksCreatedCompleted(
+                  _weeks,
+                  trend.current.created,
+                  trend.current.completed,
                 ),
-                if (deltaPct == 0)
-                  TextSpan(
-                    text: context.strings.noChange,
-                    style: TextStyle(color: c.labelTertiary),
-                  )
-                else
-                  TextSpan(
-                    text: '${deltaPct > 0 ? '↑' : '↓'} ${deltaPct.abs()}%',
-                    style: TextStyle(
-                      color: deltaPct > 0 ? c.labelSecondary : c.labelPrimary,
-                      fontWeight: FontWeight.w500,
+                style: caption,
+              ),
+              const SizedBox(height: 4),
+              if (rate.value case final value?) ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  children: [
+                    Text(
+                      l.trendCompletion(
+                        value.round(),
+                        rate.numerator,
+                        rate.denominator,
+                      ),
+                      style: caption.copyWith(
+                        color: c.labelPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                    Text(difference, style: caption),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(l.trendCompletionBasis, style: caption),
+              ] else
+                Text(l.trendNoRate, style: caption),
+            ],
           ),
         ),
       ],

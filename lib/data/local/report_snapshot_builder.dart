@@ -1,3 +1,5 @@
+import '../../domain/models/todo.dart';
+import '../../domain/reports/todo_period.dart';
 import '../../domain/reports/report_documents.dart';
 import '../../domain/workspace/workspace_commands.dart';
 
@@ -16,61 +18,6 @@ import '../../domain/workspace/workspace_commands.dart';
 class ReportSnapshotBuilder {
   const ReportSnapshotBuilder._();
 
-  static const _rateLabel = '完成数 ÷（周期内完成 + 期末仍未完成且未取消）；重复待办按已生成实例计；取消不计完成';
-
-  static bool _inWindow(DateTime? time, int startAt, int endAt) {
-    if (time == null) return false;
-    final micros = time.toUtc().microsecondsSinceEpoch;
-    return micros >= startAt && micros < endAt;
-  }
-
-  static bool _openAtEnd(WorkspaceEntity todo, int endAt) {
-    if (todo.isDeleted) return false;
-    if (todo.createdAt.toUtc().microsecondsSinceEpoch >= endAt) return false;
-    final status = todo.data['status']! as String;
-    return status == 'pending' || status == 'inProgress';
-  }
-
-  static ({int completed, ReportRate rate}) _core(
-    Iterable<WorkspaceEntity> todos,
-    int startAt,
-    int endAt, {
-    Map<String, (int created, int completed)>? byCategory,
-  }) {
-    var completed = 0;
-    var openAtEnd = 0;
-    for (final todo in todos) {
-      final status = todo.data['status']! as String;
-      final done =
-          status == 'done' &&
-          _inWindow(_parse(todo.data['completed_at']), startAt, endAt);
-      if (done) completed++;
-      final open = _openAtEnd(todo, endAt);
-      if (open) openAtEnd++;
-      if (byCategory != null) {
-        final key = todo.data['category_id'] as String? ?? '';
-        final entry = byCategory[key] ?? (0, 0);
-        final createdInWindow = _inWindow(todo.createdAt, startAt, endAt);
-        if (createdInWindow || done) {
-          // Apply both increments from one base; sequential writes would
-          // overwrite each other for todos created and done in one window.
-          byCategory[key] = (
-            entry.$1 + (createdInWindow ? 1 : 0),
-            entry.$2 + (done ? 1 : 0),
-          );
-        }
-      }
-    }
-    return (
-      completed: completed,
-      rate: ReportRate(
-        numerator: completed,
-        denominator: completed + openAtEnd,
-        label: _rateLabel,
-      ),
-    );
-  }
-
   static DateTime? _parse(Object? value) =>
       value == null ? null : DateTime.parse(value as String);
 
@@ -84,19 +31,41 @@ class ReportSnapshotBuilder {
     int dataRowsTotal = 0,
     int dataRowsCreated = 0,
   }) {
-    final todos = snapshot.todos;
-    var created = 0;
-    var cancelledInWindow = 0;
-    for (final todo in todos) {
-      if (_inWindow(todo.createdAt, startAt, endAt)) created++;
-      if (todo.data['status'] == 'cancelled' &&
-          _inWindow(todo.updatedAt, startAt, endAt)) {
+    final core = TodoPeriod(startAt: startAt, endAt: endAt);
+    final previous = TodoPeriod(startAt: previousStartAt, endAt: startAt);
+    final byCategoryRaw = <String, (int created, int completed)>{};
+    var cancelledInWindow = 0, overdueAtEnd = 0;
+    for (final todo in snapshot.todos) {
+      final status = TodoStatus.values.byName(todo.data['status']! as String);
+      final completedAt = status == TodoStatus.done
+          ? _parse(todo.data['completed_at'])
+          : null;
+      final item = core.add(
+        createdAt: todo.createdAt,
+        status: status,
+        completedAt: completedAt,
+      );
+      previous.add(
+        createdAt: todo.createdAt,
+        status: status,
+        completedAt: completedAt,
+      );
+      if (status == TodoStatus.cancelled && core.contains(todo.updatedAt)) {
         cancelledInWindow++;
       }
+      if (item.open) {
+        final due = _parse(todo.data['due_at']);
+        if (due != null && due.microsecondsSinceEpoch < endAt) overdueAtEnd++;
+      }
+      if (item.created || item.completed) {
+        final key = todo.data['category_id'] as String? ?? '';
+        final entry = byCategoryRaw[key] ?? (0, 0);
+        byCategoryRaw[key] = (
+          entry.$1 + (item.created ? 1 : 0),
+          entry.$2 + (item.completed ? 1 : 0),
+        );
+      }
     }
-    final byCategoryRaw = <String, (int created, int completed)>{};
-    final core = _core(todos, startAt, endAt, byCategory: byCategoryRaw);
-    final previous = _core(todos, previousStartAt, startAt);
 
     final categories = {
       for (final entity in snapshot.categories)
@@ -125,22 +94,11 @@ class ReportSnapshotBuilder {
         ),
     ]..sort((a, b) => b.completed.compareTo(a.completed));
 
-    var openAtEnd = 0;
-    var overdueAtEnd = 0;
-    for (final todo in todos) {
-      if (_openAtEnd(todo, endAt)) {
-        openAtEnd++;
-        final due = _parse(todo.data['due_at']);
-        final micros = due?.toUtc().microsecondsSinceEpoch;
-        if (micros != null && micros < endAt) overdueAtEnd++;
-      }
-    }
-
     return ReportMetrics(
-      created: created,
+      created: core.created,
       completed: core.completed,
       cancelledInWindow: cancelledInWindow,
-      openAtEnd: openAtEnd,
+      openAtEnd: core.openAtEnd,
       overdueAtEnd: overdueAtEnd,
       completion: core.rate,
       byCategory: byCategory,

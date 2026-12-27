@@ -5759,12 +5759,31 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String completeComparedWithLastPeriod(Object v0) {
-    return '完成率 $v0%，比上一周期 ';
+  String trendCompletion(Object v0, Object v1, Object v2) {
+    return '完成率 $v0%（$v1/$v2）';
   }
 
   @override
-  String get noChange => '持平';
+  String get trendCompletionBasis => '完成数 ÷（完成数 + 期末未完成数）';
+
+  @override
+  String get trendNoRate => '本期没有可计算完成率的任务';
+
+  @override
+  String get trendNoPrevious => '上一周期没有可比较的任务';
+
+  @override
+  String trendIncrease(num v0) {
+    return '比上一周期上升 $v0 个百分点';
+  }
+
+  @override
+  String trendDecrease(num v0) {
+    return '比上一周期下降 $v0 个百分点';
+  }
+
+  @override
+  String get trendUnchanged => '与上一周期持平';
 
   @override
   String weekCreatedCompleted(Object v0, Object v1, Object v2) {

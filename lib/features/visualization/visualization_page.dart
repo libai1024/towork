@@ -208,11 +208,7 @@ class _VisualizationPageState extends ConsumerState<VisualizationPage> {
                           setState(() => _weekOnly = value),
                       onSelected: (date) => setState(() => _day = date),
                     )
-                  : _buildAnalysis(
-                      filtered,
-                      categories,
-                      ref.watch(dataTableProvider).rows,
-                    ),
+                  : _buildAnalysis(filtered, categories, now),
             ),
             WorkspaceBottomBar(
               searchController: _searchController,
@@ -238,16 +234,19 @@ class _VisualizationPageState extends ConsumerState<VisualizationPage> {
   Widget _buildAnalysis(
     List<Todo> todos,
     List<Category> categories,
-    List<DataRow> dataRows,
+    DateTime now,
   ) {
     final card = switch (_view) {
-      _VizView.heatmap => HeatmapCard(todos: todos, dataRows: dataRows),
+      _VizView.heatmap => HeatmapCard(
+        todos: todos,
+        dataRows: ref.watch(dataTableProvider).rows,
+      ),
       _VizView.calendar => CalendarCard(todos: todos, categories: categories),
       _VizView.distribution => DistributionCard(
-        slices: distributionSlices(todos, categories),
+        slices: distributionSlices(todos, categories, now: now),
         onIsolate: _isolateRoot,
       ),
-      _VizView.trend => TrendCard(todos: todos),
+      _VizView.trend => TrendCard(todos: todos, now: now),
       _VizView.schedule => const SizedBox.shrink(),
     };
     return ListView(

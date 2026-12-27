@@ -10239,17 +10239,47 @@ abstract class AppLocalizations {
   /// **'Last {v0} weeks: {v1} created, {v2} completed'**
   String lastWeeksCreatedCompleted(Object v0, Object v1, Object v2);
 
-  /// No description provided for @completeComparedWithLastPeriod.
+  /// No description provided for @trendCompletion.
   ///
   /// In en, this message translates to:
-  /// **'{v0}% complete, compared with last period: '**
-  String completeComparedWithLastPeriod(Object v0);
+  /// **'Completion {v0}% ({v1}/{v2})'**
+  String trendCompletion(Object v0, Object v1, Object v2);
 
-  /// No description provided for @noChange.
+  /// No description provided for @trendCompletionBasis.
   ///
   /// In en, this message translates to:
-  /// **'No change'**
-  String get noChange;
+  /// **'Completed ÷ (completed + open at period end)'**
+  String get trendCompletionBasis;
+
+  /// No description provided for @trendNoRate.
+  ///
+  /// In en, this message translates to:
+  /// **'No eligible tasks this period'**
+  String get trendNoRate;
+
+  /// No description provided for @trendNoPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'No comparable tasks last period'**
+  String get trendNoPrevious;
+
+  /// No description provided for @trendIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Up {v0, plural, =1{1 percentage point} other{{v0} percentage points}} from last period'**
+  String trendIncrease(num v0);
+
+  /// No description provided for @trendDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Down {v0, plural, =1{1 percentage point} other{{v0} percentage points}} from last period'**
+  String trendDecrease(num v0);
+
+  /// No description provided for @trendUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchanged from last period'**
+  String get trendUnchanged;
 
   /// No description provided for @weekCreatedCompleted.
   ///

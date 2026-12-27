@@ -2,6 +2,8 @@ import 'package:towork/l10n/strings.dart';
 
 import '../../domain/local_calendar.dart';
 import '../../domain/models/models.dart';
+import '../../domain/reports/report_documents.dart';
+import '../../domain/reports/todo_period.dart';
 
 export '../../domain/local_calendar.dart' show dayOnly;
 
@@ -169,11 +171,12 @@ List<CategorySlice> distributionSlices(
   List<Todo> todos,
   List<Category> categories, {
   int days = 90,
+  required DateTime now,
 }) {
-  final cutoff = dayOnly(DateTime.now()).subtract(Duration(days: days));
+  final cutoff = dayOnly(now, offset: 1 - days);
   final byRoot = <String?, _Agg>{};
   for (final t in todos) {
-    if (t.createdAt.isBefore(cutoff)) continue;
+    if (t.createdAt.isBefore(cutoff) || t.createdAt.isAfter(now)) continue;
     final agg = byRoot.putIfAbsent(
       rootIdOf(t.categoryId, categories),
       _Agg.new,
@@ -221,49 +224,87 @@ class WeekPoint {
   int get weekNumber => isoWeekNumber(monday);
 }
 
-/// 近 [weeks] 周（含本周）的创建 vs 完成序列，按时间升序。
-List<WeekPoint> weeklyTrend(List<Todo> todos, int weeks) {
-  final thisMonday = mondayOf(DateTime.now());
-  return [
-    for (var i = weeks - 1; i >= 0; i--)
-      _countInWeek(todos, thisMonday.subtract(Duration(days: 7 * i))),
-  ];
-}
+/// Consecutive calendar weeks with one adjacent, non-overlapping comparison
+/// window. Bin both event streams in a single pass, even at a DST boundary.
+class WeeklyTrend {
+  WeeklyTrend._({
+    required this.points,
+    required this.current,
+    required this.previous,
+    required this.rate,
+    required this.previousRate,
+    required this.spanDays,
+  });
 
-/// 上一个等长周期的合计（环比结论行用）。
-WeekPoint previousPeriodTotals(List<Todo> todos, int weeks) {
-  final end = mondayOf(DateTime.now());
-  final start = end.subtract(Duration(days: 7 * weeks));
-  var created = 0, completed = 0;
-  for (final t in todos) {
-    if (!t.createdAt.isBefore(start) && t.createdAt.isBefore(end)) created++;
-    final c = t.completedAt;
-    if (c != null && !c.isBefore(start) && c.isBefore(end)) completed++;
+  final List<WeekPoint> points;
+  final WeekPoint current, previous;
+  final ReportRate rate, previousRate;
+  final int spanDays;
+
+  int? get changePoints {
+    final value = rate.value, prior = previousRate.value;
+    return value == null || prior == null ? null : (value - prior).round();
   }
-  return WeekPoint(monday: start, created: created, completed: completed);
-}
 
-WeekPoint _countInWeek(List<Todo> todos, DateTime monday) {
-  final end = monday.add(const Duration(days: 7));
-  var created = 0, completed = 0;
-  for (final t in todos) {
-    if (!t.createdAt.isBefore(monday) && t.createdAt.isBefore(end)) created++;
-    final c = t.completedAt;
-    if (c != null && !c.isBefore(monday) && c.isBefore(end)) completed++;
-  }
-  return WeekPoint(monday: monday, created: created, completed: completed);
-}
-
-/// 数据跨度（最早创建日到今天的天数），趋势图 <14 天降级。
-int dataSpanDays(List<Todo> todos) {
-  DateTime? earliest;
-  for (final t in todos) {
-    if (earliest == null || t.createdAt.isBefore(earliest)) {
-      earliest = t.createdAt;
+  factory WeeklyTrend.from(
+    Iterable<Todo> tasks,
+    int weeks, {
+    required DateTime now,
+  }) {
+    if (weeks < 1) throw ArgumentError.value(weeks, 'weeks');
+    final start = dayOnly(weekStart(now), offset: -7 * (weeks - 1));
+    final prior = dayOnly(start, offset: -7 * weeks);
+    final current = TodoPeriod(
+      startAt: start.microsecondsSinceEpoch,
+      endAt: now.microsecondsSinceEpoch + 1,
+    );
+    final previous = TodoPeriod(
+      startAt: prior.microsecondsSinceEpoch,
+      endAt: current.startAt,
+    );
+    final created = List.filled(weeks, 0), done = List.filled(weeks, 0);
+    var first = now;
+    int index(DateTime time) => calendarDaysBetween(start, time) ~/ 7;
+    for (final todo in tasks) {
+      if (todo.createdAt.isAfter(now)) continue;
+      if (todo.createdAt.isBefore(first)) first = todo.createdAt;
+      final item = current.add(
+        createdAt: todo.createdAt,
+        status: todo.status,
+        completedAt: todo.completedAt,
+      );
+      previous.add(
+        createdAt: todo.createdAt,
+        status: todo.status,
+        completedAt: todo.completedAt,
+      );
+      if (item.created) created[index(todo.createdAt)]++;
+      if (item.completed) done[index(todo.completedAt!)]++;
     }
+    return WeeklyTrend._(
+      points: List.unmodifiable([
+        for (var i = 0; i < weeks; i++)
+          WeekPoint(
+            monday: dayOnly(start, offset: i * 7),
+            created: created[i],
+            completed: done[i],
+          ),
+      ]),
+      current: WeekPoint(
+        monday: start,
+        created: current.created,
+        completed: current.completed,
+      ),
+      previous: WeekPoint(
+        monday: prior,
+        created: previous.created,
+        completed: previous.completed,
+      ),
+      rate: current.rate,
+      previousRate: previous.rate,
+      spanDays: calendarDaysBetween(first, now),
+    );
   }
-  if (earliest == null) return 0;
-  return dayOnly(DateTime.now()).difference(dayOnly(earliest)).inDays;
 }
 
 List<String> get weekdayLabels => [
