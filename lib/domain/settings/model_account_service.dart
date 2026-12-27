@@ -121,6 +121,19 @@ class ModelAccountService {
     ),
   );
 
+  /// Acquire the settings queue before the database transaction, so an
+  /// earlier edit can finish its own write without waiting for this selection.
+  Future<void> selectManual(
+    String id, {
+    required int preferenceVersion,
+    ModelAccountsSnapshot? expected,
+    String? model,
+  }) => settings.exclusive(
+    () => store.commitSelection<void>(() async {
+      await _activate(id, model: model, expected: expected);
+    }, manualAtVersion: preferenceVersion),
+  );
+
   Future<ModelAccountsSnapshot> _activate(
     String id, {
     String? model,

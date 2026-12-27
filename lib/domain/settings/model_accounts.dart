@@ -231,6 +231,14 @@ abstract interface class ModelAccountStore {
   /// 账户、当前配置、额度或冷却任何一项变化都推送一次新快照。
   Stream<ModelAccountsSnapshot> watch();
 
+  /// Commit a routing choice and its preference check in one transaction.
+  /// The callback may read and activate accounts, but must not access the vault.
+  Future<T> commitSelection<T>(
+    Future<T> Function() select, {
+    int? manualAtVersion,
+    bool requireAutomatic = false,
+  });
+
   /// 新建或更新账户。[activate] 为真时把它设为当前配置。
   Future<ModelAccountsSnapshot> saveAccount(
     ModelAccount account, {

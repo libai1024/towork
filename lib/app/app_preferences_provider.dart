@@ -56,6 +56,21 @@ class AppPreferencesController {
   /// external reads with our own saves so a late read cannot undo a save.
   Future<AppPreferences> refresh() => _ordered(_reload);
 
+  /// Persisted manual selection owns both rows. Publish only the committed
+  /// preference, never the transient state of a rolled-back transaction.
+  Future<AppPreferences> selectManual(
+    Future<void> Function(int version) commit,
+  ) => _ordered(() async {
+    final before = await _reload();
+    try {
+      await commit(before.version);
+    } catch (_) {
+      await _reload();
+      rethrow;
+    }
+    return _reload();
+  });
+
   Future<bool> readAutoRoute() async => (await refresh()).autoRoute;
 
   Future<AppPreferences> _reload() async {

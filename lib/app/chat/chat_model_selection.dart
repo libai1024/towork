@@ -7,8 +7,7 @@ import '../app_preferences_provider.dart';
 /// restored. The UI must expose the remaining manual-routing state.
 class ModelSelectionRestoreFailure implements Exception {}
 
-/// Switch to a fixed model, restoring routing on failure without overwriting a
-/// newer preference edit. Account persistence retains its own atomic revision.
+/// Commit the manual preference and activation together for all engines.
 Future<void> selectChatModel({
   required ModelAccountService accounts,
   required AppPreferencesController preferences,
@@ -16,6 +15,18 @@ Future<void> selectChatModel({
   ModelAccountsSnapshot? expected,
   String? model,
 }) async {
+  if (preferences.store() != null) {
+    await preferences.selectManual(
+      (version) => accounts.selectManual(
+        accountId,
+        preferenceVersion: version,
+        model: model,
+        expected: expected,
+      ),
+    );
+    return;
+  }
+  // In-memory sessions have no shared transaction or peer engine.
   final before = await preferences.refresh();
   final disabled = before.autoRoute
       ? await preferences.save({

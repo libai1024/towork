@@ -4,9 +4,11 @@ import 'package:drift/drift.dart';
 
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/ai/quota.dart';
+import '../../domain/settings/app_preferences.dart';
 import '../../domain/settings/model_accounts.dart';
 import '../../domain/settings/model_settings.dart';
 import 'app_database.dart';
+import 'app_preferences_store.dart';
 import 'model_display_store.dart';
 
 /// 账户表的读写。凡是影响「当前配置」的写入都和版本递增放在同一个事务里。
@@ -76,6 +78,36 @@ class SqliteModelAccountStore implements ModelAccountStore {
       activeId: await db.activeAccountId(),
     );
   }
+
+  @override
+  Future<T> commitSelection<T>(
+    Future<T> Function() select, {
+    int? manualAtVersion,
+    bool requireAutomatic = false,
+  }) => db.transaction(() async {
+    if (manualAtVersion != null || requireAutomatic) {
+      final preferences = SqliteAppPreferencesStore(db);
+      try {
+        final current = await preferences.loadOrCreate();
+        if ((requireAutomatic && !current.autoRoute) ||
+            (manualAtVersion != null && current.version != manualAtVersion)) {
+          throw const SettingsFailure(SettingsFailureCode.conflict);
+        }
+        if (manualAtVersion != null && current.autoRoute) {
+          await preferences.update({
+            'auto_route': false,
+          }, expectedVersion: current.version);
+        }
+      } on PreferenceFailure catch (error) {
+        throw SettingsFailure(
+          error.code == PreferenceFailureCode.conflict
+              ? SettingsFailureCode.conflict
+              : SettingsFailureCode.storage,
+        );
+      }
+    }
+    return select();
+  });
 
   @override
   Future<ModelAccountsSnapshot> saveAccount(

@@ -143,6 +143,18 @@ class FakeKimiConfigurationStore
   Stream<ModelAccountsSnapshot> watch() => _changes.stream;
 
   @override
+  Future<T> commitSelection<T>(
+    Future<T> Function() select, {
+    int? manualAtVersion,
+    bool requireAutomatic = false,
+  }) {
+    if (manualAtVersion != null || requireAutomatic) {
+      throw UnsupportedError('Use the SQLite fixture for persisted routing');
+    }
+    return select();
+  }
+
+  @override
   Future<ModelAccountsSnapshot> saveAccount(
     ModelAccount account, {
     required ModelAccount? expectedAccount,
