@@ -13,6 +13,11 @@ class ModelDisplay {
   final String name;
   final Map<String, String> icons;
   bool get isEmpty => name.isEmpty && icons.isEmpty;
+
+  bool matches(ModelDisplay other) =>
+      name == other.name &&
+      icons.length == other.icons.length &&
+      icons.entries.every((entry) => other.icons[entry.key] == entry.value);
 }
 
 /// 一个已保存的模型账户：服务商 + 模型 + 自己的 Key（只存引用）。
@@ -64,6 +69,21 @@ class ModelAccount {
       profile.baseUrl == other.baseUrl &&
       profile.model == other.model &&
       profile.disableThinking == other.disableThinking;
+
+  /// An editor owns the connection and its labels. A background quota check
+  /// or a priority change must not invalidate a user's unsaved draft.
+  bool matchesEditor(ModelAccount? original) =>
+      original != null &&
+      id == original.id &&
+      matchesConnection(original.profile, original.credentialRef) &&
+      display.matches(original.display);
+
+  /// A full row write also carries manual-routing and priority fields.
+  bool matchesRow(ModelAccount? original) =>
+      original != null &&
+      position == original.position &&
+      autoRoute == original.autoRoute &&
+      matchesEditor(original);
 
   bool coolingAt(DateTime now) =>
       cooldownUntil != null && cooldownUntil!.isAfter(now);
@@ -132,6 +152,7 @@ abstract interface class ModelAccountStore {
   /// 新建或更新账户。[activate] 为真时把它设为当前配置。
   Future<ModelAccountsSnapshot> saveAccount(
     ModelAccount account, {
+    required ModelAccount? expectedAccount,
     required bool activate,
     required int expectedVersion,
     bool updateDisplay = false,

@@ -58,7 +58,9 @@ class SqliteModelAccountStore implements ModelAccountStore {
   )..where((r) => r.id.equals(id))).getSingleOrNull();
 
   @override
-  Future<ModelAccountsSnapshot> readAccounts() async {
+  Future<ModelAccountsSnapshot> readAccounts() => db.transaction(_readAccounts);
+
+  Future<ModelAccountsSnapshot> _readAccounts() async {
     final rows =
         await (db.select(db.providerAccounts)..orderBy([
               (r) => OrderingTerm.asc(r.position),
@@ -78,6 +80,7 @@ class SqliteModelAccountStore implements ModelAccountStore {
   @override
   Future<ModelAccountsSnapshot> saveAccount(
     ModelAccount account, {
+    required ModelAccount? expectedAccount,
     required bool activate,
     required int expectedVersion,
     bool updateDisplay = false,
@@ -87,6 +90,16 @@ class SqliteModelAccountStore implements ModelAccountStore {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
     final previous = await _row(account.id);
+    // Inactive connections and display-only changes do not increment the
+    // active model version. Compare the edited row within this transaction.
+    final display = previous?.product == ProviderKind.custom.wireId
+        ? (await ModelDisplayStore(db).read())[account.id]
+        : null;
+    if (previous == null
+        ? expectedAccount != null
+        : !_decode(previous, display).matchesRow(expectedAccount)) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
     final activeId = await db.activeAccountId();
     final profile = account.profile;
     if (profile.product == ProviderKind.custom && updateDisplay) {
@@ -96,7 +109,7 @@ class SqliteModelAccountStore implements ModelAccountStore {
           previous != null &&
           previous.autoRoute == account.autoRoute &&
           _decode(previous).matchesConnection(profile, account.credentialRef)) {
-        return readAccounts();
+        return _readAccounts();
       }
     } else if (previous?.product == ProviderKind.custom.wireId &&
         profile.product != ProviderKind.custom) {
@@ -157,7 +170,7 @@ class SqliteModelAccountStore implements ModelAccountStore {
     if (config.credentialRef != account.credentialRef) {
       await db.releaseCredential(config.credentialRef);
     }
-    return readAccounts();
+    return _readAccounts();
   });
 
   @override
@@ -170,7 +183,7 @@ class SqliteModelAccountStore implements ModelAccountStore {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
     final row = await _row(id);
-    if (row == null) return readAccounts();
+    if (row == null) return _readAccounts();
     await (db.delete(db.providerAccounts)..where((r) => r.id.equals(id))).go();
     await ModelDisplayStore(db).put(id, const ModelDisplay.empty());
     if (await db.activeAccountId() == id) {
@@ -191,7 +204,7 @@ class SqliteModelAccountStore implements ModelAccountStore {
       );
     }
     await db.releaseCredential(row.credentialRef);
-    return readAccounts();
+    return _readAccounts();
   });
 
   @override

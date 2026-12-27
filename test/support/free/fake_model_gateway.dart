@@ -142,6 +142,7 @@ class FakeKimiConfigurationStore
   @override
   Future<ModelAccountsSnapshot> saveAccount(
     ModelAccount account, {
+    required ModelAccount? expectedAccount,
     required bool activate,
     required int expectedVersion,
     bool updateDisplay = false,
@@ -150,6 +151,11 @@ class FakeKimiConfigurationStore
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
     final saved = accounts[account.id];
+    if (saved == null
+        ? expectedAccount != null
+        : !saved.matchesRow(expectedAccount)) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
     if (updateDisplay &&
         !activate &&
         saved != null &&

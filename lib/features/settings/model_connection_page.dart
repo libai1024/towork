@@ -12,6 +12,7 @@ import '../../core/widgets/app_toast.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/settings/model_account_service.dart';
 import '../../domain/settings/model_accounts.dart';
+import '../../domain/settings/model_settings.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../../core/ai/model_failure_text.dart';
@@ -51,6 +52,7 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
   ProviderRegion _region = ProviderRegion.china;
   bool _loading = true;
   bool _loaded = false;
+  bool _needsReload = false;
   bool _busy = false;
   bool _dirty = false;
   int _inputRevision = 0;
@@ -119,11 +121,15 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
       final snapshot = await service.load();
       if (!mounted) return;
       _service = service;
-      final target = widget.create
+      final id = _account?.id ?? widget.accountId;
+      final target = widget.create && id == null
           ? null
-          : widget.accountId != null
-          ? snapshot.byId(widget.accountId!)
+          : id != null
+          ? snapshot.byId(id)
           : snapshot.active;
+      if (id != null && target == null) {
+        throw const SettingsFailure(SettingsFailureCode.conflict);
+      }
       _accept(target);
     } catch (error) {
       if (mounted) {
@@ -141,6 +147,7 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
   void _accept(ModelAccount? account) {
     setState(() {
       _loaded = true;
+      _needsReload = false;
       _account = account;
       _providerName.text = account?.display.name ?? '';
       _icons
@@ -167,7 +174,7 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
     _cancellation?.cancel();
     _inputRevision++;
     _dirty = true;
-    _feedback = null;
+    if (!_needsReload) _feedback = null;
   });
 
   ModelProfile _draft() => ModelProfile(
@@ -180,7 +187,7 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
 
   Future<void> _save() async {
     final service = _service;
-    if (_busy || service == null) return;
+    if (_busy || service == null || _needsReload) return;
     _dismissTestToast?.call();
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
@@ -189,9 +196,9 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
     });
     try {
       final creating = _account == null;
-      final before = creating ? await service.load() : null;
       final snapshot = await service.save(
         id: _account?.id,
+        expectedAccount: _account,
         profile: _draft(),
         display: _product == ProviderKind.custom
             ? ModelDisplay(name: _providerName.text, icons: _icons)
@@ -201,19 +208,19 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
         activate: creating,
       );
       if (!mounted) return;
-      final known = {
-        for (final a in before?.accounts ?? const <ModelAccount>[]) a.id,
-      };
-      final saved = creating
-          ? snapshot.accounts.where((a) => !known.contains(a.id)).firstOrNull
-          : snapshot.byId(_account!.id);
+      final saved = creating ? snapshot.active : snapshot.byId(_account!.id);
       _accept(saved);
       if (ModalRoute.of(context)?.isCurrent == true) {
         await Navigator.of(context).maybePop();
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _feedback = describeModelSettingsError(error));
+        setState(() {
+          _needsReload =
+              error is SettingsFailure &&
+              error.code == SettingsFailureCode.conflict;
+          _feedback = describeModelSettingsError(error);
+        });
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -304,7 +311,9 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
                   : context.strings.addModelAccount,
               onClose: () => context.popOrGo(AppRoutes.modelAccounts),
               saving: _busy && _cancellation == null,
-              onSave: _loaded && _dirty && !_busy && _canTest ? _save : null,
+              onSave: _loaded && _dirty && !_busy && !_needsReload && _canTest
+                  ? _save
+                  : null,
             ),
             Flexible(
               child: _loading
@@ -457,11 +466,16 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
                                   ),
                                 ),
                               ),
-                            if (!_loaded)
+                            if (!_loaded || _needsReload)
                               Center(
                                 child: TextButton(
+                                  key: const ValueKey('model-reload'),
                                   onPressed: _busy ? null : _load,
-                                  child: Text(context.strings.reloadBuild),
+                                  child: Text(
+                                    _needsReload
+                                        ? '${context.strings.discardEdits} · ${context.strings.reloadBuild}'
+                                        : context.strings.reloadBuild,
+                                  ),
                                 ),
                               ),
                           ],

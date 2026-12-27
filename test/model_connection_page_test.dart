@@ -12,6 +12,7 @@ import 'package:towork/shell/router.dart';
 import 'package:towork/features/settings/widgets/model_action_button.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/settings/model_account_service.dart';
+import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
 import 'package:towork/features/settings/model_connection_page.dart';
 import 'package:towork/theme/app_theme.dart';
@@ -158,6 +159,38 @@ void main() {
       expect(find.byKey(ValueKey('account-$id')), findsOneWidget);
     },
   );
+
+  testWidgets('编辑期间另一端改名换图标，保存保留双方内容并允许重新加载', (tester) async {
+    final original = (await accounts.save(
+      profile: ModelProfile(
+        product: ProviderKind.custom,
+        baseUrl: 'https://relay.example.com/v1',
+        model: 'shared-id',
+      ),
+      display: ModelDisplay(name: '原名称'),
+      newKey: 'local-fixture',
+    )).active!;
+    await mount(tester);
+    final name = find.byKey(const ValueKey('custom-provider-name'));
+    await tester.enterText(name, '我的草稿');
+    await tester.pump();
+    await accounts.save(
+      id: original.id,
+      profile: original.profile,
+      display: ModelDisplay(name: '另一端的名称', icons: {'shared-id': 'qwen'}),
+    );
+    await tester.tap(find.byKey(const ValueKey('model-save')));
+    await tester.pumpAndSettle();
+    final stored = (await accounts.load()).active!;
+    expect(stored.display.name, '另一端的名称');
+    expect(stored.display.icons, {'shared-id': 'qwen'});
+    expect(find.text('我的草稿'), findsOneWidget);
+    expect(find.text('配置已变化，请重新载入后再操作'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('model-reload')));
+    await tester.pumpAndSettle();
+    expect(find.text('另一端的名称'), findsOneWidget);
+    expect(find.text('我的草稿'), findsNothing);
+  });
 
   testWidgets('probe feedback stays centered without moving the account form', (
     tester,

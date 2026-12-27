@@ -48,6 +48,7 @@ class ModelAccountService {
   /// 换了服务商或区域必须重新填 Key：Key 不会悄悄跟到另一个端点。
   Future<ModelAccountsSnapshot> save({
     String? id,
+    ModelAccount? expectedAccount,
     required ModelProfile profile,
     String? newKey,
     bool activate = false,
@@ -56,7 +57,8 @@ class ModelAccountService {
   }) => settings.exclusive(() async {
     final before = await store.readAccounts();
     final existing = id == null ? null : before.byId(id);
-    if (id != null && existing == null) {
+    if ((id != null && existing == null) ||
+        (expectedAccount != null && !expectedAccount.matchesEditor(existing))) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
     final key = newKey?.trim();
@@ -97,9 +99,11 @@ class ModelAccountService {
       cooldownReason: key == null ? existing?.cooldownReason : null,
       quota: key == null && !endpointChanged ? existing?.quota : null,
     );
+    final ModelAccountsSnapshot saved;
     try {
-      await store.saveAccount(
+      saved = await store.saveAccount(
         account,
+        expectedAccount: existing,
         updateDisplay: display != null,
         // 第一个账户自动成为当前账户。
         activate: activate || before.accounts.isEmpty || before.active == null,
@@ -110,18 +114,37 @@ class ModelAccountService {
       rethrow;
     }
     await settings.sweepCredentials();
-    return store.readAccounts();
+    return saved;
   });
 
   /// 切换当前账户，可同时换模型。已经是当前且模型未变时不做任何事。
   Future<ModelAccountsSnapshot> activate(String id, {String? model}) =>
       settings.exclusive(() => _activate(id, model: model));
 
-  Future<ModelAccountsSnapshot> _activate(String id, {String? model}) async {
+  Future<ModelAccountsSnapshot> _activate(
+    String id, {
+    String? model,
+    ModelAccountsSnapshot? routedFrom,
+  }) async {
     final before = await store.readAccounts();
     final account = before.byId(id);
     if (account == null) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    // A second engine may have edited the account while the vault was
+    // reading. Never pair its updated endpoint with the old credential.
+    if (routedFrom != null) {
+      final candidate = routedFrom.byId(id);
+      if (before.configuration.version != routedFrom.configuration.version ||
+          candidate == null ||
+          !account.autoRoute ||
+          account.position != candidate.position ||
+          !account.matchesConnection(
+            candidate.profile,
+            candidate.credentialRef,
+          )) {
+        throw const SettingsFailure(SettingsFailureCode.conflict);
+      }
     }
     if (!account.hasCredential) {
       throw const SettingsFailure(SettingsFailureCode.missingKey);
@@ -135,6 +158,7 @@ class ModelAccountService {
               profile: account.profile.copyWith(model: nextModel),
             )
           : account,
+      expectedAccount: account,
       activate: true,
       expectedVersion: before.configuration.version,
     );
@@ -149,6 +173,7 @@ class ModelAccountService {
         }
         return store.saveAccount(
           account.copyWith(autoRoute: enabled),
+          expectedAccount: account,
           activate: false,
           expectedVersion: before.configuration.version,
         );
@@ -167,6 +192,7 @@ class ModelAccountService {
           if (ordered[index].position == index) continue;
           snapshot = await store.saveAccount(
             ordered[index].copyWith(position: index),
+            expectedAccount: ordered[index],
             activate: false,
             expectedVersion: snapshot.configuration.version,
           );
@@ -356,7 +382,7 @@ class ModelAccountService {
       } on SettingsFailure {
         continue;
       }
-      final after = await _activate(account.id);
+      final after = await _activate(account.id, routedFrom: snapshot);
       return RouteSwitch(
         after.byId(account.id)!,
         ModelRuntimeCredential(after.configuration, secret),

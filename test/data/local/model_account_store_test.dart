@@ -435,8 +435,8 @@ void main() {
     );
     raw.close();
     vault.values['towork.kimi.abc'] = 'kept-secret';
-    final upgraded = AppDatabase.background(migration);
-    addTearDown(upgraded.close);
+    await db.close();
+    final upgraded = db = AppDatabase.background(migration);
     final accounts = ModelAccountService(
       ModelSettingsService(upgraded, vault, FakeKimiGateway()),
       SqliteModelAccountStore(upgraded),
@@ -463,8 +463,8 @@ void main() {
     raw.execute(File('test/fixtures/local/schema_v12.sql').readAsStringSync());
     raw.execute('PRAGMA user_version = 12');
     raw.close();
-    final upgraded = AppDatabase.background(migration);
-    addTearDown(upgraded.close);
+    await db.close();
+    final upgraded = db = AppDatabase.background(migration);
     final snapshot = await SqliteModelAccountStore(upgraded).readAccounts();
     expect(snapshot.accounts, isEmpty);
     expect(snapshot.activeId, isNull);
