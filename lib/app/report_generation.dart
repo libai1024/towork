@@ -14,6 +14,7 @@ import '../domain/ai/model_gateway.dart';
 import '../domain/recurrence/recurrence_schedule.dart';
 import '../domain/reports/report_documents.dart';
 import '../domain/settings/model_settings_service.dart';
+import '../domain/workspace/workspace_commands.dart';
 import 'model_settings_provider.dart';
 import 'local_database_provider.dart';
 import 'local_workspace_session.dart';
@@ -34,6 +35,7 @@ class ReportGenerationService {
   final ModelSettingsService _settings;
   final ModelGateway _gateway;
   final DateTime Function() _clock;
+  final _summaries = <String, Future<ReportDocument>>{};
 
   ({int startAt, int endAt, int previousStartAt}) _bounds(
     ReportPeriodKind kind,
@@ -148,11 +150,29 @@ class ReportGenerationService {
   /// User-initiated summary. The model writes prose only; every number it may
   /// quote rides in the prompt from the frozen snapshot. A successful summary
   /// is never re-billed by reruns (regenerate only after failure/explicit ask).
-  Future<ReportDocument> summarize(ReportDocument document) async {
-    if (document.summary != null) return document;
-    final credential = await _settings.runtimeCredential();
+  Future<ReportDocument> summarize(ReportDocument document) =>
+      _summaries.putIfAbsent(document.id, () async {
+        try {
+          return await _summarize(document.id);
+        } finally {
+          _summaries.remove(document.id);
+        }
+      });
+
+  Future<ReportDocument> _summarize(String id) async {
+    // A reopened page can still hold a pre-summary document. Read the archive
+    // before looking up credentials or making another billable request.
     final store = SqliteReportStore(_db);
+    final document = await store.read(id);
+    if (document == null) {
+      throw const WorkspaceFailure(WorkspaceFailureCode.notFound);
+    }
+    if (document.status == ReportDocumentStatus.summaryReady &&
+        document.summary?.trim().isNotEmpty == true) {
+      return document;
+    }
     try {
+      final credential = await _settings.runtimeCredential();
       final completion = await _collect(
         ModelRequest(
           profile: credential.configuration.profile,
@@ -185,23 +205,17 @@ class ReportGenerationService {
   }
 
   Future<String> _collect(ModelRequest request, String apiKey) async {
-    final buffer = StringBuffer();
+    // Deltas are provisional. Only the final protocol event contains the
+    // assembled assistant message, and a closed stream alone is not success.
     await for (final event in _gateway.stream(request, apiKey: apiKey)) {
-      if (event is ModelTextDelta) {
-        buffer.write(event.text);
-      } else if (event is ModelCompleted) {
-        if (event.finishReason != 'stop' ||
-            event.text.trim().isEmpty && buffer.isEmpty) {
-          throw const ModelFailure(ModelFailureCode.protocol);
-        }
-        if (buffer.isEmpty) return event.text;
+      if (event is! ModelCompleted) continue;
+      final text = event.text.trim();
+      if (event.finishReason != 'stop' || text.isEmpty) {
+        throw const ModelFailure(ModelFailureCode.protocol);
       }
+      return text;
     }
-    final text = buffer.toString().trim();
-    if (text.isEmpty) {
-      throw const ModelFailure(ModelFailureCode.protocol);
-    }
-    return text;
+    throw const ModelFailure(ModelFailureCode.truncated);
   }
 }
 

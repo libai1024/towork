@@ -17,6 +17,7 @@ class _SummaryGateway implements ModelGateway {
   _SummaryGateway(this.text);
   final String text;
   int calls = 0;
+  List<ModelEvent>? script;
 
   @override
   Stream<ModelEvent> stream(
@@ -30,6 +31,10 @@ class _SummaryGateway implements ModelGateway {
     expect(system, contains('唯一事实'));
     expect(system, contains(AgentPrompt.responseStyle));
     expect(system, contains('最多 240 字'));
+    if (script case final events?) {
+      yield* Stream.fromIterable(events);
+      return;
+    }
     yield ModelCompleted(
       assistantMessage: {'role': 'assistant', 'content': text},
       finishReason: 'stop',
@@ -105,7 +110,7 @@ void main() {
     },
   );
 
-  test('summarize writes prose from snapshot numbers; failure marks failed and can retry', () async {
+  Future<ReportGenerationService> withGateway(_SummaryGateway gateway) async {
     final settings = ModelSettingsService(
       db,
       FakeKeyVault(),
@@ -119,19 +124,65 @@ void main() {
       expectedVersion: 0,
       newKey: 'synthetic-report-key',
     );
-    final gateway = _SummaryGateway('进展：完成两项。\n待改进：一项逾期。\n关注：下周复盘。');
-    final service = ReportGenerationService(db, settings, gateway: gateway);
-    final doc = await service.generate(
-      kind: ReportPeriodKind.weekly,
-      timezone: 'Asia/Shanghai',
-    );
-    final summarized = await service.summarize(doc);
-    expect(summarized.status, ReportDocumentStatus.summaryReady);
-    expect(summarized.summary, contains('进展'));
-    expect(gateway.calls, 1);
-    // 已成功的总结不重复调用模型。
-    final again = await service.summarize(summarized);
-    expect(gateway.calls, 1);
-    expect(again.summary, summarized.summary);
-  });
+    return ReportGenerationService(db, settings, gateway: gateway);
+  }
+
+  Future<ReportDocument> weekly(ReportGenerationService service) => service
+      .generate(kind: ReportPeriodKind.weekly, timezone: 'Asia/Shanghai');
+
+  test(
+    'parallel and stale summary requests use one billed completion',
+    () async {
+      final gateway = _SummaryGateway('进展：完成两项。\n待改进：一项逾期。\n关注：下周复盘。');
+      final service = await withGateway(gateway);
+      final doc = await weekly(service);
+      final summaries = await Future.wait([
+        for (int i = 0; i < 4; i++) service.summarize(doc),
+      ]);
+      for (final result in summaries) {
+        expect(result.status, ReportDocumentStatus.summaryReady);
+        expect(result.summary, gateway.text);
+      }
+      expect(gateway.calls, 1);
+      // 再次进入详情时，上一帧的快照可能还没有收到成功状态。
+      final again = await service.summarize(doc);
+      expect(gateway.calls, 1);
+      expect(again.summary, gateway.text);
+      expect((await service.summarize(again)).summary, gateway.text);
+      expect(gateway.calls, 1);
+    },
+  );
+
+  test(
+    'only a completed, non-empty summary is archived, then retry works',
+    () async {
+      final gateway = _SummaryGateway('最终完整总结');
+      final service = await withGateway(gateway);
+      final doc = await weekly(service);
+      final store = SqliteReportStore(db);
+      ModelCompleted complete(String text, [String reason = 'stop']) =>
+          ModelCompleted(
+            assistantMessage: {'role': 'assistant', 'content': text},
+            finishReason: reason,
+          );
+
+      for (final events in <List<ModelEvent>>[
+        [const ModelTextDelta('这个句子不完整')],
+        [complete('  \n  ')],
+        [const ModelTextDelta('截断了'), complete('截断了', 'length')],
+      ]) {
+        gateway.script = events;
+        await expectLater(service.summarize(doc), throwsA(isA<ModelFailure>()));
+        final stored = (await store.read(doc.id))!;
+        expect(stored.status, ReportDocumentStatus.failed);
+        expect(stored.summary, isNull);
+        expect(stored.snapshotId, doc.snapshotId);
+      }
+      gateway.script = [const ModelTextDelta('最终'), complete('  最终完整总结\n')];
+      final retried = await service.summarize(doc);
+      expect(retried.summary, gateway.text);
+      expect(retried.snapshotId, doc.snapshotId);
+      expect(gateway.calls, 4);
+    },
+  );
 }
