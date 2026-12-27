@@ -4,7 +4,6 @@ import '../../domain/models/models.dart';
 import '../../l10n/strings.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
-import '../../theme/winter_home_palette.dart';
 import '../widgets/plush_edge.dart';
 import '../widgets/app_pressable.dart';
 import 'todo_checkbox.dart';
@@ -66,8 +65,8 @@ class DailyOverviewRow extends StatelessWidget {
       children: [
         TodoCheckbox(
           checked: done,
-          size: winter ? 17 : 18,
-          cornerRadius: winter ? 3 : null,
+          size: winter ? 18 : 18,
+          cornerRadius: winter ? 4 : null,
           onTap: onToggle,
           semanticLabel: done
               ? s.restoreTask(todo.title)
@@ -78,24 +77,21 @@ class DailyOverviewRow extends StatelessWidget {
             onTap: onOpen,
             child: Container(
               constraints: BoxConstraints(minHeight: winter ? 44 : 48),
-              padding: EdgeInsets.symmetric(vertical: winter ? 4 : 6),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    width: .5,
-                    color: winter
-                        ? WinterHomePalette.of(context).hairline
-                        : c.separator,
-                  ),
-                ),
-              ),
+              padding: EdgeInsets.symmetric(vertical: winter ? 5 : 6),
+              decoration: winter
+                  ? null
+                  : BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(width: .5, color: c.separator),
+                      ),
+                    ),
               alignment: Alignment.centerLeft,
               child: LayoutBuilder(
                 builder: (context, box) {
                   final stacked =
                       box.maxWidth /
                           (MediaQuery.textScalerOf(context).scale(14) / 14) <
-                      210;
+                      (winter ? 190 : 210);
                   final details = <Widget>[
                     if (stacked && (isTimed || earlier || late)) deadline,
                     if (category != null) Text(category!, style: caption),

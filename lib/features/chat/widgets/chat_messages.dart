@@ -69,9 +69,8 @@ class UserBubble extends StatelessWidget {
     final wide =
         winter && MediaQuery.sizeOf(context).width >= desktopBreakpoint;
     final palette = WinterHomePalette.of(context);
-    final outline = !wide && Theme.of(context).brightness == Brightness.dark
-        ? palette.hairline
-        : palette.bubbleLine;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final outline = !wide && dark ? palette.hairline : palette.bubbleLine;
     return LayoutBuilder(
       builder: (context, constraints) => Align(
         alignment: Alignment.centerRight,
@@ -80,25 +79,63 @@ class UserBubble extends StatelessWidget {
           child: Container(
             padding: EdgeInsets.symmetric(
               horizontal: wide
-                  ? 21
+                  ? 19
                   : winter
                   ? 17
                   : 14,
-              vertical: wide ? 9 : 7,
+              vertical: wide ? 8 : 7,
             ),
             decoration: BoxDecoration(
-              color: winter ? palette.bubble : c.fill1,
-              border: winter ? Border.all(color: outline) : null,
-              borderRadius: BorderRadius.circular(20),
+              color: winter && dark
+                  ? palette.bubble
+                  : (!winter ? c.fill1 : null),
+              gradient: winter && !dark
+                  ? LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Color.lerp(palette.bubble, palette.pile, .28)!,
+                        palette.bubble,
+                        Color.lerp(palette.bubble, palette.bubbleLine, .22)!,
+                      ],
+                    )
+                  : null,
+              border: winter && dark
+                  ? Border.all(color: outline, width: .9)
+                  : null,
+              boxShadow: winter
+                  ? dark
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: .28),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ]
+                        : [
+                            BoxShadow(
+                              color: palette.warmMarker.withValues(alpha: .22),
+                              blurRadius: 10,
+                              spreadRadius: -1,
+                              offset: const Offset(0, 2.5),
+                            ),
+                            BoxShadow(
+                              color: palette.warmMarker.withValues(alpha: .10),
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
+                            ),
+                          ]
+                  : null,
+              borderRadius: BorderRadius.circular(winter ? 999 : 20),
             ),
             child: Text(
               message.content,
               style: AppTextStyles.chatBody.copyWith(
                 color: c.labelPrimary,
                 fontSize: wide
-                    ? 18
+                    ? 15.5
                     : winter
-                    ? 16.5
+                    ? 15.5
                     : null,
               ),
             ),

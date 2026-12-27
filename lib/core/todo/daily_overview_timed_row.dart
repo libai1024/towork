@@ -50,42 +50,56 @@ class DailyOverviewTimedRow extends StatelessWidget {
         Expanded(
           child: AppPressable(
             onTap: onOpen,
-            child: Container(
-              alignment: Alignment.centerLeft,
-              margin: EdgeInsets.symmetric(vertical: roomy ? 10 : 5),
-              padding: const EdgeInsetsDirectional.only(start: 11),
-              decoration: BoxDecoration(
-                border: BorderDirectional(
-                  start: BorderSide(color: palette.warmMarker, width: 3),
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: roomy ? 10 : 5),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Container(
+                      width: 3.5,
+                      margin: const EdgeInsets.symmetric(vertical: 2),
+                      decoration: BoxDecoration(
+                        color: palette.warmMarker,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${l.dueDate} $due',
+                            style:
+                                (roomy
+                                        ? AppTextStyles.footnote
+                                        : AppTextStyles.caption)
+                                    .copyWith(
+                                      color: palette.secondary,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            todo.title,
+                            style:
+                                (roomy
+                                        ? AppTextStyles.controlTitle
+                                        : AppTextStyles.body)
+                                    .copyWith(
+                                      color: c.labelPrimary,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${l.dueDate} $due',
-                    style:
-                        (roomy ? AppTextStyles.footnote : AppTextStyles.caption)
-                            .copyWith(
-                              color: palette.secondary,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                  ),
-                  Text(
-                    todo.title,
-                    style:
-                        (roomy
-                                ? AppTextStyles.controlTitle
-                                : AppTextStyles.body)
-                            .copyWith(
-                              color: c.labelPrimary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                  ),
-                ],
               ),
             ),
           ),

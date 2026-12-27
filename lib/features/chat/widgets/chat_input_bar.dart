@@ -692,7 +692,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                                 ? LucideIcons.audioLines
                                 : LucideIcons.mic,
                             size: 18,
-                            color: c.labelSecondary,
+                            color: winterVoiceInk(context),
                           ),
                           const SizedBox(width: 6),
                           Text(

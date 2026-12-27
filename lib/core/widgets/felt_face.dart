@@ -45,87 +45,123 @@ class ReferenceFelt {
   }
 }
 
-/// Seamless reference grain on the actual component face beneath its content.
+/// Seamless reference wool-felt grain and soft rim-lit cushion falloff painted
+/// inside the actual component face beneath its content.
 class FeltFacePainter extends CustomPainter {
   const FeltFacePainter(
     this.texture, {
     required this.dark,
     required this.composer,
+    required this.outline,
   });
+
   final ui.Image texture;
   final bool dark, composer;
+  final ShapeBorder outline;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     final face = Offset.zero & size;
-    // Light is a broad ellipse falling from the upper left onto the fabric.
-    // Paint inside the real silhouette; there is no rim stroke or outer glow.
-    final source = Offset(size.width * .28, size.height * -.18);
-    final width = size.width * (composer ? .83 : .96);
-    final height = size.height * (composer ? 1.20 : 1.08);
-    final highlight = (dark ? const Color(0xFFFFE8D3) : const Color(0xFFFFFCF8))
-        .withValues(
-          alpha: dark ? (composer ? .155 : .095) : (composer ? .79 : .53),
-        );
-    canvas.save();
-    canvas.translate(source.dx, source.dy);
-    canvas.scale(width, height);
-    canvas.drawRect(
-      Rect.fromLTRB(
-        -source.dx / width,
-        -source.dy / height,
-        (size.width - source.dx) / width,
-        (size.height - source.dy) / height,
-      ),
-      Paint()
-        ..shader = ui.Gradient.radial(
-          Offset.zero,
-          1,
-          [
-            highlight,
-            highlight.withValues(alpha: highlight.a * .66),
-            highlight.withValues(alpha: 0),
-          ],
-          const [0, .33, 1],
-        ),
-    );
-    canvas.restore();
-    final shade = (dark ? const Color(0xFF14110F) : const Color(0xFFAF8F73))
-        .withValues(
-          alpha: dark ? (composer ? .23 : .15) : (composer ? .18 : .14),
-        );
-    canvas.drawRect(
-      face,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            shade.withValues(alpha: 0),
-            shade.withValues(alpha: shade.a * .55),
-            shade,
-          ],
-          stops: const [.35, .72, 1],
-        ).createShader(face),
-    );
+    final contour = outline.getOuterPath(face);
+
+    // 1. Seamless high-pass curly wool/felt texture from the approved concept.
+    final grainScale = composer ? .92 : .86;
     final shader = ui.ImageShader(
       texture,
       TileMode.repeated,
       TileMode.repeated,
-      Float64List.fromList(Matrix4.diagonal3Values(.72, .72, 1).storage),
+      Float64List.fromList(
+        Matrix4.diagonal3Values(grainScale, grainScale, 1).storage,
+      ),
     );
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = shader
-        ..filterQuality = FilterQuality.low,
-    );
+    final grainPaint = Paint()
+      ..shader = shader
+      ..filterQuality = FilterQuality.medium;
+    if (!dark && !composer) {
+      // Keep the airy light top rail delicate and luminous.
+      grainPaint.colorFilter = const ColorFilter.mode(
+        Color(0x66FFFFFF),
+        BlendMode.dstIn,
+      );
+    }
+    canvas.drawRect(face, grainPaint);
+
+    // 2. Soft grazing velvet shoulder light hugging the upper rounded rim —
+    // keeps the middle/lower felt deep and matte instead of washing out the face.
+    if (dark) {
+      final rimLight = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = composer ? 8.5 : 5.5
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, composer ? 6.5 : 4.2)
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            const Color(0xFF887F77).withValues(alpha: composer ? .24 : .22),
+            const Color(0xFF6B645E).withValues(alpha: composer ? .10 : .09),
+            const Color(0x00000000),
+          ],
+          stops: const [0, .28, .56],
+        ).createShader(face);
+      canvas.drawPath(contour, rimLight);
+
+      // Subtle inner perimeter velvet feathering softens the geometric cut-out.
+      final rimFeather = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.0)
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            const Color(0xFF56504C).withValues(alpha: .36),
+            const Color(0xFF33302E).withValues(alpha: .28),
+            const Color(0xFF191819).withValues(alpha: .42),
+          ],
+          stops: const [0, .52, 1],
+        ).createShader(face);
+      canvas.drawPath(contour, rimFeather);
+    } else {
+      // Light mode: calm matte cashmere cushion (no glossy specular hot-spot or
+      // heavy muddy bottom gradient).
+      final cushion = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = composer ? 9.0 : 5.0
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, composer ? 7.0 : 4.0)
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            const Color(0xFFFFFDF9).withValues(alpha: composer ? .34 : .24),
+            const Color(0x00FFFDF9),
+          ],
+          stops: const [0, .48],
+        ).createShader(face);
+      canvas.drawPath(contour, cushion);
+
+      final rimFeather = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2)
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            (composer ? const Color(0xFFF6EEE5) : const Color(0xFFFAF6F2))
+                .withValues(alpha: .42),
+            (composer ? const Color(0xFFEDE2D6) : const Color(0xFFF6F0E9))
+                .withValues(alpha: composer ? .34 : .22),
+          ],
+        ).createShader(face);
+      canvas.drawPath(contour, rimFeather);
+    }
   }
 
   @override
   bool shouldRepaint(covariant FeltFacePainter oldDelegate) =>
       texture != oldDelegate.texture ||
       dark != oldDelegate.dark ||
-      composer != oldDelegate.composer;
+      composer != oldDelegate.composer ||
+      outline != oldDelegate.outline;
 }

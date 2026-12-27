@@ -59,21 +59,69 @@ class _PileGeometry {
     );
     halo = outline.getOuterPath(box.inflate(outside ? 1.05 : -1.05));
     fibers.clear();
-    if (textured) return;
-    final legacyFelt = loft > 0;
+    final legacyFelt = !textured && loft > 0;
     final random = math.Random(562109);
     for (final contour in rim.computeMetrics()) {
+      final cap = textured
+          ? 1250
+          : legacyFelt
+          ? 1100
+          : 384;
+      final spacing = textured
+          ? 1.48
+          : legacyFelt
+          ? 1.05
+          : 1.40;
       final count = math.min(
-        (legacyFelt ? 1100 : 384) - fibers.length,
-        (contour.length / (legacyFelt ? 1.05 : 1.40)).ceil(),
+        cap - fibers.length,
+        (contour.length / spacing).ceil(),
       );
+      if (count <= 0) continue;
       for (var i = 0; i < count; i++) {
         final at = (i + random.nextDouble()) * contour.length / count;
         final tangent = contour.getTangentForOffset(at);
         if (tangent == null) continue;
         final longer = random.nextDouble();
-        final depth = 1.18 + 2.50 * longer;
         final spread = random.nextDouble();
+        if (textured) {
+          // Natural tuft grouping via smooth harmonic wave along perimeter so
+          // fibers form organic cashmere clusters rather than uniform noise.
+          final phase = at * .085;
+          final tuft =
+              math.sin(phase) * .55 + math.sin(phase * 2.3 + 1.1) * .45;
+          final tier = random.nextDouble();
+          final double extent;
+          final double width;
+          if (tier < .58) {
+            // Dense soft undercoat tufts
+            extent = loft * (.28 + .32 * spread) * (.86 + .20 * tuft);
+            width = .56 + random.nextDouble() * .38;
+          } else if (tier < .90) {
+            // Mid-length gently swept interlacing guard hairs
+            extent = loft * (.54 + .36 * spread) * (.90 + .16 * tuft);
+            width = .36 + random.nextDouble() * .26;
+          } else {
+            // Sparse delicate silky stray mohair fibers
+            extent = loft * (.84 + .28 * math.pow(spread, 1.35));
+            width = .22 + random.nextDouble() * .18;
+          }
+          final drift =
+              (random.nextDouble() - .5) * (extent * 1.05) + tuft * 1.9;
+          final curl = (random.nextDouble() - .5) * (extent * .70);
+          fibers.add((
+            rim: tangent.position,
+            tangent: tangent.vector,
+            depth: tier,
+            extent: extent,
+            drift: drift,
+            curl: curl,
+            width: width,
+            strength: .30 + random.nextDouble() * .70,
+            pale: tier >= .72 || random.nextDouble() < .42,
+          ));
+          continue;
+        }
+        final depth = 1.18 + 2.50 * longer;
         final length = legacyFelt
             ? loft * (.16 + .84 * math.pow(longer, 4)) * (.72 + .27 * spread)
             : depth * (.56 + .53 * spread) + (outside ? .41 : 0);

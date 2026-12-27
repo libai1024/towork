@@ -1,6 +1,10 @@
 part of 'chat_drawer.dart';
 
 extension _ChatDrawerCategories on _ChatDrawerState {
+  BorderRadius get _badgeRadius => BorderRadius.circular(
+    widget.desktop && PlushEdgeScope.referenceHomeOf(context) ? 14 : 8,
+  );
+
   Widget _row(
     AppColors c, {
     IconData? icon,
@@ -9,46 +13,57 @@ extension _ChatDrawerCategories on _ChatDrawerState {
     bool selected = false,
     bool muted = false,
     String? trailing,
-  }) => AppPressable(
-    semanticLabel: label,
-    borderRadius: BorderRadius.circular(14),
-    onTap: onTap,
-    child: Container(
-      constraints: BoxConstraints(minHeight: widget.desktop ? 44 : 48),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: selected
-            ? (PlushEdgeScope.referenceHomeOf(context)
-                  ? WinterHomePalette.of(context).selected
-                  : c.fill1)
-            : null,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 18, color: c.labelSecondary),
-            const SizedBox(width: 8),
-          ],
-          Expanded(
-            child: Text(
-              label,
-              style: AppTextStyles.body.copyWith(
-                color: muted ? c.labelTertiary : c.labelPrimary,
+  }) {
+    final winter = PlushEdgeScope.referenceHomeOf(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final palette = WinterHomePalette.of(context);
+    return AppPressable(
+      semanticLabel: label,
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        constraints: BoxConstraints(minHeight: widget.desktop ? 44 : 48),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? (winter ? palette.selected : c.fill1) : null,
+          boxShadow: selected && winter && !dark
+              ? [
+                  BoxShadow(
+                    color: palette.warmMarker.withValues(alpha: .16),
+                    blurRadius: 8,
+                    spreadRadius: -1,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 18, color: c.labelSecondary),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: Text(
+                label,
+                style: AppTextStyles.body.copyWith(
+                  color: muted ? c.labelTertiary : c.labelPrimary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
-          if (trailing != null)
-            Text(
-              trailing,
-              style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-            ),
-        ],
+            if (trailing != null)
+              Text(
+                trailing,
+                style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
+              ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   String _group(DateTime date) {
     final now = DateTime.now();
@@ -88,7 +103,11 @@ extension _ChatDrawerCategories on _ChatDrawerState {
             Icon(
               icon,
               size: 21,
-              color: selected ? c.labelPrimary : c.labelSecondary,
+              color: selected
+                  ? c.labelPrimary
+                  : winter
+                  ? c.labelPrimary.withValues(alpha: .88)
+                  : c.labelSecondary,
             ),
             const SizedBox(height: 7),
             Text(

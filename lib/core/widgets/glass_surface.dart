@@ -23,6 +23,13 @@ EdgeInsets winterComposerPadding(BuildContext context, bool mobile) =>
 double winterComposerRadius(BuildContext context, bool mobile) =>
     !mobile && PlushEdgeScope.referenceHomeOf(context) ? 43 : 24;
 
+Color winterVoiceInk(BuildContext context) {
+  final c = AppColors.of(context);
+  return PlushEdgeScope.referenceHomeOf(context)
+      ? c.labelPrimary
+      : c.labelSecondary;
+}
+
 TextStyle winterVoicePrompt(BuildContext context, bool mobile) =>
     (!mobile && PlushEdgeScope.referenceHomeOf(context)
             ? AppTextStyles.title3
@@ -100,32 +107,17 @@ class GlassSurface extends StatelessWidget {
               ),
         gradient: !fringe
             ? null
+            : homeMaterial
+            ? _winterFaceGradient(dark: dark, full: full, palette: palette)
             : LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  if (homeMaterial)
-                    Color.lerp(matte, palette.pile, full ? .46 : .27)!,
-                  if (homeMaterial && !dark)
-                    Color.lerp(matte, palette.pile, full ? .17 : .06)!
-                  else
-                    Color.lerp(
-                      matte,
-                      c.labelPrimary,
-                      homeMaterial
-                          ? (full ? .044 : .033)
-                          : (full ? .045 : .033),
-                    )!,
+                  Color.lerp(matte, c.labelPrimary, full ? .045 : .033)!,
                   matte,
-                  Color.lerp(
-                    matte,
-                    homeMaterial && !dark ? palette.bubbleLine : c.bgGround,
-                    homeMaterial && !dark ? .23 : .17,
-                  )!,
+                  Color.lerp(matte, c.bgGround, .17)!,
                 ],
-                stops: homeMaterial
-                    ? (full ? const [0, .25, .70, 1] : const [0, .15, .66, 1])
-                    : const [0, .66, 1],
+                stops: const [0, .66, 1],
               ),
         shape: outline,
       ),
@@ -154,7 +146,12 @@ class GlassSurface extends StatelessWidget {
                 )
               : reference == null
               ? null
-              : FeltFacePainter(reference.face, dark: dark, composer: full),
+              : FeltFacePainter(
+                  reference.face,
+                  dark: dark,
+                  composer: full,
+                  outline: outline,
+                ),
           child: Material(
             type: MaterialType.transparency,
             child: Padding(padding: padding, child: child),
@@ -166,24 +163,7 @@ class GlassSurface extends StatelessWidget {
       decoration: ShapeDecoration(
         shape: outline,
         shadows: fringe && homeMaterial
-            ? [
-                BoxShadow(
-                  color: (dark ? Colors.black : palette.warmMarker).withValues(
-                    alpha: dark ? (full ? .34 : .27) : (full ? .25 : .15),
-                  ),
-                  blurRadius: full ? 17 : 9,
-                  spreadRadius: full ? -2 : -1,
-                  offset: Offset(0, full ? 7 : 4),
-                ),
-                BoxShadow(
-                  color: (dark ? Colors.black : palette.warmMarker).withValues(
-                    alpha: dark ? .14 : .13,
-                  ),
-                  blurRadius: 3,
-                  spreadRadius: -1,
-                  offset: const Offset(0, 2),
-                ),
-              ]
+            ? _winterShadows(dark: dark, full: full, palette: palette)
             : elevated && !opaque
             ? [
                 BoxShadow(
@@ -223,13 +203,110 @@ class GlassSurface extends StatelessWidget {
       tone: homeMaterial
           ? palette.pile.withValues(alpha: full ? 1 : .76)
           : Color.lerp(matte, c.labelPrimary, full ? .30 : .24)!,
-      loft: homeMaterial ? (full ? 18 : 9.2) : (full ? 9.6 : 5.4),
+      loft: homeMaterial
+          ? (dark ? (full ? 17.2 : 10.2) : (full ? 14.2 : 7.2))
+          : (full ? 9.6 : 5.4),
       texture: full ? reference?.edge : reference?.rail,
       outline: outline,
       corners: corners,
       child: clipped,
     );
   }
+}
+
+LinearGradient _winterFaceGradient({
+  required bool dark,
+  required bool full,
+  required WinterHomePalette palette,
+}) {
+  if (dark) {
+    final body = full ? palette.composer : palette.rail;
+    final top = Color.lerp(body, palette.pile, full ? .44 : .46)!;
+    final shoulder = Color.lerp(body, palette.pile, full ? .19 : .21)!;
+    final deep = Color.lerp(body, palette.center, full ? .38 : .40)!;
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [top, shoulder, body, deep, Color.lerp(deep, body, .55)!],
+      stops: full ? const [0, .07, .26, .90, 1] : const [0, .11, .36, .84, 1],
+    );
+  }
+  if (!full) {
+    // Airy warm alabaster/cloud-cream pill matching the light concept top rail.
+    return LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        Color.lerp(palette.rail, Colors.white, .32)!,
+        palette.rail,
+        Color.lerp(palette.rail, palette.center, .45)!,
+      ],
+      stops: const [0, .58, 1],
+    );
+  }
+  // Calm matte warm cream-oatmeal cashmere composer.
+  return LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Color.lerp(palette.composer, palette.pile, .30)!,
+      palette.composer,
+      Color.lerp(palette.composer, palette.bubbleLine, .22)!,
+    ],
+    stops: const [0, .38, 1],
+  );
+}
+
+List<BoxShadow> _winterShadows({
+  required bool dark,
+  required bool full,
+  required WinterHomePalette palette,
+}) {
+  if (dark) {
+    return [
+      BoxShadow(
+        color: Colors.black.withValues(alpha: full ? .56 : .48),
+        blurRadius: full ? 20 : 12,
+        spreadRadius: -1,
+        offset: Offset(0, full ? 7 : 4),
+      ),
+      BoxShadow(
+        color: Colors.black.withValues(alpha: full ? .36 : .34),
+        blurRadius: full ? 6 : 4,
+        spreadRadius: -1,
+        offset: const Offset(0, 2),
+      ),
+    ];
+  }
+  if (!full) {
+    return [
+      BoxShadow(
+        color: palette.warmMarker.withValues(alpha: .11),
+        blurRadius: 12,
+        spreadRadius: -1,
+        offset: const Offset(0, 3),
+      ),
+      BoxShadow(
+        color: palette.warmMarker.withValues(alpha: .06),
+        blurRadius: 3,
+        offset: const Offset(0, 1),
+      ),
+    ];
+  }
+  return [
+    BoxShadow(
+      color: palette.warmMarker.withValues(alpha: .22),
+      blurRadius: 16,
+      spreadRadius: -1,
+      offset: const Offset(0, 5),
+    ),
+    BoxShadow(
+      color: palette.warmMarker.withValues(alpha: .15),
+      blurRadius: 4,
+      spreadRadius: -1,
+      offset: const Offset(0, 1.5),
+    ),
+  ];
 }
 
 /// Observes the existing toolbar/composer pointer path. It neither registers

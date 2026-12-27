@@ -210,8 +210,19 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
             ),
             const SizedBox(width: 6),
             Text(
-              winter ? '· $count' : '$count',
-              style: AppTextStyles.caption.copyWith(color: color),
+              '$count',
+              style:
+                  (winter && !collapsible
+                          ? (roomy
+                                ? AppTextStyles.subhead
+                                : AppTextStyles.footnote)
+                          : AppTextStyles.caption)
+                      .copyWith(
+                        color: color,
+                        fontWeight: winter && !collapsible
+                            ? FontWeight.w600
+                            : null,
+                      ),
             ),
             if (collapsible) ...[
               const SizedBox(width: 4),
@@ -259,13 +270,14 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
                 _completedOpen = false;
               }),
             ),
-            Divider(
-              height: 1,
-              thickness: .5,
-              indent: 16,
-              endIndent: 14,
-              color: winter ? palette.hairline : c.separator,
-            ),
+            if (!winter)
+              Divider(
+                height: 1,
+                thickness: .5,
+                indent: 16,
+                endIndent: 14,
+                color: c.separator,
+              ),
             Expanded(
               child: CustomScrollView(
                 key: ValueKey('overview-list-${data.day}-$categoryId'),

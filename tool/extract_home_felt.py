@@ -43,53 +43,115 @@ def main():
     def luma(x, y):
         i = 3 * (1536 * y + x)
         return (raw[i] * 3 + raw[i+1] * 6 + raw[i+2]) / 10
-    def mirror(i, extent):
-        return min(i, 2 * extent - 1 - i)
+    def smoothstep(t):
+        t = max(0.0, min(1.0, t))
+        return t * t * (3.0 - 2.0 * t)
 
     args.output.mkdir(parents=True, exist_ok=True)
 
+    # Sample the wide, glyph-free wool region on the right half of the composer
+    # (x=820..1049, y=898..977) and blend toroidally so tiles repeat without
+    # mirror-symmetry seams.
+    fx0, fy0 = 820, 898
+    fw, fh = 192, 60
+    bx, by = 28, 16
+
+    def highpass(x, y):
+        acc = 0.0
+        for dy in (-6, -3, 0, 3, 6):
+            for dx in (-6, -3, 0, 3, 6):
+                acc += luma(x + dx, y + dy)
+        return luma(x, y) - acc / 25.0
+
+    raw_hp = [[highpass(fx0 + x, fy0 + y) for x in range(fw + bx)]
+              for y in range(fh + by)]
+
+    def tile_hp(x, y):
+        x %= fw
+        y %= fh
+        def row_val(yy):
+            v = raw_hp[yy][x]
+            if x < bx:
+                w = smoothstep(x / bx)
+                v = raw_hp[yy][fw + x] * (1.0 - w) + v * w
+            return v
+        v = row_val(y)
+        if y < by:
+            w = smoothstep(y / by)
+            v = row_val(fh + y) * (1.0 - w) + v * w
+        return v
+
+    # Double height with half-width offset on the second band to eliminate
+    # visible vertical repetition cadence across tall surfaces.
     def face(x, y):
-        x, y = 582 + mirror(x, 77), 903 + mirror(y, 79)
-        local = sum(luma(x + dx, y + dy) for dx in (-6, -3, 0, 3, 6)
-                    for dy in (-6, -3, 0, 3, 6)) / 25
-        delta = luma(x, y) - local
+        yy = y % fh
+        xx = (x + (fw // 2 if y >= fh else 0)) % fw
+        if y < by:
+            # Soft seam blend between upper/lower shifted bands
+            w = smoothstep(y / by)
+            d = tile_hp((x + fw // 2) % fw, fh - by + y) * (1.0 - w) + tile_hp(xx, yy) * w
+        elif fh <= y < fh + by:
+            w = smoothstep((y - fh) / by)
+            d = tile_hp(x % fw, y - fh) * (1.0 - w) + tile_hp(xx, yy) * w
+        else:
+            d = tile_hp(xx, yy)
         if args.light:
-            pigment = (255, 250, 244) if delta > 0 else (143, 119, 99)
-            return (*pigment, min(17, round(abs(delta) * 2.3)))
-        base = 180 if delta > 0 else 5
-        return (base, base, base, min(21, round(abs(delta) * (1.72 if delta > 0 else 2.6))))
+            if d > 0:
+                return (255, 252, 247, min(34, round(d * 3.4)))
+            return (182, 162, 142, min(30, round(-d * 3.2)))
+        if d > 0:
+            return (196, 188, 180, min(42, round(d * 3.1)))
+        return (8, 7, 7, min(50, round(-d * 3.8)))
 
-    # The outside is sampled above a straight section, away from the text,
-    # symbols and rounded corner. At v=0, the material meets its actual face.
-    bg = [statistics.median(luma(x, y) for y in range(845, 854))
-          for x in range(498, 654)]
+    # Sample the glyph-free straight upper fringe above the right composer half
+    # (x=815..1054, y=879 moving upward). Blend edges toroidally (no mirror).
+    ex0 = 815
+    ew = 216
+    ebx = 24
+    bg = [statistics.median(luma(ex0 + x, y) for y in range(842, 851))
+          for x in range(ew + ebx)]
+
+    def raw_edge(x, y):
+        delta = luma(ex0 + x, 879 - y) - bg[x]
+        return max(0.0, (-delta - 0.6) if args.light else (delta - 0.9))
+
+    edge_grid = [[raw_edge(x, y) for x in range(ew + ebx)] for y in range(32)]
+
     def source(x, y):
-        x = mirror(x % 312, 156)
-        delta = luma(498 + x, 879 - y) - bg[x]
-        return max(0, -delta - 1.0 if args.light else delta - 1.5)
+        x %= ew
+        v = edge_grid[y][x]
+        if x < ebx:
+            w = smoothstep(x / ebx)
+            v = edge_grid[y][ew + x] * (1.0 - w) + v * w
+        return v
 
-    # Comb across the sampled edge, then rebuild fine, parallel taper from
-    # the reference's column signal. Averaging along each fiber suppresses
-    # isolated bright clumps and intersecting strokes without drawing an outline.
-    strand = [sum(source(x, y) for y in range(5, 22)) / 17 for x in range(312)]
+    strand = [sum(source(x, y) for y in range(2, 18)) / 16.0 for x in range(ew)]
 
-    def fringe(x, y, strength=1):
-        lean = int(y * .12)
-        n = (x - lean) % 312
-        groomed = (source(n - 1, y) + 2 * source(n, y) + source(n + 1, y)) / 4
-        local = statistics.median(strand[(n + dx) % 312] for dx in range(-5, 6))
-        taper = max(0, 1 - abs(y - 10) / 14)
-        fiber = max(-1.6, min(2, strand[n] - local)) * taper
-        fade = min(1, max(0, (28 - y) / 12))
-        alpha = (groomed * 3.86 + fiber * 5.4) * fade * strength
+    def fringe(x, y, strength=1.0, light_rail=False):
+        n = x % ew
+        base_v = source(n, y)
+        neighbor = (source(n - 1, y) + source(n + 1, y)) * 0.5
+        groomed = base_v * 0.72 + neighbor * 0.28
+        local = statistics.median(strand[(n + dx) % ew] for dx in range(-4, 5))
+        taper = max(0.0, 1.0 - abs(y - 7.0) / 16.0)
+        fiber = max(-2.0, min(3.2, strand[n] - local)) * taper
+        fade = min(1.0, max(0.0, (29.0 - y) / 14.0))
+        alpha = (groomed * 4.6 + fiber * 6.5) * fade * strength
         if args.light:
-            return (177, 147, 119, max(0, min(75, round(alpha * .73))))
-        return (100, 94, 92, max(0, min(158, round(alpha))))
+            if light_rail:
+                return (222, 209, 194, max(0, min(68, round(alpha * 0.75))))
+            return (206, 188, 170, max(0, min(132, round(alpha * 1.18))))
+        return (126, 119, 113, max(0, min(198, round(alpha * 1.15))))
 
     prefix = "home_felt_light" if args.light else "home_felt"
-    png(args.output / f"{prefix}_face.png", 154, 158, face)
-    png(args.output / f"{prefix}_edge.png", 312, 32, fringe)
-    png(args.output / f"{prefix}_rail.png", 312, 32, lambda x, y: fringe(x, y, .84 if args.light else .65))
+    png(args.output / f"{prefix}_face.png", fw, fh * 2, face)
+    png(args.output / f"{prefix}_edge.png", ew, 32, lambda x, y: fringe(x, y, 1.0))
+    png(
+        args.output / f"{prefix}_rail.png",
+        ew,
+        32,
+        lambda x, y: fringe(x, y, 0.72 if args.light else 0.85, light_rail=args.light),
+    )
 
 
 if __name__ == "__main__":

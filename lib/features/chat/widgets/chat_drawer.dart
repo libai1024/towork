@@ -428,7 +428,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
                               height: 28,
                               decoration: BoxDecoration(
                                 color: c.categorySurface(cat.color),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: _badgeRadius,
                               ),
                               child: Icon(
                                 categoryIconFor(cat.iconKey),

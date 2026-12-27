@@ -18,6 +18,7 @@ class WinterHomePalette {
     required this.bubbleLine,
     required this.selected,
     required this.modelCard,
+    required this.searchBar,
   });
 
   static WinterHomePalette of(BuildContext context) =>
@@ -25,38 +26,41 @@ class WinterHomePalette {
 
   final Color center, left, today, titlebar, rail, composer, pile, hairline;
   final Color warmMarker, secondary, bubble, bubbleLine, selected, modelCard;
+  final Color searchBar;
 
   static const light = WinterHomePalette(
-    center: Color(0xFFFBF6F2),
-    left: Color(0xFFF7F2EB),
+    center: Color(0xFFFAF6F2),
+    left: Color(0xFFF6F1EA),
     today: Color(0xFFFAF6F2),
     titlebar: Color(0xFFFDFBFA),
-    rail: Color(0xFFF4EDE5),
-    composer: Color(0xFFF4EAE0),
-    pile: Color(0xFFFFF8EF),
-    hairline: Color(0xFFEAE2DA),
-    warmMarker: Color(0xFFB9A087),
-    secondary: Color(0xFF6C6259),
-    bubble: Color(0xFFF2E8DD),
-    bubbleLine: Color(0xFFDDD0C3),
-    selected: Color(0xFFF0E5DA),
-    modelCard: Color(0xFFF0E9E2),
+    rail: Color(0xFFFCF9F6),
+    composer: Color(0xFFF3EAE0),
+    pile: Color(0xFFFFFAF4),
+    hairline: Color(0xFFEBE3DA),
+    warmMarker: Color(0xFFC2AE9A),
+    secondary: Color(0xFF6B6259),
+    bubble: Color(0xFFF3EAE0),
+    bubbleLine: Color(0xFFE5D9CC),
+    selected: Color(0xFFEEE3D8),
+    modelCard: Color(0xFFF1EAE2),
+    searchBar: Color(0xFFF9F6F3),
   );
 
   static const dark = WinterHomePalette(
-    center: Color(0xFF19191C),
-    left: Color(0xFF222224),
-    today: Color(0xFF2A2A2C),
-    titlebar: Color(0xFF212122),
-    rail: Color(0xFF2D2B29),
-    composer: Color(0xFF2E2D2D),
-    pile: Color(0xFF625E59),
-    hairline: Color(0xFF383839),
-    warmMarker: Color(0xFF918375),
-    secondary: Color(0xFFD0CBC4),
-    bubble: Color(0xFF2C2C2D),
-    bubbleLine: Color(0xFF4B4947),
-    selected: Color(0xFF4B4540),
-    modelCard: Color(0xFF312F2E),
+    center: Color(0xFF161618),
+    left: Color(0xFF1F1E20),
+    today: Color(0xFF262628),
+    titlebar: Color(0xFF202021),
+    rail: Color(0xFF252424),
+    composer: Color(0xFF272626),
+    pile: Color(0xFF645E58),
+    hairline: Color(0xFF333234),
+    warmMarker: Color(0xFF83786D),
+    secondary: Color(0xFFC6C0B8),
+    bubble: Color(0xFF262526),
+    bubbleLine: Color(0xFF4A4643),
+    selected: Color(0xFF4B443E),
+    modelCard: Color(0xFF32302F),
+    searchBar: Color(0xFF333234),
   );
 }

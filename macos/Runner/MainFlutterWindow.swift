@@ -62,8 +62,8 @@ class MainFlutterWindow: NSWindow {
       }
       if scheme == "dark" {
         appearance = NSAppearance(named: .darkAqua)
-        backgroundColor = NSColor(srgbRed: 33 / 255.0, green: 33 / 255.0,
-                                  blue: 34 / 255.0, alpha: 1)
+        backgroundColor = NSColor(srgbRed: 32 / 255.0, green: 32 / 255.0,
+                                  blue: 33 / 255.0, alpha: 1)
       } else {
         appearance = NSAppearance(named: .aqua)
         backgroundColor = NSColor(srgbRed: 253 / 255.0, green: 251 / 255.0,

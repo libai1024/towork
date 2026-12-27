@@ -26,23 +26,22 @@ class ChatHeader extends StatelessWidget {
     final colors = AppColors.of(context);
     final reference = PlushEdgeScope.referenceHomeOf(context);
     final winter = desktop && reference;
-    final target = winter ? 48.0 : 44.0;
+    const target = 44.0;
     final opacity = Theme.of(context).brightness == Brightness.dark ? .45 : .62;
-    Widget action(IconData icon, String label, VoidCallback onTap) =>
-        IconButton(
-          tooltip: label,
-          onPressed: onTap,
-          constraints: reference
-              ? BoxConstraints.tightFor(width: target, height: target)
-              : BoxConstraints(minWidth: target, minHeight: target),
-          icon: Icon(
-            icon,
-            size: reference ? 20 : 19,
-            color: colors.labelPrimary,
-          ),
-        );
+    Widget action(
+      IconData icon,
+      String label,
+      VoidCallback onTap,
+    ) => IconButton(
+      tooltip: label,
+      onPressed: onTap,
+      constraints: reference
+          ? BoxConstraints.tightFor(width: winter ? 46 : target, height: target)
+          : const BoxConstraints(minWidth: target, minHeight: target),
+      icon: Icon(icon, size: reference ? 20 : 19, color: colors.labelPrimary),
+    );
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, winter ? 14 : 8, 16, 8),
+      padding: EdgeInsets.fromLTRB(16, winter ? 22 : 8, winter ? 22 : 16, 8),
       child: Row(
         children: [
           if (!desktop)
@@ -61,11 +60,11 @@ class ChatHeader extends StatelessWidget {
             key: const ValueKey('chat-header-glass'),
             winterSurface: WinterSurface.rail,
             padding: winter
-                ? const EdgeInsets.symmetric(horizontal: 8, vertical: 3)
+                ? const EdgeInsets.symmetric(horizontal: 10, vertical: 3)
                 : reference
                 ? const EdgeInsets.symmetric(horizontal: 4, vertical: 2)
                 : EdgeInsets.zero,
-            radius: reference ? 26 : 24,
+            radius: reference ? 25 : 24,
             elevated: false,
             opacity: opacity,
             blur: 18,

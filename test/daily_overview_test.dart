@@ -117,10 +117,16 @@ void main() {
         expect(find.text(title), findsOneWidget);
       }
       expect(find.text('明天不显示'), findsNothing);
-      expect(
-        find.text('· 1'),
-        findsNWidgets(2),
-      ); // pending below the preview and completed
+      for (final heading in ['待处理', '已完成']) {
+        expect(
+          find.descendant(
+            of: find.widgetWithText(SliverToBoxAdapter, heading),
+            matching: find.text('1'),
+          ),
+          findsOneWidget,
+          reason: heading,
+        );
+      }
       await tester.tap(find.bySemanticsLabel('完成待办：任务 0'));
       await tester.pumpAndSettle();
       expect(

@@ -123,7 +123,11 @@ class PlushEdge extends StatelessWidget {
     final outside = placement == PlushPlacement.outside;
     final color = ink;
     final bleed = outside
-        ? (materialInk == null ? _exteriorExtent : materialLoft + 1.35)
+        ? (materialInk == null
+              ? _exteriorExtent
+              : materialTexture != null
+              ? materialLoft * 1.38 + 2.0
+              : materialLoft + 1.35)
         : 0.0;
     Widget pile() {
       final paint = _PileLayer(
@@ -310,6 +314,7 @@ class _PilePainter extends CustomPainter {
           canvas,
           geometry,
           texture,
+          tone,
           materialLoft,
           interaction?.contact,
           interaction == null ? 0 : pressure(),
