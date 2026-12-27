@@ -5391,6 +5391,18 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get editOnlySelected => '選択した項目のみ変更';
+
+  @override
+  String get confirmSelectedOccurrences =>
+      '繰り返しタスクが含まれています。選択した回のみ変更し、他の日付と繰り返しルールは変更しません。';
+
+  @override
+  String tooManySelectedTasks(Object v0) {
+    return '一度に変更できるのは $v0 件までです。選択を減らしてください。';
+  }
+
+  @override
   String get onlySelectedRecurringOccurrencesAreDeletedUndo =>
       '繰り返しタスクは選択した回のみ削除します。10秒以内なら取り消せます。';
 

@@ -5310,6 +5310,18 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get editOnlySelected => '仅修改选中项';
+
+  @override
+  String get confirmSelectedOccurrences =>
+      '选中项包含重复待办。本次只修改选中的日期，其他日期和重复规则保持不变。';
+
+  @override
+  String tooManySelectedTasks(Object v0) {
+    return '一次最多修改 $v0 条待办，请缩小选择范围';
+  }
+
+  @override
   String get onlySelectedRecurringOccurrencesAreDeletedUndo =>
       '重复待办仅删除选中实例。10 秒内可撤销。';
 

@@ -29,12 +29,11 @@ class TodoOptionMenuRow extends StatelessWidget {
     final c = AppColors.of(context);
     return AppPressable(
       onTap: onTap,
-
       behavior: HitTestBehavior.opaque,
       semanticLabel: label,
       child: Container(
-        height: 48,
-        padding: EdgeInsets.only(left: 16 + indent, right: 16),
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: EdgeInsets.fromLTRB(16 + indent, 8, 16, 8),
         child: Row(
           children: [
             if (icon != null) ...[
@@ -56,8 +55,6 @@ class TodoOptionMenuRow extends StatelessWidget {
               child: Text(
                 label,
                 style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
             if (selected) Icon(LucideIcons.check, size: 16, color: c.brand),

@@ -3851,6 +3851,16 @@
       }
     }
   },
+  "editOnlySelected": "Edit selected tasks only",
+  "confirmSelectedOccurrences": "The selection includes recurring tasks. Only selected occurrences will change. Other dates and repeat rules will stay the same.",
+  "tooManySelectedTasks": "Select up to {v0} tasks at a time",
+  "@tooManySelectedTasks": {
+    "placeholders": {
+      "v0": {
+        "type": "Object"
+      }
+    }
+  },
   "onlySelectedRecurringOccurrencesAreDeletedUndo": "Only selected recurring occurrences are deleted. Undo within 10 seconds.",
   "deletedTasks": "Deleted {v0} tasks",
   "@deletedTasks": {

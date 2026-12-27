@@ -1,17 +1,22 @@
 import 'package:towork/l10n/strings.dart';
 
 import 'widgets/todo_option_menu_row.dart';
+import 'widgets/todo_selection_bars.dart';
 import '../../core/todo/todo_step_actions.dart';
+import '../../core/todo/todo_confirmation.dart';
+import '../../core/todo/todo_mutation_feedback.dart';
+import '../../app/workspace_clock.dart';
+import '../../domain/workspace/workspace_commands.dart' show WorkspaceCommand;
 import '../../core/todo/recurrence_action_sheet.dart';
 import 'widgets/recurrence_window_status.dart';
 import '../../app/routes.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
 import '../../core/widgets/app_pressable.dart';
@@ -36,6 +41,7 @@ import '../../core/widgets/workspace_bottom_bar.dart';
 import '../../core/widgets/workspace_dock_layer.dart';
 
 part 'todo_board_view.dart';
+part 'todo_list_actions.dart';
 part 'todo_entry_navigation.dart';
 
 /// 待办总览（02-todo-list.md）：列表/看板双视图 + 快速过滤 + 分组锚点 +
@@ -78,6 +84,10 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
 
   bool _selectionMode = false;
   final _selectedIds = <String>{};
+  final _selectionFocus = FocusNode(
+    debugLabel: 'Todo selection',
+    skipTraversal: true,
+  );
 
   final _boardCtrl = PageController(viewportFraction: .94);
 
@@ -108,6 +118,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
   void dispose() {
     _searchCtrl.dispose();
     _boardCtrl.dispose();
+    _selectionFocus.dispose();
     super.dispose();
   }
 
@@ -141,21 +152,18 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     if (!await confirmRemainingSteps(context, [todo]) || !mounted) return;
     final mutation = await workspaceUi(
       context,
-      () => _commands.toggleDone(todo.id),
+      () => _commands.editSelection([todo], const TodoFieldEdit.toggleDone()),
     );
     if (!mounted || mutation == null) return;
-    if (todo.status != TodoStatus.done && mutation.count > 0) {
-      AppToast.show(
-        context,
-        message: context.strings.completedToggledone(todo.title),
-        completion: true,
-        actionLabel: context.strings.undo,
-        onAction: () => workspaceUi(context, () async {
-          await mutation.undo();
-          return true;
-        }),
-      );
-    }
+    final completed = todo.status != TodoStatus.done;
+    showTodoMutation(
+      context,
+      mutation,
+      completed
+          ? context.strings.completedToggledone(todo.title)
+          : context.strings.restoredToPending,
+      completion: completed,
+    );
   }
 
   Future<void> _softDelete(Todo todo) async {
@@ -166,87 +174,19 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     }
     final mutation = await workspaceUi(
       context,
-      () => _commands.delete([todo.id]),
+      () => _commands.deleteSelection([todo]),
     );
     if (!mounted || mutation == null) return;
     _selectedIds.remove(todo.id);
-    if (mutation.count == 0) return;
-    AppToast.show(
-      context,
-      message: context.strings.deleted,
-      actionLabel: context.strings.undo,
-      duration: const Duration(seconds: 10),
-      onAction: () => workspaceUi(context, () async {
-        await mutation.undo();
-        return true;
-      }),
-    );
+    showTodoMutation(context, mutation, context.strings.deleted);
   }
 
   void _openDetail(Todo todo) {
     showTodoDetailSheet(context, todo.id, onDeleted: (t) => _softDelete(t));
   }
 
-  void _openReschedule(Todo todo) {
-    final now = DateTime.now();
-    final today = dayOnly(now);
-    final options = <(String, DateTime?)>[
-      (
-        context.strings.todayAt,
-        DateTime(today.year, today.month, today.day, 18),
-      ),
-      (
-        context.strings.tomorrowAt,
-        DateTime(today.year, today.month, today.day + 1, 9),
-      ),
-      (
-        context.strings.nextMondayAt,
-        DateTime(today.year, today.month, today.day + 8 - today.weekday, 9),
-      ),
-      (context.strings.clearDueDate, null),
-    ];
-    AppSheet.show<void>(
-      context,
-      title: context.strings.reschedule,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final (label, due) in options)
-            TodoOptionMenuRow(
-              label: label,
-              onTap: () async {
-                Navigator.of(context).pop();
-                if (todo.seriesId != null) {
-                  await saveTodoEdit(context, ref, todo, todo.rescheduled(due));
-                  return;
-                }
-                final saved = await workspaceUi(
-                  context,
-                  () => _commands.setDue([todo.id], due),
-                );
-                if (!mounted || saved == null) return;
-                if (due != null) {
-                  AppToast.show(
-                    context,
-                    message: context.strings.rescheduledTo(
-                      dueSmartLabel(due, now),
-                    ),
-                  );
-                } else {
-                  AppToast.show(
-                    context,
-                    message: context.strings.dueDateCleared,
-                  );
-                }
-              },
-            ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-  }
-
   void _enterSelection(Todo todo) {
+    _selectionFocus.requestFocus();
     setState(() {
       _selectionMode = true;
       _selectedIds.add(todo.id);
@@ -257,207 +197,6 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     _selectionMode = false;
     _selectedIds.clear();
   });
-
-  // 批量操作
-  Future<void> _batchDone(List<Todo> visible) async {
-    if (!await confirmRemainingSteps(
-          context,
-          visible.where((t) => _selectedIds.contains(t.id)),
-        ) ||
-        !mounted) {
-      return;
-    }
-    final mutation = await workspaceUi(
-      context,
-      () => _commands.complete(_selectedVisibleIds(visible)),
-    );
-    if (!mounted || mutation == null) return;
-    _exitSelection();
-    if (mutation.count == 0) return;
-    AppToast.show(
-      context,
-      message: context.strings.completedTasks(mutation.count),
-      actionLabel: context.strings.undo,
-      onAction: () => workspaceUi(context, () async {
-        await mutation.undo();
-        return true;
-      }),
-    );
-  }
-
-  void _batchSetCategory(List<Todo> visible) {
-    final c = AppColors.of(context);
-    final repo = ref.read(categoryListProvider.notifier);
-    final roots = repo.roots;
-    AppSheet.show<void>(
-      context,
-      title: context.strings.changeCategory,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TodoOptionMenuRow(
-              label: context.strings.uncategorized,
-              onTap: () => _applyBatchCategory(
-                null,
-                context.strings.uncategorized,
-                visible,
-              ),
-            ),
-            for (final root in roots) ...[
-              TodoOptionMenuRow(
-                dotColor: root.color,
-                label: root.name,
-                onTap: () => _applyBatchCategory(root.id, root.name, visible),
-              ),
-              for (final child in repo.childrenOf(root.id))
-                TodoOptionMenuRow(
-                  dotColor: child.color,
-                  label: child.name,
-                  indent: 24,
-                  onTap: () => _applyBatchCategory(
-                    child.id,
-                    '${root.name}/${child.name}',
-                    visible,
-                  ),
-                ),
-            ],
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-    // 未使用的色 token 保持引用（选项行自带色点）。
-    assert(c.brand != Colors.transparent);
-  }
-
-  Future<void> _applyBatchCategory(
-    String? categoryId,
-    String name,
-    List<Todo> visible,
-  ) async {
-    Navigator.of(context).pop();
-    final saved = await workspaceUi(
-      context,
-      () => _commands.setCategory(_selectedVisibleIds(visible), categoryId),
-    );
-    if (!mounted || saved == null) return;
-    _exitSelection();
-    AppToast.show(context, message: context.strings.movedTo(name));
-  }
-
-  void _batchSetDue(List<Todo> visible) {
-    final now = DateTime.now();
-    final today = dayOnly(now);
-    final options = <(String, DateTime?)>[
-      (
-        context.strings.todayAt,
-        DateTime(today.year, today.month, today.day, 18),
-      ),
-      (
-        context.strings.tomorrowAt,
-        DateTime(today.year, today.month, today.day + 1, 9),
-      ),
-      (
-        context.strings.nextMondayAt,
-        DateTime(today.year, today.month, today.day + 8 - today.weekday, 9),
-      ),
-      (context.strings.clearDueDate, null),
-    ];
-    AppSheet.show<void>(
-      context,
-      title: context.strings.changeDueDate,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final (label, due) in options)
-            TodoOptionMenuRow(
-              label: label,
-              onTap: () async {
-                Navigator.of(context).pop();
-                final saved = await workspaceUi(
-                  context,
-                  () => _commands.setDue(_selectedVisibleIds(visible), due),
-                );
-                if (!mounted || saved == null) return;
-                _exitSelection();
-                AppToast.show(
-                  context,
-                  message: due == null
-                      ? context.strings.dueDateCleared
-                      : context.strings.rescheduled(label),
-                );
-              },
-            ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-  }
-
-  void _batchDelete(List<Todo> visible) {
-    final targets = visible.where((t) => _selectedIds.contains(t.id)).toList();
-    if (targets.isEmpty) {
-      _exitSelection();
-      return;
-    }
-    AppSheet.show<void>(
-      context,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.strings.deleteTasks(targets.length),
-              style: AppTextStyles.title2.copyWith(
-                color: AppColors.of(context).labelPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              context.strings.onlySelectedRecurringOccurrencesAreDeletedUndo,
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.of(context).labelSecondary,
-              ),
-            ),
-            const SizedBox(height: 20),
-            AppButton(
-              label: context.strings.deleteLabel,
-              type: AppButtonType.destructive,
-              expand: true,
-              onPressed: () async {
-                Navigator.of(context).pop();
-                final mutation = await workspaceUi(
-                  context,
-                  () => _commands.delete(targets.map((todo) => todo.id)),
-                );
-                if (!mounted || mutation == null) return;
-                _exitSelection();
-                AppToast.show(
-                  context,
-                  message: context.strings.deletedTasks(mutation.count),
-                  actionLabel: context.strings.undo,
-                  duration: const Duration(seconds: 10),
-                  onAction: () => workspaceUi(context, () async {
-                    await mutation.undo();
-                    return true;
-                  }),
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            AppButton(
-              label: context.strings.cancel,
-              type: AppButtonType.secondary,
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   void _toggleSelectAll(List<Todo> visible) {
     setState(() {
@@ -475,7 +214,28 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
   // 构建
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_selectionMode,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && _selectionMode) _exitSelection();
+    },
+    child: Focus(
+      focusNode: _selectionFocus,
+      skipTraversal: true,
+      onKeyEvent: (_, event) {
+        if (!_selectionMode ||
+            event is! KeyDownEvent ||
+            event.logicalKey != LogicalKeyboardKey.escape) {
+          return KeyEventResult.ignored;
+        }
+        _exitSelection();
+        return KeyEventResult.handled;
+      },
+      child: _buildPage(context),
+    ),
+  );
+
+  Widget _buildPage(BuildContext context) {
     final c = AppColors.of(context);
     final category = ref
         .watch(categoryListProvider)
@@ -512,12 +272,12 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
 
     return Scaffold(
       backgroundColor: c.bgGround,
-      bottomNavigationBar: _selectionMode ? _buildBatchBar(c, visible) : null,
+      bottomNavigationBar: _selectionMode ? _buildBatchBar(visible) : null,
       body: SafeArea(
         child: Column(
           children: [
             if (_selectionMode)
-              _buildSelectionBar(c, visible)
+              _buildSelectionBar(visible)
             else
               _buildAppBar(c, title: context.strings.task),
             _buildFilterBar(c, overview),
@@ -548,13 +308,13 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     return Scaffold(
       backgroundColor: c.bgGround,
       bottomNavigationBar: _selectionMode
-          ? _buildBatchBar(c, _categorySelectable(overview))
+          ? _buildBatchBar(_categorySelectable(overview))
           : null,
       body: SafeArea(
         child: Column(
           children: [
             if (_selectionMode)
-              _buildSelectionBar(c, _categorySelectable(overview))
+              _buildSelectionBar(_categorySelectable(overview))
             else
               _buildAppBar(
                 c,
@@ -789,39 +549,12 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     addLabel: context.strings.newTask,
   );
 
-  Widget _buildSelectionBar(AppColors c, List<Todo> visible) {
-    return SizedBox(
-      height: 56,
-      child: Row(
-        children: [
-          AppButton(
-            label: context.strings.cancel,
-            type: AppButtonType.ghost,
-            onPressed: _exitSelection,
-          ),
-          Expanded(
-            child: Center(
-              child: Text(
-                context.strings.selectedBuildselectionbar(
-                  _selectedVisibleIds(visible).length,
-                ),
-                style: AppTextStyles.subhead.copyWith(color: c.labelPrimary),
-              ),
-            ),
-          ),
-          AppButton(
-            label:
-                _selectedVisibleIds(visible).length == visible.length &&
-                    visible.isNotEmpty
-                ? context.strings.deselectAll
-                : context.strings.selectAll,
-            type: AppButtonType.ghost,
-            onPressed: () => _toggleSelectAll(visible),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildSelectionBar(List<Todo> visible) => TodoSelectionHeader(
+    count: _selectedVisibleIds(visible).length,
+    total: visible.length,
+    onCancel: _exitSelection,
+    onToggleAll: () => _toggleSelectAll(visible),
+  );
 
   // 快速过滤条（02 §3.3）
   Widget _buildFilterBar(AppColors c, TodoOverview overview) {
@@ -1131,76 +864,16 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     );
   }
 
-  // 批量操作工具条（02 §5.4）
-  Widget _buildBatchBar(AppColors c, List<Todo> visible) {
-    Widget action(
-      IconData icon,
-      String label,
-      VoidCallback onTap, {
-      Color? color,
-    }) {
-      return Expanded(
-        child: AppPressable(
-          onTap: onTap,
-
-          behavior: HitTestBehavior.opaque,
-          semanticLabel: context.strings.selectedAction(
-            label,
-            _selectedVisibleIds(visible).length,
-          ),
-          child: SizedBox(
-            height: 56,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 20, color: color ?? c.labelPrimary),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  style: AppTextStyles.caption.copyWith(
-                    color: color ?? c.labelSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: c.bgPrimary,
-        border: Border(top: BorderSide(color: c.separator, width: 0.5)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            action(
-              LucideIcons.check,
-              context.strings.complete,
-              () => _batchDone(visible),
-            ),
-            action(
-              LucideIcons.folder,
-              context.strings.changeCategory,
-              () => _batchSetCategory(visible),
-            ),
-            action(
-              LucideIcons.calendar,
-              context.strings.changeDueDate,
-              () => _batchSetDue(visible),
-            ),
-            action(
-              LucideIcons.trash2,
-              context.strings.deleteLabel,
-              () => _batchDelete(visible),
-              color: c.labelPrimary,
-            ),
-          ],
-        ),
-      ),
+  Widget _buildBatchBar(List<Todo> visible) {
+    final tasks = _selected(visible);
+    return TodoBatchBar(
+      count: tasks.length,
+      onComplete: tasks.any((todo) => todo.isActive)
+          ? () => _batchDone(tasks)
+          : null,
+      onCategory: () => _batchSetCategory(tasks),
+      onDeadline: () => _batchSetDue(tasks),
+      onDelete: () => _batchDelete(tasks),
     );
   }
 }

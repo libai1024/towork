@@ -5599,6 +5599,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get editOnlySelected => 'Edit selected tasks only';
+
+  @override
+  String get confirmSelectedOccurrences =>
+      'The selection includes recurring tasks. Only selected occurrences will change. Other dates and repeat rules will stay the same.';
+
+  @override
+  String tooManySelectedTasks(Object v0) {
+    return 'Select up to $v0 tasks at a time';
+  }
+
+  @override
   String get onlySelectedRecurringOccurrencesAreDeletedUndo =>
       'Only selected recurring occurrences are deleted. Undo within 10 seconds.';
 

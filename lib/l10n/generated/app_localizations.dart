@@ -9465,6 +9465,24 @@ abstract class AppLocalizations {
   /// **'Delete {v0} tasks?'**
   String deleteTasks(Object v0);
 
+  /// No description provided for @editOnlySelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit selected tasks only'**
+  String get editOnlySelected;
+
+  /// No description provided for @confirmSelectedOccurrences.
+  ///
+  /// In en, this message translates to:
+  /// **'The selection includes recurring tasks. Only selected occurrences will change. Other dates and repeat rules will stay the same.'**
+  String get confirmSelectedOccurrences;
+
+  /// No description provided for @tooManySelectedTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Select up to {v0} tasks at a time'**
+  String tooManySelectedTasks(Object v0);
+
   /// No description provided for @onlySelectedRecurringOccurrencesAreDeletedUndo.
   ///
   /// In en, this message translates to:

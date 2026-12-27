@@ -133,7 +133,7 @@ void main() {
         ],
       );
       final next = DateTime(2026, 11, 21);
-      await todos.setDue([task.id], next);
+      await todos.editSelection([task], TodoFieldEdit.reschedule(next));
       final scheduled = session.todos.byId(task.id)!;
       expect(scheduled.dueAt, next);
       expect(scheduled.remindRules, hasLength(3));
@@ -162,6 +162,75 @@ void main() {
     },
   );
 
+  test('a batch retains a single durable undo, skips unchanged rows and rejects stale selections', () async {
+    final category = (await commands.run(
+      (_, repo) =>
+          repo.createCategory(name: '出差', color: const Color(0xff567890)),
+    )).value;
+    final a = await todos.create(title: '机票', dueAt: DateTime(2026, 12, 8, 11));
+    final b = await todos.create(
+      title: '住宿',
+      categoryId: category.id,
+      dueAt: DateTime(2026, 12, 9, 18),
+    );
+    final move = await todos.editSelection([
+      a,
+      b,
+      a,
+    ], TodoFieldEdit.categorize(category.id));
+    expect(move.count, 1);
+    expect(session.todos.byId(a.id)!.categoryId, category.id);
+    expect(session.todos.byId(b.id)!.version, b.version);
+    await move.undo();
+    expect(session.todos.byId(a.id)!.categoryId, isNull);
+    final current = session.todos.byId(a.id)!;
+    final reschedule = await todos.editSelection([
+      current,
+      b,
+    ], TodoFieldEdit.reschedule(DateTime(2026, 12, 15, 12)));
+    expect(reschedule.count, 2);
+    await reschedule.undo();
+    final first = session.todos.byId(a.id)!;
+    final second = session.todos.byId(b.id)!;
+    expect(first.dueAt, a.dueAt);
+    expect(second.dueAt, b.dueAt);
+    await commands.updateTodo(second.copyWith(note: '新备注'));
+    for (final change in [
+      () => todos.editSelection([
+        first,
+        second,
+      ], const TodoFieldEdit.reschedule(null)),
+      () => todos.editSelection([
+        first,
+        second,
+      ], TodoFieldEdit.categorize(category.id)),
+      () => todos.deleteSelection([first, second]),
+    ]) {
+      await expectLater(
+        change(),
+        throwsA(
+          isA<WorkspaceFailure>().having(
+            (error) => error.code,
+            'code',
+            WorkspaceFailureCode.versionConflict,
+          ),
+        ),
+      );
+    }
+    expect(session.todos.byId(a.id)!.version, first.version);
+    expect(session.todos.byId(b.id)!.note, '新备注');
+    await expectLater(
+      todos.editSelection([first], const TodoFieldEdit.categorize('removed')),
+      throwsA(isA<WorkspaceFailure>()),
+    );
+    await close();
+    db = AppDatabase.background(File('${dir.path}/db.sqlite'));
+    await attach();
+    expect(session.todos.byId(a.id)!.dueAt, a.dueAt);
+    expect(session.todos.byId(b.id)!.dueAt, b.dueAt);
+    expect(session.todos.byId(b.id)!.note, '新备注');
+  });
+
   test('field commands deduplicate ids, skip unchanged writes and undo only the addressed task', () async {
     final task = await todos.create(title: '改期', note: '原备注');
     final other = await todos.create(title: '保持原样');
@@ -172,7 +241,10 @@ void main() {
       'missing',
     ], TodoFieldEdit.reschedule(due));
     expect(change.value, 1);
-    expect(await todos.setDue([task.id], due), 1);
+    final unchanged = await todos.editSelection([
+      session.todos.byId(task.id)!,
+    ], TodoFieldEdit.reschedule(due.toUtc()));
+    expect(unchanged.count, 0);
     expect(session.todos.byId(task.id)!.version, 2);
     expect((await db.select(db.workspaceOperations).get()).length, 3);
     await change.undo();
