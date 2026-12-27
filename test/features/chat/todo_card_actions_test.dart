@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/providers.dart';
+import 'package:towork/app/todo/todo_view_model.dart';
+import 'package:towork/core/widgets/app_sheet.dart';
 import 'package:towork/core/todo/todo_detail_sheet.dart';
 import 'package:towork/core/widgets/app_toast.dart';
 import 'package:towork/data/repositories/todo_repository.dart';
@@ -92,6 +96,126 @@ Future<void> _askDelete(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'saving once locks dismissal and only closes the original editor',
+    (tester) async {
+      final result = Completer<TodoMutation>();
+      var saves = 0;
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            navigatorKey: navigator,
+            theme: AppTheme.light,
+            home: const Scaffold(body: Text('原会话')),
+          ),
+        ),
+      );
+      addTearDown(AppToast.dismiss);
+      AppSheet.show<void>(
+        tester.element(find.text('原会话')),
+        title: '修改待办',
+        guarded: true,
+        compactForKeyboard: true,
+        child: ChatTodoEditSheet(
+          todo: Todo(id: 'draft', title: '原文', createdAt: _created),
+          categories: const [],
+          onSave: (_) {
+            saves++;
+            return result.future;
+          },
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), '正在保存的草稿');
+      await tester.pump();
+      await tester.tap(find.text('保存'));
+      await tester.tap(find.text('保存'));
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(saves, 1);
+      expect(find.text('放弃这次编辑？'), findsNothing);
+      expect(find.byType(ChatTodoEditSheet), findsOneWidget);
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('新打开的页面')),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 650));
+      result.complete(TodoMutation(count: 1));
+      await tester.pumpAndSettle();
+      expect(find.text('新打开的页面'), findsOneWidget);
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('原会话'), findsOneWidget);
+      expect(find.byType(ChatTodoEditSheet), findsNothing);
+    },
+  );
+
+  testWidgets('editing a card protects the draft and keeps the original time', (
+    tester,
+  ) async {
+    final repo = await _mount(tester, steps: false);
+    final editor = find.byType(ChatTodoEditSheet);
+    Finder inEditor(Finder finder) =>
+        find.descendant(of: editor, matching: finder);
+    final original = inEditor(find.textContaining('11:25'));
+    expect(original, findsOneWidget);
+    await tester.tap(inEditor(find.text('无截止')));
+    await tester.pumpAndSettle();
+    await tester.enterText(inEditor(find.byType(TextField)), '回归这次发布');
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('放弃这次编辑？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(inEditor(find.text('回归这次发布')), findsOneWidget);
+    await tester.tap(original);
+    await tester.pumpAndSettle();
+    final save = inEditor(find.text('保存'));
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(editor, findsNothing);
+    expect(repo.byId('card')!.dueAt, DateTime(2027, 5, 14, 11, 25));
+    expect(repo.byId('card')!.title, '回归这次发布');
+    expect(find.text('已修改'), findsOneWidget);
+    await tester.tap(find.text('撤销').last);
+    await tester.pumpAndSettle();
+    expect(repo.byId('card')!.title, '检查版本计划');
+    expect(repo.byId('card')!.dueAt, DateTime(2027, 5, 14, 11, 25));
+  });
+
+  testWidgets(
+    'a stale chat edit stays open and cannot replace the current task',
+    (tester) async {
+      final repo = await _mount(tester, steps: false);
+      final editor = find.byType(ChatTodoEditSheet);
+      final field = find.descendant(
+        of: editor,
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(field, '保留这个草稿');
+      await tester.pump();
+      repo.updateTodo(repo.byId('card')!.copyWith(title: '另一窗口的更新'));
+      await tester.pumpAndSettle();
+      final save = find.descendant(of: editor, matching: find.text('保存'));
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(repo.byId('card')!.title, '另一窗口的更新');
+      expect(find.text('记录已变化，请重新打开后再操作'), findsOneWidget);
+      expect(find.text('保留这个草稿'), findsOneWidget);
+      await tester.tapAt(const Offset(15, 15));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('放弃编辑'));
+      await tester.pumpAndSettle();
+      expect(editor, findsNothing);
+    },
+  );
+
   testWidgets(
     'a recurring card without steps also opens the scope-aware detail editor',
     (tester) async {

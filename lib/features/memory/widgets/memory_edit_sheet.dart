@@ -135,14 +135,14 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
     if (_saving || _controller.text.trim().isEmpty) return;
     final onSave = widget.onSave;
     if (onSave == null) {
-      Navigator.pop(context, _draft);
+      AppSheet.finish(context, _draft);
       return;
     }
     setState(() => _saving = true);
     final saved = await onSave(_draft);
     if (!mounted) return;
     if (saved) {
-      Navigator.pop(context, _draft);
+      AppSheet.finish(context, _draft);
     } else {
       // 保存失败：弹层保留，已输入内容不动，等待用户修改后重试。
       setState(() => _saving = false);

@@ -119,7 +119,7 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
       setState(() => _saving = false);
     } else {
       AppToast.show(context, message: context.strings.created);
-      Navigator.of(context).pop();
+      AppSheet.finish<void>(context);
     }
   }
 

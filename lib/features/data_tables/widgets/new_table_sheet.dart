@@ -105,7 +105,7 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
             seedRows: widget.template?.seedRows ?? const [],
             typeId: _typeId,
           );
-      if (mounted) Navigator.of(context).pop(table);
+      if (mounted) AppSheet.finish(context, table);
     });
     if (mounted) setState(() => _saving = false);
   }

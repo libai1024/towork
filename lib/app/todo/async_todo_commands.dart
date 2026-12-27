@@ -78,6 +78,22 @@ class AsyncTodoCommands {
     return _edit(selected.where(edit.changes).map((t) => t.id), edit);
   }
 
+  /// A card can remain open while a different window edits the task or
+  /// archives the destination category. Only save against what was displayed.
+  Future<TodoMutation> saveEdit(Todo before, Todo after) async {
+    _checked([before]);
+    final category = after.categoryId;
+    if (after.id != before.id ||
+        after.version != before.version ||
+        (category != null &&
+            category != before.categoryId &&
+            commands.categories.byId(category)?.archived != false)) {
+      throw const WorkspaceFailure(WorkspaceFailureCode.versionConflict);
+    }
+    final receipt = await commands.run((draft, _) => draft.updateTodo(after));
+    return TodoMutation(count: 1, undo: receipt.undo);
+  }
+
   Future<TodoMutation> deleteSelection(Iterable<Todo> displayed) async =>
       delete(_checked(displayed).map((todo) => todo.id));
 

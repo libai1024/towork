@@ -124,25 +124,19 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       _detail(todo);
       return;
     }
+    final commands = ref.read(asyncTodoCommandsProvider);
     AppSheet.show<void>(
       context,
       title: context.strings.editTask,
+      guarded: true,
+      compactForKeyboard: true,
       child: ChatTodoEditSheet(
         todo: todo,
         onSteps: () {
-          Navigator.of(context).pop();
-          _detail(todo);
+          if (mounted) _detail(todo);
         },
         categories: ref.read(categoryListProvider),
-        onSave: (updated) async {
-          final saved = await workspaceUi(context, () async {
-            await ref.read(workspaceUiCommandsProvider).updateTodo(updated);
-            return true;
-          });
-          if (!mounted || saved != true) return;
-          Navigator.of(context).pop();
-          AppToast.show(context, message: context.strings.updatedEdittodo);
-        },
+        onSave: (updated) => commands.saveEdit(todo, updated),
       ),
     );
   }

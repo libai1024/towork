@@ -49,7 +49,7 @@ class _CreateTypeSheetState extends ConsumerState<_CreateTypeSheet> {
       final type = await ref
           .read(businessUiCommandsProvider)
           .createType(_name.text);
-      if (mounted) Navigator.of(context).pop(type);
+      if (mounted) AppSheet.finish(context, type);
     });
     if (mounted) setState(() => _saving = false);
   }

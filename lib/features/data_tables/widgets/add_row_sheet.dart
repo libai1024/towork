@@ -99,7 +99,7 @@ class _AddRowSheetState extends ConsumerState<_AddRowSheet> {
           .read(businessUiCommandsProvider)
           .addRow(widget.table, Map.of(_values));
       HapticFeedback.mediumImpact();
-      if (mounted) Navigator.of(context).pop(row);
+      if (mounted) AppSheet.finish(context, row);
     });
     if (mounted) setState(() => _saving = false);
   }

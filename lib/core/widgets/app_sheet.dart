@@ -14,6 +14,20 @@ import 'glass_surface.dart';
 class AppSheet {
   AppSheet._();
 
+  /// Finish the form that submitted the write, even if another page opened
+  /// while waiting for storage. Use a context inside the sheet.
+  static void finish<T>(BuildContext context, [T? result]) {
+    if (!context.mounted) return;
+    final route = ModalRoute.of(context);
+    if (route is! PopupRoute || !route.isActive) return;
+    final navigator = route.navigator!;
+    if (route.isCurrent) {
+      navigator.pop(result);
+    } else {
+      navigator.removeRoute(route, result);
+    }
+  }
+
   static Future<T?> show<T>(
     BuildContext context, {
     required Widget child,

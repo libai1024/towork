@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/todo/daily_overview.dart';
+import 'package:towork/app/todo/todo_view_model.dart';
 import 'package:towork/app/workspace_clock.dart';
 import 'package:towork/core/todo/todo_due_editor.dart';
 import 'package:towork/core/todo/todo_utils.dart';
+import 'package:towork/core/widgets/app_sheet.dart';
 import 'package:towork/domain/models/todo.dart';
 import 'package:towork/features/chat/widgets/chat_todo_edit_sheet.dart';
 import 'package:towork/theme/app_theme.dart';
@@ -112,16 +114,22 @@ void main() {
     'chat shortcut one week later uses 18:00 through a clock change',
     (tester) async {
       Todo? saved;
-      await _mount(
-        tester,
-        ChatTodoEditSheet(
+      await _mount(tester, const Text('会话'), now: DateTime(2026, 10, 29, 11));
+      AppSheet.show<void>(
+        tester.element(find.text('会话')),
+        guarded: true,
+        child: ChatTodoEditSheet(
           todo: _task(null),
           categories: const [],
-          onSave: (todo) => saved = todo,
+          onSave: (todo) async {
+            saved = todo;
+            return TodoMutation(count: 0);
+          },
         ),
-        now: DateTime(2026, 10, 29, 11),
       );
+      await tester.pumpAndSettle();
       await tester.tap(find.textContaining('11月5日'));
+      await tester.pump();
       await tester.tap(find.text('保存'));
       await tester.pumpAndSettle();
       expect(saved!.dueAt, DateTime(2026, 11, 5, 18));

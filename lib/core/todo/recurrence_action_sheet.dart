@@ -148,7 +148,7 @@ class _RecurrenceActionSheetState extends State<RecurrenceActionSheet> {
       final result = await widget.service.execute(
         widget.proposal.choices[_selected].command,
       );
-      if (mounted) Navigator.of(context).pop(result);
+      if (mounted) AppSheet.finish(context, result);
     } catch (error) {
       if (mounted) {
         setState(() {
