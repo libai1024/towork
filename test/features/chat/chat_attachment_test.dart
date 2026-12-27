@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/attachment_provider.dart';
@@ -149,6 +150,85 @@ void main() {
   }
 
   final chip = find.byKey(const ValueKey('pending-attachment-chip'));
+
+  Future<void> type(WidgetTester tester, String draft) async {
+    text.text = draft;
+    await tester.pumpAndSettle();
+    await tester.showKeyboard(find.byKey(const ValueKey('chat-text-input')));
+    await tester.pump();
+  }
+
+  for (final key in [
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+  ]) {
+    testWidgets('回车先交给输入法选词，确认后仅发送一次 $key', (tester) async {
+      await mount(tester);
+      await type(tester, 'zhong');
+      const composing = TextEditingValue(
+        text: 'zhong',
+        composing: TextRange(start: 0, end: 5),
+        selection: TextSelection.collapsed(offset: 5),
+      );
+      tester.testTextInput.updateEditingValue(composing);
+      await tester.pump();
+      final handled = await tester.sendKeyEvent(key);
+      await tester.pump();
+      expect(handled, isFalse, reason: '选词时交还原生输入法');
+      expect(sent, isEmpty);
+      expect(text.value, composing);
+      await tester.enterText(find.byType(TextField), '中文确认');
+      await tester.sendKeyDownEvent(key);
+      await tester.pump();
+      text.text = '刚输入的下一条';
+      await tester.pump();
+      await tester.sendKeyRepeatEvent(key);
+      await tester.sendKeyUpEvent(key);
+      await tester.pumpAndSettle();
+      expect(sent.single.$1, '中文确认');
+      expect(text.text, '刚输入的下一条');
+      expect(focus.hasFocus, isTrue);
+    });
+  }
+
+  testWidgets('Shift 回车仅替换选区为换行，软键盘发送后保留焦点', (tester) async {
+    await mount(tester);
+    await type(tester, '第一行中间第二行');
+    text.selection = const TextSelection(baseOffset: 5, extentOffset: 3);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    expect(text.text, '第一行\n第二行');
+    expect(text.selection, const TextSelection.collapsed(offset: 4));
+    expect(sent, isEmpty);
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pumpAndSettle();
+    expect(sent.single.$1, '第一行\n第二行');
+    expect(focus.hasFocus, isTrue);
+  });
+
+  testWidgets('附件按钮获得焦点时按回车打开选择器，不发送输入框里的文字', (tester) async {
+    await mount(tester);
+    await type(tester, '草稿还没写完');
+    final target = find
+        .descendant(
+          of: find.byTooltip('添加附件'),
+          matching: find.byType(GestureDetector),
+        )
+        .last;
+    Focus.of(tester.element(target)).requestFocus();
+    await tester.pumpAndSettle();
+    expect(focus.hasFocus, isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(text.text, '草稿还没写完');
+    expect(
+      find.byKey(const ValueKey('attachment-source-文本文件')),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('选取文本文件期间切换会话，不把旧文件带到新草稿', (tester) async {
     final picker = _PendingTextSelector();

@@ -156,6 +156,39 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     });
   }
 
+  KeyEventResult _editingKey(FocusNode node, KeyEvent event) {
+    final key = event.logicalKey;
+    final keyboard = HardwareKeyboard.instance;
+    if ((key != LogicalKeyboardKey.enter &&
+            key != LogicalKeyboardKey.numpadEnter) ||
+        keyboard.isAltPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed) {
+      return KeyEventResult.ignored;
+    }
+    final value = widget.controller.value;
+    if (value.isComposingRangeValid && !value.composing.isCollapsed) {
+      // Let the platform IME commit the selected candidate first.
+      return KeyEventResult.skipRemainingHandlers;
+    }
+    if (event is KeyDownEvent && !widget.isSavingInput) {
+      if (keyboard.isShiftPressed) {
+        final selection = value.selection;
+        if (selection.isValid) {
+          widget.controller.value = value
+              .replaced(selection, '\n')
+              .copyWith(
+                selection: TextSelection.collapsed(offset: selection.start + 1),
+                composing: TextRange.empty,
+              );
+        }
+      } else {
+        _submit();
+      }
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
@@ -194,6 +227,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       style: inputStyle,
       cursorColor: c.labelPrimary,
       textInputAction: TextInputAction.send,
+      onEditingComplete: widget.controller.clearComposing,
       onSubmitted: (_) => _submit(),
       decoration: appInlineInput(
         hintText: keyboardHold
@@ -314,7 +348,15 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       alignment: Alignment.center,
       children: [
         if (!active && (!voice || canSend))
-          ExcludeSemantics(excluding: keyboardHold, child: input),
+          ExcludeSemantics(
+            excluding: keyboardHold,
+            child: Focus(
+              canRequestFocus: false,
+              includeSemantics: false,
+              onKeyEvent: _editingKey,
+              child: input,
+            ),
+          ),
         if (voice && !canSend || keyboardHold)
           SizedBox(width: double.infinity, child: voiceControl),
       ],
@@ -355,7 +397,6 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     }
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.enter): _submit,
         if (active)
           const SingleActivator(LogicalKeyboardKey.escape): _clearCapture,
       },
