@@ -21,6 +21,7 @@ class AppSheet {
     Widget? titleLeading,
     bool isScrollControlled = true,
     bool dismissible = true,
+    bool compactForKeyboard = false,
   }) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -61,6 +62,11 @@ class AppSheet {
         ),
       );
     }
+    // Keep search state, focus and any in-flight request as the IME changes
+    // the title row into a trailing close button.
+    final body = compactForKeyboard
+        ? KeyedSubtree(key: GlobalKey(), child: child)
+        : child;
     return showModalBottomSheet<T>(
       context: context,
       useRootNavigator: false,
@@ -96,7 +102,14 @@ class AppSheet {
                 title: title,
                 titleLeading: titleLeading,
                 mobile: true,
-                child: child,
+                compact:
+                    compactForKeyboard &&
+                    media.viewInsets.bottom > 0 &&
+                    media.size.height -
+                            media.viewInsets.bottom -
+                            media.viewPadding.vertical <
+                        232,
+                child: body,
               ),
             ),
           ),
@@ -112,93 +125,105 @@ class _SheetSurface extends StatelessWidget {
     this.title,
     this.titleLeading,
     this.mobile = false,
+    this.compact = false,
   });
   final Widget child;
   final String? title;
   final Widget? titleLeading;
-  final bool mobile;
+  final bool mobile, compact;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final close = Tooltip(
+      message: context.strings.close,
+      excludeFromSemantics: true,
+      child: AppPressable(
+        semanticLabel: context.strings.close,
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => Navigator.of(context).pop(),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(color: c.fill2, shape: BoxShape.circle),
+            child: Icon(LucideIcons.x, size: 17, color: c.labelSecondary),
+          ),
+        ),
+      ),
+    );
     return GlassSurface(
       radius: 24,
       blur: 8,
       opacity: .97,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (mobile)
-            Center(
-              child: Container(
-                width: 32,
-                height: 4,
-                margin: const EdgeInsets.only(top: 8, bottom: 4),
-                decoration: BoxDecoration(
-                  color: c.fill3,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-          if (title != null)
-            Padding(
-              padding: EdgeInsets.fromLTRB(16, mobile ? 0 : 8, 8, 4),
+      child: compact && title != null
+          ? Semantics(
+              namesRoute: true,
+              label: title,
+              container: true,
+              explicitChildNodes: true,
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  if (titleLeading != null) ...[
-                    titleLeading!,
-                    const SizedBox(width: 6),
-                  ],
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title!,
-                        style: AppTextStyles.title3.copyWith(
-                          color: c.labelPrimary,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Tooltip(
-                    message: context.strings.close,
-                    excludeFromSemantics: true,
-                    child: AppPressable(
-                      semanticLabel: context.strings.close,
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Center(
-                        widthFactor: 1,
-                        heightFactor: 1,
-                        child: Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: c.fill2,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            LucideIcons.x,
-                            size: 17,
-                            color: c.labelSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
+                  Expanded(child: child),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6, bottom: 6),
+                    child: close,
                   ),
                 ],
               ),
             )
-          else
-            SizedBox(height: mobile ? 6 : 12),
-          Flexible(child: child),
-          const SizedBox(height: 8),
-        ],
-      ),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (mobile)
+                  Center(
+                    child: Container(
+                      width: 32,
+                      height: 4,
+                      margin: const EdgeInsets.only(top: 8, bottom: 4),
+                      decoration: BoxDecoration(
+                        color: c.fill3,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                if (title != null)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(16, mobile ? 0 : 8, 8, 4),
+                    child: Row(
+                      children: [
+                        if (titleLeading != null) ...[
+                          titleLeading!,
+                          const SizedBox(width: 6),
+                        ],
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              title!,
+                              style: AppTextStyles.title3.copyWith(
+                                color: c.labelPrimary,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        close,
+                      ],
+                    ),
+                  )
+                else
+                  SizedBox(height: mobile ? 6 : 12),
+                Flexible(child: child),
+                const SizedBox(height: 8),
+              ],
+            ),
     );
   }
 }

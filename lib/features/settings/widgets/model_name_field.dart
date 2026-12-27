@@ -57,12 +57,13 @@ class _ModelNameFieldState extends State<ModelNameField> {
     final choice = await AppSheet.show<String>(
       context,
       title: context.strings.availableModels,
+      compactForKeyboard: true,
       child: ModelDirectorySheet(
         product: widget.descriptor.kind,
         icons: widget.icons,
         load: load,
         cached: _cached,
-        current: widget.controller.text,
+        current: widget.controller.text.trim(),
         onLoaded: (items) {
           if (mounted && revision == widget.credentialsRevision) {
             setState(() => _cached = items);
@@ -81,6 +82,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
 
   Future<void> _pickIcon() async {
     final id = widget.controller.text.trim();
+    final revision = widget.credentialsRevision;
     if (id.isEmpty) return;
     FocusScope.of(context).unfocus();
     final choice = await AppSheet.show<String>(
@@ -91,6 +93,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
     if (!mounted ||
         choice == null ||
         !widget.enabled ||
+        revision != widget.credentialsRevision ||
         widget.controller.text.trim() != id) {
       return;
     }
@@ -102,23 +105,27 @@ class _ModelNameFieldState extends State<ModelNameField> {
     if (product != ProviderKind.custom) return ProviderLogo(product, size: 14);
     final id = widget.controller.text.trim();
     final brand = modelBrand(product, id, widget.icons);
-    return IconButton(
-      key: const ValueKey('model-icon-picker'),
-      tooltip: context.strings.changeModelIcon,
-      onPressed: widget.enabled && id.isNotEmpty ? _pickIcon : null,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-      icon: Semantics(
-        value: brand == AiBrand.compatible
-            ? context.strings.genericModelIcon
-            : brandLabel(brand),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BrandLogo(brand: brand, size: 18),
-            const SizedBox(width: 2),
-            if (id.isNotEmpty) const Icon(LucideIcons.chevronDown, size: 12),
-          ],
+    return Tooltip(
+      message: context.strings.changeModelIcon,
+      excludeFromSemantics: true,
+      child: IconButton(
+        key: const ValueKey('model-icon-picker'),
+        onPressed: widget.enabled && id.isNotEmpty ? _pickIcon : null,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+        icon: Semantics(
+          label: context.strings.changeModelIcon,
+          value: brand == AiBrand.compatible
+              ? context.strings.genericModelIcon
+              : brandLabel(brand),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BrandLogo(brand: brand, size: 18),
+              const SizedBox(width: 2),
+              if (id.isNotEmpty) const Icon(LucideIcons.chevronDown, size: 12),
+            ],
+          ),
         ),
       ),
     );

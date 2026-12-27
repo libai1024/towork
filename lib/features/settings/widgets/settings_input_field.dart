@@ -72,7 +72,7 @@ class _SettingsInputFieldState extends State<SettingsInputField> {
                 ),
               );
               final compact =
-                  bounds.maxWidth < 170 ||
+                  bounds.maxWidth < (widget.prefix == null ? 170 : 236) ||
                   MediaQuery.textScalerOf(context).scale(14) >= 23;
               final editor = Semantics(
                 label: widget.label,
@@ -99,26 +99,31 @@ class _SettingsInputFieldState extends State<SettingsInputField> {
                   onChanged: widget.onChanged,
                   onSubmitted: widget.onSubmitted,
                   style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-                  decoration:
-                      appInlineInput(
-                        hintText: widget.hint,
-                        hintStyle: AppTextStyles.body.copyWith(
-                          color: c.labelTertiary,
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                      ).copyWith(
-                        prefixIcon: widget.prefix,
-                        prefixIconConstraints: const BoxConstraints(
-                          minWidth: 24,
-                        ),
-                      ),
+                  decoration: appInlineInput(
+                    hintText: widget.hint,
+                    hintStyle: AppTextStyles.body.copyWith(
+                      color: c.labelTertiary,
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 3),
+                  ),
                 ),
               );
               if (compact) {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [label, editor],
+                  children: [
+                    if (widget.prefix == null)
+                      label
+                    else
+                      Row(
+                        children: [
+                          Expanded(child: label),
+                          widget.prefix!,
+                        ],
+                      ),
+                    editor,
+                  ],
                 );
               }
               return Row(
@@ -130,6 +135,10 @@ class _SettingsInputFieldState extends State<SettingsInputField> {
                     child: label,
                   ),
                   const SizedBox(width: 10),
+                  if (widget.prefix != null) ...[
+                    widget.prefix!,
+                    const SizedBox(width: 4),
+                  ],
                   Expanded(child: editor),
                 ],
               );
