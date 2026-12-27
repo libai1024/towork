@@ -385,6 +385,57 @@ void main() {
     expect(recording.top, greaterThan(0));
   });
 
+  testWidgets('语音唤起可以直接点击结束录音，重复点击只停止一次', (tester) async {
+    final container = await mount(
+      tester,
+      _Host(const AssistLaunch(voice: true)),
+    );
+    final id = speech.starts.single;
+    final status = find.byKey(const ValueKey('voice-inline-status'));
+    expect(find.text('结束录音'), findsOneWidget);
+    expect(tester.getSize(status).height, greaterThanOrEqualTo(44));
+    expect(find.bySemanticsLabel('正在录音'), findsOneWidget);
+    speech.emit(id, SpeechEventKind.partial, text: '下午开会');
+    await tester.pump();
+    final point = tester.getCenter(status);
+    await tester.tapAt(point);
+    await tester.pump();
+    await tester.tapAt(point);
+    await tester.pump();
+    expect(speech.stops, [id]);
+    expect(find.text('结束录音'), findsNothing);
+    expect(container.read(currentSessionIdProvider), isNull);
+    speech.emit(id, SpeechEventKind.finalResult, text: '下午开会');
+    await tester.pump();
+    await tester.tap(find.byTooltip('取消语音输入'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+    expect(container.read(currentSessionIdProvider), isNull);
+  });
+
+  testWidgets('快问听写横屏和键盘收起过程中仍能点到结束和编辑', (tester) async {
+    await mount(tester, _Host(const AssistLaunch(voice: true)));
+    final id = speech.starts.single;
+    speech.emit(id, SpeechEventKind.partial, text: '上周的项目总结' * 90);
+    tester.view.physicalSize = const Size(844, 390);
+    final status = find.byKey(const ValueKey('voice-inline-status'));
+    for (final inset in [270.0, 175.0, 0.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: inset);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(status.hitTestable(), findsOneWidget);
+      final box = tester.getRect(status);
+      expect(box.bottom, lessThanOrEqualTo(390 - inset));
+    }
+    final edit = tester.getRect(
+      find.byKey(const ValueKey('voice-target-revise')),
+    );
+    await tester.tapAt(edit.topCenter + const Offset(0, 2));
+    await tester.pumpAndSettle();
+    expect(text(tester), '上周的项目总结' * 90);
+    expect(speech.cancels, [id]);
+  });
+
   testWidgets('语音快问保留完整的两秒取消窗口，只发送一次', (tester) async {
     final host = _Host(const AssistLaunch(voice: true));
     final container = await mount(tester, host);

@@ -58,7 +58,7 @@ mixin _ChatInputVoice
   }
 
   /// 已触发「开始录音」震动的相位，避免 recording 期间重复震动。
-  SpeechPhase? _hapticPhase;
+  SpeechPhase? _lastPhase;
 
   void _startVoice({bool held = false}) {
     if (_busy || _hasAttachment) return;
@@ -93,8 +93,9 @@ mixin _ChatInputVoice
     _removeListener = capture.addListener((snapshot) {
       if (!mounted || !identical(_capture, capture)) return;
       // 进入录音那一下给清晰的开始震动（每次新录音只震一次）。
-      if (snapshot.phase != _hapticPhase) {
-        _hapticPhase = snapshot.phase;
+      final phaseChanged = snapshot.phase != _lastPhase;
+      if (phaseChanged) {
+        _lastPhase = snapshot.phase;
         if (snapshot.phase == SpeechPhase.recording) {
           unawaited(HapticFeedback.mediumImpact());
         }
@@ -125,8 +126,10 @@ mixin _ChatInputVoice
           if (mounted && identical(_capture, capture)) _clearCapture();
         });
       }
+      // Partial transcripts repaint the overlay without rebuilding its
+      // offstage press target or re-laying out the whole composer.
       _voiceFeedback.refresh();
-      setState(() {});
+      if (phaseChanged) setState(() {});
     }, fireImmediately: false);
     unawaited(capture.start());
   }
@@ -143,7 +146,7 @@ mixin _ChatInputVoice
   void _clearCapture() {
     _removeListener?.call();
     _removeListener = null;
-    _hapticPhase = null;
+    _lastPhase = null;
     final capture = _capture;
     setState(() {
       _editingVoice = false;
