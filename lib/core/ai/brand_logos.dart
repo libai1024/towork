@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// AI 服务商品牌（含“其他”OpenAI 兼容中转）。
+/// Enum names are also the stable IDs of locally selected artwork.
 enum AiBrand {
   kimi,
   kimiCode,
@@ -12,6 +12,16 @@ enum AiBrand {
   openai,
   claude,
   gemini,
+  qwen,
+  minimax,
+  grok,
+  mistral,
+  meta,
+  gemma,
+  doubao,
+  ollama,
+  hunyuan,
+  stepfun,
   compatible,
 }
 
@@ -24,6 +34,7 @@ String _asset(AiBrand brand) => switch (brand) {
   AiBrand.claude => 'assets/brands/claude-color.svg',
   AiBrand.gemini => 'assets/brands/gemini-color.svg',
   AiBrand.compatible => '',
+  _ => 'assets/brands/${brand.name}.svg',
 };
 
 /// 品牌显示名。
@@ -35,6 +46,16 @@ String brandLabel(AiBrand brand) => switch (brand) {
   AiBrand.openai => 'OpenAI',
   AiBrand.claude => 'Claude',
   AiBrand.gemini => 'Gemini',
+  AiBrand.qwen => 'Qwen',
+  AiBrand.minimax => 'MiniMax',
+  AiBrand.grok => 'Grok',
+  AiBrand.mistral => 'Mistral',
+  AiBrand.meta => 'Llama',
+  AiBrand.gemma => 'Gemma',
+  AiBrand.doubao => 'Doubao',
+  AiBrand.ollama => 'Ollama',
+  AiBrand.hunyuan => 'Hunyuan',
+  AiBrand.stepfun => 'StepFun',
   AiBrand.compatible => strings.otherOpenaiCompatible,
 };
 

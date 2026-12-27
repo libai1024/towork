@@ -8973,6 +8973,48 @@ abstract class AppLocalizations {
   /// **'Available models'**
   String get availableModels;
 
+  /// No description provided for @customProviderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Provider name'**
+  String get customProviderName;
+
+  /// No description provided for @providerNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional, e.g. Home server'**
+  String get providerNameHint;
+
+  /// No description provided for @modelIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Model icon'**
+  String get modelIcon;
+
+  /// No description provided for @changeModelIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Change model icon'**
+  String get changeModelIcon;
+
+  /// No description provided for @autoModelIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get autoModelIcon;
+
+  /// No description provided for @resetModelIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to automatic'**
+  String get resetModelIcon;
+
+  /// No description provided for @genericModelIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Generic'**
+  String get genericModelIcon;
+
   /// No description provided for @customModel.
   ///
   /// In en, this message translates to:

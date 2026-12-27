@@ -73,9 +73,7 @@ class SidebarQuotaStrip extends ConsumerWidget {
       child: AppPressable(
         onTap: onOpen,
         borderRadius: BorderRadius.circular(14),
-        semanticLabel: context.strings.modelsAndUsage(
-          account.descriptor.shortLabel,
-        ),
+        semanticLabel: context.strings.modelsAndUsage(account.providerLabel),
         child: Container(
           padding: EdgeInsets.fromLTRB(
             12,
@@ -96,14 +94,11 @@ class SidebarQuotaStrip extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  BrandLogo(
-                    brand: brandOfProduct(account.profile.product),
-                    size: 16,
-                  ),
+                  BrandLogo(brand: account.iconFor(), size: 16),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      account.descriptor.shortLabel,
+                      account.providerLabel,
                       style: AppTextStyles.footnote.copyWith(
                         color: c.labelPrimary,
                         fontWeight: FontWeight.w600,

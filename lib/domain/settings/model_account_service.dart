@@ -52,6 +52,7 @@ class ModelAccountService {
     String? newKey,
     bool activate = false,
     bool? autoRoute,
+    ModelDisplay? display,
   }) => settings.exclusive(() async {
     final before = await store.readAccounts();
     final existing = id == null ? null : before.byId(id);
@@ -85,6 +86,9 @@ class ModelAccountService {
     final account = ModelAccount(
       id: existing?.id ?? _newId(),
       profile: profile,
+      display: profile.product == ProviderKind.custom
+          ? display ?? existing?.display ?? const ModelDisplay.empty()
+          : const ModelDisplay.empty(),
       credentialRef: reference,
       position: existing?.position ?? before.accounts.length,
       autoRoute: autoRoute ?? existing?.autoRoute ?? true,
@@ -96,6 +100,7 @@ class ModelAccountService {
     try {
       await store.saveAccount(
         account,
+        updateDisplay: display != null,
         // 第一个账户自动成为当前账户。
         activate: activate || before.accounts.isEmpty || before.active == null,
         expectedVersion: before.configuration.version,

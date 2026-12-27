@@ -37,12 +37,15 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
     final model = ref.watch(chatModelProvider);
     final account = ref.watch(liveModelAccountsProvider)?.active;
     final live = ref.watch(localChatRuntimeProvider) != null;
-    final label = account != null
+    final modelLabel = account != null
         ? account.descriptor.preset(account.profile.model)?.label ??
               account.profile.model
         : live
         ? context.strings.connectModel
         : model;
+    final label = account != null && account.display.name.isNotEmpty
+        ? '${account.providerLabel} / $modelLabel'
+        : modelLabel;
     return Tooltip(
       message: context.strings.chooseModel,
       child: AppPressable(
@@ -71,7 +74,7 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
                   BrandLogo(
                     brand: account == null
                         ? brandOfModel(model)
-                        : brandOfProduct(account.profile.product),
+                        : account.iconFor(),
                     size: 15,
                   ),
                   const SizedBox(width: 5),

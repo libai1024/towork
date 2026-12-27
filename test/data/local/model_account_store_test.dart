@@ -4,10 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/model_account_store.dart';
+import 'package:towork/data/local/model_display_store.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/ai/model_router.dart';
 import 'package:towork/domain/ai/quota.dart';
 import 'package:towork/domain/settings/model_account_service.dart';
+import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/domain/settings/model_settings.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
 
@@ -102,6 +104,93 @@ void main() {
     service = open();
     expect((await service.load()).accounts, hasLength(2));
   });
+
+  test('custom names and exact model icons survive a restart without changing routing', () async {
+    const model = 'team/DeepSeek-chat';
+    final profile = ModelProfile(
+      product: ProviderKind.custom,
+      model: model,
+      baseUrl: 'https://office.test/v1',
+    );
+    final old = await service.save(profile: profile, newKey: 'office-key');
+    final id = old.activeId!;
+    expect(old.active!.display.isEmpty, isTrue);
+    final home = await service.save(
+      profile: ModelProfile(
+        product: ProviderKind.custom,
+        model: model,
+        baseUrl: 'https://home.test/v1',
+      ),
+      newKey: 'home-key',
+      display: ModelDisplay(name: '家里的 Mac', icons: {model: 'gemini'}),
+    );
+    final homeId = home.accounts.last.id;
+    final updates = service.watch().firstWhere(
+      (s) => s.byId(id)?.display.name == '公司网关',
+    );
+    final saved = await service.save(
+      id: id,
+      profile: profile,
+      display: ModelDisplay(
+        name: '  公司网关  ',
+        icons: {model: 'qwen', 'other': 'compatible'},
+      ),
+    );
+    expect((await updates).active!.display.icons[model], 'qwen');
+    expect(saved.configuration.version, old.configuration.version);
+    expect(saved.configuration.credentialRef, old.configuration.credentialRef);
+    expect(saved.configuration.profile.model, model);
+    expect(saved.configuration.profile.baseUrl, profile.baseUrl);
+    expect(saved.active!.autoRoute, old.active!.autoRoute);
+    expect(saved.byId(homeId)!.display.icons[model], 'gemini');
+    expect(vault.values.values, unorderedEquals(['office-key', 'home-key']));
+    await service.activate(id, model: 'other');
+    await service.activate(homeId);
+    await db.close();
+    db = AppDatabase.background(file);
+    service = open();
+    final reopened = await service.activate(id, model: model);
+    expect(reopened.active!.display.name, '公司网关');
+    expect(reopened.active!.display.icons, {
+      model: 'qwen',
+      'other': 'compatible',
+    });
+    expect(reopened.byId(homeId)!.display.name, '家里的 Mac');
+    final reset = await service.save(
+      id: id,
+      profile: profile,
+      display: ModelDisplay(name: '  ', icons: {'other': 'compatible'}),
+    );
+    expect(reset.active!.display.name, isEmpty);
+    expect(reset.active!.display.icons, {'other': 'compatible'});
+    expect(reset.configuration.version, reopened.configuration.version);
+    await service.remove(id);
+    expect((await ModelDisplayStore(db).read()).keys, [homeId]);
+    await service.remove(homeId);
+    expect(await ModelDisplayStore(db).read(), isEmpty);
+  });
+
+  test(
+    'broken display preferences leave endpoint and credential usable',
+    () async {
+      final old = await service.save(
+        profile: ModelProfile(
+          product: ProviderKind.custom,
+          model: 'abc',
+          baseUrl: 'https://private.test/v1',
+        ),
+        newKey: 'synthetic-key',
+        display: ModelDisplay(name: 'fixture'),
+      );
+      await db.customStatement(
+        "UPDATE app_preference_rows SET payload = '{' WHERE singleton_id = 3",
+      );
+      final recovered = await service.load();
+      expect(recovered.active!.display.isEmpty, isTrue);
+      expect(recovered.active!.credentialRef, old.active!.credentialRef);
+      expect(recovered.active!.profile.baseUrl, 'https://private.test/v1');
+    },
+  );
 
   test('switching accounts keeps both keys and bumps the version', () async {
     await service.save(profile: kimi, newKey: 'kimi-secret');

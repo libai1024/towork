@@ -22,6 +22,7 @@ import '../../domain/settings/model_accounts.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
+import '../../core/ai/brand_logos.dart';
 import '../../core/ai/model_failure_text.dart';
 import '../../core/ai/model_identity.dart';
 import '../../core/ai/quota_widgets.dart';
@@ -137,7 +138,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${context.strings.theSettingsForAndTheKeySaved(account.descriptor.shortLabel)}'
+              '${context.strings.theSettingsForAndTheKeySaved(account.providerLabel)}'
               '${context.strings.permanentlyChatHistoryIsRetained}',
               style: AppTextStyles.body.copyWith(color: c.labelSecondary),
             ),
@@ -167,9 +168,9 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
     final active = snapshot.activeId == account.id;
     AppSheet.show<void>(
       context,
-      titleLeading: ProviderLogo(account.profile.product),
+      titleLeading: BrandLogo(brand: account.iconFor()),
       title:
-          '${account.descriptor.shortLabel} ${shortModelLabel(account.profile.model)}',
+          '${account.providerLabel} ${shortModelLabel(account.profile.model)}',
       child: Builder(
         builder: (sheet) {
           void close() => Navigator.of(sheet).pop();
@@ -206,7 +207,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                       _run(
                         (service) => service.activate(account.id),
                         done: context.strings.switchedToOpenmenu(
-                          account.descriptor.shortLabel,
+                          account.providerLabel,
                         ),
                       );
                     },

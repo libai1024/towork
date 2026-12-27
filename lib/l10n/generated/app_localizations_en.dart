@@ -5307,6 +5307,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get availableModels => 'Available models';
 
   @override
+  String get customProviderName => 'Provider name';
+
+  @override
+  String get providerNameHint => 'Optional, e.g. Home server';
+
+  @override
+  String get modelIcon => 'Model icon';
+
+  @override
+  String get changeModelIcon => 'Change model icon';
+
+  @override
+  String get autoModelIcon => 'Automatic';
+
+  @override
+  String get resetModelIcon => 'Reset to automatic';
+
+  @override
+  String get genericModelIcon => 'Generic';
+
+  @override
   String get customModel => 'Custom model';
 
   @override

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/ai/model_failure_text.dart';
+import '../../../core/ai/brand_logos.dart';
 import '../../../core/ai/model_identity.dart';
 import '../../../core/widgets/workspace_nav_bar.dart';
 import '../../../domain/ai/model_gateway.dart';
@@ -17,6 +18,7 @@ class ModelDirectorySheet extends StatefulWidget {
     required this.load,
     required this.current,
     required this.product,
+    this.icons = const {},
     this.cached,
     required this.onLoaded,
   });
@@ -25,6 +27,7 @@ class ModelDirectorySheet extends StatefulWidget {
   final ValueChanged<List<String>> onLoaded;
   final String current;
   final ProviderKind product;
+  final Map<String, String> icons;
 
   @override
   State<ModelDirectorySheet> createState() => _ModelDirectorySheetState();
@@ -121,7 +124,9 @@ class _ModelDirectorySheetState extends State<ModelDirectorySheet> {
                   final id = matches[index];
                   return SheetOptionRow(
                     title: id,
-                    leading: ProviderLogo(widget.product),
+                    leading: BrandLogo(
+                      brand: modelBrand(widget.product, id, widget.icons),
+                    ),
                     selected: id == widget.current,
                     onTap: () => Navigator.of(context).pop(id),
                   );

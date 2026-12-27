@@ -5107,6 +5107,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get availableModels => '利用可能なモデル';
 
   @override
+  String get customProviderName => 'プロバイダー名';
+
+  @override
+  String get providerNameHint => '任意（例：社内サーバー）';
+
+  @override
+  String get modelIcon => 'モデルアイコン';
+
+  @override
+  String get changeModelIcon => 'モデルアイコンを変更';
+
+  @override
+  String get autoModelIcon => '自動判別';
+
+  @override
+  String get resetModelIcon => '自動判別に戻す';
+
+  @override
+  String get genericModelIcon => '汎用';
+
+  @override
   String get customModel => 'カスタムモデル';
 
   @override

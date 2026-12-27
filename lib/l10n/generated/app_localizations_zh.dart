@@ -5030,6 +5030,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get availableModels => '可用模型';
 
   @override
+  String get customProviderName => '供应商名称';
+
+  @override
+  String get providerNameHint => '选填，如公司网关';
+
+  @override
+  String get modelIcon => '模型图标';
+
+  @override
+  String get changeModelIcon => '更换模型图标';
+
+  @override
+  String get autoModelIcon => '自动识别';
+
+  @override
+  String get resetModelIcon => '恢复自动识别';
+
+  @override
+  String get genericModelIcon => '通用图标';
+
+  @override
   String get customModel => '自定义模型';
 
   @override

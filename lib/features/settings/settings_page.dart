@@ -32,6 +32,7 @@ import '../../core/widgets/workspace_dock_layer.dart';
 import '../../app/providers.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
+import '../../core/ai/model_identity.dart';
 import '../../core/ai/quota_widgets.dart';
 import 'assistant_preferences_page.dart';
 import 'quick_assist_settings_page.dart';
@@ -152,7 +153,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final activeAccount = ref.watch(liveModelAccountsProvider)?.active;
     final modelSummary = activeAccount == null
         ? context.strings.addKey
-        : '${activeAccount.descriptor.shortLabel} '
+        : '${activeAccount.providerLabel} '
               '${accountStatusLabel(activeAccount, DateTime.now().toUtc())}';
 
     final sections = <Widget>[

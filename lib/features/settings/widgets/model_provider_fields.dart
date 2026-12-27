@@ -31,7 +31,7 @@ class ModelProviderField extends StatelessWidget {
       badge: true,
     ),
     title: context.strings.provider,
-    value: descriptor.shortLabel,
+    value: localizedBuiltin(descriptor.shortLabel),
     trailing: BillingMark(descriptor: descriptor),
     enabled: enabled,
     showChevron: true,
@@ -59,7 +59,7 @@ class ModelProviderOption extends StatelessWidget {
         size: 18,
         badge: true,
       ),
-      title: descriptor.shortLabel,
+      title: localizedBuiltin(descriptor.shortLabel),
       value: descriptor.accessLabel,
       trailing: selected
           ? Icon(

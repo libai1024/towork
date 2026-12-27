@@ -10,6 +10,7 @@ import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/ai/quota.dart';
 import 'package:towork/features/chat/widgets/sidebar_quota_strip.dart';
 import 'package:towork/domain/settings/model_account_service.dart';
+import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
 import 'package:towork/features/chat/widgets/chat_model_button.dart';
 import 'package:towork/core/widgets/app_pressable.dart';
@@ -128,6 +129,87 @@ void main() {
     expect(find.text('80%'), findsOneWidget);
     expect(find.text('月限'), findsNothing);
     expect(find.text('日限'), findsNothing);
+  });
+
+  testWidgets(
+    'named compatible connections with identical IDs are selected separately',
+    (tester) async {
+      const model = 'team/DeepSeek-chat';
+      const officeName = '公司网关（开发和集成测试环境的长名称）';
+      for (final home in [true, false]) {
+        await service.save(
+          profile: ModelProfile(
+            product: ProviderKind.custom,
+            model: model,
+            baseUrl: home ? 'https://home.test/v1' : 'https://office.test/v1',
+          ),
+          newKey: 'synthetic-key',
+          display: ModelDisplay(
+            name: home ? '家里的 Mac' : officeName,
+            icons: home ? {} : {model: 'qwen'},
+          ),
+        );
+      }
+      final before = await service.load();
+      final home = before.activeId!;
+      final office = before.accounts.last.id;
+      await mount(tester, scale: 1.4, size: const Size(320, 620));
+      AiBrand icon(String key) => tester
+          .widget<BrandLogo>(
+            find.descendant(
+              of: find.byKey(ValueKey(key)),
+              matching: find.byType(BrandLogo),
+            ),
+          )
+          .brand;
+      expect(menuText('家里的 Mac'), findsOneWidget);
+      expect(menuText(officeName), findsOneWidget);
+      expect(icon('provider-custom-$home'), AiBrand.deepseek);
+      expect(icon('provider-custom-$office'), AiBrand.qwen);
+      await provider(tester, 'custom-$office');
+      expect(menuText(model), findsOneWidget);
+      expect(find.byKey(ValueKey('model-$home-$model')), findsNothing);
+      expect(icon('model-$office-$model'), AiBrand.qwen);
+      expect(find.bySemanticsLabel('$officeName，$model'), findsOneWidget);
+      expect((await service.load()).activeId, home);
+      await tester.tap(menuText(model));
+      await tester.pumpAndSettle();
+      expect((await service.load()).activeId, office);
+      expect(find.text('$officeName / $model'), findsOneWidget);
+      expect(
+        tester.widget<BrandLogo>(find.byType(BrandLogo)).brand,
+        AiBrand.qwen,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('unnamed legacy accounts keep individual selectable rows', (
+    tester,
+  ) async {
+    for (final host in ['one', 'two']) {
+      await service.save(
+        profile: ModelProfile(
+          product: ProviderKind.custom,
+          model: 'private-route',
+          baseUrl: 'https://$host.test/v1',
+        ),
+        newKey: 'synthetic-key',
+      );
+    }
+    await mount(tester);
+    expect(menuText('自定义 (1)'), findsOneWidget);
+    expect(menuText('自定义 (2)'), findsOneWidget);
+    await tester.tap(menuText('自定义 (2)'));
+    await tester.pumpAndSettle();
+    expect(menuText('private-route'), findsOneWidget);
+    await tester.tap(menuText('private-route'));
+    await tester.pumpAndSettle();
+    expect(store.configuration.profile.baseUrl, 'https://two.test/v1');
+    expect(
+      tester.widget<BrandLogo>(find.byType(BrandLogo)).brand,
+      AiBrand.compatible,
+    );
   });
 
   testWidgets('provider then model, browsing preserves configuration', (
