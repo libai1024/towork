@@ -11,6 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../app/app_preferences_provider.dart';
 import '../../app/chat/chat_model_selection.dart';
 import '../../app/model_settings_provider.dart';
+import '../../app/model_status_clock.dart';
 import '../../app/routes.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_pressable.dart';
@@ -201,8 +202,16 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
       context,
       titleLeading: BrandLogo(brand: account.iconFor()),
       title: '$providerName ${account.modelLabel}',
-      child: Builder(
-        builder: (sheet) {
+      child: Consumer(
+        builder: (sheet, menuRef, _) {
+          final current = menuRef
+              .watch(modelAccountsProvider)
+              .valueOrNull
+              ?.byId(account.id);
+          final observed = current != null && current.matchesRow(account)
+              ? current
+              : account;
+          final now = watchModelStatusTime(menuRef, [observed]);
           void close() => Navigator.of(sheet).pop();
           return SingleChildScrollView(
             child: Column(
@@ -220,11 +229,8 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                         ),
                         style: AppTextStyles.caption,
                       ),
-                      if (account.hasCredential && account.quota != null)
-                        AccountQuotaBlock(
-                          account: account,
-                          now: DateTime.now().toUtc(),
-                        ),
+                      if (observed.hasCredential && observed.quota != null)
+                        AccountQuotaBlock(account: observed, now: now),
                     ],
                   ),
                 ),
@@ -268,7 +274,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                       _refresh(account);
                     },
                   ),
-                if (account.coolingAt(DateTime.now().toUtc()))
+                if (observed.coolingAt(now))
                   SheetOptionRow(
                     icon: LucideIcons.timerReset,
                     title: context.strings.resumeAccount,
@@ -278,7 +284,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                       _run(
                         (service) => service.clearCooldown(
                           account.id,
-                          expectedAccount: account,
+                          expectedAccount: observed,
                         ),
                         done: context.strings.accountResumed,
                       );
@@ -349,8 +355,8 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
     final autoRoute = ref.watch(
       appPreferencesSnapshotProvider.select((p) => p.autoRoute),
     );
-    final now = DateTime.now().toUtc();
     final snapshot = accounts.valueOrNull;
+    final now = watchModelStatusTime(ref, snapshot?.accounts ?? const []);
     if (snapshot != null) _refreshOnce(snapshot);
 
     return Scaffold(

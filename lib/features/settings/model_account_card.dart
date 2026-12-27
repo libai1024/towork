@@ -45,13 +45,12 @@ class _AccountCard extends StatelessWidget {
     final c = AppColors.of(context);
     final cooling = account.coolingAt(now);
     final hasQuotaApi = account.descriptor.quota != QuotaSource.none;
-    final windows = account.quota?.windows ?? const [];
-    final unavailable = !account.hasCredential || cooling;
-    final quota = account.quota;
-    final text = unavailable
+    final quota = account.quota?.currentAt(now);
+    final windows = quota?.modelWindows.toList() ?? const [];
+    final unavailable =
+        !account.hasCredential || cooling || quota?.balanceDepleted == true;
+    final text = unavailable || account.quota?.hasModelReading == true
         ? accountStatusLabel(account, now)
-        : quota?.balance != null
-        ? context.strings.balance(balanceLabel(quota!.balance!, quota.currency))
         : hasQuotaApi
         ? context.strings.quotaNotCheckedYet
         : context.strings.checkProviderConsole;
@@ -164,9 +163,7 @@ class _AccountCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.caption.copyWith(
-                            color: unavailable || (quota?.balance ?? 1) <= 0
-                                ? c.red
-                                : c.labelSecondary,
+                            color: unavailable ? c.red : c.labelSecondary,
                           ),
                         ),
                 ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/model_settings_provider.dart';
+import '../../../app/model_status_clock.dart';
 import '../../../core/ai/quota_widgets.dart';
 import '../../../core/ai/brand_logos.dart';
 import '../../../core/ai/model_identity.dart';
@@ -65,11 +66,15 @@ class SidebarQuotaStrip extends ConsumerWidget {
       );
     }
     final name = accounts!.providerName(account);
-    final now = DateTime.now().toUtc();
+    final now = watchModelStatusTime(ref, [account]);
     final status = accountStatusLabel(account, now);
     final attention = accountNeedsAttention(account, now);
-    final windows = account.quota?.windows ?? const [];
-    final unavailable = !account.hasCredential || account.coolingAt(now);
+    final current = account.quota?.currentAt(now);
+    final windows = current?.modelWindows.toList() ?? const [];
+    final unavailable =
+        !account.hasCredential ||
+        account.coolingAt(now) ||
+        current?.balanceDepleted == true;
     return Padding(
       padding: EdgeInsets.fromLTRB(4, reference ? 4 : 0, 4, 8),
       child: AppPressable(

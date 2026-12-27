@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../app/app_preferences_provider.dart';
 import '../../../app/chat/chat_model_selection.dart';
 import '../../../app/model_settings_provider.dart';
+import '../../../app/model_status_clock.dart';
 import '../../../app/navigation_requests.dart';
 import '../../../app/local_chat_runtime.dart';
 import '../../../app/routes.dart';
@@ -330,7 +331,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
         .where((a) => _groupOf(a) == _group)
         .toList();
     final active = snapshot.active;
-    final now = DateTime.now().toUtc();
+    final now = watchModelStatusTime(ref, accounts);
     return [
       for (final (index, account) in accounts.indexed) ...[
         if (accounts.length > 1 || accountNeedsAttention(account, now))

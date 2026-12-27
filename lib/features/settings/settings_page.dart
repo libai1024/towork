@@ -6,6 +6,7 @@ import '../../app/backup_export.dart';
 import '../../app/exports.dart';
 import '../../app/memory_persistence_provider.dart';
 import '../../app/model_settings_provider.dart';
+import '../../app/model_status_clock.dart';
 import '../../app/notification_provider.dart';
 import '../../app/routes.dart';
 import '../../app/update/update_provider.dart';
@@ -169,7 +170,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final modelSummary = activeAccount == null
         ? context.strings.addKey
         : '${modelAccounts!.providerName(activeAccount)} '
-              '${accountStatusLabel(activeAccount, DateTime.now().toUtc())}';
+              '${accountStatusLabel(activeAccount, watchModelStatusTime(ref, [activeAccount]))}';
 
     final sections = <Widget>[
       SettingsSectionTitle(label: context.strings.accountBuild, topGap: 8),
