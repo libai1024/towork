@@ -610,6 +610,45 @@ void main() {
     },
   );
 
+  test('撤销失败对话的已提交操作后，迟到的重试和模型改绑均失效', () async {
+    model.failAfterToolOnce = true;
+    await vm.sendPersisted('先提交再撤销', model: '');
+    await _idle(vm);
+    final failed = runtime.projection.data.turns.single.run;
+    expect(failed.status, AgentRunStatus.failed);
+    expect(failed.receipts, hasLength(1));
+    final before = model.requests.length;
+    await vm.undoRun(failed.id);
+    final conflict = throwsA(
+      isA<AgentFailure>().having(
+        (e) => e.code,
+        'code',
+        AgentFailureCode.conflict,
+      ),
+    );
+    await expectLater(
+      runtime.runs.rebind(
+        failed.id,
+        expectedRevision: failed.revision,
+        profile: ModelProfile(model: 'other'),
+      ),
+      conflict,
+    );
+    await expectLater(
+      runtime
+          .runner(true)
+          .retry(
+            failed.id,
+            expectedRevision: failed.revision,
+            apiKey: 'fixture',
+          ),
+      conflict,
+    );
+    expect(model.requests, hasLength(before));
+    expect((await SqliteWorkspaceCommandStore(db).load()).todos, isEmpty);
+    expect((await runtime.runs.read(failed.id)).revision, failed.revision);
+  });
+
   test('rename, one-batch undo and deletion survive reopening while retaining audit', () async {
     await vm.sendPersisted('创建并管理会话', model: '');
     await _idle(vm);

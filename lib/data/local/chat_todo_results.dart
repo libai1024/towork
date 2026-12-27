@@ -37,7 +37,7 @@ Future<LocalChatSnapshot> withChatTodoResults(
   return LocalChatSnapshot(snapshot.conversations, [
     for (final turn in snapshot.turns)
       turn.run.receipts.isEmpty ? turn : _withResults(turn, changesByReceipt),
-  ]);
+  ], deletedInputIds: snapshot.deletedInputIds);
 }
 
 LocalChatTurn _withResults(

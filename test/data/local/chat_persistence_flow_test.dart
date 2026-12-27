@@ -352,6 +352,65 @@ void main() {
     expect(second.run.status, AgentRunStatus.queued);
   });
 
+  final conflict = throwsA(
+    isA<AgentFailure>().having(
+      (e) => e.code,
+      'code',
+      AgentFailureCode.conflict,
+    ),
+  );
+
+  Future<AgentRun> deletedFailure() async {
+    final turn = await firstTurn('removed', '已经删除的内容');
+    final failed = await advance(turn.run, [
+      AgentRunStatus.generating,
+      AgentRunStatus.failed,
+    ]);
+    final session = (await persistence.load()).conversations.single;
+    await persistence.delete(session.id, expectedRevision: session.revision);
+    return failed;
+  }
+
+  test('删除只保留会话标识，旧消息不参与加载或续聊，重用输入 ID 会冲突', () async {
+    final failed = await deletedFailure();
+    final live = await firstTurn('new_chat', '还在的对话');
+    final reopened = await ChatPersistence(db).load();
+    expect(reopened.turns.single.sessionId, live.sessionId);
+    final removed = reopened.conversations.singleWhere(
+      (s) => s.id == failed.sessionId,
+    );
+    expect(removed.deletedAt, isNotNull);
+    expect(removed.title, isEmpty);
+    await expectLater(firstTurn('removed', '已经删除的内容'), conflict);
+    await expectLater(persistence.undo(failed.id), conflict);
+    expect((await runs.read(failed.id)).history.last['content'], '已经删除的内容');
+  });
+
+  test('删除和重试竞争时，过期的运行不能重新发给模型', () async {
+    final failed = await deletedFailure();
+    await expectLater(
+      runs.save(
+        failed.next(AgentRunStatus.interrupted),
+        expectedRevision: failed.revision,
+      ),
+      conflict,
+    );
+    expect((await runs.read(failed.id)).revision, failed.revision);
+  });
+
+  test('删除与模型切换竞争时，不能把已删除的图片和会话改绑', () async {
+    final failed = await deletedFailure();
+    await expectLater(
+      runs.rebind(
+        failed.id,
+        expectedRevision: failed.revision,
+        profile: ModelProfile(model: 'changed'),
+      ),
+      conflict,
+    );
+    expect((await runs.read(failed.id)).profile.model, 'fixture');
+  });
+
   test('软删除的会话不能续聊', () async {
     final turn = await firstTurn('i1');
     await (db.update(db.chatConversations)

@@ -54,11 +54,13 @@ class ChatPersistence {
 
   Selectable<QueryRow> _query() => db.customSelect(
     '''
-    SELECT c.id AS session_id, c.title, c.revision, c.created_at AS session_created,
-      c.updated_at, c.deleted_at, t.input_id, t.content, t.position, t.history_start,
+    SELECT c.id AS session_id, c.revision, c.created_at AS session_created,
+      CASE WHEN c.deleted_at IS NULL THEN c.title ELSE '' END AS title,
+      c.updated_at, c.deleted_at, t.input_id, t.position, t.history_start,
+      CASE WHEN c.deleted_at IS NULL THEN t.content END AS content,
       t.created_at AS input_created, t.agent_enabled, t.undone_at, r.payload AS run_payload
     FROM chat_conversations c LEFT JOIN chat_turns t ON t.session_id=c.id
-    LEFT JOIN agent_run_rows r ON t.run_id=r.id
+    LEFT JOIN agent_run_rows r ON c.deleted_at IS NULL AND t.run_id=r.id
     ORDER BY c.updated_at DESC, c.id, t.position
   ''',
     readsFrom: {db.chatConversations, db.chatTurns, db.agentRunRows},
@@ -176,6 +178,9 @@ class ChatPersistence {
     }
     return db.transaction(() async {
       final snapshot = await load();
+      if (snapshot.deletedInputIds.contains(inputId)) {
+        throw const AgentFailure(AgentFailureCode.conflict);
+      }
       final duplicate = snapshot.turns
           .where((t) => t.inputId == inputId)
           .firstOrNull;
@@ -187,12 +192,6 @@ class ChatPersistence {
                     .historyStart]['_towork_attachment_id'] !=
                 attachmentId ||
             (sessionId != null && duplicate.sessionId != sessionId)) {
-          throw const AgentFailure(AgentFailureCode.conflict);
-        }
-        if (snapshot.conversations
-                .singleWhere((s) => s.id == duplicate.sessionId)
-                .deletedAt !=
-            null) {
           throw const AgentFailure(AgentFailureCode.conflict);
         }
         return duplicate;
@@ -390,7 +389,8 @@ class ChatPersistence {
   Future<void> undo(String runId) => _guard(
     () => db.transaction(() async {
       final snapshot = await load();
-      final turn = snapshot.turns.singleWhere((t) => t.run.id == runId);
+      final turn = snapshot.turns.where((t) => t.run.id == runId).firstOrNull;
+      if (turn == null) throw const AgentFailure(AgentFailureCode.conflict);
       if (turn.undoneAt != null) return;
       if (!turn.run.isTerminal ||
           turn.run.receipts.isEmpty ||

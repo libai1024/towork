@@ -93,6 +93,25 @@ class SqliteAgentRunStore implements AgentRunStore {
     });
   });
 
+  /// Failed runs are terminal, so a window can delete the chat or undo the
+  /// receipts while another window is still choosing a model for a retry.
+  /// Check inside the transaction that actually reopens or rebinds the run.
+  Future<void> _checkRetry(String id) async {
+    final closed = await db
+        .customSelect(
+          '''
+      SELECT 1 FROM chat_turns t
+      LEFT JOIN chat_conversations c ON c.id = t.session_id
+      WHERE t.run_id = ? AND
+        (c.id IS NULL OR c.deleted_at IS NOT NULL OR t.undone_at IS NOT NULL)
+      LIMIT 1
+      ''',
+          variables: [Variable<String>(id)],
+        )
+        .getSingleOrNull();
+    if (closed != null) throw const AgentFailure(AgentFailureCode.conflict);
+  }
+
   @override
   Future<AgentRun> save(
     AgentRun next, {
@@ -133,6 +152,7 @@ class SqliteAgentRunStore implements AgentRunStore {
           ).every((e) => e)) {
         throw const AgentFailure(AgentFailureCode.conflict);
       }
+      if (old.status == AgentRunStatus.failed) await _checkRetry(old.id);
       final count =
           await (db.update(db.agentRunRows)..where(
                 (r) =>
@@ -166,6 +186,7 @@ class SqliteAgentRunStore implements AgentRunStore {
           old.status != AgentRunStatus.failed) {
         throw const AgentFailure(AgentFailureCode.conflict);
       }
+      await _checkRetry(old.id);
       final next = old.rebound(profile);
       final count =
           await (db.update(db.agentRunRows)..where(

@@ -160,9 +160,15 @@ class LocalChatTurn {
 class LocalChatSnapshot {
   LocalChatSnapshot(
     Iterable<LocalConversation> conversations,
-    Iterable<LocalChatTurn> turns,
-  ) : conversations = List.unmodifiable(conversations),
-      turns = List.unmodifiable(turns);
+    Iterable<LocalChatTurn> turns, {
+    Iterable<String> deletedInputIds = const [],
+  }) : conversations = List.unmodifiable(conversations),
+       turns = List.unmodifiable(turns),
+       deletedInputIds = Set.unmodifiable(deletedInputIds);
+
+  /// Keep the input identifiers reserved without exposing the old messages
+  /// or treating linked attachments as unsent drafts.
+  final Set<String> deletedInputIds;
   final List<LocalConversation> conversations;
   final List<LocalChatTurn> turns;
 }

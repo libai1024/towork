@@ -89,5 +89,10 @@ void main() {
     expect(projection.messagesOf('a'), isEmpty);
     expect(projection.conversation('a')?.deletedAt, now);
     expect(projection.snapshot.single.id, 'b');
+    expect(projection.turn(a0.run.id), isNull);
+    expect(projection.turnForInput(a1.inputId), isNull);
+    expect(projection.lastTurn('a'), isNull);
+    expect(projection.data.turns.single.inputId, b0.inputId);
+    expect(projection.turnForInput(b0.inputId), same(b0));
   });
 }

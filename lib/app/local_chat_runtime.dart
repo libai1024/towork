@@ -66,7 +66,18 @@ class LocalChatProjection extends ChatStore {
         _conversations[s.id] = s;
       }
     }
+    final removed = {...data.deletedInputIds, ...value.deletedInputIds};
+    bool hidden(LocalChatTurn turn) {
+      if (_conversations[turn.sessionId]?.deletedAt != null) {
+        removed.add(turn.inputId);
+      }
+      return removed.contains(turn.inputId);
+    }
+
+    // An older watch snapshot can arrive after the deletion was committed.
+    _turns.removeWhere((_, turn) => hidden(turn));
     for (final t in value.turns) {
+      if (hidden(t)) continue;
       final old = _turns[t.inputId];
       if (old == null ||
           t.run.revision > old.run.revision ||
@@ -87,7 +98,11 @@ class LocalChatProjection extends ChatStore {
         }
       }
     }
-    data = LocalChatSnapshot(_conversations.values, _turns.values);
+    data = LocalChatSnapshot(
+      _conversations.values,
+      _turns.values,
+      deletedInputIds: removed,
+    );
     final grouped = <String, List<LocalChatTurn>>{};
     _runs.clear();
     _lastTurn.clear();

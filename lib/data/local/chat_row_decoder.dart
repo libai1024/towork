@@ -14,6 +14,7 @@ class _ChatRowDecoder {
     var remaining = 2 * 1024 * 1024;
     final conversations = <String, LocalConversation>{};
     final turns = <LocalChatTurn>[];
+    final deletedInputs = <String>{};
     DateTime date(QueryRow row, String key) =>
         DateTime.fromMicrosecondsSinceEpoch(
           row.read<int>(key),
@@ -36,6 +37,10 @@ class _ChatRowDecoder {
         );
         final inputId = row.readNullable<String>('input_id');
         if (inputId == null) continue;
+        if (conversations[sessionId]!.deletedAt != null) {
+          deletedInputs.add(inputId);
+          continue;
+        }
         final payload = row.read<String>('run_payload');
         final cached = _previous[inputId];
         final run = cached != null && cached.payload == payload
@@ -68,8 +73,7 @@ class _ChatRowDecoder {
                 : date(row, 'undone_at'),
           ),
         );
-        if (payload.length <= remaining &&
-            conversations[sessionId]?.deletedAt == null) {
+        if (payload.length <= remaining) {
           next[inputId] = (payload: payload, run: run);
           remaining -= payload.length;
         }
@@ -79,6 +83,10 @@ class _ChatRowDecoder {
       }
     }
     _previous = next;
-    return LocalChatSnapshot(conversations.values, turns);
+    return LocalChatSnapshot(
+      conversations.values,
+      turns,
+      deletedInputIds: deletedInputs,
+    );
   }
 }
