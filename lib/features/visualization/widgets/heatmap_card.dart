@@ -134,69 +134,63 @@ class _HeatmapCardState extends ConsumerState<HeatmapCard>
 
   void _openMetricSheet() {
     final c = AppColors.of(context);
-    AppSheet.show<void>(
+    AppSheet.show<HeatMetric>(
       context,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.strings.metric,
-              style: AppTextStyles.subhead.copyWith(
-                color: c.labelPrimary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            for (final m in HeatMetric.values)
-              SizedBox(
-                height: 48,
-                child: AppPressable(
-                  onTap: () {
-                    setState(() {
-                      _metric = m;
-                      _selected = null;
-                    });
-                    Navigator.of(context).pop();
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  semanticLabel: context.strings.method(m.label),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              m.label,
-                              style: AppTextStyles.body.copyWith(
-                                color: c.labelPrimary,
-                              ),
+      title: context.strings.metric,
+      child: Builder(
+        builder: (sheet) => SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final m in HeatMetric.values)
+                Semantics(
+                  selected: m == _metric,
+                  child: AppPressable(
+                    onTap: () => Navigator.of(sheet).pop(m),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  m.label,
+                                  style: AppTextStyles.body.copyWith(
+                                    color: c.labelPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  context.strings.scale(
+                                    m.thresholdLabels.join(' / '),
+                                  ),
+                                  style: AppTextStyles.caption.copyWith(
+                                    color: c.labelSecondary,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              context.strings.scale(
-                                m.thresholdLabels.join(' / '),
-                              ),
-                              style: AppTextStyles.caption.copyWith(
-                                color: c.labelTertiary,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                          if (m == _metric)
+                            Icon(LucideIcons.check, size: 18, color: c.brand),
+                        ],
                       ),
-                      if (m == _metric)
-                        Icon(LucideIcons.check, size: 18, color: c.brand),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
-    );
+    ).then((metric) {
+      if (!mounted || metric == null || metric == _metric) return;
+      setState(() {
+        _metric = metric;
+        _selected = null;
+      });
+    });
   }
 
   @override
@@ -218,15 +212,17 @@ class _HeatmapCardState extends ConsumerState<HeatmapCard>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              context.strings.method(
-                _metric == HeatMetric.dataRows
-                    ? context.strings.data
-                    : (_metric == HeatMetric.completed
-                          ? context.strings.complete
-                          : context.strings.add),
+            Flexible(
+              child: Text(
+                context.strings.method(
+                  _metric == HeatMetric.dataRows
+                      ? context.strings.data
+                      : (_metric == HeatMetric.completed
+                            ? context.strings.complete
+                            : context.strings.add),
+                ),
+                style: AppTextStyles.footnote.copyWith(color: c.brand),
               ),
-              style: AppTextStyles.footnote.copyWith(color: c.brand),
             ),
             Icon(LucideIcons.chevronDown, size: 16, color: c.brand),
           ],
@@ -278,36 +274,54 @@ class _HeatmapCardState extends ConsumerState<HeatmapCard>
             ),
           ),
           const SizedBox(height: 10),
-          Row(
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.start,
+            spacing: 12,
+            overflowSpacing: 6,
             children: [
-              Text(
-                context.strings.less,
-                style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-              ),
-              const SizedBox(width: 6),
-              Semantics(
-                label: context.strings.scale(_metric.thresholdLabels.join('，')),
-                child: Row(
-                  children: [
-                    for (var level = 0; level < 5; level++)
-                      Container(
-                        width: 10,
-                        height: 10,
-                        margin: const EdgeInsets.only(right: 3),
-                        decoration: BoxDecoration(
-                          color: _levelColor(c, level),
-                          borderRadius: BorderRadius.circular(AppRadii.xs),
-                        ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      context.strings.less,
+                      style: AppTextStyles.caption.copyWith(
+                        color: c.labelTertiary,
                       ),
-                  ],
-                ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Semantics(
+                    label: context.strings.scale(
+                      _metric.thresholdLabels.join('，'),
+                    ),
+                    child: Row(
+                      children: [
+                        for (var level = 0; level < 5; level++)
+                          Container(
+                            width: 10,
+                            height: 10,
+                            margin: const EdgeInsets.only(right: 3),
+                            decoration: BoxDecoration(
+                              color: _levelColor(c, level),
+                              borderRadius: BorderRadius.circular(AppRadii.xs),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  Flexible(
+                    child: Text(
+                      context.strings.moreBuild,
+                      style: AppTextStyles.caption.copyWith(
+                        color: c.labelTertiary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 3),
-              Text(
-                context.strings.moreBuild,
-                style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-              ),
-              const Spacer(),
               Text(
                 context.strings.yearBuild(total, _metric.unit),
                 style: AppTextStyles.caption.copyWith(color: c.labelSecondary),

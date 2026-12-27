@@ -134,6 +134,27 @@ void main() {
         }
       });
 
+      test(
+        'category marks preserve distinct hues while keeping muted saturation',
+        () {
+          final colorsToCheck = [
+            Colors.blue,
+            Colors.green,
+            Colors.orange,
+            Colors.purple,
+          ];
+          final marks = colorsToCheck.map(colors.categoryAccent).toList();
+          for (final (i, mark) in marks.indexed) {
+            final hsl = HSLColor.fromColor(mark);
+            expect(hsl.saturation, inInclusiveRange(.2, .36));
+            expect(
+              hsl.hue,
+              closeTo(HSLColor.fromColor(colorsToCheck[i]).hue, 2),
+            );
+          }
+        },
+      );
+
       test('category chart marks reach non-text contrast on primary surfaces', () {
         final colorsToCheck = [
           ...colors.categoryPalette,

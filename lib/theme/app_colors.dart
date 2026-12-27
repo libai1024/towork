@@ -123,8 +123,16 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Restrained chart marks and category dots, including legacy stored hues.
   /// Pair each series with a label; color alone never identifies the data.
-  Color categoryAccent(Color color) =>
-      Color.lerp(categorySurface(color), categoryForeground, .75)!;
+  Color categoryAccent(Color color) {
+    final source = HSLColor.fromColor(color);
+    if (source.saturation < .08) return categoryForeground;
+    return HSLColor.fromAHSL(
+      1,
+      source.hue,
+      source.saturation.clamp(.22, .34),
+      _dark ? .69 : .37,
+    ).toColor();
+  }
 
   // 语义色 25% 透明度变体（徽标底色）
   Color get red25 => red.withValues(alpha: 0.25);

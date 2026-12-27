@@ -37,6 +37,9 @@ class _TrendCardState extends State<TrendCard> {
         options: const [4, 8, 12],
         selected: _weeks,
         labelOf: (w) => context.strings.weeks(w),
+        shortLabelOf: (w) => context.strings.localeName == 'en'
+            ? '${w}w'
+            : context.strings.weeks(w).replaceAll(' ', ''),
         semanticLabel: context.strings.changePeriod,
         onChanged: (w) {
           HapticFeedback.lightImpact();
@@ -94,119 +97,156 @@ class _TrendCardState extends State<TrendCard> {
       final n => l.trendIncrease(n),
     };
     final caption = AppTextStyles.caption.copyWith(color: c.labelSecondary);
+    Size measure(String text) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: caption),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+      )..layout();
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    }
+
+    final weekLabel = measure('W88');
+    final yWidth = measure('8' * maxY.round().toString().length).width + 10;
+    final bottom = weekLabel.height.ceilToDouble() + 8;
+    final reduce = MediaQuery.disableAnimationsOf(context);
 
     return Column(
       children: [
-        SizedBox(
-          height: 180,
-          child: LineChart(
-            LineChartData(
-              minX: 0,
-              maxX: (points.length - 1).toDouble(),
-              minY: 0,
-              maxY: maxY,
-              borderData: FlBorderData(show: false),
-              clipData: const FlClipData.all(),
-              gridData: FlGridData(
-                show: true,
-                drawVerticalLine: false,
-                horizontalInterval: yInterval,
-                getDrawingHorizontalLine: (value) => FlLine(
-                  color: c.separator,
-                  strokeWidth: 0.5,
-                  dashArray: [4, 4],
+        SizedBox(height: weekLabel.height / 2),
+        Semantics(
+          container: true,
+          label: [
+            for (int i = 0; i < points.length; i++) _tooltipText(points, i),
+          ].join('\n'),
+          excludeSemantics: true,
+          child: SizedBox(
+            height: 158 + bottom,
+            child: LineChart(
+              LineChartData(
+                minX: 0,
+                maxX: (points.length - 1).toDouble(),
+                minY: 0,
+                maxY: maxY,
+                borderData: FlBorderData(show: false),
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: yInterval,
+                  getDrawingHorizontalLine: (value) => FlLine(
+                    color: c.separator,
+                    strokeWidth: 0.5,
+                    dashArray: [4, 4],
+                  ),
                 ),
-              ),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 24,
-                    interval: yInterval,
-                    getTitlesWidget: (value, meta) => Text(
-                      '${value.round()}',
-                      style: AppTextStyles.caption.copyWith(
-                        color: c.labelQuaternary,
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: yWidth,
+                      interval: yInterval,
+                      getTitlesWidget: (value, meta) => Text(
+                        '${value.round()}',
+                        style: AppTextStyles.caption.copyWith(
+                          color: c.labelQuaternary,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 20,
-                    interval: 1,
-                    getTitlesWidget: (value, meta) {
-                      final i = value.round();
-                      if (value != i.toDouble() ||
-                          i < 0 ||
-                          i >= points.length) {
-                        return const SizedBox.shrink();
-                      }
-                      // 12 周时隔点标注，避免拥挤
-                      if (_weeks > 8 && i % 2 != 0) {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          'W${points[i].weekNumber}',
-                          style: AppTextStyles.caption.copyWith(
-                            color: c.labelTertiary,
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: bottom,
+                      interval: 1,
+                      getTitlesWidget: (value, meta) {
+                        final i = value.round();
+                        if (value != i.toDouble() ||
+                            i < 0 ||
+                            i >= points.length) {
+                          return const SizedBox.shrink();
+                        }
+                        final step = meta.parentAxisSize / (points.length - 1);
+                        if (step <= 0) return const SizedBox.shrink();
+                        final stride = ((weekLabel.width + 8) / step).ceil();
+                        final margin = 1.5 * weekLabel.width + 2;
+                        if (i > 0 &&
+                            i < points.length - 1 &&
+                            (i % stride != 0 ||
+                                i * step < margin ||
+                                (points.length - 1 - i) * step < margin)) {
+                          return const SizedBox.shrink();
+                        }
+                        return SideTitleWidget(
+                          axisSide: meta.axisSide,
+                          space: 6,
+                          fitInside: SideTitleFitInsideData.fromTitleMeta(
+                            meta,
+                            distanceFromEdge: 0,
                           ),
-                        ),
-                      );
-                    },
+                          child: Text(
+                            'W${points[i].weekNumber}',
+                            style: caption,
+                            maxLines: 1,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
-              ),
-              lineTouchData: LineTouchData(
-                touchTooltipData: LineTouchTooltipData(
-                  getTooltipColor: (_) => c.bgTertiary,
-                  tooltipBorder: BorderSide(color: c.separator, width: 0.5),
-                  tooltipRoundedRadius: AppRadii.md,
-                  tooltipPadding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => c.bgTertiary,
+                    tooltipBorder: BorderSide(color: c.separator, width: 0.5),
+                    tooltipRoundedRadius: AppRadii.md,
+                    tooltipPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    fitInsideHorizontally: true,
+                    fitInsideVertically: true,
+                    getTooltipItems: (spots) => [
+                      for (var i = 0; i < spots.length; i++)
+                        i == 0
+                            ? LineTooltipItem(
+                                _tooltipText(points, spots.first.x.round()),
+                                AppTextStyles.footnote.copyWith(
+                                  color: c.labelPrimary,
+                                ),
+                              )
+                            : null,
+                    ],
                   ),
-                  fitInsideHorizontally: true,
-                  getTooltipItems: (spots) => [
-                    for (var i = 0; i < spots.length; i++)
-                      i == 0
-                          ? LineTooltipItem(
-                              _tooltipText(points, spots.first.x.round()),
-                              AppTextStyles.footnote.copyWith(
-                                color: c.labelPrimary,
-                              ),
-                            )
-                          : null,
-                  ],
                 ),
+                lineBarsData: [
+                  _line(c, [for (final p in points) p.created], c.brand),
+                  _line(c, [
+                    for (final p in points) p.completed,
+                  ], c.labelSecondary),
+                ],
               ),
-              lineBarsData: [
-                _line(c, [for (final p in points) p.created], c.brand),
-                _line(c, [
-                  for (final p in points) p.completed,
-                ], c.labelSecondary),
-              ],
+              duration: reduce
+                  ? Duration.zero
+                  : const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
             ),
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
           ),
         ),
         const SizedBox(height: 8),
         // 线图例
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          runSpacing: 6,
+          spacing: 16,
           children: [
             _lineLegend(c, c.brand, context.strings.create),
-            const SizedBox(width: 16),
             _lineLegend(c, c.labelSecondary, context.strings.complete),
           ],
         ),

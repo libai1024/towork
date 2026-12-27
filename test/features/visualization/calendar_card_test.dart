@@ -50,7 +50,7 @@ Future<TodoRepository> _mount(
       ],
       child: MaterialApp(
         theme: AppTheme.light,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        localizationsDelegates: appLocalizationDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: Locale(language),
         home: Scaffold(

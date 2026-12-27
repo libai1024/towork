@@ -183,9 +183,13 @@ class _CalendarCardState extends ConsumerState<CalendarCard> {
             behavior: HitTestBehavior.translucent,
             semanticLabel: context.strings.backToToday,
             child: ExcludeSemantics(
-              child: Text(
-                context.strings.today,
-                style: AppTextStyles.footnote.copyWith(color: c.brand),
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: Text(
+                  context.strings.today,
+                  style: AppTextStyles.footnote.copyWith(color: c.brand),
+                ),
               ),
             ),
           ),

@@ -11,7 +11,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import '../viz_stats.dart';
 import 'viz_card.dart';
@@ -53,6 +52,10 @@ class _DistributionCardState extends State<DistributionCard> {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
 
+    final largest = widget.slices.fold(
+      0,
+      (max, item) => item.total > max ? item.total : max,
+    );
     return VizCard(
       title: context.strings.byCategory,
       trailing: VizMiniSegmented<_ChartMode>(
@@ -76,12 +79,93 @@ class _DistributionCardState extends State<DistributionCard> {
       child: _total < 3
           ? _buildDegraded(c)
           : AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: KeyedSubtree(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              child: Column(
                 key: ValueKey(_mode),
-                child: _mode == _ChartMode.pie ? _buildPie(c) : _buildBar(c),
+                children: [
+                  if (_mode == _ChartMode.pie) ...[
+                    _buildPie(c),
+                    const SizedBox(height: 12),
+                  ],
+                  for (final slice in widget.slices)
+                    _legendRow(c, slice, largest),
+                ],
               ),
             ),
+    );
+  }
+
+  Widget _legendRow(AppColors c, CategorySlice slice, int largest) {
+    final percent = (slice.rate * 100).round();
+    return AppPressable(
+      onTap: slice.rootId == null
+          ? null
+          : () {
+              HapticFeedback.lightImpact();
+              widget.onIsolate(slice.rootId);
+            },
+      semanticLabel: context.strings.itemsComplete(
+        _sliceName(slice),
+        slice.total,
+        percent,
+      ),
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          child: Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: _sliceColor(c, slice),
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      overflowAlignment: OverflowBarAlignment.start,
+                      spacing: 8,
+                      overflowSpacing: 2,
+                      children: [
+                        Text(
+                          _sliceName(slice),
+                          style: AppTextStyles.body.copyWith(
+                            color: c.labelPrimary,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          context.strings.itemsCompleteBuildpie(
+                            slice.total,
+                            percent,
+                          ),
+                          style: AppTextStyles.footnote.copyWith(
+                            color: c.labelSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_mode == _ChartMode.bar) ...[
+                      const SizedBox(height: 6),
+                      _categoryBar(c, slice, largest),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -161,179 +245,53 @@ class _DistributionCardState extends State<DistributionCard> {
                 curve: Curves.easeOut,
               ),
               IgnorePointer(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
+                child: SizedBox(
+                  width: 98,
+                  height: 86,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
                       centerNumber,
                       style: AppTextStyles.title1.copyWith(
                         color: c.labelPrimary,
                       ),
                     ),
-                    Text(
-                      centerLabel,
-                      style: AppTextStyles.caption.copyWith(
-                        color: c.labelTertiary,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        // 图例列表：点击 = 过滤条单选该分类
-        for (final slice in widget.slices)
-          AppPressable(
-            onTap: slice.rootId == null
-                ? null
-                : () {
-                    HapticFeedback.lightImpact();
-                    widget.onIsolate(slice.rootId);
-                  },
-
-            behavior: HitTestBehavior.opaque,
-            semanticLabel: context.strings.itemsComplete(
-              _sliceName(slice),
-              slice.total,
-              (slice.rate * 100).round(),
-            ),
-            child: SizedBox(
-              height: 36,
-              child: Row(
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: _sliceColor(c, slice),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _sliceName(slice),
-                      style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(
-                    context.strings.itemsCompleteBuildpie(
-                      slice.total,
-                      (slice.rate * 100).round(),
-                    ),
-                    style: AppTextStyles.footnote.copyWith(
-                      color: c.labelSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        const SizedBox(height: 6),
+        Text(
+          centerLabel,
+          textAlign: TextAlign.center,
+          style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
+        ),
       ],
     );
   }
 
-  Widget _buildBar(AppColors c) {
-    final maxTotal = widget.slices.fold(0, (m, s) => s.total > m ? s.total : m);
-    final interval = (maxTotal / 2).ceilToDouble().clamp(1, 1 << 20);
-
-    return SizedBox(
-      height: 200,
-      child: BarChart(
-        BarChartData(
-          maxY: maxTotal.toDouble(),
-          alignment: BarChartAlignment.spaceAround,
-          barTouchData: BarTouchData(enabled: false),
-          borderData: FlBorderData(show: false),
-          gridData: FlGridData(
-            show: true,
-            drawVerticalLine: false,
-            horizontalInterval: interval.toDouble(),
-            getDrawingHorizontalLine: (value) =>
-                FlLine(color: c.separator, strokeWidth: 0.5, dashArray: [4, 4]),
-          ),
-          titlesData: FlTitlesData(
-            topTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            rightTitles: const AxisTitles(
-              sideTitles: SideTitles(showTitles: false),
-            ),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 26,
-                interval: interval.toDouble(),
-                getTitlesWidget: (value, meta) => Text(
-                  '${value.round()}',
-                  style: AppTextStyles.caption.copyWith(
-                    color: c.labelQuaternary,
-                  ),
-                ),
-              ),
-            ),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 22,
-                getTitlesWidget: (value, meta) {
-                  final i = value.round();
-                  if (value != i.toDouble() ||
-                      i < 0 ||
-                      i >= widget.slices.length) {
-                    return const SizedBox.shrink();
-                  }
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      _sliceName(widget.slices[i]),
-                      style: AppTextStyles.caption.copyWith(
-                        color: c.labelTertiary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  );
-                },
-              ),
+  /// The full bar encodes volume. Its solid portion encodes completion.
+  /// Keep each name next to its bar even on a phone with a large font.
+  Widget _categoryBar(AppColors c, CategorySlice slice, int largest) {
+    final color = _sliceColor(c, slice);
+    return FractionallySizedBox(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: slice.total / largest,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: ColoredBox(
+          color: Color.lerp(c.bgPrimary, color, .32)!,
+          child: SizedBox(
+            height: 14,
+            child: FractionallySizedBox(
+              alignment: AlignmentDirectional.centerStart,
+              widthFactor: slice.rate,
+              child: ColoredBox(color: color),
             ),
           ),
-          barGroups: [
-            for (var i = 0; i < widget.slices.length; i++)
-              BarChartGroupData(
-                x: i,
-                barRods: [
-                  BarChartRodData(
-                    toY: widget.slices[i].total.toDouble(),
-                    width: 20,
-                    color: _sliceColor(c, widget.slices[i]),
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(AppRadii.xs),
-                    ),
-                    // 实色段 = 已完成，40% 透明段 = 未完成（一条同时表达总量与完成率）
-                    rodStackItems: [
-                      BarChartRodStackItem(
-                        0,
-                        widget.slices[i].done.toDouble(),
-                        _sliceColor(c, widget.slices[i]),
-                      ),
-                      BarChartRodStackItem(
-                        widget.slices[i].done.toDouble(),
-                        widget.slices[i].total.toDouble(),
-                        _sliceColor(c, widget.slices[i]).withValues(alpha: 0.4),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-          ],
         ),
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOut,
       ),
     );
   }
