@@ -217,28 +217,56 @@ class SqliteModelAccountStore implements ModelAccountStore {
     return _readAccounts();
   });
 
+  Future<ModelAccount> _observationTarget(String id) async {
+    final row = await _row(id);
+    if (row == null) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    return _decode(row);
+  }
+
   @override
   Future<void> recordCooldown(
     String id, {
     DateTime? until,
     String? reason,
-  }) async {
+    ModelAccount? expectedAccount,
+  }) => db.transaction(() async {
+    final row = await _observationTarget(id);
+    row.requireObservationTarget(expectedAccount, checkCooldown: true);
     await (db.update(db.providerAccounts)..where((r) => r.id.equals(id))).write(
       ProviderAccountsCompanion(
         cooldownUntil: Value(until?.toUtc().millisecondsSinceEpoch),
         cooldownReason: Value(until == null ? null : reason),
       ),
     );
-  }
+  });
 
   @override
-  Future<void> recordQuota(String id, QuotaSnapshot quota) async {
+  Future<QuotaSnapshot> recordQuota(
+    String id,
+    QuotaSnapshot quota, {
+    ModelAccount? queried,
+    bool releaseQuotaCooldown = false,
+  }) => db.transaction(() async {
+    final row = await _observationTarget(id);
+    final next = row.withObservedQuota(
+      quota,
+      queried: queried,
+      releaseQuotaCooldown: releaseQuotaCooldown,
+    );
+    if (identical(row, next)) return row.quota!;
     await (db.update(db.providerAccounts)..where((r) => r.id.equals(id))).write(
       ProviderAccountsCompanion(
         quotaPayload: Value(jsonEncode(quota.toJson())),
+        cooldownUntil: Value(
+          next.cooldownUntil?.toUtc().millisecondsSinceEpoch,
+        ),
+        cooldownReason: Value(next.cooldownReason),
       ),
     );
-  }
+    return quota;
+  });
 
   /// 账户表任何变化都推送一次新快照（额度刷新、冷却、增删改）。
   @override

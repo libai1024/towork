@@ -127,6 +127,8 @@ class ModelAccountService {
     bool? disableThinking,
     ModelAccountsSnapshot? expected,
     ModelAccountsSnapshot? routedFrom,
+    bool needsVision = false,
+    Set<String> exclude = const {},
   }) async {
     final before = await store.readAccounts();
     if (expected != null) before.requireUnchanged(expected);
@@ -138,9 +140,15 @@ class ModelAccountService {
     // reading. Never pair its updated endpoint with the old credential.
     if (routedFrom != null) {
       final candidate = routedFrom.byId(id);
+      final current = ModelRouter.candidates(
+        before.accounts,
+        now: _clock(),
+        needsVision: needsVision,
+        exclude: exclude,
+      ).firstOrNull;
       if (before.configuration.version != routedFrom.configuration.version ||
           candidate == null ||
-          !account.autoRoute ||
+          current?.id != id ||
           account.position != candidate.position ||
           !account.matchesConnection(
             candidate.profile,
@@ -322,7 +330,10 @@ class ModelAccountService {
   }
 
   /// 向服务商查询额度并缓存。没有额度接口的服务商抛 configuration。
-  Future<QuotaSnapshot> refreshQuota(String id) async {
+  Future<QuotaSnapshot> refreshQuota(
+    String id, {
+    ModelAccount? expectedAccount,
+  }) async {
     final gateway = quotas;
     if (gateway == null) {
       throw const ModelFailure(ModelFailureCode.configuration);
@@ -332,6 +343,7 @@ class ModelAccountService {
       if (account == null) {
         throw const SettingsFailure(SettingsFailureCode.conflict);
       }
+      account.requireObservationTarget(expectedAccount);
       return (account, await _secret(account));
     });
     final now = _clock();
@@ -340,26 +352,43 @@ class ModelAccountService {
       apiKey: secret,
       now: now,
     );
-    await store.recordQuota(id, quota);
-    // 额度有余量说明之前的「额度用尽」冷却已经过期。
-    if (!quota.exhausted && account.coolingAt(now)) {
-      await store.recordCooldown(id);
-    }
-    return quota;
+    return store.recordQuota(
+      id,
+      quota,
+      queried: account,
+      releaseQuotaCooldown:
+          account.coolingAt(now) &&
+          ModelRouter.isQuotaReason(account.cooldownReason),
+    );
   }
 
-  /// 一次失败后让账户暂停。有额度缓存且给出重置时间时，冷却到重置为止。
-  Future<void> penalize(String id, FailoverAdvice advice) async {
+  /// 只有额度不足遵循额度窗口的重置时间。其他故障各自冷却。
+  Future<void> penalize(
+    String id,
+    FailoverAdvice advice, {
+    ModelAccount? expectedAccount,
+  }) async {
     final now = _clock();
     final account = (await store.readAccounts()).byId(id);
     if (account == null) return;
+    account.requireObservationTarget(expectedAccount, checkCooldown: true);
     var until = now.add(advice.cooldown);
     final recovers = account.quota?.recoversAt;
-    if (recovers != null && recovers.isAfter(now)) until = recovers;
-    await store.recordCooldown(id, until: until, reason: advice.reason);
+    if (ModelRouter.isQuotaReason(advice.reason) &&
+        recovers != null &&
+        recovers.isAfter(now)) {
+      until = recovers;
+    }
+    await store.recordCooldown(
+      id,
+      until: until,
+      reason: advice.reason,
+      expectedAccount: account,
+    );
   }
 
-  Future<void> clearCooldown(String id) => store.recordCooldown(id);
+  Future<void> clearCooldown(String id, {ModelAccount? expectedAccount}) =>
+      store.recordCooldown(id, expectedAccount: expectedAccount);
 
   /// 路由：挑一个能用的账户并切换过去，返回它的运行凭据。
   ///
@@ -368,8 +397,14 @@ class ModelAccountService {
   Future<RouteSwitch?> route({
     bool needsVision = false,
     Set<String> exclude = const {},
+    int? expectedVersion,
   }) => settings.exclusive(() async {
     final snapshot = await store.readAccounts();
+    if (expectedVersion != null &&
+        snapshot.configuration.version != expectedVersion) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    final skipped = {...exclude};
     final ranked = ModelRouter.candidates(
       snapshot.accounts,
       now: _clock(),
@@ -381,9 +416,15 @@ class ModelAccountService {
       try {
         secret = await _secret(account);
       } on SettingsFailure {
+        skipped.add(account.id);
         continue;
       }
-      final after = await _activate(account.id, routedFrom: snapshot);
+      final after = await _activate(
+        account.id,
+        routedFrom: snapshot,
+        needsVision: needsVision,
+        exclude: skipped,
+      );
       return RouteSwitch(
         after.byId(account.id)!,
         ModelRuntimeCredential(after.configuration, secret),

@@ -75,14 +75,23 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
   Future<void> _refresh(ModelAccount account, {bool silent = false}) async {
     if (_refreshing.contains(account.id)) return;
     final service = await _service();
-    if (service == null || !mounted) return;
+    if (service == null || !mounted || _refreshing.contains(account.id)) return;
     setState(() => _refreshing.add(account.id));
     try {
-      await service.refreshQuota(account.id);
+      await service.refreshQuota(account.id, expectedAccount: account);
       if (mounted && !silent) {
         AppToast.show(context, message: context.strings.quotaUpdated);
       }
     } catch (error) {
+      if (mounted &&
+          error is SettingsFailure &&
+          error.code == SettingsFailureCode.conflict) {
+        ref.invalidate(modelAccountsProvider);
+        if (!silent) {
+          AppToast.show(context, message: context.strings.modelAccountsChanged);
+        }
+        return;
+      }
       if (mounted && !silent) {
         AppToast.show(
           context,
@@ -267,7 +276,10 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                     onTap: () {
                       close();
                       _run(
-                        (service) => service.clearCooldown(account.id),
+                        (service) => service.clearCooldown(
+                          account.id,
+                          expectedAccount: account,
+                        ),
                         done: context.strings.accountResumed,
                       );
                     },

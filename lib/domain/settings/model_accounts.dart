@@ -85,6 +85,44 @@ class ModelAccount {
       autoRoute == original.autoRoute &&
       matchesEditor(original);
 
+  bool matchesCooldown(ModelAccount other) =>
+      cooldownUntil?.millisecondsSinceEpoch ==
+          other.cooldownUntil?.millisecondsSinceEpoch &&
+      cooldownReason == other.cooldownReason;
+
+  /// 状态观测可能跨越网络等待。改名和排序无关，换过连接或密钥就必须丢弃结果。
+  void requireObservationTarget(
+    ModelAccount? expected, {
+    bool checkCooldown = false,
+  }) {
+    if (expected != null &&
+        (id != expected.id ||
+            !matchesConnection(expected.profile, expected.credentialRef) ||
+            (checkCooldown && !matchesCooldown(expected)))) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+  }
+
+  ModelAccount withObservedQuota(
+    QuotaSnapshot incoming, {
+    ModelAccount? queried,
+    bool releaseQuotaCooldown = false,
+  }) {
+    requireObservationTarget(queried);
+    final cached = quota;
+    if (cached != null && cached.fetchedAt.isAfter(incoming.fetchedAt)) {
+      return this;
+    }
+    return copyWith(
+      quota: incoming,
+      clearCooldown:
+          releaseQuotaCooldown &&
+          !incoming.exhausted &&
+          queried != null &&
+          matchesCooldown(queried),
+    );
+  }
+
   bool coolingAt(DateTime now) =>
       cooldownUntil != null && cooldownUntil!.isAfter(now);
 
@@ -214,6 +252,16 @@ abstract interface class ModelAccountStore {
   });
 
   /// 冷却与额度是观测数据，不改变配置版本。
-  Future<void> recordCooldown(String id, {DateTime? until, String? reason});
-  Future<void> recordQuota(String id, QuotaSnapshot quota);
+  Future<void> recordCooldown(
+    String id, {
+    DateTime? until,
+    String? reason,
+    ModelAccount? expectedAccount,
+  });
+  Future<QuotaSnapshot> recordQuota(
+    String id,
+    QuotaSnapshot quota, {
+    ModelAccount? queried,
+    bool releaseQuotaCooldown = false,
+  });
 }

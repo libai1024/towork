@@ -67,6 +67,10 @@ abstract final class ModelRouter {
     return [for (final item in scored) item.$2];
   }
 
+  /// 旧版本将原因保存在账户行里。仅额度不足允许余额查询解除冷却。
+  static bool isQuotaReason(String? reason) =>
+      reason == adviceFor(ModelFailureCode.quota)!.reason;
+
   /// 哪些失败值得换一个账户重试。
   ///
   /// 额度、限流、鉴权、权限、模型不存在、服务商故障：换账户有意义。

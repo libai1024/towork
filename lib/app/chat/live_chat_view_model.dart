@@ -281,7 +281,11 @@ class LiveChatViewModel extends ChatViewModel {
     final failed = before.active;
     if (failed != null) {
       tried.add(failed.id);
-      await runtime.accounts.penalize(failed.id, advice);
+      await runtime.accounts.penalize(
+        failed.id,
+        advice,
+        expectedAccount: failed,
+      );
     }
     // 接下来的切换是自己发起的，不应被「配置变化即取消」误伤。
     _activeVersion = null;
@@ -290,6 +294,7 @@ class LiveChatViewModel extends ChatViewModel {
         (message) => message['_towork_attachment_id'] != null,
       ),
       exclude: tried,
+      expectedVersion: before.configuration.version,
     );
     if (routed == null || signal.isCancelled) return null;
     final rebound = await runtime.rebind(

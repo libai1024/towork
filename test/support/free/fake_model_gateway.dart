@@ -230,9 +230,13 @@ class FakeKimiConfigurationStore
     String id, {
     DateTime? until,
     String? reason,
+    ModelAccount? expectedAccount,
   }) async {
     final account = accounts[id];
-    if (account == null) return;
+    if (account == null) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    account.requireObservationTarget(expectedAccount, checkCooldown: true);
     accounts[id] = until == null
         ? account.copyWith(clearCooldown: true)
         : account.copyWith(cooldownUntil: until, cooldownReason: reason);
@@ -240,10 +244,23 @@ class FakeKimiConfigurationStore
   }
 
   @override
-  Future<void> recordQuota(String id, QuotaSnapshot quota) async {
+  Future<QuotaSnapshot> recordQuota(
+    String id,
+    QuotaSnapshot quota, {
+    ModelAccount? queried,
+    bool releaseQuotaCooldown = false,
+  }) async {
     final account = accounts[id];
-    if (account == null) return;
-    accounts[id] = account.copyWith(quota: quota);
-    _notify();
+    if (account == null) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    final next = account.withObservedQuota(
+      quota,
+      queried: queried,
+      releaseQuotaCooldown: releaseQuotaCooldown,
+    );
+    accounts[id] = next;
+    if (!identical(next, account)) _notify();
+    return next.quota!;
   }
 }
