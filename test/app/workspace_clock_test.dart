@@ -45,6 +45,35 @@ void main() {
     },
   );
 
+  test('the last listener immediately releases the minute timer and can return in the same frame', () {
+    fakeAsync((async) {
+      var now = DateTime(2026, 9, 23, 23, 59, 59);
+      final container = ProviderContainer(
+        overrides: [workspaceNowProvider.overrideWithValue(() => now)],
+      );
+      final subscription = container.listen(workspaceClockProvider, (_, _) {});
+      expect(subscription.read().now, now);
+      expect(
+        async.pendingTimers.where((t) => t.duration > Duration.zero),
+        hasLength(1),
+      );
+      subscription.close();
+      expect(
+        async.pendingTimers.where((t) => t.duration > Duration.zero),
+        isEmpty,
+      );
+      now = now.add(const Duration(seconds: 2));
+      final resumed = container.listen(workspaceClockProvider, (_, _) {});
+      async.elapse(Duration.zero);
+      expect(resumed.read().now, now);
+      expect(async.pendingTimers.single.duration, const Duration(seconds: 59));
+      resumed.close();
+      container.dispose();
+      async.elapse(Duration.zero);
+      expect(async.pendingTimers, isEmpty);
+    });
+  });
+
   test('backgrounding cancels ticks and resume reads fresh wall time', () {
     fakeAsync((async) {
       final start = DateTime(2026, 9, 23, 23, 59, 40);
