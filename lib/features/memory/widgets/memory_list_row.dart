@@ -7,6 +7,7 @@ import '../../../domain/models/memory.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import 'memory_card.dart';
+import 'memory_dates.dart';
 
 /// A compact solid content row; metadata and actions remain available in detail.
 class MemoryListRow extends StatelessWidget {
@@ -34,7 +35,7 @@ class MemoryListRow extends StatelessWidget {
       if (entry.isExpired(now))
         context.strings.expired
       else if (entry.isExpiringSoon(now))
-        context.strings.expiresInDays(entry.daysUntilExpiry(now))
+        memoryRemaining(context.strings, entry, now)
       else if (entry.isLowConfidence)
         context.strings.pendingReview
       else

@@ -1,12 +1,16 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../app/workspace_clock.dart';
+import '../../../domain/local_calendar.dart';
 import '../../../core/widgets/sheet_composer.dart';
 import '../../../core/widgets/workspace_action_menu.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../domain/models/models.dart';
+import 'memory_dates.dart';
 import 'memory_kind_label.dart';
 
 /// 编辑/手动新增弹层结果（08-memory.md §5.4、§8.4：仅 content/type/expiresAt 可改）。
@@ -49,7 +53,7 @@ Future<MemoryDraft?> showMemoryEditSheet(
   );
 }
 
-class _MemoryEditForm extends StatefulWidget {
+class _MemoryEditForm extends ConsumerStatefulWidget {
   const _MemoryEditForm({
     this.existing,
     required this.kinds,
@@ -63,10 +67,10 @@ class _MemoryEditForm extends StatefulWidget {
   final Future<bool> Function(MemoryDraft draft)? onSave;
 
   @override
-  State<_MemoryEditForm> createState() => _MemoryEditFormState();
+  ConsumerState<_MemoryEditForm> createState() => _MemoryEditFormState();
 }
 
-class _MemoryEditFormState extends State<_MemoryEditForm> {
+class _MemoryEditFormState extends ConsumerState<_MemoryEditForm> {
   late final TextEditingController _controller = TextEditingController(
     text: widget.existing?.content ?? '',
   );
@@ -80,13 +84,11 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
       _initialKind.semanticType ?? widget.existing?.type ?? MemoryType.fact;
   late MemoryType _type = _initialType;
   late DateTime? _expiresAt = widget.existing?.expiresAt;
-  bool _customExpiry = false;
   bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _customExpiry = _expiresAt != null;
     _controller.addListener(() => setState(() {}));
   }
 
@@ -97,38 +99,37 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
   }
 
   Future<void> _pickDate() async {
-    final now = DateTime.now();
+    final now = ref.read(workspaceNowProvider)().toLocal();
+    final current = _expiresAt;
+    final future = current != null && current.isAfter(now) ? current : null;
+    // A new date expires at local midnight. Today is only valid for an
+    // existing, still-future timestamp whose exact time we can retain.
+    final first = dayOnly(
+      now,
+      offset: future != null && isSameDay(future, now) ? 0 : 1,
+    );
+    final initial = future == null ? dayOnly(now, offset: 30) : dayOnly(future);
+    final limit = DateTime(now.year + 5, now.month, now.day);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _expiresAt != null && _expiresAt!.isAfter(now)
-          ? _expiresAt!
-          : now.add(const Duration(days: 30)),
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 365 * 5)),
+      currentDate: now,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: initial.isAfter(limit) ? initial : limit,
     );
-    if (mounted && picked != null) {
-      setState(() {
-        _customExpiry = true;
-        _expiresAt = picked;
-      });
+    if (!mounted ||
+        picked == null ||
+        (future != null && isSameDay(picked, future))) {
+      return;
     }
-  }
-
-  String get _expiryLabel {
-    if (!_customExpiry || _expiresAt == null) return context.strings.longTerm;
-    final d = _expiresAt!;
-    return context.strings.expiresExpirylabel(
-      d.year,
-      d.month.toString().padLeft(2, '0'),
-      d.day.toString().padLeft(2, '0'),
-    );
+    setState(() => _expiresAt = picked);
   }
 
   MemoryDraft get _draft => MemoryDraft(
     content: _controller.text.trim(),
     type: _type,
     customTypeId: _kind.isBuiltIn ? null : _kind.id,
-    expiresAt: _customExpiry ? _expiresAt : null,
+    expiresAt: _expiresAt,
   );
 
   Future<void> _submit() async {
@@ -193,11 +194,17 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
         SheetChoice(
           icon: LucideIcons.calendar,
           label: context.strings.memoryRetention,
-          value: _expiryLabel,
+          value: _expiresAt == null
+              ? context.strings.longTerm
+              : memoryExpiry(
+                  context.strings,
+                  _expiresAt!,
+                  ref.watch(workspaceClockProvider).now,
+                ),
           onOpen: (anchor) async {
             final custom = await showWorkspaceActionMenu<bool>(
               anchor,
-              selected: _customExpiry,
+              selected: _expiresAt != null,
               items: [
                 (
                   value: false,
@@ -215,10 +222,7 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
             if (custom) {
               await _pickDate();
             } else {
-              setState(() {
-                _customExpiry = false;
-                _expiresAt = null;
-              });
+              setState(() => _expiresAt = null);
             }
           },
         ),

@@ -7029,17 +7029,23 @@ abstract class AppLocalizations {
   /// **'No expiration'**
   String get noExpiration;
 
-  /// No description provided for @expiredShowmemorydetailsheet.
+  /// No description provided for @memoryExpiresToday.
   ///
   /// In en, this message translates to:
-  /// **' Expired'**
-  String get expiredShowmemorydetailsheet;
+  /// **'Expires today'**
+  String get memoryExpiresToday;
 
-  /// No description provided for @expires.
+  /// No description provided for @memoryExpiredOn.
   ///
   /// In en, this message translates to:
-  /// **'Expires'**
-  String get expires;
+  /// **'Expired {v0}'**
+  String memoryExpiredOn(Object v0);
+
+  /// No description provided for @memoryExpiresOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {v0}'**
+  String memoryExpiresOn(Object v0);
 
   /// No description provided for @viewOriginalChat.
   ///
@@ -7058,12 +7064,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Long term'**
   String get longTerm;
-
-  /// No description provided for @expiresExpirylabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Expires {v0}-{v1}-{v2}'**
-  String expiresExpirylabel(Object v0, Object v1, Object v2);
 
   /// No description provided for @editMemory.
   ///

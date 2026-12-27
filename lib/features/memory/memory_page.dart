@@ -1,8 +1,6 @@
 import 'package:towork/l10n/repository_messages.dart';
 import 'package:towork/l10n/strings.dart';
 
-import '../../app/memory_persistence_provider.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,7 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../app/memory_persistence_provider.dart';
 import '../../app/providers.dart';
+import '../../app/workspace_clock.dart';
 import '../../app/memory_type_providers.dart';
 import '../../app/routes.dart';
 import '../../app/workspace_state.dart';
@@ -416,7 +416,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     final library = MemoryLibrary(
       entries: all,
       kinds: kinds,
-      now: DateTime.now(),
+      now: ref.watch(workspaceClockProvider).now,
       selectedId: _typeFilter,
       query: _query,
       source: _sourceFilter,

@@ -4025,10 +4025,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get noExpiration => '無期限';
 
   @override
-  String get expiredShowmemorydetailsheet => '期限切れ';
+  String get memoryExpiresToday => '本日失効';
 
   @override
-  String get expires => '失効';
+  String memoryExpiredOn(Object v0) {
+    return '$v0に失効済み';
+  }
+
+  @override
+  String memoryExpiresOn(Object v0) {
+    return '$v0に失効';
+  }
 
   @override
   String get viewOriginalChat => '元のチャットを表示';
@@ -4038,11 +4045,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get longTerm => '長期';
-
-  @override
-  String expiresExpirylabel(Object v0, Object v1, Object v2) {
-    return '$v0年$v1月$v2日に失効';
-  }
 
   @override
   String get editMemory => 'メモリを編集';

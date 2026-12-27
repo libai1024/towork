@@ -1,12 +1,15 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../app/workspace_clock.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../domain/models/memory.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import 'memory_dates.dart';
 
 enum MemoryDetailAction { edit, copy, delete, source }
 
@@ -16,30 +19,34 @@ Future<MemoryDetailAction?> showMemoryDetailSheet(
   required String typeLabel,
 }) {
   final c = AppColors.of(context);
-  final now = DateTime.now();
-  String date(DateTime d) =>
-      context.strings.formattedValueDate(d.year, d.month, d.day);
-  Widget detail(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 64,
-          child: Text(
-            label,
-            style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
-          ),
-        ),
-      ],
-    ),
-  );
+  final l = context.strings;
+  final large = MediaQuery.textScalerOf(context).scale(14) >= 21;
+  Widget detail(String label, String value) {
+    final caption = Text(
+      label,
+      style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
+    );
+    final text = Text(
+      value,
+      style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: large
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [caption, text],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 80, child: caption),
+                Expanded(child: text),
+              ],
+            ),
+    );
+  }
+
   return AppSheet.show<MemoryDetailAction>(
     context,
     title: context.strings.memoryDetails,
@@ -65,14 +72,21 @@ Future<MemoryDetailAction?> showMemoryDetailSheet(
               context.strings.confidenceShowmemorydetailsheet,
               '${localizedBuiltin(entry.confidenceLabel)} ${(entry.confidence * 100).round()}%',
             ),
-            detail(
-              context.strings.retention,
-              entry.expiresAt == null
-                  ? context.strings.noExpiration
-                  : '${date(entry.expiresAt!)}${entry.isExpired(now) ? context.strings.expiredShowmemorydetailsheet : context.strings.expires}',
-            ),
-            detail(context.strings.create, date(entry.createdAt)),
-            detail(context.strings.update, date(entry.updatedAt)),
+            if (entry.expiresAt case final expiry?)
+              Consumer(
+                builder: (_, ref, _) => detail(
+                  l.retention,
+                  memoryExpiry(
+                    l,
+                    expiry,
+                    ref.watch(workspaceClockProvider).now,
+                  ),
+                ),
+              )
+            else
+              detail(l.retention, l.noExpiration),
+            detail(l.create, memoryDate(l, entry.createdAt)),
+            detail(l.update, memoryDate(l, entry.updatedAt)),
             if (entry.sourceSessionId != null ||
                 entry.sourceSessionTitle != null)
               AppPressable(
@@ -109,27 +123,23 @@ Future<MemoryDetailAction?> showMemoryDetailSheet(
                 ),
               ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                for (final (action, label, icon) in [
-                  (
-                    MemoryDetailAction.edit,
-                    context.strings.edit,
-                    LucideIcons.pencil,
-                  ),
-                  (
-                    MemoryDetailAction.copy,
-                    context.strings.copyShowmemorydetailsheet,
-                    LucideIcons.copy,
-                  ),
-                  (
-                    MemoryDetailAction.delete,
-                    context.strings.deleteLabel,
-                    LucideIcons.trash2,
-                  ),
-                ])
-                  Expanded(
-                    child: AppPressable(
+            LayoutBuilder(
+              builder: (context, box) {
+                final actions = [
+                  for (final (action, label, icon) in [
+                    (MemoryDetailAction.edit, l.edit, LucideIcons.pencil),
+                    (
+                      MemoryDetailAction.copy,
+                      l.copyShowmemorydetailsheet,
+                      LucideIcons.copy,
+                    ),
+                    (
+                      MemoryDetailAction.delete,
+                      l.deleteLabel,
+                      LucideIcons.trash2,
+                    ),
+                  ])
+                    AppPressable(
                       semanticLabel: label,
                       onTap: () => Navigator.pop(sheetContext, action),
                       child: Row(
@@ -137,17 +147,27 @@ Future<MemoryDetailAction?> showMemoryDetailSheet(
                         children: [
                           Icon(icon, size: 18, color: c.labelPrimary),
                           const SizedBox(width: 6),
-                          Text(
-                            label,
-                            style: AppTextStyles.footnote.copyWith(
-                              color: c.labelPrimary,
+                          Flexible(
+                            child: Text(
+                              label,
+                              style: AppTextStyles.footnote.copyWith(
+                                color: c.labelPrimary,
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-              ],
+                ];
+                if (large || box.maxWidth < 276) {
+                  return Column(children: actions);
+                }
+                return Row(
+                  children: [
+                    for (final action in actions) Expanded(child: action),
+                  ],
+                );
+              },
             ),
           ],
         ),

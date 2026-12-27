@@ -4208,10 +4208,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noExpiration => 'No expiration';
 
   @override
-  String get expiredShowmemorydetailsheet => ' Expired';
+  String get memoryExpiresToday => 'Expires today';
 
   @override
-  String get expires => 'Expires';
+  String memoryExpiredOn(Object v0) {
+    return 'Expired $v0';
+  }
+
+  @override
+  String memoryExpiresOn(Object v0) {
+    return 'Expires $v0';
+  }
 
   @override
   String get viewOriginalChat => 'View original chat';
@@ -4221,11 +4228,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get longTerm => 'Long term';
-
-  @override
-  String expiresExpirylabel(Object v0, Object v1, Object v2) {
-    return 'Expires $v0-$v1-$v2';
-  }
 
   @override
   String get editMemory => 'Edit memory';

@@ -2942,25 +2942,26 @@
   "confidenceShowmemorydetailsheet": "Confidence",
   "retention": "Retention",
   "noExpiration": "No expiration",
-  "expiredShowmemorydetailsheet": " Expired",
-  "expires": "Expires",
-  "viewOriginalChat": "View original chat",
-  "copyShowmemorydetailsheet": "Copy",
-  "longTerm": "Long term",
-  "expiresExpirylabel": "Expires {v0}-{v1}-{v2}",
-  "@expiresExpirylabel": {
+  "memoryExpiresToday": "Expires today",
+  "memoryExpiredOn": "Expired {v0}",
+  "@memoryExpiredOn": {
     "placeholders": {
       "v0": {
-        "type": "Object"
-      },
-      "v1": {
-        "type": "Object"
-      },
-      "v2": {
         "type": "Object"
       }
     }
   },
+  "memoryExpiresOn": "Expires {v0}",
+  "@memoryExpiresOn": {
+    "placeholders": {
+      "v0": {
+        "type": "Object"
+      }
+    }
+  },
+  "viewOriginalChat": "View original chat",
+  "copyShowmemorydetailsheet": "Copy",
+  "longTerm": "Long term",
   "editMemory": "Edit memory",
   "memoryRetention": "Memory retention",
   "customDate": "Custom date",

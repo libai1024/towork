@@ -8,6 +8,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import 'memory_dates.dart';
 
 /// 相对时间（08-memory.md §3.5 元信息行）。
 String relativeTimeLabel(DateTime time, DateTime now) {
@@ -16,7 +17,7 @@ String relativeTimeLabel(DateTime time, DateTime now) {
   if (diff.inHours < 1) return strings.minAgo(diff.inMinutes);
   if (diff.inDays < 1) return strings.hrAgo(diff.inHours);
   if (diff.inDays < 30) return strings.daysAgo(diff.inDays);
-  return '${time.year}-${time.month.toString().padLeft(2, '0')}-${time.day.toString().padLeft(2, '0')}';
+  return memoryDate(strings, time);
 }
 
 /// 记忆卡片（08-memory.md §3.5）：内容 / 徽标行 / 元信息行。
@@ -240,9 +241,7 @@ class _MemoryCardState extends State<MemoryCard>
               Icon(LucideIcons.hourglass, size: 12, color: c.labelSecondary),
               const SizedBox(width: 2),
               Text(
-                context.strings.expiresInDays(
-                  entry.daysUntilExpiry(widget.now),
-                ),
+                memoryRemaining(context.strings, entry, widget.now),
                 style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
               ),
             ],

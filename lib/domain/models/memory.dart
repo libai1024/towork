@@ -1,3 +1,5 @@
+import '../local_calendar.dart';
+
 enum MemoryType { fact, preference, event, profile }
 
 const Object _keep = Object();
@@ -103,7 +105,7 @@ class MemoryEntry {
       expiresAt!.difference(now) <= const Duration(days: 7);
 
   int daysUntilExpiry(DateTime now) =>
-      expiresAt == null ? 0 : expiresAt!.difference(now).inDays;
+      expiresAt == null ? 0 : calendarDaysBetween(now, expiresAt!);
 
   MemoryEntry copyWith({
     String? content,

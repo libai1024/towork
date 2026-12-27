@@ -3956,10 +3956,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noExpiration => '长期有效';
 
   @override
-  String get expiredShowmemorydetailsheet => ' 已过期';
+  String get memoryExpiresToday => '今天失效';
 
   @override
-  String get expires => '失效';
+  String memoryExpiredOn(Object v0) {
+    return '$v0 已过期';
+  }
+
+  @override
+  String memoryExpiresOn(Object v0) {
+    return '$v0 失效';
+  }
 
   @override
   String get viewOriginalChat => '查看原会话';
@@ -3969,11 +3976,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get longTerm => '长期';
-
-  @override
-  String expiresExpirylabel(Object v0, Object v1, Object v2) {
-    return '$v0-$v1-$v2 失效';
-  }
 
   @override
   String get editMemory => '编辑记忆';

@@ -5,7 +5,7 @@ class MemoryLibrary {
   MemoryLibrary({
     required List<MemoryEntry> entries,
     required this.kinds,
-    required DateTime now,
+    required this.now,
     String selectedId = 'all',
     String query = '',
     MemorySource? source,
@@ -45,6 +45,7 @@ class MemoryLibrary {
     ]);
   }
 
+  final DateTime now;
   final List<MemoryKind> kinds;
   late final List<MemoryEntry> scoped;
   late final List<MemoryEntry> visible;

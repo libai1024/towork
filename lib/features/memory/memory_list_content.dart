@@ -50,7 +50,6 @@ extension _MemoryListContent on _MemoryPageState {
       for (final group in library.groups) ...[group, ...group.entries],
     ];
     final c = AppColors.of(context);
-    final now = DateTime.now();
     return ListView.builder(
       key: const ValueKey('memory-record-list'),
       padding: EdgeInsets.fromLTRB(16, 0, 16, clearance),
@@ -70,7 +69,7 @@ extension _MemoryListContent on _MemoryPageState {
         return MemoryListRow(
           key: ValueKey(entry.id),
           entry: entry,
-          now: now,
+          now: library.now,
           highlight: _query,
           onTap: () => _openDetail(entry),
           onLongPress: () => _onLongPressMenu(entry),
