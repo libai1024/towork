@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import '../../domain/workspace/export_section.dart';
 import 'app_database.dart';
+import 'export_file.dart';
 
 typedef _Records = Map<String, List<Map<String, Object?>>>;
 
@@ -103,48 +104,34 @@ Map<String, Object?> _record(Map<String, Object?> row) => {
 
 String _write(String directory, DateTime time, _Records rows) {
   final path = '$directory/towork_data_${time.microsecondsSinceEpoch}.json';
-  final file = File(path);
-  if (file.existsSync()) {
-    throw const FileSystemException('Export already exists');
-  }
-  final draft = File('$path.part')..createSync(exclusive: true);
-  try {
-    final writer = draft.openSync(mode: FileMode.writeOnly);
-    try {
-      final header = <String, Object?>{
-        'app': 'ToWork',
-        'format': 'towork_data_export',
-        'schema': 2,
-        'exported_at': time.toIso8601String(),
-        'counts': {for (final e in rows.entries) e.key: e.value.length},
-      };
-      final buffer = StringBuffer('{');
-      for (final item in header.entries) {
-        if (buffer.length > 1) buffer.write(',');
-        buffer.write('\n  ${jsonEncode(item.key)}: ${jsonEncode(item.value)}');
-      }
-      // Keep memory bounded when serializing long tables: encode and flush
-      // whole records instead of building and parsing a second giant JSON tree.
-      for (final group in rows.entries) {
-        buffer.write(',\n  ${jsonEncode(group.key)}: [');
-        for (final (index, row) in group.value.indexed) {
-          if (index > 0) buffer.write(',');
-          buffer.write('\n    ${jsonEncode(_record(row))}');
-          if (buffer.length >= 65536) {
-            writer.writeStringSync(buffer.toString());
-            buffer.clear();
-          }
-        }
-        buffer.write('\n  ]');
-      }
-      buffer.writeln('\n}');
-      writer.writeStringSync(buffer.toString());
-      writer.flushSync();
-    } finally {
-      writer.closeSync();
+  return writeAtomicExport(File(path), (writer) {
+    final header = <String, Object?>{
+      'app': 'ToWork',
+      'format': 'towork_data_export',
+      'schema': 2,
+      'exported_at': time.toIso8601String(),
+      'counts': {for (final e in rows.entries) e.key: e.value.length},
+    };
+    final buffer = StringBuffer('{');
+    for (final item in header.entries) {
+      if (buffer.length > 1) buffer.write(',');
+      buffer.write('\n  ${jsonEncode(item.key)}: ${jsonEncode(item.value)}');
     }
-    return draft.renameSync(path).path;
-  } finally {
-    if (draft.existsSync()) draft.deleteSync();
-  }
+    // Keep memory bounded when serializing long tables: encode and flush
+    // whole records instead of building and parsing a second giant JSON tree.
+    for (final group in rows.entries) {
+      buffer.write(',\n  ${jsonEncode(group.key)}: [');
+      for (final (index, row) in group.value.indexed) {
+        if (index > 0) buffer.write(',');
+        buffer.write('\n    ${jsonEncode(_record(row))}');
+        if (buffer.length >= 65536) {
+          writer.writeStringSync(buffer.toString());
+          buffer.clear();
+        }
+      }
+      buffer.write('\n  ]');
+    }
+    buffer.writeln('\n}');
+    writer.writeStringSync(buffer.toString());
+  }).path;
 }

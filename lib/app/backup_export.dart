@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/local/export_file.dart';
 import '../data/local/workspace_data_export.dart';
 import '../data/local/workspace_model_codec.dart';
 import '../domain/models/models.dart';
@@ -26,20 +27,20 @@ final workspaceExportWriterProvider = Provider<WorkspaceExportWriter?>((ref) {
 File writeDemoExport(Directory directory, Map<String, Object?> payload) {
   final name = 'towork_backup_${DateTime.now().millisecondsSinceEpoch}.json';
   final file = File('${directory.path}/$name');
-  final draft = File('${file.path}.part')..createSync(exclusive: true);
-  try {
-    draft.writeAsStringSync(
-      const JsonEncoder.withIndent('  ').convert(payload),
-      flush: true,
-    );
-    final decoded = jsonDecode(draft.readAsStringSync());
-    if (decoded is! Map<String, Object?> || decoded['app'] != 'ToWork') {
-      throw const FormatException('invalid export payload');
-    }
-    return draft.renameSync(file.path);
-  } finally {
-    if (draft.existsSync()) draft.deleteSync();
-  }
+  return writeAtomicExport(
+    file,
+    (writer) {
+      writer.writeStringSync(
+        const JsonEncoder.withIndent('  ').convert(payload),
+      );
+    },
+    validate: (draft) {
+      final decoded = jsonDecode(draft.readAsStringSync());
+      if (decoded is! Map<String, Object?> || decoded['app'] != 'ToWork') {
+        throw const FormatException('invalid export payload');
+      }
+    },
+  );
 }
 
 /// Demo-only fixture for the settings preview without a local database.

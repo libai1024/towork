@@ -1,7 +1,6 @@
 import 'package:towork/l10n/strings.dart';
 
 import '../../app/business_ui_commands.dart';
-import '../../app/exports.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -314,31 +313,6 @@ class _TableListTile extends ConsumerWidget {
     );
   }
 
-  Future<void> _exportTable(
-    DataTableDef table,
-    WidgetRef ref,
-    BuildContext context,
-  ) async {
-    try {
-      final directory = await ref.read(exportsDirectoryProvider.future);
-      final file = await exportDataTableCsv(
-        table: table,
-        rows: ref.read(dataTableProvider.notifier).rowsOf(table.id),
-        directory: directory,
-      );
-      if (context.mounted) {
-        AppToast.show(
-          context,
-          message: context.strings.csvExported(file.uri.pathSegments.last),
-        );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        AppToast.show(context, message: context.strings.exportFailedTryAgain);
-      }
-    }
-  }
-
   void _showContextSheet(BuildContext context, WidgetRef ref) {
     final c = AppColors.of(context);
     AppSheet.show<void>(
@@ -401,7 +375,7 @@ class _TableListTile extends ConsumerWidget {
             label: context.strings.exportCsv,
             onTap: () {
               Navigator.of(context).pop();
-              _exportTable(table, ref, context);
+              exportTableRecords(context, ref, table.id);
             },
           ),
           _SheetAction(

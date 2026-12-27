@@ -2,7 +2,6 @@ import 'package:towork/l10n/strings.dart';
 
 import '../../app/business_row_search_provider.dart';
 import '../../app/business_ui_commands.dart';
-import '../../app/exports.dart';
 import '../../app/local_workspace_session.dart';
 import '../../app/routes.dart';
 
@@ -239,33 +238,6 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
     AppToast.show(context, message: context.strings.rowAdded);
   }
 
-  /// 导出 CSV：表头 + 全部行（按更新时间升序）；带 BOM 便于 Excel 直接打开。
-  Future<void> _exportCsv(DataTableDef table) async {
-    try {
-      final rows =
-          ref.read(dataTableProvider.notifier).rowsOf(table.id).toList()
-            ..sort((a, b) => a.updatedAt.compareTo(b.updatedAt));
-      final directory = await ref.read(exportsDirectoryProvider.future);
-      final file = await exportDataTableCsv(
-        table: table,
-        rows: rows,
-        directory: directory,
-      );
-      if (!mounted) return;
-      AppToast.show(
-        context,
-        message: context.strings.exportedRowsTo(
-          rows.length,
-          file.uri.pathSegments.last,
-        ),
-      );
-    } catch (_) {
-      if (mounted) {
-        AppToast.show(context, message: context.strings.exportFailedTryAgain);
-      }
-    }
-  }
-
   void _openTableSettings(DataTableDef table) {
     final c = AppColors.of(context);
     AppSheet.show<void>(
@@ -313,7 +285,7 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
           ),
           _settingsAction(c, LucideIcons.upload, context.strings.exportCsv, () {
             Navigator.of(context).pop();
-            _exportCsv(table);
+            exportTableRecords(context, ref, table.id);
           }),
           _settingsAction(
             c,
