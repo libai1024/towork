@@ -12,47 +12,50 @@ import 'brand_logos.dart';
 
 export 'model_account_labels.dart';
 
+// Match only a leading family token. A namespace or private alias alone is
+// insufficient evidence, even when its first letters look like a brand.
+final _registryPrefix = RegExp(
+  r'^(?:(?:global|us|eu|apac|jp|au)\.)?'
+  r'(?:anthropic|meta|openai|mistral|deepseek|qwen)\.(?![vr]?[0-9])',
+);
+final _routerPrefix = RegExp(
+  r'^(?:openai|anthropic|google|groq|azure|bedrock|vertex_ai|ollama):(?!latest$)',
+);
+final _familyPrefix = RegExp(r'^(meta-llama|[a-z]+)(?=$|[0-9._:@ -])');
+final _shortSeries = RegExp(r'^(k3|o[134])(?=$|[._:@ -])');
+final _stepVersion = RegExp(r'^step[-_ ]?[0-9]');
+
 /// Normalize only for matching. The full ID is used for requests and overrides.
 AiBrand brandOfModel(String model) {
-  model = model.trim().split('/').last.toLowerCase();
-  if (model.startsWith('deepseek')) return AiBrand.deepseek;
-  if (model.startsWith('glm') ||
-      model.startsWith('zhipu') ||
-      model.startsWith('chatglm')) {
-    return AiBrand.zhipu;
+  if (model.contains('://')) return AiBrand.compatible;
+  var id = model.substring(model.lastIndexOf('/') + 1).trim().toLowerCase();
+  id = id.replaceFirst(_routerPrefix, '').replaceFirst(_registryPrefix, '');
+  if (id.startsWith('ft:')) id = id.substring(3);
+  if (id == '快速') return AiBrand.kimi;
+  final series = _shortSeries.firstMatch(id);
+  if (series != null) {
+    return series[1] == 'k3' ? AiBrand.kimi : AiBrand.openai;
   }
-  if (model.startsWith('kimi') ||
-      model.startsWith('moonshot') ||
-      RegExp(r'^k3(?:[.-]|$)').hasMatch(model) ||
-      model == '快速') {
-    return AiBrand.kimi;
-  }
-  if (model.startsWith('claude')) return AiBrand.claude;
-  if (model.startsWith('gemini')) return AiBrand.gemini;
-  if (model.startsWith('qwen') || model.startsWith('qwq')) return AiBrand.qwen;
-  if (model.startsWith('minimax')) return AiBrand.minimax;
-  if (model.startsWith('grok')) return AiBrand.grok;
-  if (model.startsWith('mistral') ||
-      model.startsWith('mixtral') ||
-      model.startsWith('codestral')) {
-    return AiBrand.mistral;
-  }
-  if (model.startsWith('llama') || model.startsWith('meta-llama')) {
-    return AiBrand.meta;
-  }
-  if (model.startsWith('gemma')) return AiBrand.gemma;
-  if (model.startsWith('doubao')) return AiBrand.doubao;
-  if (model.startsWith('ollama')) return AiBrand.ollama;
-  if (model.startsWith('hunyuan')) return AiBrand.hunyuan;
-  if (model.startsWith('step-') || model.startsWith('stepfun')) {
-    return AiBrand.stepfun;
-  }
-  if (model.startsWith('gpt-') ||
-      model.startsWith('chatgpt-') ||
-      RegExp(r'^o[134](?:-|$)').hasMatch(model)) {
-    return AiBrand.openai;
-  }
-  return AiBrand.compatible;
+  return switch (_familyPrefix.firstMatch(id)?[1]) {
+    'deepseek' => AiBrand.deepseek,
+    'glm' || 'zhipu' || 'chatglm' => AiBrand.zhipu,
+    'kimi' || 'moonshot' => AiBrand.kimi,
+    'claude' => AiBrand.claude,
+    'gemini' => AiBrand.gemini,
+    'qwen' || 'qwq' => AiBrand.qwen,
+    'minimax' => AiBrand.minimax,
+    'grok' => AiBrand.grok,
+    'mistral' || 'mixtral' || 'codestral' => AiBrand.mistral,
+    'llama' || 'meta-llama' => AiBrand.meta,
+    'gemma' => AiBrand.gemma,
+    'doubao' => AiBrand.doubao,
+    'ollama' => AiBrand.ollama,
+    'hunyuan' => AiBrand.hunyuan,
+    'stepfun' => AiBrand.stepfun,
+    'step' when _stepVersion.hasMatch(id) => AiBrand.stepfun,
+    'gpt' || 'chatgpt' => AiBrand.openai,
+    _ => AiBrand.compatible,
+  };
 }
 
 AiBrand? savedBrand(String? id) =>
