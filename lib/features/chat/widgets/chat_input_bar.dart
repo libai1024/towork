@@ -38,6 +38,7 @@ import 'chat_voice_overlay.dart';
 export 'chat_model_picker.dart' show showChatModels;
 
 part 'chat_attachment_chip.dart';
+part 'chat_input_attachments.dart';
 
 class ChatInputBar extends ConsumerStatefulWidget {
   const ChatInputBar({
@@ -89,7 +90,7 @@ class ChatInputBar extends ConsumerStatefulWidget {
 
 /// Single glass composer; voice capture stays inline with the normal input.
 class _ChatInputBarState extends ConsumerState<ChatInputBar>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, _ChatInputAttachments {
   SpeechCaptureController? _capture;
   void Function()? _removeListener;
   bool _holding = false;
@@ -101,16 +102,12 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
   bool _disposing = false;
   ChatInputMode? _mode;
 
-  /// 待发附件：图片（持久附件行 + 预览字节）或文本文件（内容内联）。
-  ImageAttachment? _pendingImage;
-  Uint8List? _pendingImagePreview;
-  SelectedTextFile? _pendingText;
-  bool _picking = false;
   late Set<bool Function()> _restartGuards;
   bool _canRestart() =>
       widget.controller.text.isEmpty &&
       !_hasAttachment &&
       !_picking &&
+      !_submitting &&
       _capture == null &&
       !widget.isSavingInput &&
       !widget.isGenerating;
@@ -132,6 +129,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
   @override
   void dispose() {
     _disposing = true;
+    _resetAttachments();
     _restartGuards.remove(_canRestart);
     WidgetsBinding.instance.removeObserver(this);
     _removeListener?.call();
@@ -146,11 +144,23 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
   @override
   void didUpdateWidget(ChatInputBar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_changed);
+      widget.controller.addListener(_changed);
+      _resetAttachments();
+    }
+    if (oldWidget.focusNode != widget.focusNode) {
+      oldWidget.focusNode.removeListener(_changed);
+      widget.focusNode.addListener(_changed);
+    }
     if (oldWidget.voiceSignal != widget.voiceSignal) {
       oldWidget.voiceSignal?.removeListener(_startVoice);
       widget.voiceSignal?.addListener(_startVoice);
     }
   }
+
+  @override
+  bool get _recording => _capture != null;
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -174,258 +184,11 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     });
   }
 
-  void _submit() {
-    if (widget.isGenerating || widget.isSavingInput || _capture != null) {
-      return;
-    }
-    if (_pendingImage == null &&
-        _pendingText == null &&
-        widget.controller.text.trim().isEmpty) {
-      return;
-    }
-    if (widget.onSendMessage == null && _hasAttachment) return;
-    unawaited(_submitWithAttachment());
-  }
-
-  bool get _hasAttachment => _pendingImage != null || _pendingText != null;
-
-  /// 附件消息内容：图片沿用「图片「名」：指示」约定；文本文件把限长后
-  /// 的内容内联进消息（prepare 上限 20000 字符，留足余量）。
-  Future<void> _submitWithAttachment() async {
-    final image = _pendingImage;
-    final textFile = _pendingText;
-    final prompt = widget.controller.text.trim();
-    final String content;
-    if (image != null) {
-      content =
-          '${context.strings.image(image.displayName)}'
-          '${prompt.isEmpty ? context.strings.takeALookAtThisImage : prompt}';
-    } else if (textFile != null) {
-      const cap = 18000;
-      final body = textFile.content.length > cap
-          ? context.strings.contentTruncated(textFile.content.substring(0, cap))
-          : textFile.content;
-      content = prompt.isEmpty
-          ? context.strings.contentsOf(textFile.name, body)
-          : context.strings.contentsOfSubmitwithattachment(
-              prompt,
-              textFile.name,
-              body,
-            );
-    } else {
-      content = prompt;
-    }
-    final handler = widget.onSendMessage;
-    bool sent;
-    if (handler != null) {
-      sent = await handler(content, image?.inputId, image?.id);
-    } else {
-      widget.onSend();
-      sent = true;
-    }
-    if (!mounted || !sent) return;
-    _discardAttachment(keepImage: true);
-    setState(() {
-      _pendingImage = null;
-      _pendingImagePreview = null;
-      _pendingText = null;
-    });
-    if (widget.controller.text.trim() == prompt && prompt.isNotEmpty) {
-      widget.controller.clear();
-    }
-  }
-
-  /// 移除待发附件；未发送的图片附件同步清理暂存文件（静默失败可重试）。
-  void _discardAttachment({bool keepImage = false}) {
-    final row = _pendingImage;
-    if (row == null || keepImage) return;
-    unawaited(
-      ref
-          .read(attachmentStoreProvider.future)
-          .then((store) {
-            return store.removeDraft(row.id);
-          })
-          .catchError((Object _) {}),
-    );
-  }
-
-  void _removeAttachment() {
-    _discardAttachment();
-    setState(() {
-      _pendingImage = null;
-      _pendingImagePreview = null;
-      _pendingText = null;
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // 附件选择
-  // -------------------------------------------------------------------------
-
-  Future<void> _openAttachments() async {
-    if (widget.isGenerating || widget.isSavingInput) return;
-    if (_hasAttachment || _picking) return;
-    if (ref.read(chatAttachmentsEnabledProvider) == false) {
-      AppToast.show(
-        context,
-        message: context.strings.connectAnAccountInModelsAndUsage,
-      );
-      return;
-    }
-    final c = AppColors.of(context);
-    final camera = ref.read(mobileImagePickerProvider);
-    await AppSheet.show<void>(
-      context,
-      title: context.strings.addToChat,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Row(
-            children: [
-              if (camera != null) ...[
-                Expanded(
-                  child: _sourceTile(
-                    c,
-                    icon: LucideIcons.camera,
-                    label: context.strings.takePhoto,
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      unawaited(_pickImage(camera: true));
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: _sourceTile(
-                  c,
-                  icon: LucideIcons.image,
-                  label: context.strings.chooseImage,
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    unawaited(_pickImage(camera: false));
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _sourceTile(
-                  c,
-                  icon: LucideIcons.folderUp,
-                  label: context.strings.textFiles,
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    unawaited(_pickTextFile());
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _sourceTile(
-    AppColors c, {
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) => AppPressable(
-    semanticLabel: label,
-    onTap: onTap,
-    child: Container(
-      constraints: const BoxConstraints(minHeight: 64),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      decoration: BoxDecoration(
-        color: c.fill1,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 20, color: c.labelPrimary),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            key: ValueKey('attachment-source-$label'),
-            textAlign: TextAlign.center,
-            style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
-          ),
-        ],
-      ),
-    ),
-  );
-
-  Future<void> _pickImage({required bool camera}) async {
-    if (_picking || _hasAttachment) return;
-    _picking = true;
-    try {
-      final SelectedImage? choice;
-      if (camera) {
-        choice = await ref
-            .read(mobileImagePickerProvider)!
-            .pick(ImageSource.camera);
-      } else {
-        final mobile = ref.read(mobileImagePickerProvider);
-        choice = mobile != null
-            ? await mobile.pick(ImageSource.gallery)
-            : await ref.read(imageSelectorProvider).select();
-      }
-      if (choice == null) return;
-      final store = await ref.read(attachmentStoreProvider.future);
-      final row = await store.importForChat(choice);
-      final preview = await store.bytes(row.id);
-      if (!mounted) return;
-      setState(() {
-        _pendingImage = row;
-        _pendingImagePreview = preview;
-        _pendingText = null;
-      });
-      widget.focusNode.requestFocus();
-    } catch (error) {
-      if (mounted) {
-        AppToast.show(context, message: _attachmentError(error));
-      }
-    } finally {
-      _picking = false;
-    }
-  }
-
-  Future<void> _pickTextFile() async {
-    if (_picking || _hasAttachment) return;
-    _picking = true;
-    try {
-      final choice = await ref.read(textFileSelectorProvider).select();
-      if (choice == null || !mounted) return;
-      setState(() {
-        _pendingText = choice;
-        _pendingImage = null;
-        _pendingImagePreview = null;
-      });
-      widget.focusNode.requestFocus();
-    } catch (error) {
-      if (mounted) {
-        AppToast.show(context, message: _attachmentError(error));
-      }
-    } finally {
-      _picking = false;
-    }
-  }
-
-  String _attachmentError(Object error) => switch (error) {
-    AttachmentFailure(code: AttachmentFailureCode.tooLarge) =>
-      context.strings.fileTooLargeImagesUpToMb,
-    AttachmentFailure(code: AttachmentFailureCode.invalidImage) =>
-      context.strings.couldntReadTheImageChooseAStatic,
-    _ => context.strings.couldntReadTheFileTryAgain,
-  };
-
   /// 已触发「开始录音」震动的相位，避免 recording 期间重复震动。
   SpeechPhase? _hapticPhase;
 
   void _startVoice({bool held = false}) {
-    if (_capture != null || widget.isGenerating || widget.isSavingInput) return;
+    if (_busy || _hasAttachment) return;
     widget.focusNode.unfocus();
     _voiceFeedback.composerHeight = context.size?.height;
     final originSession = ref.read(currentSessionIdProvider);
@@ -572,7 +335,9 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     });
     // 会话切换即放弃待发附件（未发送的图片同步清理暂存文件）。
     ref.listen(currentSessionIdProvider, (_, _) {
-      if (_hasAttachment) _removeAttachment();
+      final hadAttachment = _hasAttachment;
+      _resetAttachments();
+      if (hadAttachment) setState(() {});
     });
     final voice = (_mode ?? preferred) == ChatInputMode.voice;
     final canSend = widget.controller.text.trim().isNotEmpty || _hasAttachment;
@@ -735,7 +500,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       trailing = circle(
         LucideIcons.arrowUp,
         context.strings.sendMessage,
-        widget.isSavingInput ? null : _submit,
+        widget.isSavingInput || _submitting ? null : _submit,
         filled: true,
       );
     } else if (voice) {

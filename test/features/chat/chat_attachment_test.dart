@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/attachment_provider.dart';
+import 'package:towork/app/workspace_state.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/attachment_store.dart';
 import 'package:towork/data/platform/mobile_media_picker.dart';
@@ -28,6 +30,7 @@ class _FakeStore extends AttachmentStore {
   final Uint8List png;
   int imports = 0;
   int removals = 0;
+  Completer<Uint8List>? preview;
 
   @override
   Future<ImageAttachment> importForChat(SelectedImage selected) async {
@@ -50,7 +53,8 @@ class _FakeStore extends AttachmentStore {
   }
 
   @override
-  Future<Uint8List> bytes(String id, {bool original = false}) async => png;
+  Future<Uint8List> bytes(String id, {bool original = false}) async =>
+      preview == null ? png : await preview!.future;
 
   @override
   Future<void> removeDraft(String id) async => removals++;
@@ -77,12 +81,17 @@ void main() {
     focus = FocusNode();
     sent = [];
   });
-  tearDown(() {
+  tearDown(() async {
     text.dispose();
     focus.dispose();
+    await store.db.close();
   });
 
-  Future<void> mount(WidgetTester tester) async {
+  Future<void> mount(
+    WidgetTester tester, {
+    Completer<bool>? save,
+    TextFileSelector? filePicker,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
@@ -95,7 +104,8 @@ void main() {
           ),
           mobileImagePickerProvider.overrideWithValue(null),
           textFileSelectorProvider.overrideWith(
-            (ref) => _FakeTextSelector('读书笔记.txt', '第一行：读书\n第二行：思考'),
+            (ref) =>
+                filePicker ?? _FakeTextSelector('读书笔记.txt', '第一行：读书\n第二行：思考'),
           ),
           chatAttachmentsEnabledProvider.overrideWithValue(true),
         ],
@@ -113,7 +123,7 @@ void main() {
                 mobile: true,
                 onSendMessage: (content, inputId, attachmentId) async {
                   sent.add((content, inputId, attachmentId));
-                  return true;
+                  return save == null || await save.future;
                 },
               ),
             ),
@@ -123,6 +133,145 @@ void main() {
     );
     await tester.pump();
   }
+
+  Future<void> choose(WidgetTester tester, [String label = '选择图片']) async {
+    await tester.tap(find.byTooltip('添加附件'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(ValueKey('attachment-source-$label')));
+    await tester.pumpAndSettle();
+  }
+
+  void switchSession(WidgetTester tester) {
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(ChatInputBar)),
+    );
+    scope.read(currentSessionIdProvider.notifier).state = 'second';
+  }
+
+  final chip = find.byKey(const ValueKey('pending-attachment-chip'));
+
+  testWidgets('选取文本文件期间切换会话，不把旧文件带到新草稿', (tester) async {
+    final picker = _PendingTextSelector();
+    await mount(tester, filePicker: picker);
+    await choose(tester, '文本文件');
+    switchSession(tester);
+    await tester.pump();
+    picker.selection.complete(const SelectedTextFile('旧笔记.txt', '前一个会话'));
+    await tester.pumpAndSettle();
+    expect(chip, findsNothing);
+    expect(focus.hasFocus, isFalse);
+  });
+
+  testWidgets('图片已暂存，预览返回前换会话会清理图片', (tester) async {
+    store.preview = Completer();
+    await mount(tester);
+    await choose(tester);
+    expect(store.imports, 1);
+    switchSession(tester);
+    await tester.pump();
+    store.preview!.complete(store.png);
+    await tester.pumpAndSettle();
+    expect(store.removals, 1);
+    expect(chip, findsNothing);
+    expect(focus.hasFocus, isFalse);
+  });
+
+  testWidgets('读取缩略图失败后清理已导入的暂存图片', (tester) async {
+    store.preview = Completer();
+    await mount(tester);
+    await choose(tester);
+    store.preview!.completeError(
+      const AttachmentFailure(AttachmentFailureCode.missing),
+    );
+    await tester.pumpAndSettle();
+    expect(store.removals, 1);
+    expect(chip, findsNothing);
+  });
+
+  testWidgets('直接关闭输入栏只清理未发送的暂存图片', (tester) async {
+    await mount(tester);
+    await choose(tester);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    expect(store.removals, 1);
+  });
+
+  for (final accepted in [true, false]) {
+    testWidgets('保存图片期间切换会话，等待保存结果后按需清理 $accepted', (tester) async {
+      final save = Completer<bool>();
+      await mount(tester, save: save);
+      await choose(tester);
+      await tester.tap(find.byTooltip('发送消息'));
+      await tester.pump();
+      expect(sent, hasLength(1));
+      switchSession(tester);
+      await tester.pumpAndSettle();
+      expect(chip, findsNothing);
+      expect(store.removals, 0);
+      save.complete(accepted);
+      await tester.pumpAndSettle();
+      expect(store.removals, accepted ? 0 : 1);
+    });
+  }
+
+  testWidgets('连续点击和键盘提交同一条消息只发送一次，保留后续输入的空格', (tester) async {
+    final save = Completer<bool>();
+    await mount(tester, save: save);
+    text.text = '你好';
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('发送消息'));
+    await tester.tap(find.byTooltip('发送消息'));
+    tester.widget<TextField>(find.byType(TextField)).onSubmitted!(text.text);
+    text.text = '你好 ';
+    save.complete(true);
+    await tester.pumpAndSettle();
+    expect(sent, hasLength(1));
+    expect(text.text, '你好 ');
+  });
+
+  testWidgets('发送失败保留图片与文字并允许重新提交', (tester) async {
+    final save = Completer<bool>();
+    await mount(tester, save: save);
+    await choose(tester);
+    text.text = '再试一次';
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('发送消息'));
+    save.complete(false);
+    await tester.pumpAndSettle();
+    expect(text.text, '再试一次');
+    expect(chip, findsOneWidget);
+    expect(store.removals, 0);
+    await tester.tap(find.byTooltip('发送消息'));
+    await tester.pumpAndSettle();
+    expect(sent, hasLength(2));
+    expect(sent.last, sent.first);
+  });
+
+  testWidgets('保存过程中重新输入相同文字，旧回调不清除新草稿', (tester) async {
+    final save = Completer<bool>();
+    await mount(tester, save: save);
+    text.text = '再来一条';
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('发送消息'));
+    text.clear();
+    text.text = '再来一条';
+    save.complete(true);
+    await tester.pumpAndSettle();
+    expect(text.text, '再来一条');
+  });
+
+  testWidgets('保存尚未结束就退出，保存失败后再清理旧图片', (tester) async {
+    final save = Completer<bool>();
+    await mount(tester, save: save);
+    await choose(tester);
+    await tester.tap(find.byTooltip('发送消息'));
+    await tester.pumpWidget(const SizedBox());
+    expect(store.removals, 0);
+    save.complete(false);
+    await tester.pump();
+    expect(store.removals, 1);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('图片附件：选择 → 待发条 → 发送回调带附件', (tester) async {
     await mount(tester);
@@ -226,4 +375,11 @@ class _FakeTextSelector extends TextFileSelector {
   final String content;
   @override
   Future<SelectedTextFile?> select() async => SelectedTextFile(name, content);
+}
+
+class _PendingTextSelector extends TextFileSelector {
+  final selection = Completer<SelectedTextFile?>();
+
+  @override
+  Future<SelectedTextFile?> select() => selection.future;
 }

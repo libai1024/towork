@@ -4,9 +4,9 @@ extension _ChatAttachmentChip on _ChatInputBarState {
   /// 待发附件条：图片缩略图或文件图标 + 名称 + 移除。
   /// 读屏播报为单一「待发送附件：名称」节点，移除按钮单独可聚焦。
   Widget _attachmentChip(AppColors c) {
-    final image = _pendingImage;
-    final preview = _pendingImagePreview;
-    final label = image?.displayName ?? _pendingText?.name ?? '';
+    final draft = _attachment!;
+    final preview = draft.preview;
+    final label = draft.image?.displayName ?? draft.text!.name;
     return Padding(
       key: const ValueKey('pending-attachment-chip'),
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
@@ -15,7 +15,7 @@ extension _ChatAttachmentChip on _ChatInputBarState {
         label: context.strings.attachmentToSend(label),
         child: Row(
           children: [
-            if (image != null && preview != null)
+            if (preview != null)
               ExcludeSemantics(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
@@ -61,7 +61,7 @@ extension _ChatAttachmentChip on _ChatInputBarState {
             IconButton(
               key: const ValueKey('remove-attachment'),
               tooltip: context.strings.removeAttachment,
-              onPressed: _removeAttachment,
+              onPressed: _submitting ? null : _removeAttachment,
               icon: Icon(LucideIcons.x, size: 16, color: c.labelSecondary),
             ),
           ],
