@@ -142,6 +142,45 @@ void main() {
     return accepted;
   }
 
+  Future<void> chooseManual(String account) async {
+    final prefs = await SqliteAppPreferencesStore(db).loadOrCreate();
+    await runtime.accounts.selectManual(
+      account,
+      preferenceVersion: prefs.version,
+    );
+  }
+
+  test('手动指定的纯文字模型不收图片，也不暗中改用其他账户', () async {
+    await chooseManual(plain);
+    expect(await send('读图', image: photo), isFalse);
+    expect(vm.snapshot.error, isA<SelectedModelCannotSeeImages>());
+    expect(model.sent, isEmpty);
+    expect((await runtime.persistence.load()).turns, isEmpty);
+    expect((await runtime.accounts.load()).activeId, plain);
+    await chooseManual(vision);
+    expect(await send('读图', image: photo), isTrue);
+    expect(model.sent, [(visionModel, 1)]);
+    await chooseManual(plain);
+    expect(await send('再看第二行'), isFalse);
+    expect(vm.snapshot.error, isA<SelectedModelCannotSeeImages>());
+    expect(model.sent, [(visionModel, 1)]);
+    expect((await runtime.persistence.load()).turns, hasLength(1));
+  });
+
+  test('手动选择能力未知的自定义模型时保留用户的图片选择', () async {
+    final saved = await runtime.accounts.save(
+      profile: ModelProfile(
+        product: ProviderKind.custom,
+        model: 'my-vision',
+        baseUrl: 'https://relay.example.com/v1',
+      ),
+      newKey: 'local-fixture',
+    );
+    await chooseManual(saved.accounts.last.id);
+    expect(await send('读图', image: photo), isTrue);
+    expect(model.sent, [('my-vision', 1)]);
+  });
+
   test('同一会话的纯文字追问，历史仍含图时继续使用看图模型', () async {
     expect(await send('读图', image: photo), isTrue);
     expect(await send('这张票据的金额是多少'), isTrue);

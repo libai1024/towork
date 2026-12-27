@@ -1510,6 +1510,7 @@
   "thisApiDoesntListModelsEnterA": "このAPIはモデル一覧に対応していません。モデルIDを手入力できます。",
   "fetchingModels": "モデルを取得中",
   "noAutomaticModel": "自動で使えるアカウントがありません。モデルを手動で選んでください。",
+  "selectedModelCannotSeeImages": "現在のモデルは画像に対応していません。画像対応モデルに切り替えて、もう一度お試しください。",
   "noAutomaticVisionModel": "自動で使える画像対応モデルがありません。画像対応モデルを手動で選んでください。",
   "noAvailableModels": "利用できるモデルはありません",
   "noMatchingModels": "一致するモデルはありません",

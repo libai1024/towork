@@ -31,6 +31,12 @@ class ChatModelChoice {
         expectedVersion: initial.version,
       );
       _checkCancellation(signal);
+      final profile = fixed.configuration.profile;
+      if (profile.descriptor.preset(profile.model)?.vision == false &&
+          await requiresVision()) {
+        _checkCancellation(signal);
+        throw const SelectedModelCannotSeeImages();
+      }
       return ChatModelChoice(fixed, automatic: false);
     }
     final needsVision = await requiresVision();
@@ -62,8 +68,7 @@ class ChatModelChoice {
   ) => commit(runtime, signal, () async {
     final turn = await persist();
     final profile = credential.configuration.profile;
-    if (automatic &&
-        profile.descriptor.preset(profile.model)?.vision == false &&
+    if (profile.descriptor.preset(profile.model)?.vision == false &&
         ContextWindow.hasImages(turn.run.history)) {
       throw const AgentFailure(AgentFailureCode.conflict);
     }

@@ -9165,6 +9165,12 @@ abstract class AppLocalizations {
   /// **'No account is available for automatic routing. Choose a model manually.'**
   String get noAutomaticModel;
 
+  /// No description provided for @selectedModelCannotSeeImages.
+  ///
+  /// In en, this message translates to:
+  /// **'This model can’t read images. Choose one that accepts images and try again.'**
+  String get selectedModelCannotSeeImages;
+
   /// No description provided for @noAutomaticVisionModel.
   ///
   /// In en, this message translates to:

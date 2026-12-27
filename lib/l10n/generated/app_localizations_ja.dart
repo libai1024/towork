@@ -5222,6 +5222,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get noAutomaticModel => '自動で使えるアカウントがありません。モデルを手動で選んでください。';
 
   @override
+  String get selectedModelCannotSeeImages =>
+      '現在のモデルは画像に対応していません。画像対応モデルに切り替えて、もう一度お試しください。';
+
+  @override
   String get noAutomaticVisionModel =>
       '自動で使える画像対応モデルがありません。画像対応モデルを手動で選んでください。';
 

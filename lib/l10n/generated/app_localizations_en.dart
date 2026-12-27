@@ -5426,6 +5426,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No account is available for automatic routing. Choose a model manually.';
 
   @override
+  String get selectedModelCannotSeeImages =>
+      'This model can’t read images. Choose one that accepts images and try again.';
+
+  @override
   String get noAutomaticVisionModel =>
       'No image model is available for automatic routing. Choose one that accepts images.';
 

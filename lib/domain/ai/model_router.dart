@@ -1,6 +1,11 @@
 import '../settings/model_accounts.dart';
 import 'model_gateway.dart';
 
+/// 手动指定的已知纯文字模型。未知能力的自定义模型仍由用户决定。
+class SelectedModelCannotSeeImages implements Exception {
+  const SelectedModelCannotSeeImages();
+}
+
 /// 自动路由没有可用候选。用户可以明确选择一个账户再发送。
 class AutomaticModelUnavailable implements Exception {
   const AutomaticModelUnavailable({required this.needsVision});

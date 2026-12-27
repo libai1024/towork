@@ -27,6 +27,7 @@ import '../../theme/app_text_styles.dart';
 import '../../app/chat/chat_view_model.dart';
 
 String chatFailureMessage(Object? error) => switch (error) {
+  SelectedModelCannotSeeImages() => strings.selectedModelCannotSeeImages,
   AutomaticModelUnavailable(:final needsVision) =>
     needsVision ? strings.noAutomaticVisionModel : strings.noAutomaticModel,
   SettingsFailure(code: SettingsFailureCode.missingKey) =>
