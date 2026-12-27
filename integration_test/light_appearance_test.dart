@@ -73,15 +73,23 @@ void main() {
       Finder keyed(String name) => find.byKey(ValueKey(name));
       final images = <String, String>{};
       binding.reportData = {'screenshots': images};
-      Future<void> capture(String name) async {
-        await tester.pumpAndSettle();
+      Future<void> capture(String name, {TestGesture? contact}) async {
+        if (contact == null) {
+          await tester.pumpAndSettle();
+        } else {
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 145));
+        }
         expect(tester.takeException(), isNull, reason: name);
         final boundary =
             root.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-        final image = await boundary.toImage(
+        final image = boundary.toImageSync(
           pixelRatio: tester.view.devicePixelRatio,
         );
         try {
+          // End the short press before waiting for PNG encoding, which can
+          // take longer than the platform's long-press threshold.
+          await contact?.cancel();
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
           images['${Platform.operatingSystem}-$name'] = base64Encode(
             bytes!.buffer.asUint8List(),
@@ -122,11 +130,34 @@ void main() {
         expect(tester.getSize(keyed(key)).height, greaterThanOrEqualTo(44));
       }
 
+      final voice = keyed('voice-input');
+      for (final scene in ['press', 'hint']) {
+        for (final white in [false, true]) {
+          await scope.read(whitePreviewProvider.notifier).select(white);
+          await tester.pumpAndSettle();
+          final name = '${white ? 'white' : 'paper'}-$scene';
+          if (scene == 'press') {
+            final contact = await tester.startGesture(tester.getCenter(voice));
+            await capture(name, contact: contact);
+          } else {
+            await tester.tap(voice);
+            await capture(name);
+            expect(find.text('按住开始录音，松开发送'), findsOneWidget);
+          }
+          await tester.pumpAndSettle();
+          expect(speech.preparations, 0);
+          expect(
+            tester.getRect(keyed('chat-composer')),
+            frames['chat-composer'],
+          );
+        }
+      }
       final hold = await tester.startGesture(
         tester.getCenter(keyed('voice-input')),
       );
       await tester.pump(const Duration(milliseconds: 650));
       await tester.pumpAndSettle();
+      expect(find.text('按住开始录音，松开发送'), findsNothing);
       final id = speech.starts.single;
       for (final level in [.12, .23, .59, .76, .47, .35, .56, .24, .1]) {
         speech.bus.add(SpeechEvent(id, SpeechEventKind.level, level: level));

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_skin_theme.dart';
 import '../view_models/speech_capture_controller.dart';
 import 'voice_input_surface.dart';
 
@@ -176,7 +177,15 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
               context,
               radius: radius,
               interaction: widget.enabled ? interaction : null,
-              child: widget.child,
+              child:
+                  widget.keyboardEntry ||
+                      widget.phase != null ||
+                      AppSkinTheme.edgeOf(context) != null
+                  ? widget.child
+                  : VoicePressFeedback(
+                      pressed: interaction.pressed,
+                      child: widget.child,
+                    ),
             ),
     );
   }

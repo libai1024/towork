@@ -29,6 +29,7 @@ mixin _ChatInputVoice
   final _voiceTargets = GlobalKey();
   final _voiceFeedback = VoiceOverlayController();
   final _voiceGesture = GlobalKey();
+  final _voicePrompt = GlobalKey<VoicePromptState>();
   bool _editingVoice = false;
   bool _disposing = false;
   ChatInputMode? _mode;

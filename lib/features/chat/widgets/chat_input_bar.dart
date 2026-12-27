@@ -38,6 +38,7 @@ import 'chat_model_button.dart';
 import 'chat_voice_feedback.dart';
 import 'chat_voice_control.dart';
 import 'chat_voice_overlay.dart';
+import 'voice_input_surface.dart';
 
 export 'chat_model_picker.dart' show showChatModels;
 
@@ -322,10 +323,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
         } else if (keyboardHold) {
           widget.focusNode.requestFocus();
         } else {
-          AppToast.show(
-            context,
-            message: context.strings.holdToRecordReleaseToSend,
-          );
+          _voicePrompt.currentState?.explain();
         }
       },
       child: Container(
@@ -336,33 +334,11 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
               : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
         ),
-        child: snapshot == null
-            ? Center(
-                heightFactor: 1,
-                child: keyboardHold
-                    ? const SizedBox.shrink()
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            widget.voiceBounds == null
-                                ? LucideIcons.audioLines
-                                : LucideIcons.mic,
-                            size: 18,
-                            color: winterVoiceInk(context),
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              context.strings.holdToTalk,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: winterVoicePrompt(context, widget.mobile),
-                            ),
-                          ),
-                        ],
-                      ),
+        child: snapshot == null && !keyboardHold
+            ? VoicePrompt(
+                key: _voicePrompt,
+                mobile: widget.mobile,
+                quick: widget.voiceBounds != null,
               )
             : const SizedBox.shrink(),
       ),
