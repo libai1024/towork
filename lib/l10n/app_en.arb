@@ -1896,6 +1896,8 @@
     }
   },
   "takeALookAtThisImage": "Take a look at this image",
+  "fileBeginningOnly": "Only the beginning of the file will be sent",
+  "shortenQuestionForFile": "Shorten the question to include the file",
   "contentTruncated": "{v0}\n… (content truncated)",
   "@contentTruncated": {
     "placeholders": {

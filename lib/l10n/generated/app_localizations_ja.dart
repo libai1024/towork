@@ -2660,6 +2660,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get takeALookAtThisImage => 'この画像を確認してください';
 
   @override
+  String get fileBeginningOnly => 'ファイルの先頭部分のみ送信します';
+
+  @override
+  String get shortenQuestionForFile => 'ファイルを含めるには質問を短くしてください';
+
+  @override
   String contentTruncated(Object v0) {
     return '$v0\n…（長いため省略しました）';
   }

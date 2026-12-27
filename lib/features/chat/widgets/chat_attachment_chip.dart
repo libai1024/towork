@@ -7,12 +7,21 @@ extension _ChatAttachmentChip on _ChatInputBarState {
     final draft = _attachment!;
     final preview = draft.preview;
     final label = draft.image?.displayName ?? draft.text!.name;
+    final file = draft.text;
+    final warning = file == null
+        ? null
+        : _TextAttachment(
+            file,
+            widget.controller.text.trim(),
+            context.strings,
+          ).warning;
+    final description = context.strings.attachmentToSend(label);
     return Padding(
       key: const ValueKey('pending-attachment-chip'),
       padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
       child: Semantics(
         container: true,
-        label: context.strings.attachmentToSend(label),
+        label: warning == null ? description : '$description\n$warning',
         child: Row(
           children: [
             if (preview != null)
@@ -47,13 +56,28 @@ extension _ChatAttachmentChip on _ChatInputBarState {
             const SizedBox(width: 8),
             Expanded(
               child: ExcludeSemantics(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.footnote.copyWith(
-                    color: c.labelSecondary,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.footnote.copyWith(
+                        color: c.labelSecondary,
+                      ),
+                    ),
+                    if (warning != null)
+                      Text(
+                        warning,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.caption.copyWith(
+                          color: c.accentText,
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),

@@ -2,6 +2,8 @@
 /// 来源都在这里声明一次。新增服务商 = 新增一条描述，不再到处改 switch。
 library;
 
+import '../text_limits.dart';
+
 enum ProviderRegion { china, international }
 
 /// [wireId] 是落库与运行记录里的稳定标识，重命名 Dart 枚举不影响存量数据。
@@ -270,6 +272,6 @@ abstract final class ProviderCatalog {
       final preset = provider.preset(model);
       if (preset != null) return preset.label;
     }
-    return model.length > 18 ? '${model.substring(0, 15)}…' : model;
+    return shortenLabel(model, 18, keep: 15);
   }
 }

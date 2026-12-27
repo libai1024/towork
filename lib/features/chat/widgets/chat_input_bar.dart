@@ -15,6 +15,8 @@ import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import '../../../app/local_chat_runtime.dart';
 import '../../../domain/attachments/local_image.dart';
+import '../../../domain/chat/chat_input_limits.dart';
+import '../../../domain/text_limits.dart';
 
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/app_toast.dart';
@@ -40,6 +42,7 @@ export 'chat_model_picker.dart' show showChatModels;
 part 'chat_attachment_chip.dart';
 part 'chat_input_attachments.dart';
 part 'chat_input_voice.dart';
+part 'chat_text_attachment.dart';
 
 class ChatInputBar extends ConsumerStatefulWidget {
   const ChatInputBar({

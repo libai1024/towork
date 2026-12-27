@@ -763,6 +763,8 @@
   "chatOptions": "会话选项",
   "image": "图片「{v0}」：",
   "takeALookAtThisImage": "请帮我看看这张图片",
+  "fileBeginningOnly": "仅发送文件开头部分",
+  "shortenQuestionForFile": "请缩短问题，为文件内容留出空间",
   "contentTruncated": "{v0}\n…（内容过长已截断）",
   "contentsOf": "文件「{v0}」的内容：\n{v1}",
   "contentsOfSubmitwithattachment": "{v0}\n\n文件「{v1}」的内容：\n{v2}",

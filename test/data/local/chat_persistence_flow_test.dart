@@ -87,6 +87,13 @@ void main() {
     expect(turn.run.status, AgentRunStatus.queued);
   });
 
+  test('自动会话标题保留完整的最后一个组合字符', () async {
+    final head = '${'字' * 15}👩‍👩‍👦‍👦';
+    await firstTurn('long_title', '$head接下来的文字');
+    final conversation = (await persistence.load()).conversations.single;
+    expect(conversation.title, '$head…');
+  });
+
   test('同 inputId 同参数重放幂等；内容不同则冲突', () async {
     final turn = await firstTurn('i1', '同样的话');
     final replay = await firstTurn('i1', '同样的话');

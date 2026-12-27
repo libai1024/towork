@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/chat/chat_input_limits.dart';
 import '../../../domain/speech/speech_input.dart';
 import '../../../domain/workspace/workspace_commands.dart';
 
@@ -188,7 +189,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
         _limit = Timer(maxRecording, () => unawaited(stop(released: false)));
       case SpeechEventKind.partial:
         if (_receiving && !_acceptedFinal) {
-          if (event.text.length > 20000) {
+          if (event.text.length > chatInputLimit) {
             _fail(strings.transcriptIsTooLongSplitItInto);
             return;
           }
@@ -202,7 +203,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
           _fail(strings.couldntHearThatTryAgain);
           return;
         }
-        if (event.text.length > 20000) {
+        if (event.text.length > chatInputLimit) {
           _fail(strings.transcriptIsTooLongSplitItInto);
           return;
         }

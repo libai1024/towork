@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../../domain/assist/quick_assist.dart';
+import '../../domain/text_limits.dart';
 
 /// 与 Android 侧 `AssistBridge` 对接的唯一通道。
 ///
@@ -50,9 +51,7 @@ class AssistChannel implements AssistHost, AssistEntries, EnginePeers {
         (source) => source.name == name,
         orElse: () => AssistSource.app,
       ),
-      text: trimmed.length > AssistLaunch.maxText
-          ? trimmed.substring(0, AssistLaunch.maxText)
-          : trimmed,
+      text: prefixWithinCodeUnits(trimmed, AssistLaunch.maxText),
       voice: raw['voice'] == true,
     );
   }

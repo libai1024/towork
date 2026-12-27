@@ -2789,6 +2789,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get takeALookAtThisImage => 'Take a look at this image';
 
   @override
+  String get fileBeginningOnly => 'Only the beginning of the file will be sent';
+
+  @override
+  String get shortenQuestionForFile =>
+      'Shorten the question to include the file';
+
+  @override
   String contentTruncated(Object v0) {
     return '$v0\n… (content truncated)';
   }

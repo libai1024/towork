@@ -763,6 +763,8 @@
   "chatOptions": "チャットのオプション",
   "image": "画像「{v0}」：",
   "takeALookAtThisImage": "この画像を確認してください",
+  "fileBeginningOnly": "ファイルの先頭部分のみ送信します",
+  "shortenQuestionForFile": "ファイルを含めるには質問を短くしてください",
   "contentTruncated": "{v0}\n…（長いため省略しました）",
   "contentsOf": "ファイル「{v0}」の内容：\n{v1}",
   "contentsOfSubmitwithattachment": "{v0}\n\nファイル「{v1}」の内容：\n{v2}",

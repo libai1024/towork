@@ -3,6 +3,7 @@ package com.towork.towork
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.icu.text.BreakIterator
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -10,6 +11,7 @@ import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
 import io.flutter.embedding.engine.FlutterEngine
+import java.util.Locale
 
 /**
  * The quick panel: a translucent window over whatever the user was doing,
@@ -173,6 +175,16 @@ class AssistActivity : FlutterActivity(), AssistBridge.Panel {
         } catch (_: RuntimeException) {
             // Extras from another app that cannot be unparcelled: open empty.
         }
-        return mapOf("source" to source, "text" to text?.take(MAX_TEXT), "voice" to voice)
+        return mapOf("source" to source, "text" to text?.let(::sharedText), "voice" to voice)
+    }
+
+    private fun sharedText(raw: String): String {
+        val text = raw.trim()
+        if (text.length <= MAX_TEXT) return text
+        // The channel encodes UTF-8 before Dart can repair a split cluster.
+        val characters = BreakIterator.getCharacterInstance(Locale.ROOT)
+        characters.setText(text)
+        val end = if (characters.isBoundary(MAX_TEXT)) MAX_TEXT else characters.preceding(MAX_TEXT)
+        return text.substring(0, end.coerceAtLeast(0))
     }
 }

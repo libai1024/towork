@@ -6,6 +6,7 @@ import 'package:towork/l10n/strings.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/chat/record_target.dart';
 import '../../domain/models/models.dart';
+import '../../domain/text_limits.dart';
 import '../../domain/repositories/chat_gateway.dart';
 import '../app_preferences_provider.dart';
 import '../dependencies.dart';
@@ -152,11 +153,7 @@ class ChatViewModel extends StateNotifier<ChatGenerationState> {
     if (_chats.sessionById(sessionId) == null) {
       final session = _chats.createSession();
       sessionId = session.id;
-      final runes = text.runes.toList();
-      _chats.renameSession(
-        session.id,
-        runes.length > 12 ? '${String.fromCharCodes(runes.take(12))}…' : text,
-      );
+      _chats.renameSession(session.id, shortenLabel(text, 12));
       _selectSession(session.id);
     }
     _sessionId = sessionId!;

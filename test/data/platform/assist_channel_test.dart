@@ -81,6 +81,18 @@ void main() {
     expect((await assist.launch()).source, AssistSource.app);
   });
 
+  test('分享或划词达到上限时不会带入残缺的组合字符', () async {
+    final assist = AssistChannel(supported: true);
+    addTearDown(assist.dispose);
+    final prefix = '文' * (AssistLaunch.maxText - 1);
+    for (final group in ['👋🏽', '👩‍👩‍👦‍👦', 'e\u0301', '🇨🇳']) {
+      replies['launch'] = {'source': 'share', 'text': '  $prefix$group结尾'};
+      expect((await assist.launch()).text, prefix);
+    }
+    replies['launch'] = {'source': 'selection', 'text': '$prefix好后续'};
+    expect((await assist.launch()).text, '$prefix好');
+  });
+
   test('面板开着时再次唤起会从事件流送达', () async {
     final assist = AssistChannel(supported: true);
     addTearDown(assist.dispose);

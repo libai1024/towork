@@ -8,7 +8,9 @@ import '../../agent/agent_prompt.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/context_window.dart';
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/chat/chat_input_limits.dart';
 import '../../domain/chat/local_chat.dart';
+import '../../domain/text_limits.dart';
 import '../../domain/chat/record_target.dart';
 import '../../domain/repositories/memory_persistence.dart';
 import '../../domain/workspace/workspace_commands.dart';
@@ -140,7 +142,7 @@ class ChatPersistence {
   }) => _guard(() async {
     validateWorkspaceId(inputId);
     final text = content.trim();
-    if (text.isEmpty || text.length > 20000) {
+    if (text.isEmpty || text.length > chatInputLimit) {
       throw const AgentFailure(AgentFailureCode.invalid);
     }
     return db.transaction(() async {
@@ -288,10 +290,7 @@ class ChatPersistence {
         ),
       );
       if (conversation == null) {
-        final runes = text.runes.toList();
-        final title =
-            String.fromCharCodes(runes.take(16)) +
-            (runes.length > 16 ? '…' : '');
+        final title = shortenLabel(text, 16);
         await db
             .into(db.chatConversations)
             .insert(

@@ -4678,6 +4678,18 @@ abstract class AppLocalizations {
   /// **'Take a look at this image'**
   String get takeALookAtThisImage;
 
+  /// No description provided for @fileBeginningOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the beginning of the file will be sent'**
+  String get fileBeginningOnly;
+
+  /// No description provided for @shortenQuestionForFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Shorten the question to include the file'**
+  String get shortenQuestionForFile;
+
   /// No description provided for @contentTruncated.
   ///
   /// In en, this message translates to:

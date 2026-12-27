@@ -64,25 +64,22 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
     final controller = widget.controller;
     final draft = controller.text;
     final prompt = draft.trim();
-    final String content;
+    final String? content;
     if (image != null) {
       content =
           '${context.strings.image(image.displayName)}'
           '${prompt.isEmpty ? context.strings.takeALookAtThisImage : prompt}';
     } else if (textFile != null) {
-      const cap = 18000;
-      final body = textFile.content.length > cap
-          ? context.strings.contentTruncated(textFile.content.substring(0, cap))
-          : textFile.content;
-      content = prompt.isEmpty
-          ? context.strings.contentsOf(textFile.name, body)
-          : context.strings.contentsOfSubmitwithattachment(
-              prompt,
-              textFile.name,
-              body,
-            );
+      content = _TextAttachment(textFile, prompt, context.strings).compose();
     } else {
       content = prompt;
+    }
+    if (content == null || content.length > chatInputLimit) {
+      AppToast.show(
+        context,
+        message: context.strings.inputIsTooLongShortenItOr,
+      );
+      return;
     }
     final handler = widget.onSendMessage;
     var sent = false;

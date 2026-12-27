@@ -2602,6 +2602,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get takeALookAtThisImage => '请帮我看看这张图片';
 
   @override
+  String get fileBeginningOnly => '仅发送文件开头部分';
+
+  @override
+  String get shortenQuestionForFile => '请缩短问题，为文件内容留出空间';
+
+  @override
   String contentTruncated(Object v0) {
     return '$v0\n…（内容过长已截断）';
   }

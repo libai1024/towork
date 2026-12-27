@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -413,6 +412,54 @@ void main() {
     expect(content, contains('第一行：读书'));
     expect(inputId, isNull);
     expect(attachmentId, isNull);
+  });
+
+  testWidgets('文本附件截断保留完整字符，发送前可看到截断提示', (tester) async {
+    final prefix = '文' * 17999;
+    await mount(
+      tester,
+      filePicker: _FakeTextSelector('摘要.txt', '$prefix👋🏽结束'),
+    );
+    await choose(tester, '文本文件');
+    expect(find.text('仅发送文件开头部分'), findsOneWidget);
+    await tester.tap(find.byTooltip('发送消息'));
+    await tester.pumpAndSettle();
+    expect(sent.single.$1, '文件「摘要.txt」的内容：\n$prefix\n…（内容过长已截断）');
+  });
+
+  testWidgets('正文和文件名计入两万长度上限，完整保留用户的问题', (tester) async {
+    final prompt = '先核实这份资料' * 400;
+    await mount(tester, filePicker: _FakeTextSelector('报价.csv', '😀' * 12000));
+    await choose(tester, '文本文件');
+    text.text = prompt;
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('发送消息'));
+    await tester.pumpAndSettle();
+    final content = sent.single.$1;
+    expect(content.length, inInclusiveRange(19999, 20000));
+    expect(content, startsWith('$prompt\n\n文件「报价.csv」的内容：\n😀'));
+    expect(content, endsWith('😀\n…（内容过长已截断）'));
+  });
+
+  testWidgets('问题本身过长则保留原文和附件，缩短后可以正常发送', (tester) async {
+    final prompt = '文' * 20001;
+    await mount(tester);
+    await choose(tester, '文本文件');
+    text.text = prompt;
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('发送消息'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(chip, findsOneWidget);
+    expect(text.text, prompt);
+    text.text = '总结';
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('发送消息'));
+    await tester.pumpAndSettle();
+    expect(sent.single.$1, contains('第二行：思考'));
+    expect(chip, findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('移除待发图片清空状态并清理暂存', (tester) async {
