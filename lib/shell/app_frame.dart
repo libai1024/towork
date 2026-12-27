@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/appearance_skin_provider.dart';
 import '../app/providers.dart';
 import '../theme/app_system_ui.dart';
 
@@ -19,6 +20,7 @@ class AppFrame extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(appearanceLifecycleProvider);
     final scale = ref.watch(fontScaleProvider);
     final media = MediaQuery.of(context).copyWith(
       textScaler: _AppTextScaler(MediaQuery.textScalerOf(context), scale),

@@ -1316,6 +1316,8 @@
   "needsAttention": "要確認",
   "noneOverdue": "期限超過なし",
   "newData": "追加されたデータ",
+  "whiteLightPreview": "Claude ホワイトのプレビュー",
+  "whiteLightPreviewHint": "ライトモードで「紙とインク」を選ぶと表示されます。オフにすると元の配色に戻ります。",
   "appearanceSkin": "スキン",
   "appearanceSkinStandard": "紙とインク（標準）",
   "appearanceSkinWinterPlush": "冬のふわふわ",

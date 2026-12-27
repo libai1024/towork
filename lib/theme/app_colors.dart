@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
+    this.whitePreview = false,
     required this.brand,
     required this.brandHover,
     required this.brandActive,
@@ -38,6 +39,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.toastBackground,
     required this.onToast,
   });
+
+  final bool whitePreview;
 
   // 品牌与语义色
   final Color brand;
@@ -175,6 +178,20 @@ class AppColors extends ThemeExtension<AppColors> {
     onToast: Color(0xFFFAF9F5),
   );
 
+  /// Comparison build only. Use the existing paper and ink, with more
+  /// neutral supporting surfaces and a distinct white foreground layer.
+  static final whiteLight = light.copyWith(
+    whitePreview: true,
+    bgSecondary: const Color(0xFFF7F6F3),
+    bgTertiary: const Color(0xFFF3F3F0),
+    fill2: const Color(0xFFE8E7E2),
+    separator: const Color(0xFFE2E1DC),
+    labelSecondary: const Color(0xFF585853),
+    labelTertiary: const Color(0xFF65655E),
+    labelQuaternary: const Color(0xFF65655E),
+    accentText: const Color(0xFFA44C2A),
+  );
+
   /// 月之暗面
   static const dark = AppColors(
     brand: Color(0xFFFAF9F5),
@@ -213,6 +230,7 @@ class AppColors extends ThemeExtension<AppColors> {
 
   @override
   AppColors copyWith({
+    bool? whitePreview,
     Color? brand,
     Color? brandHover,
     Color? brandActive,
@@ -244,6 +262,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? onToast,
   }) {
     return AppColors(
+      whitePreview: whitePreview ?? this.whitePreview,
       brand: brand ?? this.brand,
       brandHover: brandHover ?? this.brandHover,
       brandActive: brandActive ?? this.brandActive,
@@ -281,6 +300,7 @@ class AppColors extends ThemeExtension<AppColors> {
     if (other is! AppColors) return this;
     Color l(Color a, Color b) => Color.lerp(a, b, t)!;
     return AppColors(
+      whitePreview: t < .5 ? whitePreview : other.whitePreview,
       brand: l(brand, other.brand),
       brandHover: l(brandHover, other.brandHover),
       brandActive: l(brandActive, other.brandActive),

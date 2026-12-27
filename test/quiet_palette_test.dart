@@ -35,6 +35,7 @@ void _expectReadable(
 void main() {
   for (final (name, colors) in [
     ('light', AppColors.light),
+    ('white light preview', AppColors.whiteLight),
     ('dark', AppColors.dark),
   ]) {
     group('C quiet $name', () {

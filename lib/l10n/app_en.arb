@@ -3383,6 +3383,8 @@
   "needsAttention": "Needs attention",
   "noneOverdue": "None overdue",
   "newData": "New data",
+  "whiteLightPreview": "Claude White preview",
+  "whiteLightPreviewHint": "Use Light mode with Paper and Ink. Turn off the preview to compare with the original.",
   "appearanceSkin": "Skin",
   "appearanceSkinStandard": "Paper and Ink (default)",
   "appearanceSkinWinterPlush": "Winter Plush",

@@ -4583,6 +4583,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get newData => '追加されたデータ';
 
   @override
+  String get whiteLightPreview => 'Claude ホワイトのプレビュー';
+
+  @override
+  String get whiteLightPreviewHint =>
+      'ライトモードで「紙とインク」を選ぶと表示されます。オフにすると元の配色に戻ります。';
+
+  @override
   String get appearanceSkin => 'スキン';
 
   @override

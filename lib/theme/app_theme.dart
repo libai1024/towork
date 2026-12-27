@@ -175,6 +175,7 @@ class AppTheme {
   }
 
   static final light = _build(AppColors.light, Brightness.light);
+  static final whiteLight = _build(AppColors.whiteLight, Brightness.light);
   static final dark = _build(AppColors.dark, Brightness.dark);
   static final _winterLight = _build(
     AppColors.light,
@@ -187,8 +188,10 @@ class AppTheme {
     skin: AppSkinTheme.winter,
   );
 
-  static ThemeData lightFor(AppearanceSkin skin) =>
-      skin == AppearanceSkin.winterPlush ? _winterLight : light;
+  static ThemeData lightFor(AppearanceSkin skin, {bool whitePreview = false}) {
+    if (skin == AppearanceSkin.winterPlush) return _winterLight;
+    return whitePreview ? whiteLight : light;
+  }
 
   static ThemeData darkFor(AppearanceSkin skin) =>
       skin == AppearanceSkin.winterPlush ? _winterDark : dark;

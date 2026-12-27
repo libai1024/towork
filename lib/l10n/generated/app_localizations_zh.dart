@@ -4509,6 +4509,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newData => '新增数据';
 
   @override
+  String get whiteLightPreview => 'Claude 白预览';
+
+  @override
+  String get whiteLightPreviewHint => '在浅色模式下选择「暖纸墨迹」即可预览。关闭开关可对比原版。';
+
+  @override
   String get appearanceSkin => '皮肤';
 
   @override

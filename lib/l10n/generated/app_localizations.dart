@@ -8001,6 +8001,18 @@ abstract class AppLocalizations {
   /// **'New data'**
   String get newData;
 
+  /// No description provided for @whiteLightPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude White preview'**
+  String get whiteLightPreview;
+
+  /// No description provided for @whiteLightPreviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Light mode with Paper and Ink. Turn off the preview to compare with the original.'**
+  String get whiteLightPreviewHint;
+
   /// No description provided for @appearanceSkin.
   ///
   /// In en, this message translates to:

@@ -4775,6 +4775,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newData => 'New data';
 
   @override
+  String get whiteLightPreview => 'Claude White preview';
+
+  @override
+  String get whiteLightPreviewHint =>
+      'Use Light mode with Paper and Ink. Turn off the preview to compare with the original.';
+
+  @override
   String get appearanceSkin => 'Skin';
 
   @override

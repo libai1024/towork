@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/services/appearance_skin_store.dart';
@@ -8,8 +11,8 @@ final appearanceSkinStoreProvider = Provider<AppearanceSkinStore>(
 );
 
 final appearanceSkinProvider =
-    AsyncNotifierProvider<AppearanceSkinController, AppearanceSkin>(
-      AppearanceSkinController.new,
+    AsyncNotifierProvider<AppearanceController<AppearanceSkin>, AppearanceSkin>(
+      () => AppearanceController(appearanceSkinStoreProvider),
     );
 
 final currentAppearanceSkinProvider = Provider<AppearanceSkin>(
@@ -17,22 +20,78 @@ final currentAppearanceSkinProvider = Provider<AppearanceSkin>(
       ref.watch(appearanceSkinProvider).valueOrNull ?? AppearanceSkin.standard,
 );
 
-class AppearanceSkinController extends AsyncNotifier<AppearanceSkin> {
+/// Only a dedicated comparison build exposes the alternate light palette.
+/// A normal upgrade ignores the experiment even when its preference remains.
+final lightPreviewBuildProvider = Provider<bool>(
+  (ref) => const bool.fromEnvironment('TOWORK_LIGHT_PREVIEW'),
+);
+
+final whitePreviewStoreProvider = Provider<AppearanceSettingStore<bool>>(
+  (ref) => SharedWhitePreviewStore(),
+);
+
+final whitePreviewProvider =
+    AsyncNotifierProvider<AppearanceController<bool>, bool>(
+      () => AppearanceController(whitePreviewStoreProvider),
+    );
+
+final whiteLightEnabledProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(lightPreviewBuildProvider) &&
+      (ref.watch(whitePreviewProvider).valueOrNull ?? true),
+);
+
+/// A retained Quick Ask engine cannot observe another engine's preferences
+/// via SQLite. Refresh both cosmetic settings when its window returns.
+final appearanceLifecycleProvider = Provider<void>((ref) {
+  final listener = AppLifecycleListener(
+    onResume: () {
+      if (ref.exists(appearanceSkinProvider)) {
+        unawaited(ref.read(appearanceSkinProvider.notifier).refresh());
+      }
+      if (ref.exists(whitePreviewProvider)) {
+        unawaited(ref.read(whitePreviewProvider.notifier).refresh());
+      }
+    },
+  );
+  ref.onDispose(listener.dispose);
+});
+
+class AppearanceController<T> extends AsyncNotifier<T> {
+  AppearanceController(this._source);
+  final Provider<AppearanceSettingStore<T>> _source;
   Future<void> _pending = Future.value();
   int _epoch = 0;
 
   @override
-  Future<AppearanceSkin> build() {
+  Future<T> build() {
     ref.onDispose(() => _epoch++);
-    return ref.watch(appearanceSkinStoreProvider).load();
+    final initial = ref.watch(_source).load();
+    _pending = initial.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+    return initial;
   }
 
-  Future<void> select(AppearanceSkin skin) {
-    final store = ref.read(appearanceSkinStoreProvider);
+  Future<void> select(T choice) => _ordered((store) async {
+    await store.save(choice);
+    return choice;
+  });
+
+  Future<void> refresh() async {
+    try {
+      await _ordered((store) => store.load());
+    } catch (_) {
+      // A temporary host failure must not reset a working appearance.
+    }
+  }
+
+  Future<void> _ordered(Future<T> Function(AppearanceSettingStore<T>) work) {
+    final store = ref.read(_source);
     final epoch = _epoch;
     final result = _pending.then((_) async {
-      await store.save(skin);
-      if (epoch == _epoch) state = AsyncData(skin);
+      final value = await work(store);
+      if (epoch == _epoch && (state.hasError || state.valueOrNull != value)) {
+        state = AsyncData(value);
+      }
     });
     _pending = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return result;

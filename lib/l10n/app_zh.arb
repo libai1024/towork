@@ -1316,6 +1316,8 @@
   "needsAttention": "需关注",
   "noneOverdue": "无逾期",
   "newData": "新增数据",
+  "whiteLightPreview": "Claude 白预览",
+  "whiteLightPreviewHint": "在浅色模式下选择「暖纸墨迹」即可预览。关闭开关可对比原版。",
   "appearanceSkin": "皮肤",
   "appearanceSkinStandard": "暖纸墨迹（默认）",
   "appearanceSkinWinterPlush": "冬日软绒",

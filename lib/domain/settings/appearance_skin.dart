@@ -12,7 +12,9 @@ enum AppearanceSkin {
   };
 }
 
-abstract interface class AppearanceSkinStore {
-  Future<AppearanceSkin> load();
-  Future<void> save(AppearanceSkin skin);
+abstract interface class AppearanceSettingStore<T> {
+  Future<T> load();
+  Future<void> save(T value);
 }
+
+typedef AppearanceSkinStore = AppearanceSettingStore<AppearanceSkin>;
