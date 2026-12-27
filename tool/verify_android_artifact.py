@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Verify APK identity, version, entrypoint label, ABI and release build mode."""
+import argparse
 from pathlib import Path
 import re
 import subprocess
-import sys
 
 from check_release_version import read_version
 
@@ -22,8 +22,15 @@ def verify_badging(text, name, code):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('aapt')
+    parser.add_argument('apk')
+    parser.add_argument('--light-preview', action='store_true')
+    args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     name, code = read_version((root / 'pubspec.yaml').read_text())
-    badging = subprocess.check_output([sys.argv[1], 'dump', 'badging', sys.argv[2]], text=True)
+    if args.light_preview:
+        name += '-preview'
+    badging = subprocess.check_output([args.aapt, 'dump', 'badging', args.apk], text=True)
     verify_badging(badging, name, code)
     print('APK identity, version, production entrypoint and arm64 ABI verified.')

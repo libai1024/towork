@@ -142,6 +142,10 @@ def main():
     good = ("package: name='com.towork.towork' versionCode='4' versionName='1.2.3'\n"
             "application-label:'towork'\nnative-code: 'arm64-v8a'\n")
     verify_badging(good, '1.2.3', 4)
+    preview = good.replace("versionName='1.2.3'", "versionName='1.2.3-preview'")
+    verify_badging(preview, '1.2.3-preview', 4)
+    rejects(lambda: verify_badging(preview, '1.2.3', 4))
+    rejects(lambda: verify_badging(good, '1.2.3-preview', 4))
     for bad in [good + 'application-debuggable\n', good.replace("'towork'", "'towork 自动化测试'"),
                 good.replace('arm64-v8a', 'x86_64'), good.replace("versionCode='4'", "versionCode='5'")]:
         rejects(lambda: verify_badging(bad, '1.2.3', 4))
