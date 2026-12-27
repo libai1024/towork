@@ -19,8 +19,8 @@ import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../domain/workspace/workspace_commands.dart';
 import 'table_field_form.dart';
-import 'table_form_guard.dart';
-import 'confirm_dialog.dart';
+import '../../../core/widgets/sheet_form_guard.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import 'repository_command.dart';
 
 part 'field_management_row.dart';

@@ -34,7 +34,7 @@ import 'application/record_projection.dart';
 import 'widgets/ai_confirm_sheet.dart';
 import 'widgets/ai_write_feedback.dart';
 import 'widgets/badges.dart';
-import 'widgets/confirm_dialog.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import 'widgets/field_management_sheet.dart';
 import 'widgets/formatters.dart';
 import 'widgets/field_editors.dart';

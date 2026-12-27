@@ -1561,13 +1561,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stepName => '步骤名称';
 
   @override
-  String get discardTableEditsTitle => '放弃这次编辑？';
+  String get discardEditsTitle => '放弃这次编辑？';
 
   @override
-  String get discardTableEditsNote => '关闭后，尚未保存的内容会丢失。';
+  String get discardEditsNote => '关闭后，尚未保存的内容会丢失。';
 
   @override
-  String get continueTableEditing => '继续编辑';
+  String get continueEditing => '继续编辑';
 
   @override
   String get discardEdits => '放弃编辑';

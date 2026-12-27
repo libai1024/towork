@@ -19,7 +19,7 @@ import 'field_editors.dart';
 import 'formatters.dart';
 import 'optional_boolean_field.dart';
 import 'repository_command.dart';
-import 'table_form_guard.dart';
+import '../../../core/widgets/sheet_form_guard.dart';
 
 /// 新增行底部 Sheet（07-data-tables.md §3.2）：字段表单，
 /// 点按字段按类型弹编辑器，保存时校验必填。
@@ -106,7 +106,7 @@ class _AddRowSheetState extends ConsumerState<_AddRowSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return TableFormGuard(
+    return SheetFormGuard(
       isSaving: () => _saving,
       hasChanges: () => !mapEquals(_initial, _values),
       child: Column(

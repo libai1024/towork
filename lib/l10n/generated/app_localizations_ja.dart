@@ -1605,13 +1605,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get stepName => 'ステップ名';
 
   @override
-  String get discardTableEditsTitle => '編集中の内容を破棄しますか？';
+  String get discardEditsTitle => '編集中の内容を破棄しますか？';
 
   @override
-  String get discardTableEditsNote => '閉じると保存していない変更は失われます。';
+  String get discardEditsNote => '閉じると保存していない変更は失われます。';
 
   @override
-  String get continueTableEditing => '編集を続ける';
+  String get continueEditing => '編集を続ける';
 
   @override
   String get discardEdits => '編集を破棄';

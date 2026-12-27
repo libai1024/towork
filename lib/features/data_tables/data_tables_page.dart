@@ -25,7 +25,7 @@ import '../../theme/app_text_styles.dart';
 import 'application/data_table_library.dart';
 import 'data_table_export.dart';
 import 'widgets/badges.dart';
-import 'widgets/confirm_dialog.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import 'widgets/data_table_type_sheet.dart';
 import 'widgets/field_editors.dart';
 import 'widgets/formatters.dart';

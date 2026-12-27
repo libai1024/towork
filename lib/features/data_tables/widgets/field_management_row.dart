@@ -149,7 +149,7 @@ class _RenameFieldDialogState extends State<_RenameFieldDialog> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return TableFormGuard(
+    return SheetFormGuard(
       isSaving: () => _saving,
       hasChanges: () => _controller.text != widget.column.name,
       child: SingleChildScrollView(

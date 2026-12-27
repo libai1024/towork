@@ -2878,23 +2878,23 @@ abstract class AppLocalizations {
   /// **'Step name'**
   String get stepName;
 
-  /// No description provided for @discardTableEditsTitle.
+  /// No description provided for @discardEditsTitle.
   ///
   /// In en, this message translates to:
   /// **'Discard these edits?'**
-  String get discardTableEditsTitle;
+  String get discardEditsTitle;
 
-  /// No description provided for @discardTableEditsNote.
+  /// No description provided for @discardEditsNote.
   ///
   /// In en, this message translates to:
   /// **'Closing will discard your unsaved changes.'**
-  String get discardTableEditsNote;
+  String get discardEditsNote;
 
-  /// No description provided for @continueTableEditing.
+  /// No description provided for @continueEditing.
   ///
   /// In en, this message translates to:
   /// **'Keep editing'**
-  String get continueTableEditing;
+  String get continueEditing;
 
   /// No description provided for @discardEdits.
   ///

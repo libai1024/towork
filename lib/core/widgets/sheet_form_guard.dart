@@ -1,12 +1,12 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../l10n/strings.dart';
-import 'confirm_dialog.dart';
+import '../../l10n/strings.dart';
+import 'app_confirm_dialog.dart';
 
 /// Pair with AppSheet's guarded drag. Read controllers when leaving so even
 /// a final keypress before the next frame participates in the decision.
-class TableFormGuard extends StatefulWidget {
-  const TableFormGuard({
+class SheetFormGuard extends StatefulWidget {
+  const SheetFormGuard({
     super.key,
     required this.isSaving,
     required this.hasChanges,
@@ -20,10 +20,10 @@ class TableFormGuard extends StatefulWidget {
   final Widget child;
 
   @override
-  State<TableFormGuard> createState() => _TableFormGuardState();
+  State<SheetFormGuard> createState() => _SheetFormGuardState();
 }
 
-class _TableFormGuardState extends State<TableFormGuard> {
+class _SheetFormGuardState extends State<SheetFormGuard> {
   bool _asking = false;
 
   Future<void> _requestClose() async {
@@ -36,10 +36,10 @@ class _TableFormGuardState extends State<TableFormGuard> {
       final strings = context.strings;
       final discard = await showAppConfirmDialog(
         context,
-        title: strings.discardTableEditsTitle,
-        message: strings.discardTableEditsNote,
+        title: strings.discardEditsTitle,
+        message: strings.discardEditsNote,
         confirmLabel: strings.discardEdits,
-        cancelLabel: strings.continueTableEditing,
+        cancelLabel: strings.continueEditing,
         destructive: true,
       );
       _asking = false;

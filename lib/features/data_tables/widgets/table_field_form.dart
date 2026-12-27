@@ -13,7 +13,7 @@ import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import 'formatters.dart';
 import 'repository_command.dart';
-import 'table_form_guard.dart';
+import '../../../core/widgets/sheet_form_guard.dart';
 
 List<(String, String)> get _typeChoices => [
   (strings.text, 'text'),
@@ -193,7 +193,7 @@ class _TableFieldFormState extends State<TableFieldForm> {
 
   @override
   Widget build(BuildContext context) {
-    return TableFormGuard(
+    return SheetFormGuard(
       isSaving: () => _saving,
       hasChanges: () =>
           _name.text.isNotEmpty ||

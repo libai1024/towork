@@ -16,7 +16,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import 'badges.dart';
-import 'confirm_dialog.dart';
+import '../../../core/widgets/app_confirm_dialog.dart';
 import 'diff_card.dart';
 import 'formatters.dart';
 import 'repository_command.dart';

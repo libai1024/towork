@@ -1,12 +1,12 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 
-import '../../../core/widgets/app_button.dart';
-import '../../../theme/app_colors.dart';
-import '../../../theme/app_radii.dart';
-import '../../../theme/app_text_styles.dart';
+import 'app_button.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_radii.dart';
+import '../../theme/app_text_styles.dart';
 
-/// 居中确认弹窗（本 feature 内共用）：bgPrimary、r-xl、遮罩 #0009（规范 §4.5）。
+/// 居中确认弹窗：bgPrimary、r-xl、遮罩 #0009（规范 §4.5）。
 /// 返回 true = 用户点了确认。
 Future<bool> showAppConfirmDialog(
   BuildContext context, {
@@ -50,11 +50,13 @@ Future<bool> showAppConfirmDialog(
                 children: [
                   AppButton(
                     label: cancelLabel ?? context.strings.cancel,
+                    maxLabelLines: null,
                     type: AppButtonType.ghost,
                     onPressed: () => Navigator.of(dialogContext).pop(false),
                   ),
                   AppButton(
                     label: confirmLabel ?? context.strings.confirm,
+                    maxLabelLines: null,
                     type: destructive
                         ? AppButtonType.destructive
                         : AppButtonType.primary,

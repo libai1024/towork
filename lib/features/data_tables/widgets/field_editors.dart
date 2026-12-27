@@ -16,7 +16,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import 'formatters.dart';
 import 'repository_command.dart';
-import 'table_form_guard.dart';
+import '../../../core/widgets/sheet_form_guard.dart';
 
 part 'text_cell_editor.dart';
 
@@ -87,7 +87,7 @@ class _SavingEditorState extends State<_SavingEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => TableFormGuard(
+  Widget build(BuildContext context) => SheetFormGuard(
     isSaving: () => busy,
     hasChanges: () => edited,
     child: Column(
