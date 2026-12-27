@@ -24,6 +24,7 @@ import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../report_export.dart';
 import '../report_production.dart';
+import 'report_layout.dart';
 import 'report_poster.dart';
 import 'production_report_summary.dart';
 
@@ -199,42 +200,26 @@ class _ProductionReportDetailViewState
               const SizedBox(height: AppSpacing.md),
               _completionCard(c, report),
               const SizedBox(height: AppSpacing.xs),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              ReportMetricsLayout(
+                cards: true,
                 children: [
-                  Expanded(
-                    child: _StatCard(
-                      value: '${m.created}',
-                      label: context.strings.add,
-                      sub: context.strings.tasksCreatedDuringThePeriod,
-                    ),
+                  _StatCard(
+                    value: '${m.created}',
+                    label: context.strings.add,
+                    sub: context.strings.tasksCreatedDuringThePeriod,
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: _StatCard(
-                      value: '${m.completed}',
-                      label: context.strings.complete,
-                    ),
+                  _StatCard(
+                    value: '${m.completed}',
+                    label: context.strings.complete,
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _StatCard(
-                      value: '${m.overdueAtEnd}',
-                      label: context.strings.overdueBuild,
-                      emphasized: m.overdueAtEnd > 0,
-                    ),
+                  _StatCard(
+                    value: '${m.overdueAtEnd}',
+                    label: context.strings.overdueBuild,
+                    emphasized: m.overdueAtEnd > 0,
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    child: _StatCard(
-                      value: '${m.openAtEnd}',
-                      label: context.strings.unfinishedAtPeriodEnd,
-                    ),
+                  _StatCard(
+                    value: '${m.openAtEnd}',
+                    label: context.strings.unfinishedAtPeriodEnd,
                   ),
                 ],
               ),
@@ -273,30 +258,29 @@ class _ProductionReportDetailViewState
                       child: ReportPoster(report: report),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    Row(
+                    OverflowBar(
+                      alignment: MainAxisAlignment.spaceBetween,
+                      overflowAlignment: OverflowBarAlignment.center,
+                      spacing: AppSpacing.xs,
+                      overflowSpacing: AppSpacing.xs,
                       children: [
-                        Expanded(
-                          child: AppButton(
-                            label: context.strings.exportPosterPng,
-                            icon: LucideIcons.imageDown,
-                            type: AppButtonType.secondary,
-                            loading: _exporting,
-                            onPressed: () => _exportPoster(report),
-                            expand: true,
-                          ),
+                        AppButton(
+                          label: context.strings.exportPosterPng,
+                          maxLabelLines: null,
+                          icon: LucideIcons.imageDown,
+                          type: AppButtonType.secondary,
+                          loading: _exporting,
+                          onPressed: () => _exportPoster(report),
                         ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Expanded(
-                          child: AppButton(
-                            label: context.strings.copyMarkdown,
-                            icon: LucideIcons.clipboardCopy,
-                            type: AppButtonType.ghost,
-                            onPressed: () => copyTextWithFeedback(
-                              context,
-                              reportMarkdown(report),
-                              success: context.strings.markdownCopied,
-                            ),
-                            expand: true,
+                        AppButton(
+                          label: context.strings.copyMarkdown,
+                          maxLabelLines: null,
+                          icon: LucideIcons.clipboardCopy,
+                          type: AppButtonType.ghost,
+                          onPressed: () => copyTextWithFeedback(
+                            context,
+                            reportMarkdown(report),
+                            success: context.strings.markdownCopied,
                           ),
                         ),
                       ],
@@ -330,39 +314,31 @@ class _ProductionReportDetailViewState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(
-                child: Text(
-                  productionCompletionLabel(report),
-                  style: AppTextStyles.title1.copyWith(
-                    color: completion.value == null
-                        ? c.labelQuaternary
-                        : c.labelPrimary,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
+          ReportPair(
+            align: WrapAlignment.start,
+            label: Text(
+              productionCompletionLabel(report),
+              style: AppTextStyles.title1.copyWith(
+                color: completion.value == null
+                    ? c.labelQuaternary
+                    : c.labelPrimary,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
-              const SizedBox(width: AppSpacing.xs),
-              Text(
-                context.strings.completionRateCompletioncard(
-                  productionCompletionFraction(report),
-                ),
-                style: AppTextStyles.body.copyWith(
-                  color: c.labelPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
+            ),
+            value: Text(
+              context.strings.completionRateCompletioncard(
+                productionCompletionFraction(report),
               ),
-            ],
+              style: AppTextStyles.body.copyWith(
+                color: c.labelPrimary,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             completion.label,
             style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -390,37 +366,26 @@ class _ProductionReportDetailViewState
         children: [
           for (var i = 0; i < byCategory.length; i++) ...[
             if (i > 0) const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: Color(byCategory[i].colorValue),
-                    shape: BoxShape.circle,
-                  ),
+            ReportPair(
+              leading: Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: Color(byCategory[i].colorValue),
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    byCategory[i].name,
-                    style: AppTextStyles.footnote.copyWith(
-                      color: c.labelPrimary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+              ),
+              label: Text(
+                byCategory[i].name,
+                style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
+              ),
+              value: Text(
+                context.strings.createdCompleted(
+                  byCategory[i].created,
+                  byCategory[i].completed,
                 ),
-                Text(
-                  context.strings.createdCompleted(
-                    byCategory[i].created,
-                    byCategory[i].completed,
-                  ),
-                  style: AppTextStyles.footnote.copyWith(
-                    color: c.labelSecondary,
-                  ),
-                ),
-              ],
+                style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+              ),
             ),
           ],
         ],
@@ -490,25 +455,16 @@ class _ProductionReportDetailViewState
     required String label,
     required String text,
   }) {
-    return Row(
-      children: [
-        Icon(icon, size: 12, color: c.labelSecondary),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        Expanded(
-          child: Text(
-            text,
-            style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
-            textAlign: TextAlign.right,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ],
+    return ReportPair(
+      leading: Icon(icon, size: 12, color: c.labelSecondary),
+      label: Text(
+        label,
+        style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
+      ),
+      value: Text(
+        text,
+        style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+      ),
     );
   }
 
@@ -516,19 +472,15 @@ class _ProductionReportDetailViewState
     final m = report.metrics;
     return _plainCard(
       c,
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              context.strings.totalRows(m.dataRowsTotal),
-              style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
-            ),
-          ),
-          Text(
-            context.strings.rowsAddedThisPeriod(m.dataRowsCreated),
-            style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
-          ),
-        ],
+      child: ReportPair(
+        label: Text(
+          context.strings.totalRows(m.dataRowsTotal),
+          style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
+        ),
+        value: Text(
+          context.strings.rowsAddedThisPeriod(m.dataRowsCreated),
+          style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+        ),
       ),
     );
   }

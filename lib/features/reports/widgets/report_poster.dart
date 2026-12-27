@@ -7,6 +7,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import '../report_production.dart';
+import 'report_layout.dart';
 
 /// 报告海报（FC5 render 产物）：数字全部来自冻结快照；无总结时显示待生成提示。
 /// 被 RepaintBoundary 包裹后按 3x 像素比导出 PNG。
@@ -41,19 +42,17 @@ class ReportPoster extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  _periodLabel,
-                  style: AppTextStyles.title3.copyWith(color: c.labelPrimary),
-                ),
-              ),
-              Text(
-                productionKindLabel(report),
-                style: AppTextStyles.caption.copyWith(color: c.brand),
-              ),
-            ],
+          ReportPair(
+            label: Text(
+              _periodLabel,
+              style: AppTextStyles.title3.copyWith(color: c.labelPrimary),
+            ),
+            value: Text(
+              report.kind == ReportPeriodKind.weekly
+                  ? report.timezone
+                  : productionKindLabel(report),
+              style: AppTextStyles.caption.copyWith(color: c.brand),
+            ),
           ),
           const SizedBox(height: 4),
           Text(
@@ -61,7 +60,7 @@ class ReportPoster extends ConsumerWidget {
             style: AppTextStyles.footnote.copyWith(color: c.labelTertiary),
           ),
           const SizedBox(height: 16),
-          Row(
+          ReportMetricsLayout(
             children: [
               _big(c, context.strings.complete, '${metrics.completed}'),
               _big(
@@ -92,35 +91,30 @@ class ReportPoster extends ConsumerWidget {
             for (final category in metrics.byCategory.take(5))
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: Color(category.colorValue),
-                        shape: BoxShape.circle,
-                      ),
+                child: ReportPair(
+                  leading: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: Color(category.colorValue),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        category.name,
-                        style: AppTextStyles.footnote.copyWith(
-                          color: c.labelSecondary,
-                        ),
-                      ),
+                  ),
+                  label: Text(
+                    category.name,
+                    style: AppTextStyles.footnote.copyWith(
+                      color: c.labelSecondary,
                     ),
-                    Text(
-                      context.strings.completedAdded(
-                        category.completed,
-                        category.created,
-                      ),
-                      style: AppTextStyles.footnote.copyWith(
-                        color: c.labelTertiary,
-                      ),
+                  ),
+                  value: Text(
+                    context.strings.completedAdded(
+                      category.completed,
+                      category.created,
                     ),
-                  ],
+                    style: AppTextStyles.footnote.copyWith(
+                      color: c.labelSecondary,
+                    ),
+                  ),
                 ),
               ),
             const SizedBox(height: 8),
@@ -142,20 +136,18 @@ class ReportPoster extends ConsumerWidget {
   }
 
   Widget _big(AppColors c, String label, String value) {
-    return Expanded(
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: AppTextStyles.title2.copyWith(color: c.labelPrimary),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-          ),
-        ],
-      ),
+    return Column(
+      children: [
+        Text(
+          value,
+          style: AppTextStyles.title2.copyWith(color: c.labelPrimary),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
+        ),
+      ],
     );
   }
 }

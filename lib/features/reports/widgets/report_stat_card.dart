@@ -46,8 +46,6 @@ class _StatCard extends StatelessWidget {
             Text(
               sub!,
               style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
           ],
         ],

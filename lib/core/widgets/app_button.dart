@@ -19,6 +19,7 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.expand = false,
     this.enabled = true,
+    this.maxLabelLines = 1,
     this.loading = false,
   });
 
@@ -28,6 +29,7 @@ class AppButton extends StatelessWidget {
   final IconData? icon;
   final bool expand;
   final bool enabled;
+  final int? maxLabelLines;
   final bool loading;
 
   @override
@@ -93,8 +95,11 @@ class AppButton extends StatelessWidget {
                   label,
                   style: (compact ? AppTextStyles.footnote : AppTextStyles.body)
                       .copyWith(color: fg, fontWeight: FontWeight.w600),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  overflow: maxLabelLines == null
+                      ? TextOverflow.visible
+                      : TextOverflow.ellipsis,
+                  maxLines: maxLabelLines,
                 ),
               ),
             ],

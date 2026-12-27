@@ -17,6 +17,7 @@ import '../../../theme/app_radii.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../report_production.dart';
+import 'report_layout.dart';
 
 /// 报告页的生产分支：SQLite 归档列表 + 本周/本月生成入口。
 /// 演示模式（无本地工作区）不会构建本视图。
@@ -261,67 +262,33 @@ class _ProductionReportCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    productionPeriodLabel(report),
-                    style: AppTextStyles.body.copyWith(
-                      color: c.labelPrimary,
-                      fontWeight: FontWeight.w500,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+            ReportPair(
+              label: Text(
+                productionPeriodLabel(report),
+                style: AppTextStyles.body.copyWith(
+                  color: c.labelPrimary,
+                  fontWeight: FontWeight.w500,
                 ),
-                const SizedBox(width: AppSpacing.xs),
-                _StatusChip(report: report),
-              ],
+              ),
+              value: _StatusChip(report: report),
             ),
             const SizedBox(height: AppSpacing.xs),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            ReportMetricsLayout(
+              wideFirst: true,
               children: [
-                Expanded(
-                  flex: 2,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        productionCompletionLabel(report),
-                        style: AppTextStyles.title3.copyWith(
-                          color: c.labelPrimary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        context.strings.completionRateCompletioncard(
-                          productionCompletionFraction(report),
-                        ),
-                        style: AppTextStyles.caption.copyWith(
-                          color: c.labelSecondary,
-                        ),
-                      ),
-                    ],
+                _metric(
+                  context,
+                  productionCompletionLabel(report),
+                  context.strings.completionRateCompletioncard(
+                    productionCompletionFraction(report),
                   ),
                 ),
-                Expanded(
-                  child: _metric(
-                    context,
-                    '${m.completed}',
-                    context.strings.complete,
-                  ),
-                ),
-                Expanded(
-                  child: _metric(context, '${m.created}', context.strings.add),
-                ),
-                Expanded(
-                  child: _metric(
-                    context,
-                    '${m.overdueAtEnd}',
-                    context.strings.overdueBuild,
-                  ),
+                _metric(context, '${m.completed}', context.strings.complete),
+                _metric(context, '${m.created}', context.strings.add),
+                _metric(
+                  context,
+                  '${m.overdueAtEnd}',
+                  context.strings.overdueBuild,
                 ),
               ],
             ),
@@ -374,10 +341,9 @@ class _StatusChip extends StatelessWidget {
       ReportDocumentStatus.failed => (c.red.withValues(alpha: .12), c.red),
     };
     return Container(
-      height: 22,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      constraints: const BoxConstraints(minHeight: 22),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: AppRadii.brXs),
-      alignment: Alignment.center,
       child: Text(
         productionStatusChip(report),
         style: AppTextStyles.caption.copyWith(

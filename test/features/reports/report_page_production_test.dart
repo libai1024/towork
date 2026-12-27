@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart' show NativeDatabase;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +29,7 @@ import 'package:towork/features/reports/report_detail_page.dart';
 import 'package:towork/features/reports/report_production.dart';
 import 'package:towork/features/reports/reports_page.dart';
 import 'package:towork/features/reports/widgets/production_reports_view.dart';
+import 'package:towork/l10n/strings.dart';
 import 'package:towork/theme/app_theme.dart';
 
 import '../../support/free/fake_model_gateway.dart';
@@ -185,6 +187,7 @@ Future<ProviderContainer> _pump(
   WidgetTester tester,
   _Harness harness, {
   String initialLocation = '/reports',
+  Locale locale = const Locale('zh'),
   Future<List<ReportDocument>> Function(Ref ref)? listOverride,
   Future<ReportGenerationService?> Function(Ref ref)? serviceOverride,
   ModelAccountsSnapshot? accounts,
@@ -235,7 +238,13 @@ Future<ProviderContainer> _pump(
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      child: MaterialApp.router(
+        theme: AppTheme.light,
+        routerConfig: router,
+        locale: locale,
+        localizationsDelegates: appLocalizationDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
     ),
   );
   await tester.pump();
@@ -535,6 +544,51 @@ void main() {
     expect(reports, hasLength(1));
     expect(reports.single.id, firstId);
   });
+
+  for (final language in ['zh', 'ja', 'en']) {
+    _reportTest('320 宽度双倍字号可读完报告与导出操作 $language', (tester, harness) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 620);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(tester.view.reset);
+      addTearDown(() async {
+        await appLocalizationDelegates.first.load(const Locale('zh'));
+      });
+      final doc = await harness.service.generate(
+        kind: ReportPeriodKind.weekly,
+        timezone: kProductionReportTimezone,
+      );
+      await _pump(
+        tester,
+        harness,
+        locale: Locale(language),
+        initialLocation: '/reports/${doc.id}',
+      );
+      await tester.pumpAndSettle();
+      final action = find.text(strings.copyMarkdown);
+      await _scrollDetailTo(tester, action);
+      await tester.ensureVisible(action.last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      for (final label in [strings.exportPosterPng, strings.copyMarkdown]) {
+        final para = tester.renderObject<RenderParagraph>(
+          _inDetail(find.text(label)),
+        );
+        expect(para.didExceedMaxLines, isFalse, reason: label);
+      }
+      await tester.tap(find.bySemanticsLabel(strings.back).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final period = find.text(productionPeriodLabel(doc));
+      expect(
+        tester.renderObject<RenderParagraph>(period).didExceedMaxLines,
+        isFalse,
+      );
+      final status = find.text(productionStatusChip(doc));
+      expect(tester.getSize(status).height, greaterThan(22));
+    }, seedTodos: true);
+  }
 
   _reportTest('详情大数字与比率来自快照：两条待办 → 完成率 50%（1/2）', (tester, harness) async {
     await _pump(tester, harness);
