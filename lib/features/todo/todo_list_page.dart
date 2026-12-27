@@ -244,112 +244,87 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
         ),
       ),
     );
-    final visible = overview.visible;
-    if (category != null) {
-      return _buildCategoryPage(
-        c,
-        category,
-        childScopes,
-        selectedChild,
-        overview,
-      );
-    }
-
+    final visible = category == null
+        ? overview.visible
+        : _categorySelectable(overview);
+    final activeCount = category == null
+        ? null
+        : ref.watch(activeTodoCountProvider(category.id));
+    final media = MediaQuery.of(context);
+    final active = ModalRoute.isCurrentOf(context) ?? true;
+    // Only the active page should follow its own keyboard. A modal editor
+    // already consumes the insets, while the list behind it stays in place.
+    final tight =
+        active &&
+        !_selectionMode &&
+        media.viewInsets.bottom > 0 &&
+        media.size.height -
+                media.viewInsets.bottom -
+                media.viewPadding.vertical <
+            160 + media.textScaler.scale(56);
     return Scaffold(
+      resizeToAvoidBottomInset: active,
       backgroundColor: c.bgGround,
       bottomNavigationBar: _selectionMode ? _buildBatchBar(visible) : null,
       body: SafeArea(
         child: Column(
           children: [
-            if (_selectionMode)
-              _buildSelectionBar(visible)
-            else
-              _buildAppBar(c, title: context.strings.task),
-            _buildFilterBar(c, overview),
-            const RecurrenceWindowStatus(),
+            if (!tight) ...[
+              if (_selectionMode)
+                _buildSelectionBar(visible)
+              else
+                _buildAppBar(
+                  c,
+                  title: category == null
+                      ? context.strings.task
+                      : context.strings.categoryBuild(category.name),
+                ),
+              _buildFilterBar(c, overview, category: category != null),
+              const RecurrenceWindowStatus(),
+            ],
             Expanded(
+              key: const ValueKey('todo-content'),
               child: WorkspaceDockLayer(
                 gap: 24,
                 dock: _selectionMode ? null : _bottomBar(),
-                content: (_, clearance) => _view == _TodoView.list
-                    ? _buildListView(c, overview, clearance)
-                    : _buildBoardView(c, overview, clearance),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryPage(
-    AppColors c,
-    Category category,
-    List<CategoryTodoScope> scopes,
-    String? selectedChild,
-    TodoOverview overview,
-  ) {
-    final activeCount = ref.watch(activeTodoCountProvider(category.id));
-    return Scaffold(
-      backgroundColor: c.bgGround,
-      bottomNavigationBar: _selectionMode
-          ? _buildBatchBar(_categorySelectable(overview))
-          : null,
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (_selectionMode)
-              _buildSelectionBar(_categorySelectable(overview))
-            else
-              _buildAppBar(
-                c,
-                title: context.strings.categoryBuild(category.name),
-              ),
-            const RecurrenceWindowStatus(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: TodoQuickFilterBar(
-                selected: _filter,
-                counts: overview.counts,
-                onChanged: (filter) => setState(() => _filter = filter),
-              ),
-            ),
-            Expanded(
-              child: WorkspaceDockLayer(
-                gap: 24,
-                dock: _selectionMode ? null : _bottomBar(),
-                content: (_, clearance) => WorkspaceScopeLayout(
-                  items: [
-                    WorkspaceScopeItem(
-                      id: 'all',
-                      label: context.strings.allLabel,
-                      count: activeCount,
-                    ),
-                    for (final scope in scopes)
-                      WorkspaceScopeItem(
-                        id: scope.category.id,
-                        label: scope.category.name,
-                        count: scope.activeCount,
-                      ),
-                  ],
-                  selectedId: selectedChild ?? 'all',
-                  onSelected: (id) => setState(() {
-                    _subCategoryId = id == 'all' ? null : id;
-                    _selectedIds.clear();
-                    _selectionMode = false;
-                  }),
-                  onAdd: category.parentId == null
-                      ? () => _addCategoryType(category)
-                      : null,
-                  child: _view == _TodoView.board
+                content: (_, clearance) {
+                  final body = _view == _TodoView.board
                       ? _buildBoardView(c, overview, clearance)
+                      : category == null
+                      ? _buildListView(c, overview, clearance)
                       : _buildCategoryList(
                           c,
                           overview,
                           selectedChild,
                           clearance,
+                        );
+                  if (category == null || tight) return body;
+                  return WorkspaceScopeLayout(
+                    items: [
+                      WorkspaceScopeItem(
+                        id: 'all',
+                        label: context.strings.allLabel,
+                        count: activeCount,
+                      ),
+                      for (final scope in childScopes)
+                        WorkspaceScopeItem(
+                          id: scope.category.id,
+                          label: scope.category.name,
+                          count: scope.activeCount,
                         ),
-                ),
+                    ],
+                    selectedId: selectedChild ?? 'all',
+                    onSelected: (id) => setState(() {
+                      _subCategoryId = id == 'all' ? null : id;
+                      _selectedIds.clear();
+                      _selectionMode = false;
+                    }),
+                    onAdd: category.parentId == null
+                        ? () => _addCategoryType(category)
+                        : null,
+                    child: body,
+                  );
+                },
               ),
             ),
           ],
@@ -542,9 +517,14 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
   );
 
   // 快速过滤条（02 §3.3）
-  Widget _buildFilterBar(AppColors c, TodoOverview overview) {
+  Widget _buildFilterBar(
+    AppColors c,
+    TodoOverview overview, {
+    bool category = false,
+  }) {
+    final inset = category ? 12.0 : 16.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: EdgeInsets.fromLTRB(inset, 0, inset, 8),
       child: TodoQuickFilterBar(
         selected: _filter,
         counts: overview.counts,
@@ -748,9 +728,10 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
 
   // 从当前分类和看板列开始编辑。
   void _openCreateTodo([TodoStatus status = TodoStatus.pending]) {
-    AppSheet.show<void>(
+    showCreateTodoSheet(
       context,
-      child: CreateTodoSheet(categoryId: _effectiveCategoryId, status: status),
+      categoryId: _effectiveCategoryId,
+      status: status,
     );
   }
 

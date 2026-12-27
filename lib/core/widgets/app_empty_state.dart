@@ -25,7 +25,8 @@ class AppEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
+        primary: false,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -49,6 +50,7 @@ class AppEmptyState extends StatelessWidget {
               const SizedBox(height: 8),
               AppButton(
                 label: actionLabel!,
+                maxLabelLines: null,
                 type: AppButtonType.ghost,
                 onPressed: onAction,
               ),

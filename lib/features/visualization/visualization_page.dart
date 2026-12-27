@@ -221,14 +221,10 @@ class _VisualizationPageState extends ConsumerState<VisualizationPage> {
                 _searchController.clear();
                 setState(() => _query = '');
               },
-              onAdd: () => AppSheet.show<void>(
+              onAdd: () => showCreateTodoSheet(
                 context,
-                child: CreateTodoSheet(
-                  categoryId: activeRoots.length == 1
-                      ? activeRoots.single
-                      : null,
-                  dueAt: DateTime(day.year, day.month, day.day, 18),
-                ),
+                categoryId: activeRoots.length == 1 ? activeRoots.single : null,
+                dueAt: defaultTodoDeadline(day),
               ),
               addLabel: context.strings.createTaskOnSelectedDate,
               hint: context.strings.searchSchedule,

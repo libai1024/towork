@@ -33,6 +33,9 @@ class TodoStepsEditorState extends State<TodoStepsEditor> {
   bool _adding = false;
   Future<bool>? _write, _savingText;
 
+  bool get hasPendingText =>
+      _target != null && _text.text.trim() != (_original ?? '');
+
   @override
   void dispose() {
     _focus.dispose();

@@ -24,6 +24,18 @@ import '../widgets/workspace_action_menu.dart';
 
 enum _Due { none, today, tomorrow, nextWeek, calendar, time }
 
+Future<void> showCreateTodoSheet(
+  BuildContext context, {
+  String? categoryId,
+  DateTime? dueAt,
+  TodoStatus status = TodoStatus.pending,
+}) => AppSheet.show<void>(
+  context,
+  guarded: true,
+  compactForKeyboard: true,
+  child: CreateTodoSheet(categoryId: categoryId, dueAt: dueAt, status: status),
+);
+
 class CreateTodoSheet extends ConsumerStatefulWidget {
   const CreateTodoSheet({
     super.key,
@@ -62,6 +74,17 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
     _text.dispose();
     super.dispose();
   }
+
+  bool _hasDraft() =>
+      _text.text.trim().isNotEmpty ||
+      _note.text.trim().isNotEmpty ||
+      _steps.isNotEmpty ||
+      (_stepsKey.currentState?.hasPendingText ?? false) ||
+      _priority != TodoPriority.none ||
+      _status != widget.status ||
+      _category != widget.categoryId ||
+      _dueAt != widget.dueAt?.toLocal() ||
+      _remindMinutes != null;
 
   Future<void> _save() async {
     final title = _text.text.trim();
@@ -165,7 +188,8 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
       controller: _text,
       fieldKey: const ValueKey('todo-create-title'),
       action: context.strings.create,
-      saving: _saving,
+      isSaving: () => _saving,
+      hasChanges: _hasDraft,
       onChanged: (_) => setState(() {}),
       onCommit: _save,
       onNext: _noteFocus.requestFocus,

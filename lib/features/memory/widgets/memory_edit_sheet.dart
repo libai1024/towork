@@ -37,6 +37,8 @@ Future<MemoryDraft?> showMemoryEditSheet(
 }) {
   return AppSheet.show<MemoryDraft>(
     context,
+    guarded: true,
+    compactForKeyboard: true,
     child: _MemoryEditForm(
       existing: existing,
       kinds: kinds,
@@ -69,6 +71,7 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
   );
   late MemoryType _type = widget.existing?.type ?? MemoryType.fact;
   late String _kindId;
+  late final String _initialKind;
   late DateTime? _expiresAt = widget.existing?.expiresAt;
   bool _customExpiry = false;
   bool _saving = false;
@@ -81,6 +84,7 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
     _kindId = widget.kinds.any((kind) => kind.id == requested)
         ? requested!
         : _type.name;
+    _initialKind = _kindId;
     _controller.addListener(() => setState(() {}));
   }
 
@@ -158,7 +162,11 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
       multiline: true,
       maxLines: 6,
       action: context.strings.save,
-      saving: _saving,
+      isSaving: () => _saving,
+      hasChanges: () =>
+          _controller.text != (widget.existing?.content ?? '') ||
+          _kindId != _initialKind ||
+          _expiresAt != widget.existing?.expiresAt,
       onCommit: _submit,
       tools: [
         SheetChoice(

@@ -206,7 +206,12 @@ class _SheetSurface extends StatelessWidget {
       radius: 24,
       blur: 8,
       opacity: .97,
-      child: compact && title != null
+      child: compact && title == null
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: child,
+            )
+          : compact && title != null
           ? Semantics(
               namesRoute: true,
               label: title,

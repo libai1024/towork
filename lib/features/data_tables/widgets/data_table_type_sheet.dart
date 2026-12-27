@@ -17,7 +17,12 @@ import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 
 Future<DataTableType?> showCreateDataTableTypeSheet(BuildContext context) {
-  return AppSheet.show<DataTableType>(context, child: const _CreateTypeSheet());
+  return AppSheet.show<DataTableType>(
+    context,
+    guarded: true,
+    compactForKeyboard: true,
+    child: const _CreateTypeSheet(),
+  );
 }
 
 class _CreateTypeSheet extends ConsumerStatefulWidget {
@@ -58,7 +63,7 @@ class _CreateTypeSheetState extends ConsumerState<_CreateTypeSheet> {
       controller: _name,
       maxLength: 24,
       maxLines: 1,
-      saving: _saving,
+      isSaving: () => _saving,
       onChanged: (_) => setState(() {}),
       onCommit: _save,
     );

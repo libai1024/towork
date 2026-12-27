@@ -97,12 +97,10 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
         ? splitDailyTimedPreview(data.pending)
         : (timed: <Todo>[], remaining: data.pending);
     final l = context.strings;
-    void addTask() => AppSheet.show<void>(
+    void addTask() => showCreateTodoSheet(
       context,
-      child: CreateTodoSheet(
-        categoryId: categoryId,
-        dueAt: DateTime(data.day.year, data.day.month, data.day.day, 18),
-      ),
+      categoryId: categoryId,
+      dueAt: defaultTodoDeadline(data.day),
     );
     Widget tasks(List<Todo> todos, {bool inTimeline = false}) => SliverPadding(
       padding: EdgeInsets.only(left: inTimeline ? 16 : 2, right: 14),
