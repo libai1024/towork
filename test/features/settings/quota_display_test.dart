@@ -101,6 +101,35 @@ void main() {
     }
   });
 
+  for (final language in ['zh', 'en', 'ja']) {
+    testWidgets('大字号窄面板的剩余用量与长余额可以完整阅读 $language', (tester) async {
+      await locale(language);
+      final row = account([
+        QuotaWindow(label: '5 小时', usedRatio: .9992, resetAt: expiry),
+        weekly,
+      ], balance: 1234567.89);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.2)),
+              child: SingleChildScrollView(
+                child: SizedBox(
+                  width: 182,
+                  child: AccountQuotaBlock(account: row, now: now),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text(strings.used('>99')), findsOneWidget);
+      expect(find.text('¥1234567.89'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('详情和读屏暴露相同的当前额度，过期窗口均不朗读', (tester) async {
     Future<void> show(DateTime date) => tester.pumpWidget(
       MaterialApp(

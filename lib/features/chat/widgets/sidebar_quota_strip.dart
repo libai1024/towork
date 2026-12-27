@@ -104,33 +104,34 @@ class SidebarQuotaStrip extends ConsumerWidget {
                   BrandLogo(brand: account.iconFor(), size: 16),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: ModelIdentityLabel(
-                      provider: name,
-                      style: AppTextStyles.footnote.copyWith(
-                        color: c.labelPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        ExcludeSemantics(
+                          child: ModelIdentityLabel(
+                            provider: name,
+                            style: AppTextStyles.footnote.copyWith(
+                              color: c.labelPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (windows.isNotEmpty && !unavailable)
+                          ExcludeSemantics(
+                            child: Text(
+                              context.strings.remainingBuild,
+                              style: AppTextStyles.caption.copyWith(
+                                color: c.labelSecondary,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (windows.isNotEmpty && unavailable)
-                    Flexible(
-                      child: Text(
-                        status,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.caption.copyWith(color: c.red),
-                      ),
-                    )
-                  else if (windows.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 3),
-                      child: Text(
-                        context.strings.remainingBuild,
-                        style: AppTextStyles.caption.copyWith(
-                          color: c.labelSecondary,
-                        ),
-                      ),
-                    ),
+                  const SizedBox(width: 3),
                   Icon(
                     LucideIcons.chevronRight,
                     size: 14,
@@ -138,7 +139,7 @@ class SidebarQuotaStrip extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (windows.isEmpty) ...[
+              if (windows.isEmpty || unavailable) ...[
                 const SizedBox(height: 4),
                 Text(
                   status,

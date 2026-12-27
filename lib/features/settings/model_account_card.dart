@@ -136,42 +136,50 @@ class _AccountCard extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.only(right: 7),
-              child: SizedBox(
-                height:
-                    (MediaQuery.textScalerOf(context).scale(12) * 16 / 12)
-                        .ceilToDouble() +
-                    8,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: !unavailable && windows.isNotEmpty
-                      ? Row(
-                          children: [
-                            Text(
-                              context.strings.remainingBuild,
-                              style: AppTextStyles.caption.copyWith(
-                                color: c.labelSecondary,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: CompactQuotaWindows(windows: windows),
-                            ),
-                          ],
-                        )
-                      : Text(
-                          text,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.caption.copyWith(
-                            color: unavailable ? c.red : c.labelSecondary,
-                          ),
-                        ),
-                ),
-              ),
+              child: !unavailable && windows.isNotEmpty
+                  ? _remaining(context, windows)
+                  : Text(
+                      text,
+                      style: AppTextStyles.caption.copyWith(
+                        color: unavailable ? c.red : c.labelSecondary,
+                      ),
+                    ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _remaining(BuildContext context, List<QuotaWindow> windows) {
+    final title = ExcludeSemantics(
+      child: Text(
+        context.strings.remainingBuild,
+        style: AppTextStyles.caption.copyWith(
+          color: AppColors.of(context).labelSecondary,
+        ),
+      ),
+    );
+    final meters = CompactQuotaWindows(windows: windows);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final caption = AppTextStyles.caption.fontSize!;
+        if (constraints.maxWidth <
+            MediaQuery.textScalerOf(context).scale(caption) * 18) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [title, const SizedBox(height: 4), meters],
+          );
+        }
+        return Row(
+          children: [
+            title,
+            const SizedBox(width: 8),
+            Expanded(child: meters),
+          ],
+        );
+      },
     );
   }
 }

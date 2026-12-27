@@ -27,6 +27,7 @@ void main() {
     bool page = false,
     bool cooldown = false,
     bool cached = true,
+    double drawerWidth = 300,
   }) async {
     now = DateTime.utc(2026, 12, 28, 7, 32, 10);
     store = FakeKimiConfigurationStore();
@@ -92,7 +93,7 @@ void main() {
               ? const ModelAccountsPage()
               : Scaffold(
                   body: SizedBox(
-                    width: 300,
+                    width: drawerWidth,
                     child: SidebarQuotaStrip(onOpen: () {}),
                   ),
                 ),
@@ -107,6 +108,28 @@ void main() {
     await tester.pump(elapsed);
     await tester.pump();
     await tester.pump();
+  }
+
+  for (final page in [true, false]) {
+    testWidgets('英文大字号时在窄${page ? "账户卡" : "侧栏"}仍可看到供应商和额度', (tester) async {
+      final delegate = appLocalizationDelegates.first;
+      await delegate.load(const Locale('en'));
+      addTearDown(() async {
+        await delegate.load(const Locale('zh'));
+      });
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 820);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2.2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await show(tester, page: page, drawerWidth: 230);
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(CompactQuotaWindows)).width,
+        greaterThan(100),
+      );
+      expect(find.text('45%'), findsOneWidget);
+    });
   }
 
   testWidgets('侧栏跨秒依次移除已重置的窗口，最后一个到期后停止计时', (tester) async {

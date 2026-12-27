@@ -19,6 +19,7 @@ import '../../core/widgets/workspace_nav_bar.dart';
 import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/ai/quota.dart';
 import '../../domain/settings/model_account_service.dart';
 import '../../domain/settings/model_accounts.dart';
 import '../../domain/settings/model_settings.dart';

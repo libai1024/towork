@@ -161,28 +161,27 @@ class QuotaWindowMeter extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 6,
-                  children: [
-                    Text(
-                      _windowLabel(window.label),
-                      style: style.copyWith(color: c.labelPrimary),
-                    ),
-                    if (!dense && reset != null) Text(reset, style: style),
-                  ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 2,
+              children: [
+                Text(
+                  _windowLabel(window.label),
+                  style: style.copyWith(color: c.labelPrimary),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                context.strings.used(used),
-                style: style.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                if (!dense && reset != null) Text(reset, style: style),
+                Text(
+                  context.strings.used(used),
+                  style: style.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           SizedBox(height: dense ? 2 : 4),
           QuotaMeter(usedRatio: window.usedRatio),
@@ -221,7 +220,7 @@ class AccountQuotaBlock extends StatelessWidget {
       );
     }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!quota.hasModelReading && account.quota!.hasModelReading)
@@ -232,12 +231,13 @@ class AccountQuotaBlock extends StatelessWidget {
         ],
         if (quota.balance != null) ...[
           if (quota.windows.isNotEmpty) SizedBox(height: dense ? 4 : 6),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 2,
             children: [
-              Expanded(
-                child: Text(context.strings.accountBalance, style: caption),
-              ),
-              const SizedBox(width: 6),
+              Text(context.strings.accountBalance, style: caption),
               Text(
                 balanceLabel(quota.balance!, quota.currency),
                 style: AppTextStyles.body.copyWith(
@@ -261,6 +261,7 @@ class CompactQuotaWindows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (windows.isEmpty) return const SizedBox.shrink();
     final sorted = [...windows];
     int order(QuotaWindow window) => switch (window.label) {
       '5 小时' => 0,
@@ -272,7 +273,8 @@ class CompactQuotaWindows extends StatelessWidget {
     sorted.sort((a, b) => order(a).compareTo(order(b)));
     return LayoutBuilder(
       builder: (context, bounds) {
-        final minCell = MediaQuery.textScalerOf(context).scale(62);
+        final caption = AppTextStyles.caption.fontSize!;
+        final minCell = MediaQuery.textScalerOf(context).scale(caption) * 7;
         final width = math.max(
           bounds.maxWidth,
           minCell * sorted.length + 8 * (sorted.length - 1),
