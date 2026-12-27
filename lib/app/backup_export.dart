@@ -1,10 +1,49 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/local/workspace_data_export.dart';
 import '../data/local/workspace_model_codec.dart';
 import '../domain/models/models.dart';
+import '../domain/workspace/export_section.dart';
+import 'local_database_provider.dart';
+import 'local_workspace_session.dart';
 
-/// 一键导出的备份内容（app 层组装，供设置页调用）。
-/// 待办/分类复用工作区编解码的完整结构；其余存储给摘要，
-/// 文件保持真实可读且不包含任何凭据。
-Map<String, Object?> buildBackupPayload({
+typedef WorkspaceExportWriter = Future<File> Function(
+  Directory directory,
+  Set<ExportSection> sections,
+);
+
+/// A real workspace must never fall back to the demonstration repositories.
+final workspaceExportWriterProvider = Provider<WorkspaceExportWriter?>((ref) {
+  if (ref.watch(localWorkspaceSessionProvider) == null) return null;
+  final database = ref.watch(localDatabaseProvider.future);
+  return (directory, sections) async =>
+      WorkspaceDataExport(await database).write(directory, sections: sections);
+});
+
+File writeDemoExport(Directory directory, Map<String, Object?> payload) {
+  final name = 'towork_backup_${DateTime.now().millisecondsSinceEpoch}.json';
+  final file = File('${directory.path}/$name');
+  final draft = File('${file.path}.part')..createSync(exclusive: true);
+  try {
+    draft.writeAsStringSync(
+      const JsonEncoder.withIndent('  ').convert(payload),
+      flush: true,
+    );
+    final decoded = jsonDecode(draft.readAsStringSync());
+    if (decoded is! Map<String, Object?> || decoded['app'] != 'ToWork') {
+      throw const FormatException('invalid export payload');
+    }
+    return draft.renameSync(file.path);
+  } finally {
+    if (draft.existsSync()) draft.deleteSync();
+  }
+}
+
+/// Demo-only fixture for the settings preview without a local database.
+Map<String, Object?> buildDemoExport({
   required List<Todo> todos,
   required List<Category> categories,
   required List<ChatSession> sessions,

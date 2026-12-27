@@ -5117,6 +5117,41 @@ class AppLocalizationsJa extends AppLocalizations {
   String get notificationSettings => '通知とリマインダーの設定';
 
   @override
+  String get workspaceDataExport => 'ワークスペースのデータを書き出す';
+
+  @override
+  String get workspaceDataFiles => 'データの書き出し';
+
+  @override
+  String get chooseExportData => '書き出す内容を選択';
+
+  @override
+  String get plainJsonExportNotice =>
+      '閲覧用の暗号化されていない JSON ファイルです。モデル設定、会話の本文、添付ファイルは含まれません。アプリの復元には使えません。';
+
+  @override
+  String get exportTasksAndCategories => 'タスク、ステップ、カテゴリ';
+
+  @override
+  String get exportTablesAndRows => 'テーブルとすべてのレコード';
+
+  @override
+  String get exportReportArchives => 'レポートの集計と要約';
+
+  @override
+  String get exportChatTitles => '会話のタイトル';
+
+  @override
+  String get exportMemoryContent => '保存済みのメモリ';
+
+  @override
+  String get exportJsonFile => 'JSON を書き出す';
+
+  @override
+  String get fileSavedExportTimeUnavailable =>
+      '書き出しは完了しましたが、最終書き出し日時を更新できませんでした。';
+
+  @override
   String get dataBackup => 'データのバックアップ';
 
   @override

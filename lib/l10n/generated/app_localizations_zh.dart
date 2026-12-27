@@ -5040,6 +5040,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notificationSettings => '通知与提醒设置';
 
   @override
+  String get workspaceDataExport => '导出工作区数据';
+
+  @override
+  String get workspaceDataFiles => '数据导出';
+
+  @override
+  String get chooseExportData => '选择导出内容';
+
+  @override
+  String get plainJsonExportNotice =>
+      '导出为未加密的 JSON 文件，方便查阅。文件不含模型配置、对话正文和附件，不能用于恢复应用。';
+
+  @override
+  String get exportTasksAndCategories => '待办、子步骤和分类';
+
+  @override
+  String get exportTablesAndRows => '数据表和全部记录';
+
+  @override
+  String get exportReportArchives => '报告统计和总结';
+
+  @override
+  String get exportChatTitles => '会话标题';
+
+  @override
+  String get exportMemoryContent => '已保存的记忆内容';
+
+  @override
+  String get exportJsonFile => '导出 JSON';
+
+  @override
+  String get fileSavedExportTimeUnavailable => '文件已导出，上次导出时间未更新';
+
+  @override
   String get dataBackup => '数据备份';
 
   @override

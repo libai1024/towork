@@ -10,9 +10,6 @@ import '../../app/notification_provider.dart';
 import '../../app/routes.dart';
 import '../../app/update/update_provider.dart';
 
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,6 +33,7 @@ import '../../core/ai/model_identity.dart';
 import '../../core/ai/quota_widgets.dart';
 import 'assistant_preferences_page.dart';
 import 'quick_assist_settings_page.dart';
+import 'widgets/data_export_sheet.dart';
 import 'widgets/settings_shared.dart';
 import 'widgets/apple_privacy_rows.dart';
 import 'widgets/speech_diagnostics_sheet.dart';
@@ -52,8 +50,11 @@ class SettingsPage extends ConsumerStatefulWidget {
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
+enum _ExportStage { selecting, writing }
+
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  bool _exporting = false;
+  _ExportStage? _exportStage;
+  bool get _exporting => _exportStage == _ExportStage.writing;
   final _searchController = TextEditingController();
 
   @override
@@ -70,46 +71,53 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
-  /// 一键导出：先写临时文件并校验后原子发布，避免中断留下截断备份。
   Future<void> _export() async {
-    if (_exporting) return;
-    setState(() => _exporting = true);
-    File? temporary;
+    if (_exportStage != null) return;
+    final writer = ref.read(workspaceExportWriterProvider);
+    final prefs = ref.read(appPreferencesControllerProvider);
+    FocusScope.of(context).unfocus();
+    _exportStage = _ExportStage.selecting;
     try {
+      final sections = writer == null
+          ? null
+          : await chooseExportSections(context);
+      if (!mounted || (writer != null && sections == null)) return;
+      setState(() => _exportStage = _ExportStage.writing);
       final directory = await ref.read(exportsDirectoryProvider.future);
-      final name =
-          'towork_backup_${DateTime.now().millisecondsSinceEpoch}.json';
-      final file = File('${directory.path}/$name');
-      temporary = File('${file.path}.part');
-      final payload = const JsonEncoder.withIndent('  ')
-          .convert(_backupPayload());
-      temporary.writeAsStringSync(payload, flush: true);
-      final decoded = jsonDecode(temporary.readAsStringSync());
-      if (decoded is! Map<String, Object?> || decoded['app'] != 'ToWork') {
-        throw const FormatException('invalid export payload');
-      }
-      temporary.renameSync(file.path);
-      temporary = null;
-      await ref.read(appPreferencesControllerProvider).save({
-        'last_export_at': DateTime.now().millisecondsSinceEpoch,
-      });
       if (!mounted) return;
-      AppToast.show(context, message: context.strings.exported(name));
-    } catch (_) {
-      if (temporary != null) {
-        try {
-          if (temporary.existsSync()) temporary.deleteSync();
-        } catch (_) {}
+      final file = writer == null
+          ? writeDemoExport(directory, _demoPayload())
+          : await writer(directory, sections!);
+      if (!mounted) return;
+      try {
+        await prefs.save({
+          'last_export_at': DateTime.now().millisecondsSinceEpoch,
+        });
+      } on Object {
+        if (mounted) {
+          AppToast.show(
+            context,
+            message: context.strings.fileSavedExportTimeUnavailable,
+          );
+        }
+        return;
       }
+      if (mounted) {
+        AppToast.show(
+          context,
+          message: context.strings.exported(file.uri.pathSegments.last),
+        );
+      }
+    } on Object {
       if (mounted) {
         AppToast.show(context, message: context.strings.exportFailedTryAgain);
       }
     } finally {
-      if (mounted) setState(() => _exporting = false);
+      if (mounted) setState(() => _exportStage = null);
     }
   }
 
-  Map<String, Object?> _backupPayload() => buildBackupPayload(
+  Map<String, Object?> _demoPayload() => buildDemoExport(
     todos: ref.read(todoListProvider),
     categories: ref.read(categoryListProvider),
     sessions: ref.read(sessionListProvider),
@@ -143,6 +151,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final user = ref.watch(userProfileProvider);
+    final liveExport = ref.watch(workspaceExportWriterProvider) != null;
     final writePermission = ref.watch(aiWritePermissionProvider);
     final memoryPause = ref.watch(memoryPausedViewProvider);
     final lastExportAt = ref.watch(
@@ -311,14 +320,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       _buildNotificationSettings(),
       SettingsSectionTitle(label: context.strings.appearance),
       _appearanceSettingsGroup(context, ref),
-      SettingsSectionTitle(label: context.strings.dataBackup),
+      SettingsSectionTitle(
+        label: liveExport
+            ? context.strings.workspaceDataFiles
+            : context.strings.dataBackup,
+      ),
       SettingsGroupCard(
         flat: true,
         children: [
           SettingsRow(
             compact: true,
             icon: LucideIcons.download,
-            title: context.strings.exportData,
+            title: liveExport
+                ? context.strings.workspaceDataExport
+                : context.strings.exportData,
             showChevron: !_exporting,
             onTap: _exporting ? null : _export,
             trailing: _exporting
@@ -422,7 +437,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     for (var i = 0; i + 1 < sections.length; i += 2) {
       final title = sections[i] as SettingsSectionTitle;
       final group = sections[i + 1] as SettingsGroupCard;
-      final entireGroup = title.label.toLowerCase().contains(query);
+      final entireGroup =
+          title.label.toLowerCase().contains(query) ||
+          (title.label == context.strings.workspaceDataFiles &&
+              context.strings.dataBackup.toLowerCase().contains(query));
       final rows = group.children.where((child) {
         if (entireGroup) return true;
         final searchable = switch (child) {

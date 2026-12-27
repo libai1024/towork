@@ -8973,6 +8973,72 @@ abstract class AppLocalizations {
   /// **'Notification settings'**
   String get notificationSettings;
 
+  /// No description provided for @workspaceDataExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export workspace data'**
+  String get workspaceDataExport;
+
+  /// No description provided for @workspaceDataFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Data export'**
+  String get workspaceDataFiles;
+
+  /// No description provided for @chooseExportData.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what to export'**
+  String get chooseExportData;
+
+  /// No description provided for @plainJsonExportNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The JSON file is unencrypted and intended for reading. It excludes model settings, message bodies and attachments. It cannot restore the app.'**
+  String get plainJsonExportNotice;
+
+  /// No description provided for @exportTasksAndCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks, steps and categories'**
+  String get exportTasksAndCategories;
+
+  /// No description provided for @exportTablesAndRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Tables and all rows'**
+  String get exportTablesAndRows;
+
+  /// No description provided for @exportReportArchives.
+  ///
+  /// In en, this message translates to:
+  /// **'Report statistics and summaries'**
+  String get exportReportArchives;
+
+  /// No description provided for @exportChatTitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation titles'**
+  String get exportChatTitles;
+
+  /// No description provided for @exportMemoryContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved memories'**
+  String get exportMemoryContent;
+
+  /// No description provided for @exportJsonFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Export JSON'**
+  String get exportJsonFile;
+
+  /// No description provided for @fileSavedExportTimeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'File exported. The last export time could not be updated.'**
+  String get fileSavedExportTimeUnavailable;
+
   /// No description provided for @dataBackup.
   ///
   /// In en, this message translates to:

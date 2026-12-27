@@ -5321,6 +5321,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationSettings => 'Notification settings';
 
   @override
+  String get workspaceDataExport => 'Export workspace data';
+
+  @override
+  String get workspaceDataFiles => 'Data export';
+
+  @override
+  String get chooseExportData => 'Choose what to export';
+
+  @override
+  String get plainJsonExportNotice =>
+      'The JSON file is unencrypted and intended for reading. It excludes model settings, message bodies and attachments. It cannot restore the app.';
+
+  @override
+  String get exportTasksAndCategories => 'Tasks, steps and categories';
+
+  @override
+  String get exportTablesAndRows => 'Tables and all rows';
+
+  @override
+  String get exportReportArchives => 'Report statistics and summaries';
+
+  @override
+  String get exportChatTitles => 'Conversation titles';
+
+  @override
+  String get exportMemoryContent => 'Saved memories';
+
+  @override
+  String get exportJsonFile => 'Export JSON';
+
+  @override
+  String get fileSavedExportTimeUnavailable =>
+      'File exported. The last export time could not be updated.';
+
+  @override
   String get dataBackup => 'Data backup';
 
   @override
