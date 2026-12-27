@@ -37,6 +37,21 @@ DateTime _civilAt(ReportDocument report, int micros) =>
       report.timezone,
     );
 
+/// First and last included dates use the archive's calendar, even when the
+/// viewer has travelled. The stored upper bound is exclusive.
+({DateTime start, DateTime lastDay}) productionPeriodDays(
+  ReportDocument report,
+) => (
+  start: _civilAt(report, report.startAt),
+  lastDay: _civilAt(report, report.endAt - 1),
+);
+
+String productionKindLabel(ReportDocument report) => switch (report.kind) {
+  ReportPeriodKind.weekly => strings.weeklyReport,
+  ReportPeriodKind.monthly => strings.monthlyReport,
+  ReportPeriodKind.custom => strings.customReport,
+};
+
 /// 周起始日的「当月第几周」：以包含当月 1 日的那个周一周期为第 1 周。
 int _weekOfMonth(DateTime monday) {
   final firstOfMonth = DateTime.utc(monday.year, monday.month, 1);
@@ -45,8 +60,7 @@ int _weekOfMonth(DateTime monday) {
 
 /// 「09/21–09/27」；endAt 为排他边界，展示时回退 1 微秒取末日。
 String productionRangeLabel(ReportDocument report) {
-  final start = _civilAt(report, report.startAt);
-  final lastDay = _civilAt(report, report.endAt - 1);
+  final (:start, :lastDay) = productionPeriodDays(report);
   return '${_two(start.month)}/${_two(start.day)}'
       '–${_two(lastDay.month)}/${_two(lastDay.day)}';
 }

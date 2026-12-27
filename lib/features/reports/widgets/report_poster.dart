@@ -6,6 +6,7 @@ import '../../../domain/reports/report_documents.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
+import '../report_production.dart';
 
 /// 报告海报（FC5 render 产物）：数字全部来自冻结快照；无总结时显示待生成提示。
 /// 被 RepaintBoundary 包裹后按 3x 像素比导出 PNG。
@@ -14,20 +15,13 @@ class ReportPoster extends ConsumerWidget {
   final ReportDocument report;
 
   String get _periodLabel {
-    final start = DateTime.fromMicrosecondsSinceEpoch(
-      report.startAt,
-      isUtc: true,
-    ).toLocal();
-    final end = DateTime.fromMicrosecondsSinceEpoch(
-      report.endAt,
-      isUtc: true,
-    ).toLocal();
+    if (report.kind != ReportPeriodKind.weekly) {
+      return productionPeriodLabel(report);
+    }
+    final (:start, :lastDay) = productionPeriodDays(report);
     String two(int n) => n.toString().padLeft(2, '0');
-    final last = end.subtract(const Duration(days: 1));
-    return report.kind == ReportPeriodKind.monthly
-        ? strings.formattedValueProductionperiodlabel(start.year, start.month)
-        : '${strings.weeklyReportPeriodlabel(two(start.month), two(start.day))}'
-              '${two(last.month)}/${two(last.day)}';
+    return '${strings.weeklyReportPeriodlabel(two(start.month), two(start.day))}'
+        '${two(lastDay.month)}/${two(lastDay.day)}';
   }
 
   @override
@@ -56,9 +50,7 @@ class ReportPoster extends ConsumerWidget {
                 ),
               ),
               Text(
-                report.kind == ReportPeriodKind.monthly
-                    ? context.strings.monthlyReport
-                    : context.strings.weeklyReport,
+                productionKindLabel(report),
                 style: AppTextStyles.caption.copyWith(color: c.brand),
               ),
             ],

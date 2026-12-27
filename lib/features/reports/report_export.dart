@@ -10,29 +10,25 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain/reports/report_documents.dart';
+import 'report_production.dart';
+
+String _cell(String text) => text
+    .replaceAll(r'\', r'\\')
+    .replaceAll('|', r'\|')
+    .replaceAll(RegExp(r'[\r\n]+'), ' ');
 
 /// Deterministic Markdown of a report. Numbers come from the frozen snapshot;
 /// the summary paragraph is quoted verbatim when present.
 String reportMarkdown(ReportDocument report) {
   final metrics = report.metrics;
-  final start = DateTime.fromMicrosecondsSinceEpoch(
-    report.startAt,
-    isUtc: true,
-  ).toLocal();
-  final endExclusive = DateTime.fromMicrosecondsSinceEpoch(
-    report.endAt,
-    isUtc: true,
-  ).toLocal();
-  final endLast = endExclusive.subtract(const Duration(days: 1));
+  final (:start, :lastDay) = productionPeriodDays(report);
   String two(int n) => n.toString().padLeft(2, '0');
   final period =
       '${start.year}-${two(start.month)}-${two(start.day)} ~ '
-      '${endLast.year}-${two(endLast.month)}-${two(endLast.day)}';
+      '${lastDay.year}-${two(lastDay.month)}-${two(lastDay.day)}';
   final rate = metrics.completion.value;
   final buffer = StringBuffer()
-    ..writeln(
-      '# ${report.kind == ReportPeriodKind.monthly ? strings.monthlyReport : strings.weeklyReport} $period',
-    )
+    ..writeln('# ${productionKindLabel(report)} $period')
     ..writeln()
     ..writeln(strings.user(metrics.nickname))
     ..writeln(strings.added(metrics.created))
@@ -66,7 +62,7 @@ String reportMarkdown(ReportDocument report) {
     ..writeln('|---|---|---|');
   for (final category in metrics.byCategory) {
     buffer.writeln(
-      '| ${category.name} | ${category.created} | ${category.completed} |',
+      '| ${_cell(category.name)} | ${category.created} | ${category.completed} |',
     );
   }
   buffer

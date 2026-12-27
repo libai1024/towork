@@ -110,6 +110,39 @@ void main() {
     },
   );
 
+  test(
+    'weekly boundaries stay at local midnight across both DST changes',
+    () async {
+      final settings = ModelSettingsService(
+        db,
+        FakeKeyVault(),
+        _SummaryGateway('unused'),
+      );
+      Future<ReportDocument> generate(DateTime when) {
+        return ReportGenerationService(
+          db,
+          settings,
+          clock: () => when,
+        ).generate(kind: ReportPeriodKind.weekly, timezone: 'America/New_York');
+      }
+
+      for (final (start, end, hours) in [
+        (DateTime.utc(2026, 3, 2, 5), DateTime.utc(2026, 3, 9, 4), 167),
+        (DateTime.utc(2026, 10, 26, 4), DateTime.utc(2026, 11, 2, 5), 169),
+      ]) {
+        final doc = await generate(start);
+        expect(doc.startAt, start.microsecondsSinceEpoch);
+        expect(doc.endAt, end.microsecondsSinceEpoch);
+        expect(end.difference(start).inHours, hours);
+        expect(
+          (await generate(end.subtract(const Duration(microseconds: 1)))).id,
+          doc.id,
+        );
+        expect((await generate(end)).startAt, doc.endAt);
+      }
+    },
+  );
+
   Future<ReportGenerationService> withGateway(_SummaryGateway gateway) async {
     final settings = ModelSettingsService(
       db,

@@ -48,17 +48,14 @@ class ReportGenerationService {
     tz.TZDateTime previous;
     switch (kind) {
       case ReportPeriodKind.weekly:
-        // Weeks start Monday 00:00 in the report timezone.
-        final daysFromMonday = now.weekday - 1;
-        final monday = tz.TZDateTime(
-          location,
-          now.year,
-          now.month,
-          now.day,
-        ).subtract(Duration(days: daysFromMonday));
-        start = monday;
-        end = start.add(const Duration(days: 7));
-        previous = start.subtract(const Duration(days: 7));
+        // Build each Monday in local calendar days. A DST week can be 167
+        // or 169 hours, so adding an elapsed duration drifts into another day.
+        final monday = now.day - (now.weekday - DateTime.monday);
+        tz.TZDateTime midnight(int offset) =>
+            tz.TZDateTime(location, now.year, now.month, monday + offset);
+        start = midnight(0);
+        end = midnight(7);
+        previous = midnight(-7);
       case ReportPeriodKind.monthly:
         start = tz.TZDateTime(location, now.year, now.month);
         final firstNext = start.month == 12

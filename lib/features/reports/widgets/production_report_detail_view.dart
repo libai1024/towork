@@ -187,7 +187,7 @@ class _ProductionReportDetailViewState
             ),
             children: [
               Text(
-                '${_kindLabel(report)} ${productionRangeLabel(report)} '
+                '${productionKindLabel(report)} ${productionRangeLabel(report)} '
                 '${report.timezone}',
                 style: AppTextStyles.footnote.copyWith(color: c.labelTertiary),
               ),
@@ -310,12 +310,6 @@ class _ProductionReportDetailViewState
       ],
     );
   }
-
-  String _kindLabel(ReportDocument report) => switch (report.kind) {
-    ReportPeriodKind.weekly => context.strings.weeklyReport,
-    ReportPeriodKind.monthly => context.strings.monthlyReport,
-    ReportPeriodKind.custom => context.strings.customReport,
-  };
 
   // ---------------------------------------------------------------------------
   // 大数字卡
