@@ -698,6 +698,7 @@
   "deleteThisChat": "このチャットを削除しますか？",
   "tasksCreatedInThisChatWillBe": "作成したタスクは保持されます。",
   "deleteChat": "チャットを削除",
+  "homePrompt": "今日は何をしましょうか？",
   "hiWhatsOnYourListToday": "{v0}さん、今日は何をしましょうか？",
   "replyIncomplete": "返信が完了していません",
   "voiceInputInterrupted": "音声入力が中断されました",

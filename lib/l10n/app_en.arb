@@ -1741,6 +1741,7 @@
   "deleteThisChat": "Delete this chat?",
   "tasksCreatedInThisChatWillBe": "Tasks created in this chat will be kept.",
   "deleteChat": "Delete chat",
+  "homePrompt": "What’s on your list today?",
   "hiWhatsOnYourListToday": "Hi {v0}, what’s on your list today?",
   "@hiWhatsOnYourListToday": {
     "placeholders": {

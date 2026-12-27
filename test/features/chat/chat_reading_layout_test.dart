@@ -1,12 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/app_preferences_provider.dart';
+import 'package:towork/app/providers.dart';
 import 'package:towork/domain/models/models.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
 import 'package:towork/features/chat/widgets/chat_messages.dart';
 import 'package:towork/main.dart';
 import 'package:towork/theme/app_theme.dart';
 
 void main() {
+  for (final (language, prompt) in [
+    ('zh', '今天想做点什么'),
+    ('en', 'What’s on your list today?'),
+    ('ja', '今日は何をしましょうか？'),
+  ]) {
+    testWidgets('默认称呼不进入首页问候，用户设置的同名昵称照常显示 $language', (tester) async {
+      Future<String?> greeting(bool placeholder) async {
+        await tester.pumpWidget(
+          ProviderScope(
+            key: UniqueKey(),
+            overrides: [
+              appPreferencesSnapshotProvider.overrideWith(
+                (_) => AppPreferences(language: language),
+              ),
+              userProfileProvider.overrideWithValue(
+                UserProfile(
+                  nickname: '本地用户',
+                  tier: '',
+                  hasDefaultNickname: placeholder,
+                ),
+              ),
+            ],
+            child: const ToWorkApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return tester
+            .widget<Text>(find.byKey(const ValueKey('home-greeting')))
+            .data;
+      }
+
+      expect(await greeting(true), prompt);
+      expect(await greeting(false), contains('本地用户'));
+    });
+  }
+
   for (final size in [const Size(320, 640), const Size(1280, 900)]) {
     testWidgets('首页衬线问候在 $size 与双倍字号下可用', (tester) async {
       tester.view.devicePixelRatio = 1;

@@ -4288,6 +4288,12 @@ abstract class AppLocalizations {
   /// **'Delete chat'**
   String get deleteChat;
 
+  /// No description provided for @homePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'What’s on your list today?'**
+  String get homePrompt;
+
   /// No description provided for @hiWhatsOnYourListToday.
   ///
   /// In en, this message translates to:

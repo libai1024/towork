@@ -2382,6 +2382,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deleteChat => '删除会话';
 
   @override
+  String get homePrompt => '今天想做点什么';
+
+  @override
   String hiWhatsOnYourListToday(Object v0) {
     return '嗨 $v0，今天想做点什么';
   }

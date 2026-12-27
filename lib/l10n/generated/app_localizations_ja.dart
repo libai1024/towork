@@ -2439,6 +2439,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deleteChat => 'チャットを削除';
 
   @override
+  String get homePrompt => '今日は何をしましょうか？';
+
+  @override
   String hiWhatsOnYourListToday(Object v0) {
     return '$v0さん、今日は何をしましょうか？';
   }

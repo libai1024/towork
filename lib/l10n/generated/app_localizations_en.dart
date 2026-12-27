@@ -2564,6 +2564,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteChat => 'Delete chat';
 
   @override
+  String get homePrompt => 'What’s on your list today?';
+
+  @override
   String hiWhatsOnYourListToday(Object v0) {
     return 'Hi $v0, what’s on your list today?';
   }

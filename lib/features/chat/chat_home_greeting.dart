@@ -3,10 +3,11 @@ part of 'chat_page.dart';
 extension _ChatHomeGreeting on _ChatPageState {
   Widget _emptyHome(AppColors c, bool desktop) {
     final copy = context.strings;
-    final name = ref
-        .watch(userProfileProvider)
-        .displayName(copy.defaultNickname);
-    final greeting = copy.hiWhatsOnYourListToday(name);
+    final profile = ref.watch(userProfileProvider);
+    final greeting =
+        profile.hasDefaultNickname || profile.nickname.trim().isEmpty
+        ? copy.homePrompt
+        : copy.hiWhatsOnYourListToday(profile.nickname);
     if (!desktop) {
       final winter = PlushEdgeScope.referenceHomeOf(context);
       return ChatComposerColumn(

@@ -698,6 +698,7 @@
   "deleteThisChat": "删除这段会话？",
   "tasksCreatedInThisChatWillBe": "已创建的待办会保留。",
   "deleteChat": "删除会话",
+  "homePrompt": "今天想做点什么",
   "hiWhatsOnYourListToday": "嗨 {v0}，今天想做点什么",
   "replyIncomplete": "回复未完成",
   "voiceInputInterrupted": "语音输入已中断",
