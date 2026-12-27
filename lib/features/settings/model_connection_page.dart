@@ -473,7 +473,7 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
                                   onPressed: _busy ? null : _load,
                                   child: Text(
                                     _needsReload
-                                        ? '${context.strings.discardEdits} · ${context.strings.reloadBuild}'
+                                        ? context.strings.discardEditsAndReload
                                         : context.strings.reloadBuild,
                                   ),
                                 ),

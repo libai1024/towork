@@ -8313,6 +8313,12 @@ abstract class AppLocalizations {
   /// **'Reload'**
   String get reloadBuild;
 
+  /// No description provided for @discardEditsAndReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard edits and reload'**
+  String get discardEditsAndReload;
+
   /// No description provided for @couldntReadLocalSettingsTryAgain.
   ///
   /// In en, this message translates to:

@@ -1368,6 +1368,7 @@
   "nameBuild": "用户名",
   "enterAName": "输入用户名",
   "reloadBuild": "重新载入",
+  "discardEditsAndReload": "放弃编辑并重新载入",
   "couldntReadLocalSettingsTryAgain": "本地配置暂时无法读取，请重试",
   "quotaUpdated": "额度已更新",
   "thisProviderDoesntOfferAQuotaApi": "这个服务商没有额度查询接口",

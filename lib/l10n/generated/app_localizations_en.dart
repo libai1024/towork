@@ -4949,6 +4949,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reloadBuild => 'Reload';
 
   @override
+  String get discardEditsAndReload => 'Discard edits and reload';
+
+  @override
   String get couldntReadLocalSettingsTryAgain =>
       'Couldn’t read local settings. Try again.';
 

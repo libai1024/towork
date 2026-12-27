@@ -4681,6 +4681,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reloadBuild => '重新载入';
 
   @override
+  String get discardEditsAndReload => '放弃编辑并重新载入';
+
+  @override
   String get couldntReadLocalSettingsTryAgain => '本地配置暂时无法读取，请重试';
 
   @override

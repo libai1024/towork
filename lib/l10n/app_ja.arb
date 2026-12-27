@@ -1368,6 +1368,7 @@
   "nameBuild": "ユーザー名",
   "enterAName": "ユーザー名を入力",
   "reloadBuild": "再読み込み",
+  "discardEditsAndReload": "編集を破棄して再読み込み",
   "couldntReadLocalSettingsTryAgain": "ローカル設定を読み込めません。もう一度お試しください",
   "quotaUpdated": "利用枠を更新しました",
   "thisProviderDoesntOfferAQuotaApi": "このプロバイダは利用枠の照会に対応していません",

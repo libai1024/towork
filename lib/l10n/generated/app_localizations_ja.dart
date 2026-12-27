@@ -4757,6 +4757,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get reloadBuild => '再読み込み';
 
   @override
+  String get discardEditsAndReload => '編集を破棄して再読み込み';
+
+  @override
   String get couldntReadLocalSettingsTryAgain => 'ローカル設定を読み込めません。もう一度お試しください';
 
   @override

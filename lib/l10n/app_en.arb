@@ -3493,6 +3493,7 @@
   "nameBuild": "Name",
   "enterAName": "Enter a name",
   "reloadBuild": "Reload",
+  "discardEditsAndReload": "Discard edits and reload",
   "couldntReadLocalSettingsTryAgain": "Couldn’t read local settings. Try again.",
   "quotaUpdated": "Quota updated",
   "thisProviderDoesntOfferAQuotaApi": "This provider doesn’t offer a quota API",
