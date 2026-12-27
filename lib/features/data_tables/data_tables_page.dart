@@ -439,8 +439,11 @@ class _TableListTile extends ConsumerWidget {
       context,
       column: DataColumnDef(name: context.strings.rename, type: 'text'),
       current: table.name,
-      onSave: (value) =>
-          ref.read(businessUiCommandsProvider).renameTable(table, value),
+      editingName: true,
+      onSave: (value) async {
+        if (value == table.name) return;
+        await ref.read(businessUiCommandsProvider).renameTable(table, value);
+      },
     );
     if (name != null && name != table.name && context.mounted) {
       AppToast.show(context, message: context.strings.renamedTo(name));

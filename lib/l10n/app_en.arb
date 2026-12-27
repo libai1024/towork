@@ -3015,6 +3015,8 @@
   },
   "shareReport": "Share report",
   "exportMarkdown": "Export Markdown",
+  "viewFullCell": "View full text",
+  "copyTextFailed": "Couldn’t copy the text. Try again.",
   "copyFullText": "Copy full text",
   "regenerate": "Regenerate?",
   "rebuildsThisReportUsingTheLatestData": "Rebuilds this report using the latest data and replaces its current content.",

@@ -24,6 +24,7 @@ import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
 import '../../app/providers.dart';
 import '../../domain/models/models.dart';
+import '../../domain/text_limits.dart';
 import '../../domain/data_tables/business_queries.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radii.dart';
@@ -412,17 +413,16 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
       context,
       column: DataColumnDef(name: context.strings.rename, type: 'text'),
       current: table.name,
-      onSave: (value) =>
-          ref.read(businessUiCommandsProvider).renameTable(table, value),
+      editingName: true,
+      onSave: (value) async {
+        if (value == table.name) return;
+        await ref.read(businessUiCommandsProvider).renameTable(table, value);
+      },
     );
     if (name != null && name != table.name && mounted) {
       AppToast.show(context, message: context.strings.renamedTo(name));
     }
   }
-
-  // -------------------------------------------------------------------------
-  // 筛选 / 排序
-  // -------------------------------------------------------------------------
 
   /// 来源筛选只作用于内存投影列表，SQL 条件模式下不生效。
   void _openSourceSheet() {
@@ -472,14 +472,11 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
 
   Widget _noMatches() {
     final strings = context.strings;
-    final word = _query.characters.take(42).toString();
     return AppEmptyState(
       icon: LucideIcons.search,
       title: _query.isEmpty
           ? strings.noMatchingRecords
-          : strings.noResultsFor(
-              word.length == _query.length ? word : '$word…',
-            ),
+          : strings.noResultsFor(shortenLabel(_query, 42)),
       message: strings.adjustTheFiltersOrTryAnotherKeyword,
       actionLabel: _query.isEmpty ? strings.clearFilters : strings.clearSearch,
       onAction: _query.isNotEmpty

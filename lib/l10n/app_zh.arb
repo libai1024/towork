@@ -1197,6 +1197,8 @@
   "exported": "已导出 {v0}",
   "shareReport": "分享报告",
   "exportMarkdown": "导出 Markdown",
+  "viewFullCell": "查看全文",
+  "copyTextFailed": "复制失败，请重试",
   "copyFullText": "复制全文",
   "regenerate": "重新生成？",
   "rebuildsThisReportUsingTheLatestData": "将用最新数据重新生成本期报告，当前内容会被覆盖。",

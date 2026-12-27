@@ -4091,6 +4091,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportMarkdown => '导出 Markdown';
 
   @override
+  String get viewFullCell => '查看全文';
+
+  @override
+  String get copyTextFailed => '复制失败，请重试';
+
+  @override
   String get copyFullText => '复制全文';
 
   @override

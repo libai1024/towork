@@ -4350,6 +4350,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportMarkdown => 'Export Markdown';
 
   @override
+  String get viewFullCell => 'View full text';
+
+  @override
+  String get copyTextFailed => 'Couldn’t copy the text. Try again.';
+
+  @override
   String get copyFullText => 'Copy full text';
 
   @override

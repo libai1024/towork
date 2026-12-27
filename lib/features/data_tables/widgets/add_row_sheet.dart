@@ -11,6 +11,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../domain/models/models.dart';
+import '../../../domain/text_limits.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
@@ -247,7 +248,11 @@ class _AddRowField extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        display.isEmpty ? context.strings.notSet : display,
+                        display.isEmpty
+                            ? context.strings.notSet
+                            : shortenLabel(display, 200),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                         style: isNumericColumn(column)
                             ? tabularStyle(
                                 AppTextStyles.body.copyWith(

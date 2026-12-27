@@ -1197,6 +1197,8 @@
   "exported": "{v0}を書き出しました",
   "shareReport": "レポートを共有",
   "exportMarkdown": "Markdownを書き出す",
+  "viewFullCell": "全文を表示",
+  "copyTextFailed": "コピーできませんでした。もう一度お試しください。",
   "copyFullText": "全文をコピー",
   "regenerate": "再生成しますか？",
   "rebuildsThisReportUsingTheLatestData": "最新のデータで今期のレポートを作成し、現在の内容を上書きします。",

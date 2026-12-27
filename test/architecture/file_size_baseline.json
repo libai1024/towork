@@ -5,7 +5,7 @@
   "lib/data/repositories/data_table_repository.dart": 1005,
   "lib/features/categories/categories_page.dart": 911,
   "lib/features/chat/widgets/chat_drawer.dart": 569,
-  "lib/features/data_tables/data_table_detail_page.dart": 816,
+  "lib/features/data_tables/data_table_detail_page.dart": 813,
   "lib/features/data_tables/widgets/screenshot_flow_page.dart": 523,
   "lib/features/memory/memory_page.dart": 526,
   "lib/features/reports/widgets/production_report_detail_view.dart": 648,

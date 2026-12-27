@@ -4161,6 +4161,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exportMarkdown => 'Markdownを書き出す';
 
   @override
+  String get viewFullCell => '全文を表示';
+
+  @override
+  String get copyTextFailed => 'コピーできませんでした。もう一度お試しください。';
+
+  @override
   String get copyFullText => '全文をコピー';
 
   @override

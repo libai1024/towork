@@ -10,12 +10,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../domain/data_tables/business_validation.dart';
 import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import 'formatters.dart';
 import 'repository_command.dart';
 import 'table_form_guard.dart';
+
+part 'text_cell_editor.dart';
 
 /// 按字段类型分派的单元格编辑器（07-data-tables.md §3.3）。
 /// 返回值：null = 取消；'' = 清除该字段；其他 = 新值（原始字符串）。
@@ -24,6 +27,7 @@ Future<String?> showFieldEditor(
   BuildContext context, {
   required DataColumnDef column,
   String? current,
+  bool editingName = false,
   FutureOr<void> Function(String)? onSave,
 }) {
   final editor = switch (column.fieldType) {
@@ -43,8 +47,11 @@ Future<String?> showFieldEditor(
       current: current,
       onSave: onSave,
     ),
-    DataFieldType.text ||
-    DataFieldType.boolean => _TextEditorSheet(current: current, onSave: onSave),
+    DataFieldType.text || DataFieldType.boolean => _TextEditorSheet(
+      current: current,
+      onSave: onSave,
+      editingName: editingName,
+    ),
   };
   return AppSheet.show<String>(
     context,
@@ -91,72 +98,6 @@ class _SavingEditorState extends State<_SavingEditor> {
       ],
     ),
   );
-}
-
-// ---------------------------------------------------------------------------
-// text：多行输入
-// ---------------------------------------------------------------------------
-
-class _TextEditorSheet extends StatefulWidget {
-  const _TextEditorSheet({this.current, this.onSave});
-
-  final String? current;
-  final FutureOr<void> Function(String)? onSave;
-
-  @override
-  State<_TextEditorSheet> createState() => _TextEditorSheetState();
-}
-
-class _TextEditorSheetState extends State<_TextEditorSheet> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.current,
-  );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            onChanged: (value) =>
-                _markChanged(context, value != (widget.current ?? '')),
-            minLines: 2,
-            maxLines: 5,
-            style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-            cursorColor: c.brand,
-            decoration: InputDecoration(hintText: context.strings.enterText),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              AppButton(
-                label: context.strings.cancel,
-                type: AppButtonType.ghost,
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-              const Spacer(),
-              AppButton(
-                label: context.strings.save,
-                onPressed: () =>
-                    _saveField(context, _controller.text.trim(), widget.onSave),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ---------------------------------------------------------------------------

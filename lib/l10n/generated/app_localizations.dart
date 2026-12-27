@@ -7287,6 +7287,18 @@ abstract class AppLocalizations {
   /// **'Export Markdown'**
   String get exportMarkdown;
 
+  /// No description provided for @viewFullCell.
+  ///
+  /// In en, this message translates to:
+  /// **'View full text'**
+  String get viewFullCell;
+
+  /// No description provided for @copyTextFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t copy the text. Try again.'**
+  String get copyTextFailed;
+
   /// No description provided for @copyFullText.
   ///
   /// In en, this message translates to:

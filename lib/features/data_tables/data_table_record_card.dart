@@ -29,7 +29,7 @@ class _RecordCard extends StatelessWidget {
     final firstField = table.columns.isEmpty ? null : table.columns.first;
     final title = firstField == null
         ? context.strings.recordBuild
-        : (values[firstField.name] ?? '');
+        : shortenLabel(values[firstField.name] ?? '', 120);
     final summaryColumns = table.columns.skip(1).take(4).toList();
 
     return Padding(
@@ -77,18 +77,25 @@ class _RecordCard extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(
-                          width: 72,
+                        Expanded(
+                          flex: 2,
                           child: Text(
                             column.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: AppTextStyles.caption.copyWith(
                               color: c.labelTertiary,
                             ),
                           ),
                         ),
+                        const SizedBox(width: 10),
                         Expanded(
+                          flex: 3,
                           child: Text(
-                            formatCellValue(column, values[column.name]),
+                            shortenLabel(
+                              formatCellValue(column, values[column.name]),
+                              120,
+                            ),
                             style: isNumericColumn(column)
                                 ? tabularStyle(
                                     AppTextStyles.body.copyWith(
