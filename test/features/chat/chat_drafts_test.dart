@@ -237,7 +237,10 @@ void main() {
     await runtime.accounts.setAutoRoute(id, false);
     try {
       final scope = await open(tester, runtime: runtime);
+      final store = SqliteAppPreferencesStore(db);
+      scope.read(activePreferencesStoreProvider.notifier).state = store;
       final preferences = scope.read(appPreferencesControllerProvider);
+      await preferences.refresh();
       await preferences.save({'auto_route': true});
       const draft = '能否继续处理昨天那条记录';
       await write(tester, draft);

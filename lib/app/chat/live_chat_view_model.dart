@@ -14,7 +14,10 @@ import '../../domain/settings/model_settings.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import '../local_chat_runtime.dart';
 import '../local_workspace_session.dart';
+import 'chat_credentials.dart';
 import 'chat_view_model.dart';
+
+part 'live_chat_routing.dart';
 
 class LiveChatViewModel extends ChatViewModel {
   LiveChatViewModel({
@@ -36,30 +39,6 @@ class LiveChatViewModel extends ChatViewModel {
 
   /// 用户是否选了「自动」模型。为空或返回 false 时绝不自动换账户。
   final FutureOr<bool> Function()? autoRoute;
-  FutureOr<bool> get _auto => autoRoute?.call() ?? false;
-
-  /// 自动模式只能使用符合要求的候选。找不到时保留草稿，等待用户手动选择。
-  Future<ModelRuntimeCredential> _acquire(
-    ModelCancellation signal, {
-    required bool needsVision,
-  }) async {
-    // A peer can select a fixed account before the next engine sync tick.
-    final automatic = await _auto;
-    if (signal.isCancelled || !mounted) {
-      throw const ModelFailure(ModelFailureCode.cancelled);
-    }
-    if (!automatic) return runtime.settings.runtimeCredential();
-    final routed = await runtime.accounts.route(needsVision: needsVision);
-    if (signal.isCancelled || !mounted) {
-      throw const ModelFailure(ModelFailureCode.cancelled);
-    }
-    if (routed != null) return routed.credential;
-    final snapshot = await runtime.accounts.load();
-    if (!snapshot.accounts.any((account) => account.hasCredential)) {
-      throw const SettingsFailure(SettingsFailureCode.missingKey);
-    }
-    throw AutomaticModelUnavailable(needsVision: needsVision);
-  }
 
   Future<T> _foreground<T>(Future<T> Function() action) =>
       localWorkspace?.foreground(action) ?? action();
@@ -102,10 +81,8 @@ class LiveChatViewModel extends ChatViewModel {
     );
     var accepted = false;
     try {
-      final credential = await _acquire(
-        signal,
-        needsVision: attachmentId != null,
-      );
+      final choice = await _acquire(signal, needsVision: attachmentId != null);
+      final credential = choice.credential;
       _activeVersion = credential.configuration.version;
       if (signal.isCancelled) {
         throw const ModelFailure(ModelFailureCode.cancelled);
@@ -120,17 +97,21 @@ class LiveChatViewModel extends ChatViewModel {
         _pendingRecord = recordTarget;
         _pendingSession = originalSession;
       }
-      final turn = await runtime.persistence.prepare(
-        inputId: _pendingInput!,
-        content: text,
-        profile: credential.configuration.profile,
-        agentEnabled: agentEnabled,
-        sessionId: originalSession,
-        attachmentId: attachmentId,
-        replyToInputId: replyToInputId,
-        recordTarget: recordTarget,
-        replacePendingRevision: replacePendingRevision,
-        voice: fromVoice,
+      final turn = await choice.commit(
+        runtime,
+        signal,
+        () => runtime.persistence.prepare(
+          inputId: _pendingInput!,
+          content: text,
+          profile: credential.configuration.profile,
+          agentEnabled: agentEnabled,
+          sessionId: originalSession,
+          attachmentId: attachmentId,
+          replyToInputId: replyToInputId,
+          recordTarget: recordTarget,
+          replacePendingRevision: replacePendingRevision,
+          voice: fromVoice,
+        ),
       );
       accepted = true;
       _pendingInput = null;
@@ -146,7 +127,7 @@ class LiveChatViewModel extends ChatViewModel {
       if (!mounted) {
         signal.cancel();
       }
-      _launch(turn, credential, signal);
+      _launch(turn, choice, signal);
       return true;
     } catch (error) {
       _signal = null;
@@ -162,20 +143,20 @@ class LiveChatViewModel extends ChatViewModel {
 
   void _launch(
     LocalChatTurn turn,
-    ModelRuntimeCredential credential,
+    ChatModelChoice choice,
     ModelCancellation signal, {
     AgentApproval? approval,
     bool retry = false,
   }) {
     _activeRun = turn.run.id;
     _operation = _foreground(
-      () => _drive(turn, credential, signal, approval: approval, retry: retry),
+      () => _drive(turn, choice, signal, approval: approval, retry: retry),
     );
   }
 
   Future<void> _drive(
     LocalChatTurn turn,
-    ModelRuntimeCredential credential,
+    ChatModelChoice choice,
     ModelCancellation signal, {
     AgentApproval? approval,
     bool retry = false,
@@ -210,7 +191,7 @@ class LiveChatViewModel extends ChatViewModel {
     Object? error;
     try {
       publish();
-      var key = credential.secret;
+      var key = choice.credential.secret;
       var revision = turn.run.revision;
       var retrying = retry;
       final tried = <String>{};
@@ -235,7 +216,16 @@ class LiveChatViewModel extends ChatViewModel {
         }
         // 自动模式下，额度用尽、限流、Key 失效这类失败换下一个账户重试。
         // 每个账户本轮最多试一次；没有候选就把真实失败留给用户。
-        final next = await _failover(ended, signal, tried);
+        // Enabling automatic routing later cannot forward a manual request.
+        if (!choice.automatic) break;
+        final _Failover? next;
+        try {
+          next = await _failover(ended, signal, tried);
+        } on SettingsFailure catch (failure) {
+          // A manual choice won. Keep the actual failed turn and its retry.
+          if (failure.code == SettingsFailureCode.conflict) break;
+          rethrow;
+        }
         if (next == null) break;
         notice = next.notice;
         key = next.credential.secret;
@@ -267,57 +257,6 @@ class LiveChatViewModel extends ChatViewModel {
     }
   }
 
-  /// 判断一次失败是否该换账户；该换则冷却失败账户、切到下一个并改绑运行。
-  Future<_Failover?> _failover(
-    AgentRun ended,
-    ModelCancellation signal,
-    Set<String> tried,
-  ) async {
-    if (signal.isCancelled || ended.status != AgentRunStatus.failed) {
-      return null;
-    }
-    final advice = ModelRouter.adviceForRunFailure(ended.failureCode);
-    if (advice == null || !await _auto || signal.isCancelled) return null;
-    final before = await runtime.accounts.load();
-    if (signal.isCancelled ||
-        before.configuration.version != ended.profile.revision) {
-      return null;
-    }
-    final failed = before.active;
-    if (failed != null) {
-      tried.add(failed.id);
-      await runtime.accounts.penalize(
-        failed.id,
-        advice,
-        expectedAccount: failed,
-      );
-    }
-    // 接下来的切换是自己发起的，不应被「配置变化即取消」误伤。
-    _activeVersion = null;
-    final routed = await runtime.accounts.route(
-      needsVision: ended.history.any(
-        (message) => message['_towork_attachment_id'] != null,
-      ),
-      exclude: tried,
-      expectedVersion: before.configuration.version,
-    );
-    if (routed == null || signal.isCancelled) return null;
-    final rebound = await runtime.rebind(
-      ended,
-      routed.credential.configuration.profile,
-    );
-    _activeVersion = routed.credential.configuration.version;
-    final from = failed == null
-        ? strings.currentModel
-        : before.connectionModel(failed, compact: true);
-    final to = before.connectionModel(routed.account, compact: true);
-    return _Failover(
-      rebound,
-      routed.credential,
-      strings.switchedTo(from, advice.reason, to),
-    );
-  }
-
   @override
   Future<void> resumeRun(
     String id, {
@@ -342,28 +281,38 @@ class LiveChatViewModel extends ChatViewModel {
       if (retry && turn.undoneAt != null) {
         throw const AgentFailure(AgentFailureCode.conflict);
       }
-      final ModelRuntimeCredential credential;
+      final ChatModelChoice choice;
       if (retry && turn.run.status == AgentRunStatus.failed) {
         // 重试用的是「现在选中的模型」：失败后换了模型或账户，把这次运行
         // 改绑过去再继续，不必重新输入。
-        credential = await _acquire(
+        choice = await _acquire(
           signal,
           needsVision: turn.run.history.any(
             (message) => message['_towork_attachment_id'] != null,
           ),
         );
-        if (credential.configuration.version != turn.run.profile.revision) {
-          await runtime.rebind(turn.run, credential.configuration.profile);
+        final credential = choice.credential;
+        final original = turn.run;
+        final changed =
+            original.profile.revision != credential.configuration.version;
+        await choice.commit(runtime, signal, () async {
+          if (changed) {
+            await runtime.rebind(original, credential.configuration.profile);
+          }
+        });
+        if (changed) {
           await runtime.refresh();
           turn = runtime.projection.turn(id)!;
         }
       } else {
-        credential = await runtime.settings.runtimeCredential(
+        final automatic = await _auto;
+        final credential = await runtime.settings.runtimeCredential(
           expectedVersion: turn.run.profile.revision,
         );
+        choice = ChatModelChoice(credential, automatic: automatic);
       }
-      _activeVersion = credential.configuration.version;
-      _launch(turn, credential, signal, approval: approval, retry: retry);
+      _activeVersion = choice.credential.configuration.version;
+      _launch(turn, choice, signal, approval: approval, retry: retry);
       await _operation;
     } catch (error) {
       _signal = null;
@@ -474,13 +423,6 @@ class LiveChatViewModel extends ChatViewModel {
     unawaited(_configuration?.cancel());
     super.dispose();
   }
-}
-
-class _Failover {
-  const _Failover(this.run, this.credential, this.notice);
-  final AgentRun run;
-  final ModelRuntimeCredential credential;
-  final String notice;
 }
 
 class _UnusedGateway implements ChatGateway {

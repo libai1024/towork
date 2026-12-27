@@ -59,19 +59,26 @@ void main() {
   late LocalChatRuntime runtime;
   late LiveChatViewModel vm;
   late TodoRepository todos;
-  var auto = true;
+  late SqliteAppPreferencesStore preferences;
+  Future<void> setAutomatic(bool enabled) async {
+    final current = await preferences.loadOrCreate();
+    await preferences.update({
+      'auto_route': enabled,
+    }, expectedVersion: current.version);
+  }
+
   String? selected;
   late String kimiId, glmId, dsId;
 
   setUp(() async {
-    auto = true;
     selected = null;
     directory = await Directory.systemTemp.createTemp('failover-test');
     db = AppDatabase.background(File('${directory.path}/chat.sqlite'));
     vault = FakeKeyVault();
     model = _KeyedModel();
     final settings = ModelSettingsService(db, vault, model);
-    await SqliteAppPreferencesStore(db).loadOrCreate();
+    preferences = SqliteAppPreferencesStore(db);
+    await setAutomatic(true);
     runtime = LocalChatRuntime(
       db,
       settings,
@@ -106,7 +113,7 @@ void main() {
     todos = TodoRepository(initial: []);
     vm = LiveChatViewModel(
       runtime: runtime,
-      autoRoute: () => auto,
+      autoRoute: () async => (await preferences.loadOrCreate()).autoRoute,
       todos: todos,
       currentSession: () => selected,
       selectSession: (id) => selected = id,
@@ -152,10 +159,7 @@ void main() {
   });
 
   test('主窗口还没轮询时，消息也只能发给快问已手选的账户', () async {
-    final preferences = SqliteAppPreferencesStore(db);
-    final stale = await preferences.update({
-      'auto_route': true,
-    }, expectedVersion: 1);
+    final stale = await preferences.loadOrCreate();
     final scope = ProviderContainer();
     addTearDown(scope.dispose);
     scope.read(localChatRuntimeProvider.notifier).state = runtime;
@@ -261,7 +265,7 @@ void main() {
     expect(chatFailureMessage(vm.snapshot.error), strings.noAutomaticModel);
     expect(model.calls, isEmpty);
     expect(runtime.projection.data.turns, isEmpty);
-    auto = false;
+    await setAutomatic(false);
     expect(await send(), isTrue);
     await _idle(vm);
     expect(model.calls, ['kimi-key:kimi-for-coding']);
@@ -347,7 +351,7 @@ void main() {
   test(
     'manual mode never switches; retry follows the newly picked model',
     () async {
-      auto = false;
+      await setAutomatic(false);
       model.failures['kimi-key'] = ModelFailureCode.quota;
       expect(
         await vm.sendPersisted('你好', model: 'manual', agentEnabled: false),
