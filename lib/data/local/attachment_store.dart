@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
+import '../../domain/ai/context_window.dart';
 import '../../domain/attachments/local_image.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/workspace/workspace_commands.dart';
@@ -349,7 +350,9 @@ class AttachmentStore {
         messages.add(message);
         continue;
       }
-      if (message['role'] != 'user' || attachmentId is! String || ++count > 4) {
+      if (message['role'] != 'user' ||
+          attachmentId is! String ||
+          ++count > ContextWindow.maxImages) {
         throw const ModelFailure(ModelFailureCode.configuration);
       }
       final copy = {...message}..remove('_towork_attachment_id');

@@ -212,6 +212,30 @@ void main() {
     expect(turns.last.run.revision, peer.revision);
   });
 
+  test('连续发送五张图，自动按整轮裁掉最早一张并保留历史', () async {
+    final png = await syntheticImage();
+    for (var i = 0; i < 5; i++) {
+      final image = i == 0
+          ? photo
+          : await store.importForChat(SelectedImage('photo-$i.png', png));
+      expect(await send('读第$i张', image: image), isTrue);
+    }
+    final turns = (await runtime.persistence.load()).turns;
+    expect(turns, hasLength(5));
+    expect(model.sent.map((entry) => entry.$2), [1, 2, 3, 4, 4]);
+    expect(turns.last.run.historyOmittedTurns, 1);
+    expect(
+      turns.first.run.history.lastWhere(
+        (m) => m['role'] == 'user',
+      )['_towork_attachment_id'],
+      photo.id,
+    );
+    expect(
+      turns.last.run.history.any((m) => m['_towork_attachment_id'] == photo.id),
+      isFalse,
+    );
+  });
+
   test('聊天上传的图片不被描述为向一个空业务表导入记录', () async {
     expect(await send('描述图片', image: photo), isTrue);
     final prompt = model.requests.single.messages
