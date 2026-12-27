@@ -17,6 +17,7 @@ import '../../../theme/app_text_styles.dart';
 import 'formatters.dart';
 
 part 'row_filter_date_picker.dart';
+part 'row_filter_condition_card.dart';
 
 /// 行级筛选条件（本地库 SQL 查询模式）。[fieldId] 是工作区字段 ID；
 /// [value] 已按类型规范化——text/enum/date/datetime 为 String、bool 为 bool、
@@ -90,6 +91,7 @@ Future<void> showRowFilterSheet(
   return AppSheet.show<void>(
     context,
     title: context.strings.filter,
+    compactForKeyboard: true,
     child: ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * .75,
@@ -118,11 +120,27 @@ class _RowFilterSheet extends StatefulWidget {
   State<_RowFilterSheet> createState() => _RowFilterSheetState();
 }
 
+// Identity follows the draft across removals. Apply each edit to the latest
+// value, including when IME input and a chip tap arrive in the same frame.
+class _FilterDraft {
+  _FilterDraft(this.value);
+  RowFilterCondition value;
+}
+
+RowFilterCondition _emptyCondition(DataColumnDef column) => RowFilterCondition(
+  fieldId: column.id!,
+  op: 'eq',
+  value: column.fieldType == DataFieldType.boolean ? false : null,
+);
+
+typedef _ConditionEdit = RowFilterCondition Function(RowFilterCondition);
+
 class _RowFilterSheetState extends State<_RowFilterSheet> {
   static const maxConditions = 4;
 
-  late final List<RowFilterCondition> _conditions = [
-    for (final condition in widget.initialConditions) condition,
+  late final _conditions = [
+    for (final condition in widget.initialConditions)
+      if (_columnOf(condition.fieldId) != null) _FilterDraft(condition),
   ];
 
   List<DataColumnDef> get _columns => [
@@ -137,39 +155,16 @@ class _RowFilterSheetState extends State<_RowFilterSheet> {
     return null;
   }
 
-  RowFilterCondition _blankCondition(DataColumnDef column) =>
-      RowFilterCondition(
-        fieldId: column.id!,
-        op: 'eq',
-        value: column.fieldType == DataFieldType.boolean ? false : null,
-      );
-
   void _addCondition() {
-    if (_conditions.length >= maxConditions) return;
-    final column = _columns.isEmpty ? null : _columns.first;
-    if (column == null) return;
-    setState(() => _conditions.add(_blankCondition(column)));
-  }
-
-  void _changeCondition(int index, RowFilterCondition condition) {
-    // 字段切换时重置操作与值，避免跨类型残留非法 op。
-    final sameField = _conditions[index].fieldId == condition.fieldId;
-    setState(() {
-      _conditions[index] = sameField
-          ? condition
-          : (_columnOf(condition.fieldId) == null
-                ? condition
-                : _blankCondition(_columnOf(condition.fieldId)!));
-    });
-  }
-
-  void _removeCondition(int index) {
-    setState(() => _conditions.removeAt(index));
+    if (_conditions.length >= maxConditions || _columns.isEmpty) return;
+    final column = _columns.first;
+    setState(() => _conditions.add(_FilterDraft(_emptyCondition(column))));
   }
 
   Future<void> _apply() async {
     final applied = <RowFilterCondition>[];
-    for (final condition in _conditions) {
+    for (final draft in _conditions) {
+      final condition = draft.value;
       final column = _columnOf(condition.fieldId);
       if (column == null) continue;
       if (column.fieldType == DataFieldType.boolean) {
@@ -229,13 +224,14 @@ class _RowFilterSheetState extends State<_RowFilterSheet> {
                   style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
                 ),
               ),
-              for (var i = 0; i < _conditions.length; i++)
+              for (final draft in _conditions)
                 _ConditionCard(
-                  key: ValueKey('row-filter-condition-$i'),
+                  key: ObjectKey(draft),
                   table: widget.table,
-                  condition: _conditions[i],
-                  onChanged: (condition) => _changeCondition(i, condition),
-                  onRemove: () => _removeCondition(i),
+                  condition: draft.value,
+                  onChanged: (edit) =>
+                      setState(() => draft.value = edit(draft.value)),
+                  onRemove: () => setState(() => _conditions.remove(draft)),
                 ),
               if (_columns.isEmpty)
                 Padding(
@@ -273,353 +269,29 @@ class _RowFilterSheetState extends State<_RowFilterSheet> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              AppButton(
-                label: context.strings.clearFilters,
-                type: AppButtonType.ghost,
-                onPressed: () {
-                  widget.onApply(const []);
-                  Navigator.of(context).pop();
-                },
+              Flexible(
+                child: AppButton(
+                  label: context.strings.clearFilters,
+                  type: AppButtonType.ghost,
+                  onPressed: () {
+                    widget.onApply(const []);
+                    Navigator.of(context).pop();
+                  },
+                ),
               ),
-              const Spacer(),
-              AppButton(label: context.strings.applyFilters, onPressed: _apply),
+              const SizedBox(width: 8),
+              Flexible(
+                child: AppButton(
+                  label: context.strings.applyFilters,
+                  onPressed: _apply,
+                ),
+              ),
             ],
           ),
         ),
       ],
     );
-  }
-}
-
-/// 单条条件卡片：字段横滑 chips → 操作 chips → 按类型分派的值输入。
-class _ConditionCard extends StatefulWidget {
-  const _ConditionCard({
-    super.key,
-    required this.table,
-    required this.condition,
-    required this.onChanged,
-    required this.onRemove,
-  });
-
-  final DataTableDef table;
-  final RowFilterCondition condition;
-  final ValueChanged<RowFilterCondition> onChanged;
-  final VoidCallback onRemove;
-
-  @override
-  State<_ConditionCard> createState() => _ConditionCardState();
-}
-
-class _ConditionCardState extends State<_ConditionCard> {
-  late final TextEditingController _controller = TextEditingController(
-    text: widget.condition.value is String
-        ? widget.condition.value as String
-        : '',
-  );
-  String? _error;
-
-  DataColumnDef? get _column {
-    for (final column in widget.table.columns) {
-      if (column.id == widget.condition.fieldId) return column;
-    }
-    return null;
-  }
-
-  @override
-  void didUpdateWidget(covariant _ConditionCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.condition.fieldId != widget.condition.fieldId) {
-      _controller.text = widget.condition.value is String
-          ? widget.condition.value as String
-          : '';
-      _error = null;
-    } else if (oldWidget.condition.op != widget.condition.op) {
-      final column = _column;
-      _error =
-          column != null &&
-              (column.fieldType == DataFieldType.number ||
-                  column.fieldType == DataFieldType.money)
-          ? validateRowFilterNumber(
-              column,
-              widget.condition.op,
-              _controller.text,
-            )
-          : null;
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _reportText(String text) {
-    final column = _column;
-    if (column == null) return;
-    final trimmed = text.trim();
-    String? error;
-    if (column.fieldType == DataFieldType.number ||
-        column.fieldType == DataFieldType.money) {
-      error = validateRowFilterNumber(column, widget.condition.op, trimmed);
-    }
-    setState(() => _error = error);
-    widget.onChanged(
-      widget.condition.withValue(trimmed.isEmpty ? null : trimmed),
-    );
-  }
-
-  Future<void> _pickDate({required bool withTime}) async {
-    final picked = await _showDatePickerSheet(
-      context,
-      withTime: withTime,
-      current: widget.condition.value is String
-          ? widget.condition.value as String
-          : null,
-    );
-    if (picked != null && mounted) {
-      // 日期面板的「清除」以空串返回，这里归一为未选值。
-      widget.onChanged(
-        widget.condition.withValue(picked.isEmpty ? null : picked),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final column = _column;
-    if (column == null) {
-      return const SizedBox.shrink();
-    }
-    final type = column.fieldType;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      decoration: BoxDecoration(
-        color: c.bgPrimary,
-        borderRadius: AppRadii.brMd,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // 头部：字段横滑 chips。
-          SizedBox(
-            height: 44,
-            child: Row(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final candidate in widget.table.columns)
-                          if (candidate.id != null)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: AppChip(
-                                label: candidate.name,
-                                selected:
-                                    candidate.id == widget.condition.fieldId,
-                                onTap: () => widget.onChanged(
-                                  RowFilterCondition(
-                                    fieldId: candidate.id!,
-                                    op: 'eq',
-                                    value:
-                                        candidate.fieldType ==
-                                            DataFieldType.boolean
-                                        ? false
-                                        : null,
-                                  ),
-                                ),
-                              ),
-                            ),
-                      ],
-                    ),
-                  ),
-                ),
-                AppPressable(
-                  onTap: widget.onRemove,
-                  semanticLabel: context.strings.removeCondition,
-                  borderRadius: AppRadii.brMd,
-                  child: SizedBox(
-                    width: 40,
-                    height: 44,
-                    child: Icon(
-                      LucideIcons.x,
-                      size: 18,
-                      color: c.labelSecondary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          // 操作选择（bool 仅 eq，不显示 chips）。
-          if (type != DataFieldType.boolean) ...[
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final op in rowFilterOpsFor(column))
-                  AppChip(
-                    label: rowFilterOpLabels[op]!,
-                    selected: widget.condition.op == op,
-                    onTap: () => widget.onChanged(widget.condition.withOp(op)),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 10),
-          _buildValueEditor(c, column),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildValueEditor(AppColors c, DataColumnDef column) {
-    final type = column.fieldType;
-    switch (type) {
-      case DataFieldType.boolean:
-        return Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: c.fill1,
-            borderRadius: AppRadii.brSm,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  context.strings.value,
-                  style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-                ),
-              ),
-              Switch(
-                value: widget.condition.value == true,
-                activeTrackColor: c.brand,
-                onChanged: (v) =>
-                    widget.onChanged(widget.condition.withValue(v)),
-              ),
-            ],
-          ),
-        );
-      case DataFieldType.selection:
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final option in column.enumOptions)
-              AppChip(
-                label: option,
-                selected: widget.condition.value == option,
-                onTap: () =>
-                    widget.onChanged(widget.condition.withValue(option)),
-              ),
-          ],
-        );
-      case DataFieldType.date || DataFieldType.datetime:
-        final raw = widget.condition.value is String
-            ? widget.condition.value as String
-            : null;
-        final parsed = raw == null ? null : DateTime.tryParse(raw);
-        final display = raw == null
-            ? context.strings.chooseDate
-            : (parsed == null
-                  ? raw
-                  : type == DataFieldType.datetime
-                  ? formatDateTime(parsed.toLocal())
-                  : formatDate(parsed));
-        return Row(
-          children: [
-            Expanded(
-              child: AppPressable(
-                onTap: () =>
-                    _pickDate(withTime: type == DataFieldType.datetime),
-                semanticLabel: context.strings.chooseDate,
-                borderRadius: AppRadii.brSm,
-                child: Container(
-                  height: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    color: c.fill1,
-                    borderRadius: AppRadii.brSm,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        LucideIcons.calendar,
-                        size: 18,
-                        color: c.labelSecondary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          display,
-                          style: AppTextStyles.body.copyWith(
-                            color: raw == null
-                                ? c.labelTertiary
-                                : c.labelPrimary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            if (raw != null)
-              AppPressable(
-                onTap: () => widget.onChanged(widget.condition.withValue(null)),
-                semanticLabel: context.strings.clearDate,
-                borderRadius: BorderRadius.circular(24),
-                child: SizedBox(
-                  width: 44,
-                  height: 44,
-                  child: Icon(
-                    LucideIcons.circleX,
-                    size: 18,
-                    color: c.labelSecondary,
-                  ),
-                ),
-              ),
-          ],
-        );
-      case DataFieldType.number || DataFieldType.money:
-        final money = type == DataFieldType.money;
-        return TextField(
-          controller: _controller,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.\-]')),
-          ],
-          onChanged: _reportText,
-          style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-          cursorColor: c.brand,
-          decoration: InputDecoration(
-            hintText: money
-                ? context.strings.eGBackfillhint
-                : (column.unit == null
-                      ? context.strings.eG
-                      : context.strings.eGBuildvalueeditor(
-                          column.unit.toString(),
-                        )),
-            errorText: _error,
-          ),
-        );
-      case DataFieldType.text:
-        return TextField(
-          controller: _controller,
-          onChanged: _reportText,
-          style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-          cursorColor: c.brand,
-          decoration: InputDecoration(hintText: context.strings.enterText),
-        );
-    }
   }
 }
