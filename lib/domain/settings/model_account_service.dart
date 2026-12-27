@@ -86,10 +86,6 @@ class ModelAccountService {
           credentialRef: reference,
           position: existing?.position ?? before.accounts.length,
           autoRoute: autoRoute ?? existing?.autoRoute ?? true,
-          // 换了 Key 或端点，旧的冷却与额度不再适用。
-          cooldownUntil: key == null ? existing?.cooldownUntil : null,
-          cooldownReason: key == null ? existing?.cooldownReason : null,
-          quota: key == null && !endpointChanged ? existing?.quota : null,
         );
         return store.saveAccount(
           account,

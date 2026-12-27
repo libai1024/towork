@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:towork/domain/ai/model_gateway.dart';
+import 'package:towork/domain/ai/model_router.dart';
 import 'package:towork/domain/ai/quota.dart';
 import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/domain/settings/model_settings.dart';
@@ -180,6 +181,10 @@ class FakeKimiConfigurationStore
     accounts[account.id] = previous != null && previous == account.credentialRef
         ? saved!.copyWith(
             profile: account.profile,
+            clearCooldown: ModelRouter.clearsModelCooldown(
+              saved,
+              account.profile,
+            ),
             display: updateDisplay ? account.display : saved.display,
             autoRoute: account.autoRoute,
           )

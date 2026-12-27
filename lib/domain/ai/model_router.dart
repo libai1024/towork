@@ -70,6 +70,15 @@ abstract final class ModelRouter {
   static bool isQuotaReason(String? reason) =>
       reason == adviceFor(ModelFailureCode.quota)!.reason;
 
+  /// 切换模型能解决原模型不存在或无权访问的问题。额度、密钥和
+  /// 服务商限流属于账户，不能靠切换模型绕过。
+  static bool clearsModelCooldown(ModelAccount before, ModelProfile after) =>
+      before.profile.model != after.model &&
+      (before.cooldownReason ==
+              adviceFor(ModelFailureCode.unavailableModel)!.reason ||
+          before.cooldownReason ==
+              adviceFor(ModelFailureCode.forbidden)!.reason);
+
   /// 哪些失败值得换一个账户重试。
   ///
   /// 额度、限流、鉴权、权限、模型不存在、服务商故障：换账户有意义。

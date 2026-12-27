@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/ai/model_router.dart';
 import '../../domain/ai/quota.dart';
 import '../../domain/settings/app_preferences.dart';
 import '../../domain/settings/model_accounts.dart';
@@ -127,9 +128,10 @@ class SqliteModelAccountStore implements ModelAccountStore {
     final display = previous?.product == ProviderKind.custom.wireId
         ? (await ModelDisplayStore(db).read())[account.id]
         : null;
-    if (previous == null
+    final saved = previous == null ? null : _decode(previous, display);
+    if (saved == null
         ? expectedAccount != null
-        : !_decode(previous, display).matchesRow(expectedAccount)) {
+        : !saved.matchesRow(expectedAccount)) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
     if (account.credentialRef != null &&
@@ -139,13 +141,11 @@ class SqliteModelAccountStore implements ModelAccountStore {
     final activeId = await db.activeAccountId();
     final profile = account.profile;
     final sameConnection =
-        previous != null &&
-        _decode(previous).matchesConnection(profile, account.credentialRef);
+        saved != null &&
+        saved.matchesConnection(profile, account.credentialRef);
     if (profile.product == ProviderKind.custom && updateDisplay) {
       await ModelDisplayStore(db).put(account.id, account.display);
-      if (!activate &&
-          sameConnection &&
-          previous.autoRoute == account.autoRoute) {
+      if (!activate && sameConnection && saved.autoRoute == account.autoRoute) {
         return _readAccounts();
       }
     } else if (previous?.product == ProviderKind.custom.wireId &&
@@ -157,6 +157,8 @@ class SqliteModelAccountStore implements ModelAccountStore {
         previous?.position ?? await _compact((await _readAccounts()).accounts);
     final keepStatus =
         previous != null && previous.credentialRef == account.credentialRef;
+    final keepCooldown =
+        keepStatus && !ModelRouter.clearsModelCooldown(saved!, profile);
     await db
         .into(db.providerAccounts)
         .insertOnConflictUpdate(
@@ -173,8 +175,10 @@ class SqliteModelAccountStore implements ModelAccountStore {
             position: position,
             autoRoute: account.autoRoute,
             // 观察数据由后台独立更新，不允许切换账户时用旧快照覆盖。
-            cooldownUntil: Value(keepStatus ? previous.cooldownUntil : null),
-            cooldownReason: Value(keepStatus ? previous.cooldownReason : null),
+            cooldownUntil: Value(keepCooldown ? previous.cooldownUntil : null),
+            cooldownReason: Value(
+              keepCooldown ? previous.cooldownReason : null,
+            ),
             quotaPayload: Value(keepStatus ? previous.quotaPayload : null),
           ),
         );

@@ -248,6 +248,8 @@ abstract interface class ModelAccountStore {
   });
 
   /// 新建或更新账户。[activate] 为真时把它设为当前配置。
+  /// 事务内以已保存行的观测为准。换密钥清空额度和冷却，换模型仅解除
+  /// 上一模型特有的冷却。写入者不必复制或预先清理观测数据。
   Future<ModelAccountsSnapshot> saveAccount(
     ModelAccount account, {
     required ModelAccount? expectedAccount,
