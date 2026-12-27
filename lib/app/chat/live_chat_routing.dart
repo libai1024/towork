@@ -5,12 +5,12 @@ extension _LiveChatRouting on LiveChatViewModel {
 
   Future<ChatModelChoice> _acquire(
     ModelCancellation signal, {
-    required bool needsVision,
+    required FutureOr<bool> Function() requiresVision,
   }) => ChatModelChoice.acquire(
     runtime,
     signal,
     readAutomatic: autoRoute,
-    needsVision: needsVision,
+    requiresVision: requiresVision,
   );
 
   /// 判断一次失败是否该换账户；该换则冷却失败账户、切到下一个并改绑运行。
@@ -41,9 +41,7 @@ extension _LiveChatRouting on LiveChatViewModel {
     // 接下来的切换是自己发起的，不应被「配置变化即取消」误伤。
     _activeVersion = null;
     final routed = await runtime.accounts.route(
-      needsVision: ended.history.any(
-        (message) => message['_towork_attachment_id'] != null,
-      ),
+      needsVision: ContextWindow.hasImages(ended.history),
       exclude: tried,
       expectedVersion: before.configuration.version,
       requireAutomatic: true,

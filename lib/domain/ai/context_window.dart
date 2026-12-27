@@ -8,6 +8,9 @@ class ContextWindow {
   const ContextWindow({this.tokenBudget = 128000});
   final int tokenBudget;
 
+  static bool hasImages(Iterable<JsonObject> messages) =>
+      messages.any((message) => message['_towork_attachment_id'] != null);
+
   static const notice = <String, Object?>{
     'role': 'system',
     'content':

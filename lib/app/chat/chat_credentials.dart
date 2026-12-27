@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import '../../data/local/app_preferences_store.dart';
+import '../../domain/ai/agent_run.dart';
+import '../../domain/ai/context_window.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/ai/model_router.dart';
+import '../../domain/chat/local_chat.dart';
 import '../../domain/settings/model_settings.dart';
 import '../local_chat_runtime.dart';
 
@@ -18,7 +21,7 @@ class ChatModelChoice {
     LocalChatRuntime runtime,
     ModelCancellation signal, {
     required FutureOr<bool> Function()? readAutomatic,
-    required bool needsVision,
+    required FutureOr<bool> Function() requiresVision,
   }) async {
     final initial = await runtime.settings.store.readConfiguration();
     final automatic = await (readAutomatic?.call() ?? false);
@@ -30,6 +33,8 @@ class ChatModelChoice {
       _checkCancellation(signal);
       return ChatModelChoice(fixed, automatic: false);
     }
+    final needsVision = await requiresVision();
+    _checkCancellation(signal);
     final routed = await runtime.accounts.route(
       needsVision: needsVision,
       expectedVersion: initial.version,
@@ -47,6 +52,23 @@ class ChatModelChoice {
     }
     throw AutomaticModelUnavailable(needsVision: needsVision);
   }
+
+  /// Another window can append an image after the initial context preview.
+  /// Abort the entire input transaction if the selected model cannot see it.
+  Future<LocalChatTurn> commitInput(
+    LocalChatRuntime runtime,
+    ModelCancellation signal,
+    Future<LocalChatTurn> Function() persist,
+  ) => commit(runtime, signal, () async {
+    final turn = await persist();
+    final profile = credential.configuration.profile;
+    if (automatic &&
+        profile.descriptor.preset(profile.model)?.vision == false &&
+        ContextWindow.hasImages(turn.run.history)) {
+      throw const AgentFailure(AgentFailureCode.conflict);
+    }
+    return turn;
+  });
 
   /// Keep slow system key reads outside the transaction. A preference-only
   /// change can leave the configuration revision untouched.

@@ -37,6 +37,7 @@ class LocalChatProjection extends ChatStore {
   final _sessions = <String, ChatSession>{};
   final _messageIndex = <String, ChatMessage>{};
   final _runs = <String, LocalChatTurn>{};
+  final _lastTurn = <String, LocalChatTurn>{};
   final _conversations = <String, LocalConversation>{};
   final _turns = <String, LocalChatTurn>{};
 
@@ -48,6 +49,7 @@ class LocalChatProjection extends ChatStore {
   @override
   ChatMessage? messageById(String? id) => _messageIndex[id];
   LocalChatTurn? turn(String runId) => _runs[runId];
+  LocalChatTurn? lastTurn(String? sessionId) => _lastTurn[sessionId];
   LocalConversation? conversation(String id) => _conversations[id];
 
   void accept(LocalChatSnapshot value) {
@@ -85,6 +87,7 @@ class LocalChatProjection extends ChatStore {
     data = LocalChatSnapshot(_conversations.values, _turns.values);
     final grouped = <String, List<LocalChatTurn>>{};
     _runs.clear();
+    _lastTurn.clear();
     for (final turn in _turns.values) {
       (grouped[turn.sessionId] ??= []).add(turn);
       _runs[turn.run.id] = turn;
@@ -98,6 +101,7 @@ class LocalChatProjection extends ChatStore {
       }
       final ordered = grouped[s.id] ?? [];
       ordered.sort((a, b) => a.position.compareTo(b.position));
+      if (ordered.isNotEmpty) _lastTurn[s.id] = ordered.last;
       if (dirty.contains(s.id) || !_messages.containsKey(s.id)) {
         _messages[s.id] = List.unmodifiable(ordered.expand((t) => t.messages));
       }

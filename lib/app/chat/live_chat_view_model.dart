@@ -5,6 +5,7 @@ import 'package:towork/l10n/strings.dart';
 
 import '../../core/ai/model_account_labels.dart';
 import '../../domain/ai/agent_run.dart';
+import '../../domain/ai/context_window.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/ai/model_router.dart';
 import '../../domain/chat/local_chat.dart';
@@ -81,7 +82,19 @@ class LiveChatViewModel extends ChatViewModel {
     );
     var accepted = false;
     try {
-      final choice = await _acquire(signal, needsVision: attachmentId != null);
+      final choice = await _acquire(
+        signal,
+        requiresVision: () {
+          if (attachmentId != null) return true;
+          return runtime.persistence.retainsImages(
+            previous: runtime.projection.lastTurn(originalSession),
+            text: text,
+            agentEnabled: agentEnabled,
+            voice: fromVoice,
+            recordTarget: recordTarget,
+          );
+        },
+      );
       final credential = choice.credential;
       _activeVersion = credential.configuration.version;
       if (signal.isCancelled) {
@@ -97,7 +110,7 @@ class LiveChatViewModel extends ChatViewModel {
         _pendingRecord = recordTarget;
         _pendingSession = originalSession;
       }
-      final turn = await choice.commit(
+      final turn = await choice.commitInput(
         runtime,
         signal,
         () => runtime.persistence.prepare(
@@ -285,14 +298,12 @@ class LiveChatViewModel extends ChatViewModel {
       if (retry && turn.run.status == AgentRunStatus.failed) {
         // 重试用的是「现在选中的模型」：失败后换了模型或账户，把这次运行
         // 改绑过去再继续，不必重新输入。
+        final original = turn.run;
         choice = await _acquire(
           signal,
-          needsVision: turn.run.history.any(
-            (message) => message['_towork_attachment_id'] != null,
-          ),
+          requiresVision: () => ContextWindow.hasImages(original.history),
         );
         final credential = choice.credential;
-        final original = turn.run;
         final changed =
             original.profile.revision != credential.configuration.version;
         await choice.commit(runtime, signal, () async {
