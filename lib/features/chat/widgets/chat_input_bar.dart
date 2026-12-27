@@ -260,15 +260,25 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
         child: SizedBox(
           width: targetSize,
           height: targetSize,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: filled ? c.labelPrimary : Colors.transparent,
+          child: Padding(
+            // Keep the original touch target around the smaller visible disc.
+            padding: EdgeInsets.all(
+              c.whitePreview && !filled ? (targetSize - 36) / 2 : 0,
             ),
-            child: Icon(
-              icon,
-              size: 22,
-              color: filled ? c.bgPrimary : c.labelPrimary,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: filled
+                    ? c.labelPrimary
+                    : c.whitePreview
+                    ? c.bgTertiary
+                    : Colors.transparent,
+              ),
+              child: Icon(
+                icon,
+                size: c.whitePreview && !filled ? 20 : 22,
+                color: filled ? c.bgPrimary : c.labelPrimary,
+              ),
             ),
           ),
         ),

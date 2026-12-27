@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/white_light_surfaces.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../theme/winter_home_palette.dart';
 import '../view_models/speech_capture_controller.dart';
@@ -56,6 +57,17 @@ class VoiceRecordingPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final cancelling = zone == VoiceZone.cancel;
+    final white = colors.whitePreview;
+    final strongEdge =
+        MediaQuery.highContrastOf(context) ||
+        MediaQuery.accessibleNavigationOf(context);
+    final editing = white && zone == VoiceZone.revise;
+    final cueInk = cancelling
+        ? colors.overdueForeground
+        : editing
+        ? colors.accentText
+        : colors.labelSecondary;
+    final text = snapshot.text.trim();
     final felt = PlushEdgeScope.referenceHomeOf(context);
     final palette = WinterHomePalette.of(context);
     final (bubble, ink) = switch ((
@@ -64,6 +76,10 @@ class VoiceRecordingPanel extends StatelessWidget {
       Theme.of(context).brightness,
     )) {
       (true, _, _) => (colors.overdueSurface, colors.overdueForeground),
+      (_, false, _) when white => (
+        colors.bgPrimary,
+        text.isEmpty ? colors.labelSecondary : colors.labelPrimary,
+      ),
       (_, false, _) => (colors.brand, colors.onBrand),
       (_, true, Brightness.dark) => (palette.rail, colors.labelPrimary),
       // Shade the same oatmeal as the composer and use its voice prompt ink.
@@ -77,7 +93,6 @@ class VoiceRecordingPanel extends StatelessWidget {
       colors.fill2,
       .38,
     )!.withValues(alpha: .91);
-    final text = snapshot.text.trim();
     final listening = snapshot.phase == SpeechPhase.recording;
     final canFinish = listening && !holding;
     final copy = context.strings;
@@ -95,13 +110,11 @@ class VoiceRecordingPanel extends StatelessWidget {
       onLongPress: listening ? onActivate : null,
       child: child,
     );
-    final base = felt && listening
+    final base = (felt || white) && listening
         ? Align(
             alignment: const Alignment(0, -.26),
             child: _Wave(
-              color: cancelling
-                  ? colors.overdueForeground
-                  : colors.labelPrimary,
+              color: cancelling || editing ? cueInk : colors.labelPrimary,
               levels: levels,
             ),
           )
@@ -147,7 +160,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                   if (felt)
                     WinterRecordingBackdrop(geometry: geometry, zone: zone)
                   else ...[
-                    ColoredBox(color: veil),
+                    ColoredBox(color: white ? colors.bgGround : veil),
                     CustomPaint(painter: _VoiceArcPainter(zone, colors)),
                   ],
                   Align(
@@ -171,6 +184,22 @@ class VoiceRecordingPanel extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: felt ? null : bubble,
                                 borderRadius: bubbleRadius,
+                                border: white
+                                    ? Border.all(
+                                        color: strongEdge
+                                            ? cueInk
+                                            : cancelling
+                                            ? WhiteLightSurfaces.cancelBorder
+                                            : editing
+                                            ? WhiteLightSurfaces.editBorder
+                                            : colors.separator,
+                                        strokeAlign:
+                                            BorderSide.strokeAlignOutside,
+                                      )
+                                    : null,
+                                boxShadow: white && !strongEdge
+                                    ? WhiteLightSurfaces.transcriptShadows
+                                    : null,
                               ),
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(
@@ -186,6 +215,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
                                       if (!felt &&
+                                          !white &&
                                           text.isEmpty &&
                                           listening) ...[
                                         _Wave(color: ink, levels: levels),
@@ -233,9 +263,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                             _caption(copy),
                             key: const ValueKey('voice-inline-status'),
                             style: AppTextStyles.footnote.copyWith(
-                              color: cancelling
-                                  ? colors.overdueForeground
-                                  : colors.labelSecondary,
+                              color: cueInk,
                               fontSize: small ? 13 : 14,
                             ),
                           ),
@@ -389,9 +417,10 @@ class _VoiceArcPainter extends CustomPainter {
     final paint = Paint();
     for (final left in [true, false]) {
       final active = zone == (left ? VoiceZone.cancel : VoiceZone.revise);
+      final revise = colors.whitePreview ? colors.accentText : colors.brand;
       paint.color = active
-          ? (left ? colors.overdueForeground : colors.brand)
-          : colors.fill2;
+          ? (left ? colors.overdueForeground : revise)
+          : (colors.whitePreview ? colors.fill1 : colors.fill2);
       canvas.drawPath(g.wing(left), paint);
     }
     paint.color = colors.bgPrimary;

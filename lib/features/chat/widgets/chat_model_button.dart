@@ -37,6 +37,7 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final raised = colors.whitePreview;
     final model = ref.watch(chatModelProvider);
     final accounts = ref.watch(liveModelAccountsProvider);
     final account = accounts?.active;
@@ -69,8 +70,17 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
             : null,
         borderRadius: BorderRadius.circular(16),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
+          margin: raised
+              ? EdgeInsets.symmetric(vertical: widget.mobile ? 6 : 4)
+              : EdgeInsets.zero,
+          constraints: BoxConstraints(minHeight: raised ? 36 : 44),
+          decoration: raised
+              ? BoxDecoration(
+                  color: colors.bgTertiary,
+                  borderRadius: BorderRadius.circular(20),
+                )
+              : null,
+          padding: EdgeInsets.symmetric(horizontal: raised ? 12 : 8),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             widthFactor: 1,
@@ -100,7 +110,9 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTextStyles.modelLabel.copyWith(
-                      color: colors.labelSecondary,
+                      color: raised
+                          ? colors.labelPrimary
+                          : colors.labelSecondary,
                     ),
                   ),
                 ),

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_skin_theme.dart';
 import '../../theme/app_text_styles.dart';
+import '../../theme/white_light_surfaces.dart';
 import '../../theme/winter_home_palette.dart';
 import 'app_pressable.dart';
 import 'felt_face.dart';
@@ -98,18 +99,21 @@ class GlassSurface extends StatelessWidget {
         !opaque &&
         AppSkinTheme.edgeOf(context) != null;
     final full = winterSurface == WinterSurface.composer;
+    final raised = c.whitePreview && !opaque && !dark && !homeMaterial;
     final palette = WinterHomePalette.of(context);
     final matte = homeMaterial
         ? (full ? palette.composer : palette.rail)
         : Color.lerp(c.bgGround, tint, full ? .83 : .58)!;
     final surface = DecoratedBox(
       decoration: ShapeDecoration(
-        color: fringe
+        color: fringe || (raised && !full)
             ? null
             : tint.withValues(
-                alpha: opaque ? 1 : opacity ?? (dark ? .88 : .92),
+                alpha: opaque || raised ? 1 : opacity ?? (dark ? .88 : .92),
               ),
-        gradient: !fringe
+        gradient: raised && !full
+            ? WhiteLightSurfaces.rail
+            : !fringe
             ? null
             : homeMaterial
             ? _winterFaceGradient(dark: dark, full: full, palette: palette)
@@ -131,6 +135,10 @@ class GlassSurface extends StatelessWidget {
           shape: outline.copyWith(
             side: fringe
                 ? BorderSide.none
+                : raised
+                ? (full
+                      ? WhiteLightSurfaces.composerOutline
+                      : WhiteLightSurfaces.railOutline)
                 : BorderSide(
                     color: opaque
                         ? c.labelSecondary
@@ -168,6 +176,10 @@ class GlassSurface extends StatelessWidget {
         shape: outline,
         shadows: fringe && homeMaterial
             ? _winterShadows(dark: dark, full: full, palette: palette)
+            : raised
+            ? (full
+                  ? WhiteLightSurfaces.composerShadows
+                  : WhiteLightSurfaces.railShadows)
             : elevated && !opaque
             ? [
                 BoxShadow(
@@ -187,7 +199,7 @@ class GlassSurface extends StatelessWidget {
         borderRadius: corners,
         // Switching accessibility modes must keep the editor and its draft mounted.
         child: BackdropFilter(
-          enabled: !fringe && !opaque && blur != 0,
+          enabled: !fringe && !opaque && !(raised && full) && blur != 0,
           filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
           child: radius >= 999
               ? surface
