@@ -661,36 +661,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get viewTaskSourceChat => '查看待办来源会话';
 
   @override
+  String quotaResetsIn(Object v0) {
+    return '$v0后重置';
+  }
+
+  @override
+  String modelPauseStatus(Object v0, Object v1) {
+    return '$v0，$v1';
+  }
+
+  @override
+  String cooldownEndsIn(Object v0) {
+    return '$v0后解除暂停';
+  }
+
+  @override
+  String get cooldownEndsSoon => '即将解除暂停';
+
+  @override
+  String get quotaPeriodEnded => '周期已结束，请刷新额度';
+
+  @override
   String get resetsSoon => '即将重置';
-
-  @override
-  String resetsInMin(Object v0) {
-    return '$v0 分钟后重置';
-  }
-
-  @override
-  String resetsInHr(Object v0) {
-    return '$v0 小时后重置';
-  }
-
-  @override
-  String resetsInHrMin(Object v0, Object v1) {
-    return '$v0 小时 $v1 分后重置';
-  }
-
-  @override
-  String resetsInDays(Object v0) {
-    return '$v0 天后重置';
-  }
 
   @override
   String get noKey => '未填写 Key';
 
   @override
   String get unavailable => '暂时不可用';
-
-  @override
-  String get reset => '重置';
 
   @override
   String get restore => '恢复';

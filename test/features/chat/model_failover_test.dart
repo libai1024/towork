@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -185,6 +186,31 @@ void main() {
     expect(scope.read(appPreferencesSnapshotProvider).autoRoute, isFalse);
     expect((await runtime.accounts.load()).activeId, dsId);
   });
+
+  for (final (language, expected) in [
+    ('en', 'Switched from Kimi K2.8 to GLM-5.3 (Quota exhausted).'),
+    ('ja', 'Kimi K2.8（利用枠を使い切りました）。GLM-5.3に切り替えました。'),
+  ]) {
+    test('自动换用通知使用 $language，持久化原因仍兼容旧账户', () async {
+      final delegate = appLocalizationDelegates.first;
+      await delegate.load(Locale(language));
+      try {
+        model.failures['kimi-key'] = ModelFailureCode.quota;
+        expect(
+          await vm.sendPersisted('1', model: 'auto', agentEnabled: false),
+          isTrue,
+        );
+        await _idle(vm);
+        expect(vm.snapshot.notice, expected);
+        expect(
+          (await runtime.accounts.load()).byId(kimiId)!.cooldownReason,
+          '额度已用尽',
+        );
+      } finally {
+        await delegate.load(const Locale('zh'));
+      }
+    });
+  }
 
   test('exhausted account fails over to the next and tells the user', () async {
     model.failures['kimi-key'] = ModelFailureCode.quota;

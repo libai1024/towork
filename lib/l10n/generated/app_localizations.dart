@@ -157,7 +157,7 @@ abstract class AppLocalizations {
   /// No description provided for @switchedTo.
   ///
   /// In en, this message translates to:
-  /// **'{v0}{v1}. Switched to {v2}.'**
+  /// **'Switched from {v0} to {v2} ({v1}).'**
   String switchedTo(Object v0, Object v1, Object v2);
 
   /// No description provided for @couldntOpenTheLocalWorkspaceYourData.
@@ -1288,35 +1288,41 @@ abstract class AppLocalizations {
   /// **'View task source chat'**
   String get viewTaskSourceChat;
 
+  /// No description provided for @quotaResetsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets in {v0}'**
+  String quotaResetsIn(Object v0);
+
+  /// No description provided for @modelPauseStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'{v0}. {v1}.'**
+  String modelPauseStatus(Object v0, Object v1);
+
+  /// No description provided for @cooldownEndsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause ends in {v0}'**
+  String cooldownEndsIn(Object v0);
+
+  /// No description provided for @cooldownEndsSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause ends soon'**
+  String get cooldownEndsSoon;
+
+  /// No description provided for @quotaPeriodEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Period ended. Refresh to see usage.'**
+  String get quotaPeriodEnded;
+
   /// No description provided for @resetsSoon.
   ///
   /// In en, this message translates to:
   /// **'Resets soon'**
   String get resetsSoon;
-
-  /// No description provided for @resetsInMin.
-  ///
-  /// In en, this message translates to:
-  /// **'Resets in {v0} min'**
-  String resetsInMin(Object v0);
-
-  /// No description provided for @resetsInHr.
-  ///
-  /// In en, this message translates to:
-  /// **'Resets in {v0} hr'**
-  String resetsInHr(Object v0);
-
-  /// No description provided for @resetsInHrMin.
-  ///
-  /// In en, this message translates to:
-  /// **'Resets in {v0} hr {v1} min'**
-  String resetsInHrMin(Object v0, Object v1);
-
-  /// No description provided for @resetsInDays.
-  ///
-  /// In en, this message translates to:
-  /// **'Resets in {v0} days'**
-  String resetsInDays(Object v0);
 
   /// No description provided for @noKey.
   ///
@@ -1330,12 +1336,6 @@ abstract class AppLocalizations {
   /// **'Unavailable'**
   String get unavailable;
 
-  /// No description provided for @reset.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset'**
-  String get reset;
-
   /// No description provided for @restore.
   ///
   /// In en, this message translates to:
@@ -1345,7 +1345,7 @@ abstract class AppLocalizations {
   /// No description provided for @left.
   ///
   /// In en, this message translates to:
-  /// **'{v0}: {v1}% left'**
+  /// **'{v0}, {v1}% left'**
   String left(Object v0, Object v1);
 
   /// No description provided for @balance.
@@ -1357,7 +1357,7 @@ abstract class AppLocalizations {
   /// No description provided for @quotaUsed.
   ///
   /// In en, this message translates to:
-  /// **'{v0} quota: {v1}% used{v2}'**
+  /// **'{v0}, {v1}% used{v2}'**
   String quotaUsed(Object v0, Object v1, Object v2);
 
   /// No description provided for @used.

@@ -1,9 +1,22 @@
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/ai/model_router.dart';
 import '../../domain/settings/model_accounts.dart';
 import '../../l10n/strings.dart';
 
 String productLabel(ProviderKind product) =>
     localizedBuiltin(ProviderCatalog.of(product).shortLabel);
+
+/// Older accounts persist built-in Chinese labels. Never surface arbitrary
+/// provider messages or other unknown text from the cached account row.
+String modelPauseReason(String? reason) {
+  if (reason != null &&
+      ModelFailureCode.values.any(
+        (code) => ModelRouter.adviceFor(code)?.reason == reason,
+      )) {
+    return localizedBuiltin(reason);
+  }
+  return strings.unavailable;
+}
 
 extension ModelAccountTitle on ModelAccount {
   String get modelLabel =>

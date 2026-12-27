@@ -39,7 +39,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String switchedTo(Object v0, Object v1, Object v2) {
-    return '$v0$v1のため、$v2に切り替えました';
+    return '$v0（$v1）。$v2に切り替えました。';
   }
 
   @override
@@ -693,36 +693,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get viewTaskSourceChat => 'タスクの元のチャットを表示';
 
   @override
+  String quotaResetsIn(Object v0) {
+    return '$v0後にリセット';
+  }
+
+  @override
+  String modelPauseStatus(Object v0, Object v1) {
+    return '$v0。$v1';
+  }
+
+  @override
+  String cooldownEndsIn(Object v0) {
+    return '$v0後に一時停止を解除';
+  }
+
+  @override
+  String get cooldownEndsSoon => 'まもなく一時停止を解除';
+
+  @override
+  String get quotaPeriodEnded => '集計期間が終了しました。利用枠を更新してください。';
+
+  @override
   String get resetsSoon => 'まもなくリセット';
-
-  @override
-  String resetsInMin(Object v0) {
-    return '$v0分後にリセット';
-  }
-
-  @override
-  String resetsInHr(Object v0) {
-    return '$v0時間後にリセット';
-  }
-
-  @override
-  String resetsInHrMin(Object v0, Object v1) {
-    return '$v0時間$v1分後にリセット';
-  }
-
-  @override
-  String resetsInDays(Object v0) {
-    return '$v0日後にリセット';
-  }
 
   @override
   String get noKey => 'キー未入力';
 
   @override
   String get unavailable => '利用できません';
-
-  @override
-  String get reset => 'リセット';
 
   @override
   String get restore => '復元';
@@ -2835,7 +2833,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String account(Object v0) {
-    return 'アカウント $v0';
+    return 'アカウント $v0 ';
   }
 
   @override

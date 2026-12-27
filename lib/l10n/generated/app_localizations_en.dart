@@ -45,7 +45,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String switchedTo(Object v0, Object v1, Object v2) {
-    return '$v0$v1. Switched to $v2.';
+    return 'Switched from $v0 to $v2 ($v1).';
   }
 
   @override
@@ -734,27 +734,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewTaskSourceChat => 'View task source chat';
 
   @override
+  String quotaResetsIn(Object v0) {
+    return 'Resets in $v0';
+  }
+
+  @override
+  String modelPauseStatus(Object v0, Object v1) {
+    return '$v0. $v1.';
+  }
+
+  @override
+  String cooldownEndsIn(Object v0) {
+    return 'Pause ends in $v0';
+  }
+
+  @override
+  String get cooldownEndsSoon => 'Pause ends soon';
+
+  @override
+  String get quotaPeriodEnded => 'Period ended. Refresh to see usage.';
+
+  @override
   String get resetsSoon => 'Resets soon';
-
-  @override
-  String resetsInMin(Object v0) {
-    return 'Resets in $v0 min';
-  }
-
-  @override
-  String resetsInHr(Object v0) {
-    return 'Resets in $v0 hr';
-  }
-
-  @override
-  String resetsInHrMin(Object v0, Object v1) {
-    return 'Resets in $v0 hr $v1 min';
-  }
-
-  @override
-  String resetsInDays(Object v0) {
-    return 'Resets in $v0 days';
-  }
 
   @override
   String get noKey => 'No key';
@@ -763,14 +764,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unavailable => 'Unavailable';
 
   @override
-  String get reset => 'Reset';
-
-  @override
   String get restore => 'Restore';
 
   @override
   String left(Object v0, Object v1) {
-    return '$v0: $v1% left';
+    return '$v0, $v1% left';
   }
 
   @override
@@ -780,7 +778,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String quotaUsed(Object v0, Object v1, Object v2) {
-    return '$v0 quota: $v1% used$v2';
+    return '$v0, $v1% used$v2';
   }
 
   @override

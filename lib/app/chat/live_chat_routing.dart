@@ -62,7 +62,7 @@ extension _LiveChatRouting on LiveChatViewModel {
     return _Failover(
       rebound,
       routed.credential,
-      strings.switchedTo(from, advice.reason, to),
+      strings.switchedTo(from, modelPauseReason(advice.reason), to),
     );
   }
 }

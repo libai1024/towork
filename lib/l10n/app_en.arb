@@ -9,7 +9,7 @@
   "theCardNowLinksToADifferent": "The card now links to a different task",
   "relatedRecordsHaveChangedAndCannotBe": "Related records have changed and cannot be restored",
   "currentModel": "Current model",
-  "switchedTo": "{v0}{v1}. Switched to {v2}.",
+  "switchedTo": "Switched from {v0} to {v2} ({v1}).",
   "@switchedTo": {
     "placeholders": {
       "v0": {
@@ -380,25 +380,16 @@
   "fast": "Fast",
   "viewSourceChat": "View source chat",
   "viewTaskSourceChat": "View task source chat",
-  "resetsSoon": "Resets soon",
-  "resetsInMin": "Resets in {v0} min",
-  "@resetsInMin": {
+  "quotaResetsIn": "Resets in {v0}",
+  "@quotaResetsIn": {
     "placeholders": {
       "v0": {
         "type": "Object"
       }
     }
   },
-  "resetsInHr": "Resets in {v0} hr",
-  "@resetsInHr": {
-    "placeholders": {
-      "v0": {
-        "type": "Object"
-      }
-    }
-  },
-  "resetsInHrMin": "Resets in {v0} hr {v1} min",
-  "@resetsInHrMin": {
+  "modelPauseStatus": "{v0}. {v1}.",
+  "@modelPauseStatus": {
     "placeholders": {
       "v0": {
         "type": "Object"
@@ -408,19 +399,21 @@
       }
     }
   },
-  "resetsInDays": "Resets in {v0} days",
-  "@resetsInDays": {
+  "cooldownEndsIn": "Pause ends in {v0}",
+  "@cooldownEndsIn": {
     "placeholders": {
       "v0": {
         "type": "Object"
       }
     }
   },
+  "cooldownEndsSoon": "Pause ends soon",
+  "quotaPeriodEnded": "Period ended. Refresh to see usage.",
+  "resetsSoon": "Resets soon",
   "noKey": "No key",
   "unavailable": "Unavailable",
-  "reset": "Reset",
   "restore": "Restore",
-  "left": "{v0}: {v1}% left",
+  "left": "{v0}, {v1}% left",
   "@left": {
     "placeholders": {
       "v0": {
@@ -439,7 +432,7 @@
       }
     }
   },
-  "quotaUsed": "{v0} quota: {v1}% used{v2}",
+  "quotaUsed": "{v0}, {v1}% used{v2}",
   "@quotaUsed": {
     "placeholders": {
       "v0": {
