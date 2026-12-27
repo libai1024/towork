@@ -50,9 +50,8 @@ class LocalImageImportPage extends ConsumerStatefulWidget {
 }
 
 class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
-  final _instruction = TextEditingController(
-    text: strings.addTheClearlyIdentifiableRecordsToThis,
-  );
+  final _instruction = TextEditingController();
+  final _drafts = <String, TextEditingValue>{};
   List<ImageAttachment> _items = [];
   ImageAttachment? _selected;
   Uint8List? _preview;
@@ -128,6 +127,23 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
     final store = await ref.read(attachmentStoreProvider.future);
     final preview = await store.bytes(row.id);
     if (mounted) {
+      final chat = ref.read(localChatRuntimeProvider)?.projection;
+      if (chat?.data.deletedInputIds.contains(row.inputId) == true) return;
+      final prior = _selected;
+      if (prior?.id != row.id) {
+        if (prior != null &&
+            chat?.turnForInput(prior.inputId) == null &&
+            chat?.data.deletedInputIds.contains(prior.inputId) != true) {
+          _drafts[prior.id] = _instruction.value.copyWith(
+            composing: TextRange.empty,
+          );
+        }
+        _instruction.value =
+            _drafts.remove(row.id) ??
+            TextEditingValue(
+              text: context.strings.addTheClearlyIdentifiableRecordsToThis,
+            );
+      }
       setState(() {
         _selected = row;
         _preview = preview;
@@ -181,10 +197,14 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
       appPreferencesSnapshotProvider.select((p) => p.autoRoute),
     );
     final runtime = ref.watch(localChatRuntimeProvider);
-    final turn = runtime?.projection.turnForInput(_selected?.inputId);
+    final deleted =
+        runtime?.projection.data.deletedInputIds ?? const <String>{};
+    final selected = deleted.contains(_selected?.inputId) ? null : _selected;
+    final items = _items.where((row) => !deleted.contains(row.inputId));
+    final turn = runtime?.projection.turnForInput(selected?.inputId);
     final route = ModalRoute.of(context);
     ref.listen(chatActivityProvider, (previous, next) {
-      final id = runtime?.projection.turnForInput(_selected?.inputId)?.run.id;
+      final id = runtime?.projection.turnForInput(selected?.inputId)?.run.id;
       if (id == null ||
           (next.runId != id && previous?.runId != id) ||
           route?.isCurrent != true) {
@@ -225,7 +245,7 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                         style: AppTextStyles.subhead,
                       ),
                       const SizedBox(height: 16),
-                      if (_preview != null)
+                      if (selected != null && _preview != null)
                         ClipRRect(
                           borderRadius: AppRadii.brLg,
                           child: Image.memory(
@@ -235,15 +255,15 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                             key: const ValueKey('selected-image-preview'),
                           ),
                         ),
-                      if (_selected != null) ...[
+                      if (selected != null) ...[
                         const SizedBox(height: 8),
                         Text(
-                          _selected!.displayName,
+                          selected.displayName,
                           style: AppTextStyles.footnote,
                         ),
                         TextButton(
                           onPressed: () =>
-                              showLocalImage(context, ref, _selected!),
+                              showLocalImage(context, ref, selected),
                           child: Text(context.strings.viewOriginalImage),
                         ),
                       ],
@@ -282,12 +302,12 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                         expand: true,
                       ),
                       const SizedBox(height: 24),
-                      if (_items.isNotEmpty)
+                      if (items.isNotEmpty)
                         Text(
                           context.strings.savedImages,
                           style: AppTextStyles.subhead,
                         ),
-                      for (final row in _items)
+                      for (final row in items)
                         ListTile(
                           title: Text(row.displayName),
                           subtitle: Text(
@@ -317,6 +337,7 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                                           );
                                           if (mounted) {
                                             setState(() {
+                                              _drafts.remove(row.id);
                                               _items = items;
                                               if (_selected?.id == row.id) {
                                                 _selected = null;
@@ -340,7 +361,7 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                     ],
                   ),
                 ),
-                if (turn == null && _selected != null)
+                if (turn == null && selected != null)
                   ConstrainedBox(
                     constraints: BoxConstraints(
                       maxHeight: math.max(0, (bounds.maxHeight - 56) * .65),
@@ -354,6 +375,7 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                           AppFieldLabel(
                             label: context.strings.importInstructions,
                             child: TextField(
+                              key: ValueKey(selected.id),
                               controller: _instruction,
                               minLines: 1,
                               maxLines: 3,

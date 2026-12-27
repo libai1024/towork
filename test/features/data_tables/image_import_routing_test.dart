@@ -139,7 +139,7 @@ void main() {
     final scope = ProviderScope.containerOf(
       tester.element(find.byType(LocalImageImportPage)),
     );
-    await tester.tap(find.byType(ListTile));
+    await tester.tap(find.widgetWithText(ListTile, '票据.png'));
     await settle(tester);
     expect(preview, findsOneWidget);
     return scope;
@@ -180,6 +180,38 @@ void main() {
     expect(start, findsNothing);
   });
 
+  for (final failed in [true, false]) {
+    testImport('删除识别会话时同步收起预览、指令、回复和重试入口 failed=$failed', (tester) async {
+      if (failed) {
+        gateway.failure = const ModelFailure(ModelFailureCode.network);
+      }
+      final scope = await open(tester);
+      const note = '只导入门店二的账单';
+      await tester.enterText(find.byType(TextField), note);
+      await tap(tester, start);
+      final turn = runtime.projection.data.turns.single;
+      expect(find.textContaining(note), findsOneWidget);
+      expect(preview, findsOneWidget);
+      expect(find.text(strings.retry), failed ? findsOneWidget : findsNothing);
+      final vm = scope.read(chatViewModelProvider.notifier);
+      final deleted = vm.deleteSessionPersisted(turn.sessionId);
+      await settle(tester);
+      await deleted;
+      await settle(tester);
+      expect(find.textContaining(note), findsNothing);
+      expect(find.text(strings.retry), findsNothing);
+      expect(preview, findsNothing);
+      expect(find.textContaining('票据.png'), findsNothing);
+      expect(find.text(strings.savedImages), findsNothing);
+      expect(start, findsNothing);
+      expect(find.text(strings.chooseImage), findsOneWidget);
+      expect(gateway.calls, 1);
+      await vm.resumeRun(turn.run.id, retry: true);
+      expect(gateway.calls, 1);
+      expect(runtime.projection.data.turns, isEmpty);
+    });
+  }
+
   testImport('已有聊天与它的历史不随账本图片发送，连续点击只创建一次识别', (tester) async {
     final scope = await open(tester);
     const text = '原聊天的独立内容';
@@ -203,6 +235,48 @@ void main() {
     expect(runtime.projection.data.conversations, hasLength(2));
     expect(scope.read(currentSessionIdProvider), original);
     expect(draft.text, '稍后追问');
+  });
+
+  testImport('不同图片各自保留未发送的导入要求，互相切换不串用', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(420, 900);
+    addTearDown(tester.view.reset);
+    await tester.runAsync(
+      () => store.import(SelectedImage('另一张.png', store.png), 'ledger'),
+    );
+    await open(tester);
+    const first = '只导入门店一的发票';
+    const second = '只保留门店二的总额';
+    await tester.enterText(find.byType(TextField), first);
+    await tap(tester, find.widgetWithText(ListTile, '另一张.png'));
+    expect(find.text(first), findsNothing);
+    expect(
+      find.text(strings.addTheClearlyIdentifiableRecordsToThis),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextField), second);
+    await tap(tester, find.widgetWithText(ListTile, '票据.png'));
+    expect(find.text(first), findsOneWidget);
+    expect(find.text(second), findsNothing);
+    await tap(tester, start);
+    expect(gateway.calls, 1);
+    expect(gateway.request!.messages.toString(), contains(first));
+    expect(gateway.request!.messages.toString(), isNot(contains(second)));
+    final turn = runtime.projection.data.turns.single;
+    final removed = runtime.persistence.delete(
+      turn.sessionId,
+      expectedRevision: runtime.projection
+          .conversation(turn.sessionId)!
+          .revision,
+    );
+    await settle(tester);
+    await removed;
+    await runtime.refresh();
+    await settle(tester);
+    expect(find.textContaining(first), findsNothing);
+    await tap(tester, find.widgetWithText(ListTile, '另一张.png'));
+    expect(find.text(second), findsOneWidget);
+    expect(gateway.calls, 1);
   });
 
   testImport('没有可用看图账户时保留预览和说明，不创建会话，恢复后可原样重试', (tester) async {

@@ -126,6 +126,12 @@ void main() {
             attachmentId: image.id,
           );
           expect(duplicate.run.id, turn.run.id);
+          final session = (await chat.load()).conversations.single;
+          await chat.delete(session.id, expectedRevision: session.revision);
+          expect((await chat.load()).turns, isEmpty);
+          expect(await attachments.forTable('ledger'), isEmpty);
+          expect((await attachments.sourcesForRow(row.id)).single.id, image.id);
+          expect(await attachments.bytes(image.id, original: true), isNotEmpty);
           await SqliteWorkspaceCommandStore(db)
               .undoMany(result.receipts, operationId: 'undo-image');
           expect(

@@ -101,14 +101,25 @@ class AttachmentStore {
     state: row.state,
     createdAt: row.createdAt,
   );
-  Future<List<ImageAttachment>> forTable(String tableId) async => [
-    for (final row
-        in await (db.select(db.localAttachments)
-              ..where((r) => r.tableId.equals(tableId))
-              ..orderBy([(r) => OrderingTerm.desc(r.createdAt)]))
-            .get())
-      _info(row),
-  ];
+
+  /// Deleting the conversation hides it from the picker. The original and
+  /// the operation log remain available to sourcesForRow for committed rows.
+  Future<List<ImageAttachment>> forTable(String tableId) async {
+    final rows = await db
+        .customSelect(
+          '''
+      SELECT a.* FROM local_attachments a
+      LEFT JOIN chat_turns t ON t.input_id = a.input_id
+      LEFT JOIN chat_conversations c ON c.id = t.session_id
+      WHERE a.table_id = ? AND
+        (t.input_id IS NULL OR (c.id IS NOT NULL AND c.deleted_at IS NULL))
+      ORDER BY a.created_at DESC, a.id
+      ''',
+          variables: [Variable<String>(tableId)],
+        )
+        .get();
+    return [for (final row in rows) _info(db.localAttachments.map(row.data))];
+  }
 
   Future<ImageAttachment> import(SelectedImage selected, String tableId) async {
     validateWorkspaceId(tableId);
