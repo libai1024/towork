@@ -351,11 +351,11 @@ void main() {
             .every((r) => !r.values.containsKey('金额')),
       );
       expect(commands.fieldUsageCount(table, id), 1);
-      Future<Map> cells() async =>
+      Future<Map<String, Object?>> cells() async =>
           (await session.store.load())
                   .find(WorkspaceEntityKind.dataRow, row.id)!
                   .data['values']!
-              as Map;
+              as Map<String, Object?>;
       expect(await cells(), containsPair(id, null));
       final change = await commands.removeField(table, id);
       expect(await cells(), isNot(contains(id)));

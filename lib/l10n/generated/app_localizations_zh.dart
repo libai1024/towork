@@ -3294,6 +3294,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get defaultForExistingRecords => '为现有记录填入的默认内容';
 
   @override
+  String tableInputTooLong(Object v0) {
+    return '最多可输入 $v0 个字符';
+  }
+
+  @override
+  String tableColumnLimit(Object v0) {
+    return '一张表最多可添加 $v0 个字段';
+  }
+
+  @override
+  String tableOptionLimit(Object v0) {
+    return '最多可添加 $v0 个选项';
+  }
+
+  @override
+  String tableOptionLength(Object v0) {
+    return '每个选项最多 $v0 个字符';
+  }
+
+  @override
+  String tableBackfillLimit(Object v0) {
+    return '最多可一次为 $v0 行补值。取消必填后可以添加空列。';
+  }
+
+  @override
+  String get tableOptionSeparators => '用逗号或换行分隔';
+
+  @override
   String get fieldNameIsRequired => '字段名不能为空';
 
   @override

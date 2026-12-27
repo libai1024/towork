@@ -68,7 +68,80 @@ Finder _pressable(String semanticLabel) => find.byWidgetPredicate(
   (widget) => widget is AppPressable && widget.semanticLabel == semanticLabel,
 );
 
+Future<void> _addField(WidgetTester tester, DataTableRepository repo) async {
+  await _mount(
+    tester,
+    repo,
+    _launcher(
+      (context, ref) =>
+          showFieldManagementSheet(context, ref, repo.tableById('table')!),
+    ),
+  );
+  await tester.tap(find.text('打开'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('添加字段'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('取消必填时不会把已隐藏的默认值写入旧记录', (tester) async {
+    final repo = _seededRepo();
+    await _addField(tester, repo);
+    await tester.enterText(find.byType(TextField), '新列');
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '不应写入');
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    expect(repo.tableById('table')!.columns.last.isRequired, isFalse);
+    for (final row in repo.rowsOf('table')) {
+      expect(row.values, isNot(contains('新列')));
+    }
+  });
+
+  testWidgets('新字段切回文本后，不带入数字单位或单选项', (tester) async {
+    final repo = _seededRepo();
+    await _addField(tester, repo);
+    await tester.enterText(find.byType(TextField), '新列');
+    await tester.tap(find.text('数字'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '分钟');
+    await tester.tap(find.text('单选'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '甲，乙');
+    await tester.tap(find.text('文本'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    final column = repo.tableById('table')!.columns.last;
+    expect(column.name, '新列');
+    expect(column.enumOptions, isEmpty);
+    expect(column.unit, isNull);
+  });
+
+  testWidgets('必填金额补值先按所选精度校验，通过后才批量写入', (tester) async {
+    final repo = _seededRepo();
+    await _addField(tester, repo);
+    await tester.enterText(find.byType(TextField), '补充金额');
+    await tester.tap(find.text('金额'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byType(Switch));
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '12.345');
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    expect(find.text('金额需为数字，且不超过 2 位小数'), findsOneWidget);
+    expect(repo.tableById('table')!.columns, hasLength(2));
+    await tester.enterText(find.byType(TextField).last, '-2.1');
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    expect(rowValues(repo, '补充金额'), ['-2.10', '-2.10']);
+  });
+
   testWidgets('打开面板列出字段名、类型与必填标记', (tester) async {
     final repo = _seededRepo();
     await _mount(

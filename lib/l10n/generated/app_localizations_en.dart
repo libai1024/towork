@@ -3516,6 +3516,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get defaultForExistingRecords => 'Default for existing records';
 
   @override
+  String tableInputTooLong(Object v0) {
+    return 'Use up to $v0 characters';
+  }
+
+  @override
+  String tableColumnLimit(Object v0) {
+    return 'A table can have up to $v0 fields';
+  }
+
+  @override
+  String tableOptionLimit(Object v0) {
+    return 'Add up to $v0 options';
+  }
+
+  @override
+  String tableOptionLength(Object v0) {
+    return 'Each option can have up to $v0 characters';
+  }
+
+  @override
+  String tableBackfillLimit(Object v0) {
+    return 'A default can be applied to up to $v0 rows. Turn off Required to add an empty column.';
+  }
+
+  @override
+  String get tableOptionSeparators =>
+      'Separate options with commas or line breaks';
+
+  @override
   String get fieldNameIsRequired => 'Field name is required';
 
   @override

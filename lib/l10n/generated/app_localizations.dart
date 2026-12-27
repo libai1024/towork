@@ -5877,6 +5877,42 @@ abstract class AppLocalizations {
   /// **'Default for existing records'**
   String get defaultForExistingRecords;
 
+  /// No description provided for @tableInputTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Use up to {v0} characters'**
+  String tableInputTooLong(Object v0);
+
+  /// No description provided for @tableColumnLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'A table can have up to {v0} fields'**
+  String tableColumnLimit(Object v0);
+
+  /// No description provided for @tableOptionLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Add up to {v0} options'**
+  String tableOptionLimit(Object v0);
+
+  /// No description provided for @tableOptionLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Each option can have up to {v0} characters'**
+  String tableOptionLength(Object v0);
+
+  /// No description provided for @tableBackfillLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'A default can be applied to up to {v0} rows. Turn off Required to add an empty column.'**
+  String tableBackfillLimit(Object v0);
+
+  /// No description provided for @tableOptionSeparators.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate options with commas or line breaks'**
+  String get tableOptionSeparators;
+
   /// No description provided for @fieldNameIsRequired.
   ///
   /// In en, this message translates to:

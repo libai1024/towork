@@ -1,5 +1,15 @@
 import '../workspace/workspace_commands.dart';
 
+/// Shared limits for the persisted schema and the editors that create it.
+abstract final class BusinessTableLimits {
+  static const fields = 100;
+  static const nameLength = 200;
+  static const unitLength = 80;
+  static const options = 100;
+  static const optionLength = 200;
+  static const textLength = 100000;
+}
+
 bool isBusinessEntity(WorkspaceEntityKind kind) => const {
   WorkspaceEntityKind.dataTable,
   WorkspaceEntityKind.dataRow,
@@ -55,13 +65,15 @@ String canonicalBusinessDecimal(Object? value, {int? scale}) {
 }
 
 List<Map<String, Object?>> _fields(Object? raw) {
-  if (raw is! List || raw.isEmpty || raw.length > 100) _invalid();
+  if (raw is! List || raw.isEmpty || raw.length > BusinessTableLimits.fields) {
+    _invalid();
+  }
   final ids = <String>{}, names = <String>{};
   return raw.map((item) {
     if (item is! Map<String, Object?>) _invalid();
     _keys(item, {'id', 'name', 'type', 'required', 'options', 'scale', 'unit'});
     final id = _id(item['id']);
-    final name = _text(item['name'], 200);
+    final name = _text(item['name'], BusinessTableLimits.nameLength);
     final type = item['type'];
     if (!ids.add(id) ||
         !names.add(name) ||
@@ -78,10 +90,14 @@ List<Map<String, Object?>> _fields(Object? raw) {
     }
     final required = item['required'] ?? false;
     final options = item['options'] ?? <Object?>[];
-    if (required is! bool || options is! List || options.length > 100) {
+    if (required is! bool ||
+        options is! List ||
+        options.length > BusinessTableLimits.options) {
       _invalid();
     }
-    final normalizedOptions = options.map((v) => _text(v, 200)).toList();
+    final normalizedOptions = options
+        .map((v) => _text(v, BusinessTableLimits.optionLength))
+        .toList();
     if (normalizedOptions.toSet().length != options.length ||
         (type == 'selection' ? options.isEmpty : options.isNotEmpty)) {
       _invalid();
@@ -93,7 +109,7 @@ List<Map<String, Object?>> _fields(Object? raw) {
       _invalid();
     }
     final unit = item['unit'];
-    if (unit != null) _text(unit, 80);
+    if (unit != null) _text(unit, BusinessTableLimits.unitLength);
     return <String, Object?>{
       'id': id,
       'name': name,
@@ -134,11 +150,11 @@ Map<String, Object?> applyBusinessPatch(
   _keys(patch, defaults.keys.toSet()..remove('retired_field_ids'));
   final data = <String, Object?>{...defaults, ...?before, ...patch};
   if (kind == WorkspaceEntityKind.tableType) {
-    data['name'] = _text(data['name'], 200);
+    data['name'] = _text(data['name'], BusinessTableLimits.nameLength);
   } else if (kind == WorkspaceEntityKind.dataRow) {
     _id(data['table_id']);
     if (data['values'] is! Map<String, Object?> ||
-        (data['values']! as Map).length > 100 ||
+        (data['values']! as Map).length > BusinessTableLimits.fields ||
         !{'manual', 'ai'}.contains(data['source'])) {
       _invalid();
     }
@@ -149,7 +165,7 @@ Map<String, Object?> applyBusinessPatch(
       }
     }
   } else {
-    data['name'] = _text(data['name'], 200);
+    data['name'] = _text(data['name'], BusinessTableLimits.nameLength);
     data['icon_key'] = _text(data['icon_key'], 80);
     final description = data['description'];
     if (description is! String ||
@@ -231,7 +247,7 @@ Map<String, Object?> normalizeBusinessValues(
     result[id] = switch (field['type']) {
       'text' =>
         value is String &&
-                value.length <= 100000 &&
+                value.length <= BusinessTableLimits.textLength &&
                 !value.contains('\u0000') &&
                 (field['required'] != true || value.trim().isNotEmpty)
             ? value

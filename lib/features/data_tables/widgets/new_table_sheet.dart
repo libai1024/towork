@@ -7,15 +7,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_field_label.dart';
-import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../domain/data_tables/business_validation.dart';
 import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import 'formatters.dart';
+import 'table_field_form.dart';
 import 'repository_command.dart';
 import 'data_table_type_sheet.dart';
 
@@ -29,6 +29,7 @@ Future<DataTableDef?> showNewTableSheet(
   return AppSheet.show<DataTableDef>(
     context,
     title: context.strings.newTable,
+    compactForKeyboard: true,
     child: ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * .80,
@@ -63,23 +64,31 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
           DataColumnDef(name: strings.notes, type: 'text'),
         ],
   );
-  bool _nameError = false;
+  String? _nameError;
+  final _nameFocus = FocusNode();
   bool _saving = false;
   late String? _typeId = widget.initialTypeId;
 
   @override
   void dispose() {
     _nameController.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
   Future<void> _create() async {
     if (_saving) return;
     final name = _nameController.text.trim();
-    if (name.isEmpty) {
-      setState(() => _nameError = true);
+    if (name.isEmpty || name.length > BusinessTableLimits.nameLength) {
+      setState(
+        () => _nameError = name.isEmpty
+            ? context.strings.enterATableName
+            : context.strings.tableInputTooLong(BusinessTableLimits.nameLength),
+      );
+      _nameFocus.requestFocus();
       return;
     }
+    if (_columns.isEmpty) return;
     setState(() => _saving = true);
     await runDataCommand(context, () async {
       final table = await ref
@@ -101,7 +110,15 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
     final column = await AppSheet.show<DataColumnDef>(
       context,
       title: context.strings.addFieldBuildfieldlist,
-      child: const SingleChildScrollView(child: _AddFieldSheet()),
+      compactForKeyboard: true,
+      child: Builder(
+        builder: (sheetContext) => TableFieldForm(
+          columns: _columns,
+          rowCount: 0,
+          onSubmit: (field, _) async => Navigator.of(sheetContext).pop(field),
+          onCancel: () => Navigator.of(sheetContext).pop(),
+        ),
+      ),
     );
     if (column == null || !mounted) return;
     setState(() => _columns.add(column));
@@ -122,17 +139,17 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
               children: [
                 TextField(
                   controller: _nameController,
+                  focusNode: _nameFocus,
                   autofocus: widget.template == null,
                   style: AppTextStyles.body.copyWith(color: c.labelPrimary),
                   cursorColor: c.brand,
                   onChanged: (_) {
-                    if (_nameError) setState(() => _nameError = false);
+                    if (_nameError != null) setState(() => _nameError = null);
                   },
                   decoration: InputDecoration(
                     hintText: context.strings.tableName,
-                    errorText: _nameError
-                        ? context.strings.enterATableName
-                        : null,
+                    errorText: _nameError,
+                    errorMaxLines: 3,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -142,7 +159,9 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  context.strings.fieldsBuild(_columns.length),
+                  _columns.isEmpty
+                      ? context.strings.addAtLeastOneField
+                      : context.strings.fieldsBuild(_columns.length),
                   style: AppTextStyles.caption.copyWith(
                     color: c.labelTertiary,
                     fontWeight: FontWeight.w600,
@@ -211,7 +230,7 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
               label: context.strings.create,
               expand: true,
               loading: _saving,
-              onPressed: _create,
+              onPressed: _columns.isEmpty ? null : _create,
             ),
           ),
         ],
@@ -256,141 +275,6 @@ class _FieldPreviewRow extends StatelessWidget {
             behavior: HitTestBehavior.translucent,
             semanticLabel: context.strings.deleteFieldBuild(column.name),
             child: Icon(LucideIcons.x, size: 16, color: c.labelQuaternary),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 逐行添加字段：字段名 + 类型 chip + 必填开关（v1 简化 schema 编辑器）。
-class _AddFieldSheet extends StatefulWidget {
-  const _AddFieldSheet();
-
-  @override
-  State<_AddFieldSheet> createState() => _AddFieldSheetState();
-}
-
-class _AddFieldSheetState extends State<_AddFieldSheet> {
-  final _nameController = TextEditingController();
-  final _optionsController = TextEditingController(
-    text: strings.optionOneOptionTwo,
-  );
-  String? _optionsError;
-  String _type = 'text';
-  bool _required = false;
-
-  static const _types = [
-    'text',
-    'number',
-    'money',
-    'date',
-    'datetime',
-    'enum',
-    'bool',
-  ];
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _optionsController.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final name = _nameController.text.trim();
-    if (name.isEmpty) return;
-    final options = _type == 'enum'
-        ? _optionsController.text
-              .split('\n')
-              .map((v) => v.trim())
-              .where((v) => v.isNotEmpty)
-              .toList()
-        : <String>[];
-    if (_type == 'enum' &&
-        (options.isEmpty ||
-            options.length > 100 ||
-            options.toSet().length != options.length)) {
-      setState(
-        () => _optionsError = context.strings.enterUniqueOptionsOnePerLine,
-      );
-      return;
-    }
-    Navigator.of(context).pop(
-      DataColumnDef(
-        name: name,
-        type: _type,
-        isRequired: _required,
-        enumOptions: options,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: _nameController,
-            autofocus: true,
-            style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-            cursorColor: c.brand,
-            decoration: InputDecoration(hintText: context.strings.fieldName),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final type in _types)
-                AppChip(
-                  label: fieldTypeLabel(type),
-                  selected: _type == type,
-                  onTap: () => setState(() => _type = type),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (_type == 'enum') ...[
-            AppFieldLabel(
-              label: context.strings.options,
-              child: TextField(
-                controller: _optionsController,
-                minLines: 2,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  hintText: context.strings.oneOptionPerLine,
-                  errorText: _optionsError,
-                ),
-                onChanged: (_) => setState(() => _optionsError = null),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          Row(
-            children: [
-              Text(
-                context.strings.required,
-                style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-              ),
-              const Spacer(),
-              Switch(
-                value: _required,
-                activeTrackColor: c.brand,
-                onChanged: (v) => setState(() => _required = v),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          AppButton(
-            label: context.strings.addBuild,
-            expand: true,
-            onPressed: _save,
           ),
         ],
       ),

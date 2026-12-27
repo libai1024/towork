@@ -3357,6 +3357,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get defaultForExistingRecords => '既存の記録に設定する初期値';
 
   @override
+  String tableInputTooLong(Object v0) {
+    return '$v0 文字以内で入力してください';
+  }
+
+  @override
+  String tableColumnLimit(Object v0) {
+    return '1 つの表に追加できる項目は $v0 件までです';
+  }
+
+  @override
+  String tableOptionLimit(Object v0) {
+    return '選択肢は $v0 件まで追加できます';
+  }
+
+  @override
+  String tableOptionLength(Object v0) {
+    return '選択肢はそれぞれ $v0 文字以内で入力してください';
+  }
+
+  @override
+  String tableBackfillLimit(Object v0) {
+    return '一度に初期値を設定できるのは $v0 行までです。必須をオフにすると空の列を追加できます。';
+  }
+
+  @override
+  String get tableOptionSeparators => 'カンマまたは改行で区切ってください';
+
+  @override
   String get fieldNameIsRequired => 'フィールド名を入力してください';
 
   @override

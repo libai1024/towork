@@ -2445,6 +2445,47 @@
   "eG": "e.g. 3.5",
   "eGBackfillhint": "e.g. 1250.00",
   "defaultForExistingRecords": "Default for existing records",
+  "tableInputTooLong": "Use up to {v0} characters",
+  "@tableInputTooLong": {
+    "placeholders": {
+      "v0": {
+        "type": "Object"
+      }
+    }
+  },
+  "tableColumnLimit": "A table can have up to {v0} fields",
+  "@tableColumnLimit": {
+    "placeholders": {
+      "v0": {
+        "type": "Object"
+      }
+    }
+  },
+  "tableOptionLimit": "Add up to {v0} options",
+  "@tableOptionLimit": {
+    "placeholders": {
+      "v0": {
+        "type": "Object"
+      }
+    }
+  },
+  "tableOptionLength": "Each option can have up to {v0} characters",
+  "@tableOptionLength": {
+    "placeholders": {
+      "v0": {
+        "type": "Object"
+      }
+    }
+  },
+  "tableBackfillLimit": "A default can be applied to up to {v0} rows. Turn off Required to add an empty column.",
+  "@tableBackfillLimit": {
+    "placeholders": {
+      "v0": {
+        "type": "Object"
+      }
+    }
+  },
+  "tableOptionSeparators": "Separate options with commas or line breaks",
   "fieldNameIsRequired": "Field name is required",
   "provideAtLeastOneCommaSeparatedOption": "Provide at least one comma-separated option",
   "fieldAdded": "Field added",
