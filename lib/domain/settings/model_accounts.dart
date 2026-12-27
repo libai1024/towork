@@ -120,7 +120,7 @@ class ModelAccount {
       clearCooldown:
           releaseQuotaCooldown &&
           !incoming.exhausted &&
-          incoming.currentAt(incoming.fetchedAt).hasReading &&
+          incoming.currentAt(incoming.fetchedAt).hasModelReading &&
           queried != null &&
           matchesCooldown(queried),
     );

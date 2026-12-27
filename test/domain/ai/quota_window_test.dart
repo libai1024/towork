@@ -54,6 +54,13 @@ void main() {
     for (final windows in <List<QuotaWindow>>[
       [],
       [window(now, used: .1)],
+      [
+        const QuotaWindow(
+          label: '联网工具 每月',
+          resource: QuotaResource.webTools,
+          usedRatio: .2,
+        ),
+      ],
     ]) {
       final updated = previous.withObservedQuota(
         QuotaSnapshot(fetchedAt: now, windows: windows),
@@ -61,6 +68,52 @@ void main() {
         releaseQuotaCooldown: true,
       );
       expect(updated.coolingAt(now), isTrue);
+    }
+  });
+
+  test('已用九成九以上但还有一次请求时，仍可作为备用账户', () {
+    final quota = QuotaSnapshot(
+      fetchedAt: now,
+      windows: [window(future, used: .9999)],
+    );
+    final first = account(quota);
+    final second = account(null, position: 1);
+    expect(quota.exhausted, isFalse);
+    expect(quota.recoversAt, isNull);
+    expect(ModelRouter.candidates([first], now: now), [first]);
+    expect(ModelRouter.candidates([first, second], now: now), [second, first]);
+  });
+
+  test('新旧缓存都保留工具用量，但工具耗尽不降低模型优先级或延迟恢复', () {
+    const tools = QuotaWindow(
+      label: '联网工具 每月',
+      resource: QuotaResource.webTools,
+      usedRatio: 1,
+    );
+    for (final old in [false, true]) {
+      final raw = tools.toJson();
+      if (old) raw.remove('resource');
+      final restored = QuotaWindow.fromJson(raw);
+      final snapshot = QuotaSnapshot(
+        fetchedAt: now,
+        windows: [restored, window(future, used: .25)],
+      );
+      expect(restored.resource, QuotaResource.webTools);
+      expect(restored.exhausted, isTrue);
+      expect(snapshot.tightest?.usedRatio, .25);
+      expect(snapshot.exhausted, isFalse);
+      final first = account(snapshot);
+      final other = account(null, position: 1);
+      expect(ModelRouter.candidates([first, other], now: now), [first, other]);
+      final blocked = QuotaSnapshot(
+        fetchedAt: now,
+        windows: [restored, window(future)],
+      );
+      expect(blocked.recoversAt, future);
+      final later = blocked.currentAt(future);
+      expect(later.hasReading, isTrue);
+      expect(later.hasModelReading, isFalse);
+      expect(later.exhausted, isFalse);
     }
   });
   test('当前视图保留独立窗口和余额，跨时区边界不改变原始缓存', () {

@@ -340,12 +340,13 @@ class ModelAccountService {
     );
     // A request can cross a reset. Do not replace a usable cache or lift
     // a cooldown when no returned reading still applies.
-    if (!quota.currentAt(_clock()).hasReading) {
+    final current = quota.currentAt(_clock());
+    if (!current.hasModelReading) {
       throw const ModelFailure(ModelFailureCode.protocol);
     }
     return store.recordQuota(
       id,
-      quota,
+      current,
       queried: account,
       releaseQuotaCooldown:
           account.coolingAt(now) &&
@@ -364,7 +365,7 @@ class ModelAccountService {
     if (account == null) return;
     account.requireObservationTarget(expectedAccount, checkCooldown: true);
     var until = now.add(advice.cooldown);
-    final recovers = account.quota?.recoversAt;
+    final recovers = account.quota?.currentAt(now).recoversAt;
     if (ModelRouter.isQuotaReason(advice.reason) &&
         recovers != null &&
         recovers.isAfter(now)) {

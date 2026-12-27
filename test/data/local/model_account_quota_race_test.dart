@@ -154,6 +154,31 @@ void main() {
     expect(await service.route(), isNull);
   });
 
+  test('只返回工具次数时不把模型余额归零的账户当成已恢复', () async {
+    gateway.balance = 0;
+    await service.refreshQuota(account.id);
+    final limit = ModelRouter.adviceFor(ModelFailureCode.quota)!;
+    await service.penalize(account.id, limit);
+    gateway.response = QuotaSnapshot(
+      fetchedAt: now,
+      windows: const [
+        QuotaWindow(
+          label: '联网工具 每月',
+          resource: QuotaResource.webTools,
+          usedRatio: .05,
+        ),
+      ],
+    );
+    await expectLater(
+      service.refreshQuota(account.id),
+      throwsA(isA<ModelFailure>()),
+    );
+    final after = (await peer.load()).active!;
+    expect(after.quota?.balance, 0);
+    expect(after.cooldownReason, limit.reason);
+    expect(await service.route(), isNull);
+  });
+
   test('刷新期间只改顺序不影响额度缓存', () async {
     await peer.save(profile: profile, newKey: 'other-fixture');
     gateway.beforeResponse = () async {

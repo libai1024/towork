@@ -162,6 +162,9 @@ class ProviderQuotaGateway implements QuotaGateway {
       windows.add(
         QuotaWindow(
           label: label,
+          resource: type == 'TIME_LIMIT'
+              ? QuotaResource.webTools
+              : QuotaResource.model,
           usedRatio: ratio,
           used: used,
           limit: limit,

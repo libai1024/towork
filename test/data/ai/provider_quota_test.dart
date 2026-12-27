@@ -49,6 +49,8 @@ void main() {
       expect(quota.windows.map((w) => w.label), ['5 小时', '联网工具 每月']);
       expect(quota.windows.first.usedRatio, 0.4);
       expect(quota.windows.last.usedRatio, 0.12);
+      expect(quota.windows.last.resource, QuotaResource.webTools);
+      expect(quota.windows.first.resource, QuotaResource.model);
       expect(quota.exhausted, isFalse);
     });
 
