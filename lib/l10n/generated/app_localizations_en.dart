@@ -5422,6 +5422,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fetchingModels => 'Fetching models';
 
   @override
+  String get noAutomaticModel =>
+      'No account is available for automatic routing. Choose a model manually.';
+
+  @override
+  String get noAutomaticVisionModel =>
+      'No image model is available for automatic routing. Choose one that accepts images.';
+
+  @override
   String get noAvailableModels => 'No available models';
 
   @override

@@ -19,6 +19,7 @@ import '../widgets/reply_copy_button.dart';
 export 'agent_change_preview.dart' show reminderRulesLabel;
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/ai/model_router.dart';
 import '../../domain/settings/model_settings.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import '../../theme/app_colors.dart';
@@ -26,6 +27,8 @@ import '../../theme/app_text_styles.dart';
 import '../../app/chat/chat_view_model.dart';
 
 String chatFailureMessage(Object? error) => switch (error) {
+  AutomaticModelUnavailable(:final needsVision) =>
+    needsVision ? strings.noAutomaticVisionModel : strings.noAutomaticModel,
   SettingsFailure(code: SettingsFailureCode.missingKey) =>
     strings.modelApiKeyRequired,
   SettingsFailure(code: SettingsFailureCode.conflict) =>

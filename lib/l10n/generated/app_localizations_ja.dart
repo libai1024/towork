@@ -5219,6 +5219,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get fetchingModels => 'モデルを取得中';
 
   @override
+  String get noAutomaticModel => '自動で使えるアカウントがありません。モデルを手動で選んでください。';
+
+  @override
+  String get noAutomaticVisionModel =>
+      '自動で使える画像対応モデルがありません。画像対応モデルを手動で選んでください。';
+
+  @override
   String get noAvailableModels => '利用できるモデルはありません';
 
   @override

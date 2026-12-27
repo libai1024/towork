@@ -38,8 +38,7 @@ class LiveChatViewModel extends ChatViewModel {
   final FutureOr<bool> Function()? autoRoute;
   FutureOr<bool> get _auto => autoRoute?.call() ?? false;
 
-  /// 自动模式下按优先级选一个可用账户；没有候选时退回当前配置，
-  /// 让真实的失败原因照常暴露。
+  /// 自动模式只能使用符合要求的候选。找不到时保留草稿，等待用户手动选择。
   Future<ModelRuntimeCredential> _acquire(
     ModelCancellation signal, {
     required bool needsVision,
@@ -49,11 +48,17 @@ class LiveChatViewModel extends ChatViewModel {
     if (signal.isCancelled || !mounted) {
       throw const ModelFailure(ModelFailureCode.cancelled);
     }
-    if (automatic) {
-      final routed = await runtime.accounts.route(needsVision: needsVision);
-      if (routed != null) return routed.credential;
+    if (!automatic) return runtime.settings.runtimeCredential();
+    final routed = await runtime.accounts.route(needsVision: needsVision);
+    if (signal.isCancelled || !mounted) {
+      throw const ModelFailure(ModelFailureCode.cancelled);
     }
-    return runtime.settings.runtimeCredential();
+    if (routed != null) return routed.credential;
+    final snapshot = await runtime.accounts.load();
+    if (!snapshot.accounts.any((account) => account.hasCredential)) {
+      throw const SettingsFailure(SettingsFailureCode.missingKey);
+    }
+    throw AutomaticModelUnavailable(needsVision: needsVision);
   }
 
   Future<T> _foreground<T>(Future<T> Function() action) =>

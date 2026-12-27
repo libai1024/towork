@@ -1,6 +1,12 @@
 import '../settings/model_accounts.dart';
 import 'model_gateway.dart';
 
+/// 自动路由没有可用候选。用户可以明确选择一个账户再发送。
+class AutomaticModelUnavailable implements Exception {
+  const AutomaticModelUnavailable({required this.needsVision});
+  final bool needsVision;
+}
+
 /// 一次失败后路由该怎么办。
 class FailoverAdvice {
   const FailoverAdvice({required this.cooldown, required this.reason});

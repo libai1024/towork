@@ -4,7 +4,9 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/app/chat/chat_view_model.dart';
+import 'package:towork/l10n/strings.dart';
 import 'package:towork/app/local_chat_runtime.dart';
 import 'package:towork/app/providers.dart';
 import 'package:towork/app/update/restart_readiness.dart';
@@ -207,6 +209,71 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 16));
       // Drift drops cached watchers on a zero-duration timer.
+      final cleanup = runtime.dispose().then((_) => db.close());
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump(const Duration(milliseconds: 16));
+      await cleanup;
+    }
+  });
+
+  testWidgets('自动换用找不到候选时输入保留，键盘上方有说明，手选后只提交一次', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final model = FakeKimiGateway();
+    final settings = ModelSettingsService(db, _Vault(), model);
+    await settings.save(
+      profile: ModelProfile(model: 'fixture', product: ProviderKind.kimiCode),
+      expectedVersion: 0,
+      newKey: 'test-fixture',
+    );
+    await SqliteAppPreferencesStore(db).loadOrCreate();
+    final runtime = LocalChatRuntime(
+      db,
+      settings,
+      await ChatPersistence(db).load(),
+      await db.readConfiguration(),
+    );
+    final id = (await runtime.accounts.load()).activeId!;
+    await runtime.accounts.setAutoRoute(id, false);
+    try {
+      final scope = await open(tester, runtime: runtime);
+      final preferences = scope.read(appPreferencesControllerProvider);
+      await preferences.save({'auto_route': true});
+      const draft = '能否继续处理昨天那条记录';
+      await write(tester, draft);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 315);
+      await tester.pumpAndSettle();
+      Future<void> submit() async {
+        await tester.testTextInput.receiveAction(TextInputAction.send);
+        await tester.pump();
+        for (
+          var i = 0;
+          i < 50 && scope.read(chatViewModelProvider).isGenerating;
+          i++
+        ) {
+          await tester.pump(const Duration(milliseconds: 20));
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        }
+        await tester.pump(const Duration(milliseconds: 350));
+      }
+
+      await submit();
+      expect(model.calls, 0);
+      expect(scope.read(currentSessionIdProvider), isNull);
+      expect(editor(tester).text, draft);
+      expect(tester.testTextInput.isVisible, isTrue);
+      final toast = find.text(strings.noAutomaticModel);
+      expect(toast, findsOneWidget);
+      expect(tester.getBottomLeft(toast).dy, lessThan(844 - 315));
+      await preferences.save({'auto_route': false});
+      await submit();
+      expect(model.calls, 1);
+      expect(scope.read(chatViewModelProvider).error, isNull);
+      expect(editor(tester).text, isEmpty);
+      expect(runtime.projection.data.turns, hasLength(1));
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 16));
       final cleanup = runtime.dispose().then((_) => db.close());
       await tester.pump();
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));

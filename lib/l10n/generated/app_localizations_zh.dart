@@ -5138,6 +5138,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get fetchingModels => '正在获取模型';
 
   @override
+  String get noAutomaticModel => '暂无可自动换用的账户，请手动选择模型';
+
+  @override
+  String get noAutomaticVisionModel => '暂无可自动换用的看图模型，请手动选择支持图片的模型';
+
+  @override
   String get noAvailableModels => '没有可用模型';
 
   @override

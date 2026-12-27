@@ -11,6 +11,10 @@ import 'package:towork/data/local/chat_persistence.dart';
 import 'package:towork/data/repositories/todo_repository.dart';
 import 'package:towork/domain/ai/agent_run.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
+import 'package:towork/domain/ai/quota.dart';
+import 'package:towork/domain/ai/model_router.dart';
+import 'package:towork/core/agent/agent_run_card.dart';
+import 'package:towork/l10n/strings.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
 import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/app/chat/live_chat_view_model.dart';
@@ -236,6 +240,94 @@ void main() {
       expect(accounts.byId(dsId)!.cooldownReason, '请求过于频繁');
     },
   );
+
+  Future<void> excludeAll() async {
+    for (final id in [kimiId, glmId, dsId]) {
+      await runtime.accounts.setAutoRoute(id, false);
+    }
+  }
+
+  test('自动模式不会发送到仅手动账户，保留同一草稿供用户手动发送', () async {
+    await excludeAll();
+    const draft = '排在第一的私有线路也只能手选';
+    Future<bool> send() => vm.sendPersisted(
+      draft,
+      model: '测试',
+      inputId: 'message_keep',
+      agentEnabled: false,
+    );
+    expect(await send(), isFalse);
+    expect(vm.snapshot.error, isA<AutomaticModelUnavailable>());
+    expect(chatFailureMessage(vm.snapshot.error), strings.noAutomaticModel);
+    expect(model.calls, isEmpty);
+    expect(runtime.projection.data.turns, isEmpty);
+    auto = false;
+    expect(await send(), isTrue);
+    await _idle(vm);
+    expect(model.calls, ['kimi-key:kimi-for-coding']);
+    expect(runtime.projection.data.turns, hasLength(1));
+  });
+
+  test('自动模式的重试同样尊重排除项，不重绑旧消息', () async {
+    model.failures['kimi-key'] = ModelFailureCode.network;
+    expect(
+      await vm.sendPersisted('失败后重试', model: 'auto', agentEnabled: false),
+      isTrue,
+    );
+    await _idle(vm);
+    final original = lastRun();
+    await excludeAll();
+    model.failures.clear();
+    await vm.resumeRun(original.id, retry: true);
+    await _idle(vm);
+    expect(model.calls, hasLength(1));
+    expect(lastRun().revision, original.revision);
+    expect(lastRun().status, AgentRunStatus.failed);
+    expect(vm.snapshot.error, isA<AutomaticModelUnavailable>());
+    await runtime.accounts.setAutoRoute(dsId, true);
+    await vm.resumeRun(original.id, retry: true);
+    await _idle(vm);
+    expect(model.calls.last, 'ds-key:deepseek-flash');
+    expect(runtime.projection.data.turns, hasLength(1));
+    expect(lastRun().id, original.id);
+  });
+
+  test('全部额度用尽不会把新消息转给处于冷却的当前账户', () async {
+    for (final id in [kimiId, glmId, dsId]) {
+      await runtime.accounts.store.recordQuota(
+        id,
+        QuotaSnapshot(fetchedAt: DateTime.now().toUtc(), balance: 0),
+      );
+    }
+    expect(
+      await vm.sendPersisted('保留草稿', model: 'auto', agentEnabled: false),
+      isFalse,
+    );
+    expect(model.calls, isEmpty);
+    expect(runtime.projection.data.turns, isEmpty);
+  });
+
+  test('仅有不支持图片的候选时不落库或回退到手动账户', () async {
+    await runtime.accounts.setAutoRoute(kimiId, false);
+    await runtime.accounts.setAutoRoute(dsId, false);
+    await runtime.accounts.activate(glmId);
+    expect(
+      await vm.sendPersisted(
+        '图片',
+        model: 'auto',
+        attachmentId: 'photo_pending',
+        agentEnabled: false,
+      ),
+      isFalse,
+    );
+    expect(model.calls, isEmpty);
+    expect(vm.snapshot.error, isA<AutomaticModelUnavailable>());
+    expect(
+      chatFailureMessage(vm.snapshot.error),
+      strings.noAutomaticVisionModel,
+    );
+    expect(runtime.projection.data.turns, isEmpty);
+  });
 
   test('network failures never switch accounts', () async {
     model.failures['kimi-key'] = ModelFailureCode.network;

@@ -3731,6 +3731,8 @@
   "couldntOpen": "Couldn’t open",
   "thisApiDoesntListModelsEnterA": "This API doesn’t list models. Enter a model ID manually.",
   "fetchingModels": "Fetching models",
+  "noAutomaticModel": "No account is available for automatic routing. Choose a model manually.",
+  "noAutomaticVisionModel": "No image model is available for automatic routing. Choose one that accepts images.",
   "noAvailableModels": "No available models",
   "noMatchingModels": "No matching models",
   "searchModels": "Search models",

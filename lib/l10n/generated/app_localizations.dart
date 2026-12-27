@@ -9159,6 +9159,18 @@ abstract class AppLocalizations {
   /// **'Fetching models'**
   String get fetchingModels;
 
+  /// No description provided for @noAutomaticModel.
+  ///
+  /// In en, this message translates to:
+  /// **'No account is available for automatic routing. Choose a model manually.'**
+  String get noAutomaticModel;
+
+  /// No description provided for @noAutomaticVisionModel.
+  ///
+  /// In en, this message translates to:
+  /// **'No image model is available for automatic routing. Choose one that accepts images.'**
+  String get noAutomaticVisionModel;
+
   /// No description provided for @noAvailableModels.
   ///
   /// In en, this message translates to:
