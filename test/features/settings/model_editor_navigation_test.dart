@@ -1,0 +1,218 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/model_settings_provider.dart';
+import 'package:towork/app/routes.dart';
+import 'package:towork/core/ai/brand_logos.dart';
+import 'package:towork/domain/ai/model_gateway.dart';
+import 'package:towork/domain/settings/model_account_service.dart';
+import 'package:towork/domain/settings/model_accounts.dart';
+import 'package:towork/domain/settings/model_settings_service.dart';
+import 'package:towork/features/settings/widgets/model_action_button.dart';
+import 'package:towork/main.dart';
+import 'package:towork/shell/router.dart';
+
+import '../../support/free/fake_model_gateway.dart';
+
+class _SlowVault extends FakeKeyVault {
+  Completer<void>? gate;
+  @override
+  Future<void> write(String reference, String secret) async {
+    await gate?.future;
+    return super.write(reference, secret);
+  }
+}
+
+Finder _key(String value) => find.byKey(ValueKey(value));
+Finder get _editor => _key('model-account-sheet');
+String _text(WidgetTester tester, String key) =>
+    tester.widget<TextField>(_key(key)).controller!.text;
+AiBrand _icon(WidgetTester tester) => tester
+    .widget<BrandLogo>(
+      find.descendant(
+        of: _key('model-icon-picker'),
+        matching: find.byType(BrandLogo),
+      ),
+    )
+    .brand;
+Future<void> _tap(WidgetTester tester, String key) async {
+  final target = _key(key);
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  late _SlowVault vault;
+  late ModelAccountService accounts;
+  late ModelAccount saved;
+  Future<void> mount(WidgetTester tester) async {
+    final db = FakeKimiConfigurationStore();
+    vault = _SlowVault();
+    accounts = ModelAccountService(
+      ModelSettingsService(db, vault, FakeKimiGateway()),
+      db,
+    );
+    final snapshot = await accounts.save(
+      profile: ModelProfile(
+        model: 'team/gpt-4.1',
+        product: ProviderKind.custom,
+        baseUrl: 'https://office.test/v1',
+      ),
+      display: ModelDisplay(name: '办公室', icons: const {'team/gpt-4.1': 'qwen'}),
+      newKey: 'fixture',
+    );
+    saved = snapshot.accounts.single;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          initialAppLocationProvider.overrideWithValue(AppRoutes.modelAccounts),
+          modelAccountServiceProvider.overrideWith((ref) async => accounts),
+        ],
+        child: const ToWorkApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _tap(tester, 'account-${saved.id}');
+    expect(_editor, findsOneWidget);
+  }
+
+  for (final entry in ['barrier', 'close', 'swipe', 'back', 'escape']) {
+    testWidgets(
+      'keep an edited model icon on $entry until explicitly discarded',
+      (tester) async {
+        await mount(tester);
+        await _tap(tester, 'model-icon-picker');
+        await _tap(tester, 'model-icon-claude');
+        expect(_icon(tester), AiBrand.claude);
+        switch (entry) {
+          case 'barrier':
+            await tester.tapAt(const Offset(20, 100));
+          case 'close':
+            await tester.tap(find.byTooltip('关闭'));
+          case 'swipe':
+            await tester.drag(_key('model-sheet-header'), const Offset(0, 90));
+          case 'back':
+            await tester.binding.handlePopRoute();
+          case 'escape':
+            await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('放弃这次编辑？'), findsOneWidget);
+        await tester.tap(find.text('继续编辑'));
+        await tester.pumpAndSettle();
+        expect(_icon(tester), AiBrand.claude);
+        expect(_text(tester, 'model-name-input'), 'team/gpt-4.1');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('放弃编辑'));
+        await tester.pumpAndSettle();
+        expect(_editor, findsNothing);
+        expect(
+          (await accounts.load()).active!.display.icons,
+          saved.display.icons,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'provider round trip keeps the exact model, name and icons but never a key',
+    (tester) async {
+      await mount(tester);
+      await tester.enterText(_key('custom-provider-name'), '开发区');
+      await tester.enterText(_key('model-name-input'), 'org/DeepSeek-v3');
+      await tester.enterText(_key('model-key-input'), 'temporary-fixture');
+      await tester.pumpAndSettle();
+      await _tap(tester, 'model-icon-picker');
+      await _tap(tester, 'model-icon-meta');
+      await _tap(tester, 'provider-field');
+      await _tap(tester, 'provider-deepseek');
+      expect(_text(tester, 'model-key-input'), isEmpty);
+      await _tap(tester, 'provider-field');
+      await _tap(tester, 'provider-custom');
+      expect(_text(tester, 'custom-provider-name'), '开发区');
+      expect(_text(tester, 'model-name-input'), 'org/DeepSeek-v3');
+      expect(_text(tester, 'model-key-input'), isEmpty);
+      expect(_icon(tester), AiBrand.meta);
+      await _tap(tester, 'model-save');
+      expect(_editor, findsNothing);
+      final result = (await accounts.load()).byId(saved.id)!;
+      expect(result.credentialRef, saved.credentialRef);
+      expect(result.display.icons, {
+        'team/gpt-4.1': 'qwen',
+        'org/DeepSeek-v3': 'meta',
+      });
+      expect(result.display.name, '开发区');
+      expect(result.profile.model, 'org/DeepSeek-v3');
+    },
+  );
+
+  testWidgets(
+    'reverting the last edit disables save and leaves without a prompt',
+    (tester) async {
+      await mount(tester);
+      await tester.enterText(_key('custom-provider-name'), '临时名称');
+      await tester.enterText(_key('custom-provider-name'), '办公室');
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<ModelActionButton>(_key('model-save')).onPressed,
+        isNull,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(_editor, findsNothing);
+      expect(find.text('放弃这次编辑？'), findsNothing);
+    },
+  );
+
+  testWidgets('back on the same frame as the last change sees the draft', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tester.enterText(_key('custom-provider-name'), '团队接入');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('放弃这次编辑？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(_text(tester, 'custom-provider-name'), '团队接入');
+    await _tap(tester, 'model-save');
+    expect(_editor, findsNothing);
+    expect((await accounts.load()).active!.display.name, '团队接入');
+  });
+
+  testWidgets(
+    'a slow account save keeps its own editor until the write finishes',
+    (tester) async {
+      await mount(tester);
+      await tester.enterText(_key('model-key-input'), 'new-fixture');
+      await tester.pumpAndSettle();
+      vault.gate = Completer<void>();
+      await tester.tap(_key('model-save'));
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 550));
+      expect(_editor, findsOneWidget);
+      await tester.tapAt(const Offset(33, 97));
+      await tester.pump(const Duration(milliseconds: 550));
+      expect(_editor, findsOneWidget);
+      expect(find.text('放弃这次编辑？'), findsNothing);
+      vault.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(_editor, findsNothing);
+      expect(
+        vault.values[(await accounts.load()).byId(saved.id)!.credentialRef],
+        'new-fixture',
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+}

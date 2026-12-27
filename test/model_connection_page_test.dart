@@ -381,6 +381,9 @@ void main() {
       expect(preview(), AiBrand.compatible);
       await tester.tapAt(const Offset(32, 100));
       await tester.pumpAndSettle();
+      expect(find.text('放弃这次编辑？'), findsOneWidget);
+      await tester.tap(find.text('放弃编辑'));
+      await tester.pumpAndSettle();
       await tap('account-${saved.id}');
       expect(preview(), AiBrand.qwen);
       await tap('model-icon-picker');
