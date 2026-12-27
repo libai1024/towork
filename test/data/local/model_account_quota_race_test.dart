@@ -15,6 +15,7 @@ import '../../support/free/fake_model_gateway.dart';
 
 class _OverlappingQuota implements QuotaGateway {
   double balance = 9;
+  QuotaSnapshot? response;
   Future<void> Function()? beforeResponse;
   @override
   Future<QuotaSnapshot> fetch(
@@ -22,11 +23,9 @@ class _OverlappingQuota implements QuotaGateway {
     required String apiKey,
     required DateTime now,
   }) async {
-    final result = QuotaSnapshot(
-      fetchedAt: now,
-      balance: balance,
-      currency: 'CNY',
-    );
+    final result =
+        response ??
+        QuotaSnapshot(fetchedAt: now, balance: balance, currency: 'CNY');
     final action = beforeResponse;
     beforeResponse = null;
     await action?.call();
@@ -123,6 +122,35 @@ void main() {
     final result = await service.refreshQuota(account.id);
     expect((await peer.load()).active!.quota?.balance, 0);
     expect(result.balance, 0);
+    expect(await service.route(), isNull);
+  });
+
+  test('刷新请求回来时周期已经结束，保留上次有效的余额和冷却', () async {
+    gateway.balance = 0;
+    await service.refreshQuota(account.id);
+    final quotaReason = ModelRouter.adviceFor(ModelFailureCode.quota)!;
+    await service.penalize(account.id, quotaReason);
+    final expiry = now.add(const Duration(seconds: 2));
+    gateway.response = QuotaSnapshot(
+      fetchedAt: now,
+      windows: [QuotaWindow(label: '5 小时', usedRatio: .2, resetAt: expiry)],
+    );
+    gateway.beforeResponse = () async {
+      now = expiry;
+    };
+    await expectLater(
+      service.refreshQuota(account.id),
+      throwsA(
+        isA<ModelFailure>().having(
+          (f) => f.code,
+          'code',
+          ModelFailureCode.protocol,
+        ),
+      ),
+    );
+    final after = (await peer.load()).active!;
+    expect(after.quota?.balance, 0);
+    expect(after.cooldownReason, quotaReason.reason);
     expect(await service.route(), isNull);
   });
 

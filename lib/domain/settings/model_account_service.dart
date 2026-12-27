@@ -352,6 +352,11 @@ class ModelAccountService {
       apiKey: secret,
       now: now,
     );
+    // A request can cross a reset. Do not replace a usable cache or lift
+    // a cooldown when no returned reading still applies.
+    if (!quota.currentAt(_clock()).hasReading) {
+      throw const ModelFailure(ModelFailureCode.protocol);
+    }
     return store.recordQuota(
       id,
       quota,

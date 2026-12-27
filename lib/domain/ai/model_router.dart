@@ -42,27 +42,15 @@ abstract final class ModelRouter {
           account.coolingAt(now)) {
         continue;
       }
-      final quota = account.quota;
-      if (quota != null && quota.exhausted) {
-        final recovers = quota.recoversAt;
-        // 重置时间已过说明缓存过期，额度多半已恢复。
-        if (recovers == null || recovers.isAfter(now)) continue;
-      }
+      final quota = account.quota?.currentAt(now);
+      if (quota != null && quota.exhausted) continue;
       final preset = account.descriptor.preset(account.profile.model);
       var penalty = 0;
       if (needsVision) {
         if (preset != null && !preset.vision) continue;
         if (preset == null) penalty += 2;
       }
-      // 已过重置时间的窗口是过期缓存，不再据此降级。
-      final nearly =
-          quota?.windows.any(
-            (window) =>
-                window.usedRatio >= nearlySpent &&
-                (window.resetAt == null || window.resetAt!.isAfter(now)),
-          ) ??
-          false;
-      if (nearly) penalty += 1;
+      if ((quota?.tightest?.usedRatio ?? 0) >= nearlySpent) penalty += 1;
       scored.add((penalty, account));
     }
     scored.sort((a, b) {

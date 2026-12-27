@@ -24,6 +24,8 @@ class QuotaWindow {
   double get remainingRatio => (1 - usedRatio).clamp(0.0, 1.0);
   bool get exhausted => usedRatio >= 0.999;
 
+  bool isCurrentAt(DateTime now) => resetAt == null || resetAt!.isAfter(now);
+
   JsonObject toJson() => {
     'label': label,
     'used_ratio': usedRatio,
@@ -66,6 +68,25 @@ class QuotaSnapshot {
   /// 套餐档位名（服务商返回时才有）。
   final String? plan;
 
+  bool get hasReading => balance != null || windows.isNotEmpty;
+  bool get balanceDepleted => balance != null && balance! <= 0;
+
+  /// A reset expires one counter, without implying a fresh allowance.
+  /// Preserve independent longer windows and any separate account balance.
+  QuotaSnapshot currentAt(DateTime now) {
+    if (windows.every((window) => window.isCurrentAt(now))) return this;
+    return QuotaSnapshot(
+      fetchedAt: fetchedAt,
+      windows: [
+        for (final window in windows)
+          if (window.isCurrentAt(now)) window,
+      ],
+      balance: balance,
+      currency: currency,
+      plan: plan,
+    );
+  }
+
   /// 最紧张的窗口：路由据此判断是否还有余量。
   QuotaWindow? get tightest {
     QuotaWindow? worst;
@@ -77,11 +98,11 @@ class QuotaSnapshot {
 
   /// 订阅窗口用尽，或按量余额归零。
   bool get exhausted =>
-      windows.any((window) => window.exhausted) ||
-      (balance != null && balance! <= 0);
+      balanceDepleted || windows.any((window) => window.exhausted);
 
   /// 用尽后最早什么时候恢复；未知时为空。
   DateTime? get recoversAt {
+    if (balanceDepleted) return null;
     DateTime? latest;
     for (final window in windows.where((w) => w.exhausted)) {
       final reset = window.resetAt;
