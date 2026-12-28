@@ -61,6 +61,7 @@ class GlassSurface extends StatelessWidget {
     this.blur = 12,
     this.opacity,
     this.elevated = true,
+    this.floatingRail = false,
     this.winterSurface,
   });
 
@@ -70,6 +71,9 @@ class GlassSurface extends StatelessWidget {
   final double blur;
   final double? opacity;
   final bool elevated;
+
+  /// Only the two home navigation controls float above the conversation.
+  final bool floatingRail;
 
   /// Only the opted-in home controls and the Quick Ask composer use felt.
   final WinterSurface? winterSurface;
@@ -99,19 +103,22 @@ class GlassSurface extends StatelessWidget {
         !opaque &&
         AppSkinTheme.edgeOf(context) != null;
     final full = winterSurface == WinterSurface.composer;
-    final raised = c.whitePreview && !opaque && !dark && !homeMaterial;
+    final white = c.whitePreview && !opaque && !dark && !homeMaterial;
+    final rail = white && floatingRail && !full;
     final palette = WinterHomePalette.of(context);
     final matte = homeMaterial
         ? (full ? palette.composer : palette.rail)
         : Color.lerp(c.bgGround, tint, full ? .83 : .58)!;
     final surface = DecoratedBox(
       decoration: ShapeDecoration(
-        color: fringe || (raised && !full)
+        color: fringe || rail
             ? null
             : tint.withValues(
-                alpha: opaque || raised ? 1 : opacity ?? (dark ? .88 : .92),
+                alpha: opaque || (white && full)
+                    ? 1
+                    : opacity ?? (dark ? .88 : .92),
               ),
-        gradient: raised && !full
+        gradient: rail
             ? WhiteLightSurfaces.rail
             : !fringe
             ? null
@@ -135,10 +142,10 @@ class GlassSurface extends StatelessWidget {
           shape: outline.copyWith(
             side: fringe
                 ? BorderSide.none
-                : raised
-                ? (full
-                      ? WhiteLightSurfaces.composerOutline
-                      : WhiteLightSurfaces.railOutline)
+                : white
+                ? (rail
+                      ? WhiteLightSurfaces.railOutline
+                      : WhiteLightSurfaces.composerOutline)
                 : BorderSide(
                     color: opaque
                         ? c.labelSecondary
@@ -176,10 +183,10 @@ class GlassSurface extends StatelessWidget {
         shape: outline,
         shadows: fringe && homeMaterial
             ? _winterShadows(dark: dark, full: full, palette: palette)
-            : raised
-            ? (full
-                  ? WhiteLightSurfaces.composerShadows
-                  : WhiteLightSurfaces.railShadows)
+            : rail
+            ? WhiteLightSurfaces.railShadows
+            : white && full
+            ? WhiteLightSurfaces.composerShadows
             : elevated && !opaque
             ? [
                 BoxShadow(
@@ -199,7 +206,7 @@ class GlassSurface extends StatelessWidget {
         borderRadius: corners,
         // Switching accessibility modes must keep the editor and its draft mounted.
         child: BackdropFilter(
-          enabled: !fringe && !opaque && !(raised && full) && blur != 0,
+          enabled: !fringe && !opaque && !(white && full) && blur != 0,
           filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
           child: radius >= 999
               ? surface
@@ -416,6 +423,7 @@ class GlassIconButton extends StatelessWidget {
     this.elevated = true,
     this.opacity,
     this.blur = 12,
+    this.floatingRail = false,
     this.winterSurface,
   });
 
@@ -426,6 +434,7 @@ class GlassIconButton extends StatelessWidget {
   final double iconSize;
   final Color? color;
   final bool elevated;
+  final bool floatingRail;
   final double? opacity;
   final double blur;
   final WinterSurface? winterSurface;
@@ -435,6 +444,7 @@ class GlassIconButton extends StatelessWidget {
     message: label,
     child: GlassSurface(
       radius: 999,
+      floatingRail: floatingRail,
       winterSurface: winterSurface,
       elevated: elevated,
       opacity: opacity,

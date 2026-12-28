@@ -53,6 +53,7 @@ class ChatHeader extends StatelessWidget {
               iconSize: 20,
               label: context.strings.openMenu,
               onTap: onMenu,
+              floatingRail: true,
               elevated: false,
               opacity: opacity,
               blur: 18,
@@ -67,6 +68,7 @@ class ChatHeader extends StatelessWidget {
                 ? const EdgeInsets.symmetric(horizontal: 5)
                 : EdgeInsets.zero,
             radius: reference ? 25 : 24,
+            floatingRail: true,
             elevated: false,
             opacity: opacity,
             blur: 18,

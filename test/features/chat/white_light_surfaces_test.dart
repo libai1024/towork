@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/appearance_skin_provider.dart';
+import 'package:towork/app/attachment_provider.dart';
+import 'package:towork/core/widgets/glass_surface.dart';
 import 'package:towork/features/chat/view_models/speech_capture_controller.dart';
 import 'package:towork/features/chat/widgets/chat_model_button.dart';
 import 'package:towork/features/chat/widgets/chat_voice_feedback.dart';
@@ -81,6 +83,56 @@ void main() {
         isFalse,
       );
     }
+  });
+
+  testWidgets('白色模式的模型菜单、附件面板和侧栏分别使用自己的透明度和阴影', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          whiteLightEnabledProvider.overrideWithValue(true),
+          chatAttachmentsEnabledProvider.overrideWithValue(true),
+        ],
+        child: const ToWorkApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    void checkSurface(Finder surface) {
+      final glass = tester.widget<GlassSurface>(surface);
+      final plate = shapes(tester, surface);
+      expect(plate.any((s) => s.gradient == WhiteLightSurfaces.rail), isFalse);
+      expect(
+        plate.any((s) => s.shadows == WhiteLightSurfaces.railShadows),
+        isFalse,
+      );
+      final tint = AppColors.whiteLight.bgPrimary.withValues(
+        alpha: glass.opacity ?? .92,
+      );
+      expect(plate.any((s) => s.color == tint), isTrue);
+      if (!glass.elevated) expect(plate.first.shadows, isEmpty);
+    }
+
+    await tester.tap(find.byType(ChatModelButton));
+    await tester.pumpAndSettle();
+    checkSurface(key('model-picker'));
+    await tester.tapAt(const Offset(10, 200));
+    await tester.pumpAndSettle();
+    await tester.tap(key('add-attachment'));
+    await tester.pumpAndSettle();
+    checkSurface(
+      find
+          .ancestor(of: find.text('添加到对话'), matching: find.byType(GlassSurface))
+          .first,
+    );
+    await tester.tapAt(const Offset(10, 12));
+    await tester.pumpAndSettle();
+    await tester.tap(key('chat-header-menu'));
+    await tester.pumpAndSettle();
+    checkSurface(key('sidebar-profile'));
+    expect(tester.takeException(), isNull);
   });
 
   Future<void> recording(
