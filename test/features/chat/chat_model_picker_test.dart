@@ -197,6 +197,36 @@ void main() {
     },
   );
 
+  testWidgets('兼容账户与内置服务同名同模型时仍能按名称选中正确图标', (tester) async {
+    const model = 'deepseek-chat';
+    await add(ProviderKind.deepseek, model: model);
+    final data = await service.save(
+      profile: ModelProfile(
+        product: ProviderKind.custom,
+        model: model,
+        baseUrl: 'https://private.test/v1',
+      ),
+      display: ModelDisplay(name: 'DeepSeek', icons: const {model: 'qwen'}),
+      newKey: 'fixture',
+    );
+    final alias = data.accounts.last;
+    await mount(tester, size: const Size(320, 640));
+    expect(menuText('DeepSeek'), findsOneWidget);
+    expect(menuText('DeepSeek (1)'), findsOneWidget);
+    expect(find.bySemanticsLabel('DeepSeek (1)'), findsOneWidget);
+    await tester.tap(menuText('DeepSeek (1)'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('DeepSeek (1)，$model'), findsOneWidget);
+    await tester.tap(menuText(model));
+    await tester.pumpAndSettle();
+    expect((await service.load()).activeId, alias.id);
+    expect(
+      tester.widget<BrandLogo>(find.byType(BrandLogo)).brand,
+      AiBrand.qwen,
+    );
+    expect(find.bySemanticsLabel('选择模型，DeepSeek (1) / $model'), findsOneWidget);
+  });
+
   testWidgets('unnamed legacy accounts keep individual selectable rows', (
     tester,
   ) async {

@@ -33,18 +33,26 @@ extension ModelAccountLabels on ModelAccountsSnapshot {
     String display(ModelAccount item) =>
         item.display.name.isEmpty ? fallback : item.display.name;
     final name = display(account);
+    // Built-in providers share a menu group and keep its localized name.
+    // Number only custom connections, including aliases matching that group.
     final reserved = <String>{};
+    var builtIn = false;
     var count = 0;
     int? index;
     for (final item in accounts) {
-      if (item.profile.product != kind) continue;
+      if (item.profile.product != kind) {
+        final product = productLabel(item.profile.product);
+        reserved.add(product);
+        if (product == name) builtIn = true;
+        continue;
+      }
       final label = display(item);
       reserved.add(label);
       if (label != name) continue;
       count++;
       if (item.id == account.id) index = count;
     }
-    if (count < 2 || index == null) return name;
+    if (index == null || (!builtIn && count < 2)) return name;
     // A user-entered “研发 (1)” keeps its spelling. Number the other
     // “研发” connections in priority order using the remaining labels.
     var number = 0;

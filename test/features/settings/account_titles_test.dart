@@ -60,6 +60,36 @@ Future<ModelAccountsSnapshot> _mount(
 }
 
 void main() {
+  test('内置服务商保留原名，兼容账户编号避开内置和用户预留的名称', () async {
+    final service = await _create([
+      'DeepSeek',
+      'DeepSeek (1)',
+      'DeepSeek',
+    ], 'deepseek-chat');
+    for (var i = 0; i < 2; i++) {
+      await service.save(
+        profile: ModelProfile(
+          product: ProviderKind.deepseek,
+          model: 'deepseek-chat',
+        ),
+        newKey: 'fixture',
+      );
+    }
+    final data = await service.load();
+    expect(data.accounts.map(data.providerName), [
+      'DeepSeek (2)',
+      'DeepSeek (1)',
+      'DeepSeek (3)',
+      'DeepSeek',
+      'DeepSeek',
+    ]);
+    expect(data.accounts.first.display.name, 'DeepSeek');
+    expect(
+      data.connectionModel(data.accounts.first),
+      'DeepSeek (2) / deepseek-chat',
+    );
+  });
+
   test(
     'literal and generated numeric suffixes cannot hide the selected account',
     () async {
