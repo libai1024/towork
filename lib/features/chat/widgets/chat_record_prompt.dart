@@ -5,8 +5,8 @@ import '../../../app/chat/chat_view_model.dart';
 import '../../../app/local_chat_runtime.dart';
 import '../../../app/providers.dart';
 import '../../../app/workspace_state.dart';
-import '../../../domain/ai/agent_run.dart';
 import '../../../domain/chat/chat_question.dart';
+import '../../../domain/chat/record_target.dart';
 import '../../../domain/models/chat.dart';
 import '../chat_actions.dart';
 import 'ai_record_choices.dart';
@@ -42,9 +42,7 @@ class ChatRecordPrompt extends ConsumerWidget {
     }
     final prior = parent;
     final reselect =
-        successors.isNotEmpty &&
-        linked &&
-        prior?.run.status == AgentRunStatus.awaitingConfirmation;
+        successors.isNotEmpty && linked && prior?.canReselectRecord == true;
     return AiRecordChoices(
       key: ValueKey(nextInput),
       question: message.question!,
@@ -70,7 +68,7 @@ class ChatRecordPrompt extends ConsumerWidget {
           inputId: nextInput,
           replyToInputId: prior.inputId,
           replacePendingRevision: reselect ? prior.run.revision : null,
-          recordTarget: id == null ? null : (id: id, tableId: null),
+          recordTarget: id == null ? noRecordSelected : (id: id, tableId: null),
         );
       },
     );

@@ -12,6 +12,7 @@ import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/domain/ai/agent_run.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/ai/permission_policy.dart';
+import 'package:towork/domain/chat/record_target.dart';
 import 'package:towork/domain/recurrence/recurrence_plans.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
 
@@ -54,7 +55,7 @@ void main() {
     }, expectedVersion: old.version);
   }
 
-  Future<AgentRun> propose(List<JsonObject> calls) async {
+  Future<AgentRun> propose(List<JsonObject> calls, {String? choice}) async {
     sequence++;
     final queued = await runs.create(
       AgentRun(
@@ -62,7 +63,8 @@ void main() {
         sessionId: 'session',
         inputId: 'input$sequence',
         profile: ModelProfile(model: 'fixture', product: ProviderKind.kimiCode),
-        history: const [
+        history: [
+          if (choice != null) recordContext((id: choice, tableId: null)),
           {'role': 'user', 'content': '管理重复待办'},
         ],
       ),
@@ -131,6 +133,47 @@ void main() {
   tearDown(() async {
     await db.close();
     await directory.delete(recursive: true);
+  });
+
+  test('selected recurring record is scoped and stays reviewable after refresh in auto mode', () async {
+    final snapshot = await seed();
+    final todo = snapshot.todos.first;
+    final args = target(snapshot, todo, 'current');
+    await expectLater(
+      propose([
+        _call('todo_repeat_delete', args),
+      ], choice: snapshot.todos.last.id),
+      throwsA(isA<AgentFailure>()),
+    );
+    for (final name in ['todo_repeat_update', 'todo_repeat_delete']) {
+      final ready = await propose([
+        _call(name, {
+          ...args,
+          if (name == 'todo_repeat_update') 'patch': {'title': '仅本次'},
+        }),
+      ], choice: todo.id);
+      final waiting = await tools.execute(ready);
+      expect(waiting.status, AgentRunStatus.awaitingConfirmation);
+      expect(waiting.receipts, isEmpty);
+      final refreshed = await tools.refreshProposal(
+        waiting.id,
+        expectedRevision: waiting.revision,
+      );
+      expect(
+        (refreshed.proposal!['calls']! as List).single['requires_review'],
+        isTrue,
+      );
+      expect(
+        (await tools.execute(refreshed)).status,
+        AgentRunStatus.awaitingConfirmation,
+      );
+      await tools.execute(
+        refreshed,
+        approval: approve(refreshed, reject: true),
+      );
+    }
+    expect((await workspace.load()).todos, hasLength(4));
+    expect((await workspace.load()).todos.every((e) => e.version == 1), isTrue);
   });
 
   test('series creation shows only its anchor, edits and starts never add future cards', () async {

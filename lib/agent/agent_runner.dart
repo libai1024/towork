@@ -9,6 +9,7 @@ import '../domain/attachments/local_image.dart';
 import '../domain/chat/chat_question.dart';
 import '../domain/settings/app_preferences.dart';
 import '../domain/workspace/workspace_commands.dart';
+import 'record_tool_scope.dart';
 
 /// A finite, interactive model/tool loop. Returns at confirmation boundaries.
 /// Protocol messages are durable; text deltas are provisional and never receipts.
@@ -214,9 +215,10 @@ class AgentRunner {
             utf8.encode(jsonEncode(run.history)).length > maxContextBytes) {
           throw const ModelFailure(ModelFailureCode.budget);
         }
+        final schemas = RecordToolScope.schemasFor(run.history, tools.schemas);
         final selected = contextWindow.select(
           run.history,
-          tools: tools.schemas,
+          tools: schemas,
           outputReserve: maxTokens,
           previouslyOmittedTurns: run.historyOmittedTurns,
         );
@@ -235,7 +237,7 @@ class AgentRunner {
           ModelRequest(
             profile: run.profile,
             messages: selected.messages,
-            tools: tools.schemas,
+            tools: schemas,
             maxTokens: maxTokens,
           ),
           apiKey,

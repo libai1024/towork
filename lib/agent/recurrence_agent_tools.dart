@@ -40,6 +40,7 @@ class RecurrenceAgentTools {
     required JsonObject args,
     required String callId,
     required String planId,
+    bool requireReview = false,
     required String inputId,
     required String sourceModel,
     String? sourceProvider,
@@ -211,6 +212,7 @@ class RecurrenceAgentTools {
           ? 'current'
           : 'current_and_future',
       'target_id': id,
+      if (requireReview) 'requires_review': true,
       'recurrence_intent': {
         'args': args,
         'plan_id': planId,
@@ -253,6 +255,7 @@ class RecurrenceAgentTools {
       name: call['name']! as String,
       args: args,
       callId: call['tool_call_id']! as String,
+      requireReview: call['requires_review'] == true,
       planId: intent['plan_id']! as String,
       inputId: intent['input_id']! as String,
       sourceModel: intent['source_model'] as String? ?? '',

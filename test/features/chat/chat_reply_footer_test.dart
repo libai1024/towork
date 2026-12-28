@@ -8,12 +8,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/chat/chat_view_model.dart';
 import 'package:towork/app/local_chat_runtime.dart';
 import 'package:towork/app/providers.dart';
+import 'package:towork/app/workspace_state.dart';
 import 'package:towork/core/widgets/app_toast.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/repositories/todo_repository.dart';
 import 'package:towork/data/services/mock_chat_service.dart';
 import 'package:towork/domain/ai/agent_run.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
+import 'package:towork/domain/chat/chat_question.dart';
 import 'package:towork/domain/chat/local_chat.dart';
 import 'package:towork/domain/chat/todo_panel.dart';
 import 'package:towork/domain/models/models.dart';
@@ -59,19 +61,23 @@ void main() {
   late ScrollController scroll;
   final now = DateTime(2026, 11, 17);
 
-  LocalChatTurn turn(AgentRun run, {DateTime? undoneAt, int position = 0}) =>
-      LocalChatTurn(
-        inputId: 'input-${run.id}',
-        sessionId: 'session',
-        content: '整理一下',
-        position: position,
-        historyStart: 0,
-        createdAt: now,
-        agentEnabled: true,
-        run: run,
-        undoneAt: undoneAt,
-        createdTodoIds: run.receipts.isEmpty ? [] : ['todo-1', 'todo-2'],
-      );
+  LocalChatTurn turn(
+    AgentRun run, {
+    DateTime? undoneAt,
+    int position = 0,
+    String? inputId,
+  }) => LocalChatTurn(
+    inputId: inputId ?? 'input-${run.id}',
+    sessionId: 'session',
+    content: '整理一下',
+    position: position,
+    historyStart: 0,
+    createdAt: now,
+    agentEnabled: true,
+    run: run,
+    undoneAt: undoneAt,
+    createdTodoIds: run.receipts.isEmpty ? [] : ['todo-1', 'todo-2'],
+  );
 
   AgentRun run({
     AgentRunStatus status = AgentRunStatus.succeeded,
@@ -240,6 +246,78 @@ void main() {
     }
     return initial;
   }
+
+  testWidgets('只能重选尚未写入的最后一个回答，重选后可以改为都不是', (tester) async {
+    container.read(currentSessionIdProvider.notifier).state = 'session';
+    final question = turn(
+      AgentRun(
+        id: 'pick',
+        sessionId: 'session',
+        inputId: 'input-pick',
+        profile: ModelProfile(model: 'test'),
+        status: AgentRunStatus.succeeded,
+        history: [
+          {'role': 'user', 'content': '完成一个项目'},
+          {
+            'role': 'assistant',
+            'tool_calls': [
+              {
+                'id': 'choices',
+                'type': 'function',
+                'function': {'name': 'show_record_choices', 'arguments': '{}'},
+              },
+            ],
+          },
+          {
+            'role': 'tool',
+            'tool_call_id': 'choices',
+            'content': jsonEncode({
+              'ui': ChatQuestion(
+                question: '选哪个项目？',
+                records: true,
+                options: ['todo-1', 'todo-2'],
+              ).toJson(),
+            }),
+          },
+        ],
+      ),
+    );
+    final answerId = ChatQuestion.answerInputId(
+      question.messages.singleWhere((m) => m.question != null).id,
+    );
+    for (final (status, writes, linked, canChoose) in [
+      (AgentRunStatus.failed, false, true, true),
+      (AgentRunStatus.cancelled, false, true, true),
+      (AgentRunStatus.succeeded, false, true, true),
+      (AgentRunStatus.succeeded, true, true, false),
+      (AgentRunStatus.succeeded, false, false, false),
+    ]) {
+      project([
+        question,
+        turn(
+          run(status: status, writes: writes),
+          position: 1,
+          inputId: linked ? answerId : null,
+        ),
+      ]);
+      await mount(tester);
+      expect(
+        find.text('重选'),
+        canChoose ? findsOneWidget : findsNothing,
+        reason: '$status writes=$writes linked=$linked',
+      );
+      if (canChoose) {
+        await tester.tap(find.text('重选'));
+        await tester.pumpAndSettle();
+        expect(find.text('都不是'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('record-choice-todo-2')),
+          findsOneWidget,
+        );
+      }
+      await unmount(tester);
+    }
+  });
 
   testWidgets('刷新、离开再回来均保留已取消的勾选，确认绑定最新预览和确切子集', (tester) async {
     project([turn(pending())]);

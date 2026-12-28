@@ -19,6 +19,7 @@ import 'agent_tool_registry.dart';
 import 'business_agent_tools.dart';
 import 'agent_tool_changes.dart';
 import 'recurrence_agent_tools.dart';
+import 'record_tool_scope.dart';
 
 /// The model can only propose these schemas. IDs, provenance and permissions are
 /// supplied by trusted application code, never by arbitrary model patches.
@@ -98,16 +99,8 @@ class TodoAgentTools {
         throw const AgentFailure(AgentFailureCode.invalid);
       }
       if (record != null &&
-          AgentToolRegistry.read(name) == null &&
-          !BusinessQueries.names.contains(name) &&
-          !{'todo_get', 'todo_list', 'category_list'}.contains(name)) {
-        final valid =
-            args['id'] == record.id &&
-            (record.tableId == null
-                ? {'todo_update', 'todo_complete', 'todo_delete'}.contains(name)
-                : {'data_row_update', 'data_row_delete'}.contains(name) &&
-                      args['table_id'] == record.tableId);
-        if (!valid) throw const AgentFailure(AgentFailureCode.invalid);
+          !RecordToolScope.allows(record, name, arguments: args)) {
+        throw const AgentFailure(AgentFailureCode.invalid);
       }
       if (AgentToolRegistry.read(name) case final tool?) {
         calls.add({
@@ -197,6 +190,7 @@ class TodoAgentTools {
       }
       if (RecurrenceAgentTools.names.contains(name)) {
         final call = RecurrenceAgentTools.prepare(
+          requireReview: record != null,
           name: name! as String,
           args: args,
           callId: raw['id']! as String,

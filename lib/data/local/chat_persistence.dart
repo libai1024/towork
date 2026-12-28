@@ -271,9 +271,11 @@ class ChatPersistence {
       final previous = turns.lastOrNull;
       if ((replyToInputId != null && previous?.inputId != replyToInputId) ||
           (replacePendingRevision != null &&
-              (previous?.run.revision != replacePendingRevision ||
-                  previous?.run.status !=
-                      AgentRunStatus.awaitingConfirmation))) {
+              (previous == null ||
+                  previous.run.revision != replacePendingRevision ||
+                  !previous.canReselectRecord ||
+                  previous.run.isTerminal &&
+                      (recordTarget == null || replyToInputId == null)))) {
         throw const AgentFailure(AgentFailureCode.conflict);
       }
       if (previous != null && !previous.run.isTerminal) {

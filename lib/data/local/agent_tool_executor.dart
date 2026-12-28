@@ -11,6 +11,7 @@ import '../../agent/agent_proposal_refresh.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/attachments/image_tool_scope.dart';
+import '../../domain/chat/record_target.dart';
 import '../../domain/data_tables/business_queries.dart';
 import '../../domain/repositories/memory_persistence.dart';
 import '../../domain/settings/app_preferences.dart';
@@ -143,6 +144,9 @@ class SqliteAgentToolExecutor
                 raw['function']['arguments'] is! String) {
               continue;
             }
+            if (selectedRecord(persisted.history) != null) {
+              throw const AgentFailure(AgentFailureCode.invalid);
+            }
             final decoded = jsonDecode(raw['function']['arguments']! as String);
             if (decoded is! Map<String, Object?>) {
               throw const AgentFailure(AgentFailureCode.invalid);
@@ -150,12 +154,12 @@ class SqliteAgentToolExecutor
             precomputed[raw['id']! as String] = await _memory(
               raw['function']['name']! as String,
               decoded,
-              run,
+              persisted,
             );
           }
         }
         final proposal = TodoAgentTools.prepare(
-          run,
+          persisted,
           completion,
           snapshot,
           _clock().toUtc(),
@@ -167,13 +171,13 @@ class SqliteAgentToolExecutor
           throw const AgentFailure(AgentFailureCode.budget);
         }
         return store.save(
-          run.next(
+          persisted.next(
             AgentRunStatus.ready,
-            history: [...run.history, completion.assistantMessage],
+            history: [...persisted.history, completion.assistantMessage],
             proposal: proposal,
             usage: [
-              ...run.usage,
-              {'round': run.round, 'usage': completion.usage},
+              ...persisted.usage,
+              {'round': persisted.round, 'usage': completion.usage},
             ],
           ),
           expectedRevision: run.revision,

@@ -49,7 +49,11 @@ extension _ChatPromptContext on ChatPersistence {
         yield message;
         continue;
       }
-      if (index == 0 || ImageToolScope.isAnswerContext(message)) continue;
+      if (index == 0 ||
+          ImageToolScope.isAnswerContext(message) ||
+          isRecordContext(message)) {
+        continue;
+      }
       if (content is! String) {
         yield message;
         continue;
@@ -127,7 +131,7 @@ extension _ChatPromptContext on ChatPersistence {
       });
     }
     if (answeringPhoto) history.add(ImageToolScope.clarification);
-    final memoryWriteEpoch = agentEnabled && !scoped
+    final memoryWriteEpoch = agentEnabled && !scoped && recordTarget == null
         ? await _attachMemoryContext(history, text)
         : null;
     if (recordTarget != null) {

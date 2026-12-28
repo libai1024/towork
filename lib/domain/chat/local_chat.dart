@@ -50,6 +50,13 @@ class LocalChatTurn {
   /// 本轮回执中从未完成变为完成的待办，撤销后为空。
   final List<String> completedTodoIds;
 
+  /// Replacing a choice cannot rewind an accepted write or a newer question.
+  bool get canReselectRecord =>
+      run.receipts.isEmpty &&
+      (run.status == AgentRunStatus.awaitingConfirmation ||
+          run.isTerminal &&
+              questionsFromHistory(run.history, historyStart).isEmpty);
+
   List<Map<String, Object?>> get continuationHistory {
     final history = <Map<String, Object?>>[...run.history];
     if (run.proposal case final proposal?) {

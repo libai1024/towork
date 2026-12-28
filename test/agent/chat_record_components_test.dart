@@ -1,5 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/agent/agent_runner.dart';
+import 'package:towork/agent/record_tool_scope.dart';
 import 'package:towork/app/business_row_search_provider.dart';
 import 'package:towork/data/local/agent_run_store.dart';
 import 'package:towork/data/local/agent_tool_executor.dart';
@@ -60,6 +62,157 @@ void main() {
       digest: run.proposal!['digest'] as String,
     ),
   );
+  test('record scope survives multiple model rounds and blocks a mixed write batch', () async {
+    final chat = ChatPersistence(db);
+    final turn = await chat.prepare(
+      inputId: 'declined',
+      content: '都不是',
+      profile: ModelProfile(model: 'fixture'),
+      agentEnabled: true,
+      recordTarget: noRecordSelected,
+    );
+    final gateway = ScriptedBusinessModel();
+    final result = await AgentRunner(
+      gateway: gateway,
+      store: runs,
+      tools: tools,
+    ).resume(turn.run.id, apiKey: 'synthetic-fixture');
+    expect(result.status, AgentRunStatus.failed);
+    expect(result.receipts, isEmpty);
+    expect(gateway.requests, hasLength(4));
+    for (final request in gateway.requests) {
+      expect(selectedRecord(request.messages), noRecordSelected);
+      expect(
+        request.tools,
+        RecordToolScope.schemasFor(request.messages, tools.schemas),
+      );
+    }
+    final snapshot = await workspace.load();
+    expect(snapshot.dataRows, hasLength(2));
+    expect(snapshot.dataRows.every((row) => row.version == 1), isTrue);
+  });
+
+  test('only compatible tools are advertised for each kind of selection', () {
+    Set<String> names(RecordTarget target) => RecordToolScope.schemasFor(
+      [
+        recordContext(target),
+        {'role': 'user', 'content': '选项'},
+        {'role': 'assistant', 'content': '继续查询'},
+      ],
+      tools.schemas,
+    ).map((schema) => (schema['function'] as Map)['name'] as String).toSet();
+
+    final reads = names(noRecordSelected);
+    expect(
+      reads,
+      containsAll([
+        'todo_get',
+        'todo_list',
+        'show_question',
+        'show_record_choices',
+        'show_data_rows',
+      ]),
+    );
+    expect(
+      reads.intersection({
+        'todo_create',
+        'todo_update',
+        'todo_delete',
+        'memory_create',
+        'data_row_delete',
+      }),
+      isEmpty,
+    );
+    expect(names((id: 'todo', tableId: null)).difference(reads), {
+      'todo_update',
+      'todo_complete',
+      'todo_delete',
+      'todo_repeat_start',
+      'todo_repeat_update',
+      'todo_repeat_delete',
+    });
+    expect(names((id: 'row', tableId: 'ledger')).difference(reads), {
+      'data_row_update',
+      'data_row_delete',
+    });
+    expect(
+      RecordToolScope.schemasFor([
+        {'role': 'user', 'content': '新消息'},
+      ], tools.schemas),
+      same(tools.schemas),
+    );
+  });
+
+  test('none of the suggested records keeps this answer read-only, including retries', () async {
+    final read = await generate([
+      businessCall('list', 'todo_list', {}),
+    ], target: noRecordSelected);
+    expect(selectedRecord(read.history), noRecordSelected);
+    expect((await tools.execute(read)).receipts, isEmpty);
+    await expectLater(
+      ChatPersistence(db).prepare(
+        inputId: read.inputId,
+        content: 'test',
+        profile: read.profile,
+        agentEnabled: true,
+      ),
+      throwsA(isA<AgentFailure>()),
+    );
+    for (final (name, args) in <(String, JsonObject)>[
+      ('todo_complete', {'id': 'todo', 'expected_version': 1}),
+      ('todo_delete', {'id': 'todo', 'expected_version': 1}),
+      ('todo_create', {'title': '没有选择'}),
+      (
+        'data_row_delete',
+        {
+          'id': 'keep',
+          'table_id': 'ledger',
+          'expected_version': 1,
+          'expected_table_version': 1,
+        },
+      ),
+      ('memory_create', {'content': '错误选择'}),
+    ]) {
+      await expectLater(
+        generate([
+          businessCall('unknown', name, args),
+        ], target: noRecordSelected),
+        throwsA(isA<AgentFailure>()),
+      );
+    }
+    final snapshot = await workspace.load();
+    expect(snapshot.todos.single.version, 1);
+    expect(snapshot.dataRows, hasLength(2));
+  });
+
+  test('record markers expire after the answer and ordinary user text has no scope', () async {
+    final chat = ChatPersistence(db);
+    final turn = await chat.prepare(
+      inputId: 'first',
+      content: '都不是',
+      profile: ModelProfile(model: 'test'),
+      agentEnabled: true,
+      recordTarget: noRecordSelected,
+    );
+    expect(selectedRecord(turn.run.history), noRecordSelected);
+    final next = await chat.prepare(
+      inputId: 'next',
+      sessionId: turn.sessionId,
+      content: '创建新待办',
+      profile: turn.run.profile,
+      agentEnabled: true,
+    );
+    expect(selectedRecord(next.run.history), isNull);
+    expect(next.run.history.where(isRecordContext), isEmpty);
+    expect(
+      selectedRecord([
+        {'role': 'user', 'content': recordContext(noRecordSelected)['content']},
+        {'role': 'user', 'content': '都不是'},
+      ]),
+      isNull,
+    );
+  });
+
   test('ambiguity picks an exact ID, rejects a different target and requires approval in auto mode', () async {
     await workspace.execute(
       WorkspaceCommand(
@@ -138,6 +291,50 @@ void main() {
     final second = await pending();
     await confirm(second);
     await expectLater(replace(second), throwsA(isA<AgentFailure>()));
+  });
+
+  test('reselection after cancellation checks the conversation and the saved revision', () async {
+    const choice = (id: 'todo', tableId: null);
+    final chat = ChatPersistence(db);
+    final prepared = await generate([
+      businessCall('finish', 'todo_complete', {
+        'id': 'todo',
+        'expected_version': 1,
+      }),
+    ], target: choice);
+    final waiting = await tools.execute(prepared);
+    final stopped = await runs.save(
+      waiting.next(AgentRunStatus.cancelled),
+      expectedRevision: waiting.revision,
+    );
+    Future<void> select(String? reply, int revision) async {
+      await chat.prepare(
+        inputId: 'answer2',
+        content: '都不是',
+        sessionId: stopped.sessionId,
+        profile: stopped.profile,
+        agentEnabled: true,
+        replyToInputId: reply,
+        replacePendingRevision: revision,
+        recordTarget: noRecordSelected,
+      );
+    }
+
+    await expectLater(
+      select(null, stopped.revision),
+      throwsA(isA<AgentFailure>()),
+    );
+    await expectLater(
+      select(stopped.inputId, waiting.revision),
+      throwsA(isA<AgentFailure>()),
+    );
+    await select(stopped.inputId, stopped.revision);
+    final next = (await chat.load()).turns.singleWhere(
+      (t) => t.inputId == 'answer2',
+    );
+    expect(selectedRecord(next.run.history), noRecordSelected);
+    expect(next.run.history.where(isRecordContext), hasLength(1));
+    expect((await workspace.load()).todos.single.version, 1);
   });
 
   test('SQL-filtered live card pages 120 records, payment leaves the filter only on approval', () async {
