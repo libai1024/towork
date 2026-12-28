@@ -17,6 +17,7 @@ from check_commit_message import validate
 from check_release_version import read_version, validate_tag
 from check_size_baseline import violations
 from prepare_android_signing import prepare, property_value
+from generate_android_patches import explicit_bases
 from promote_android_release import promote
 from promote_macos_release import promote as promote_macos
 from verify_android_artifact import verify_badging
@@ -74,6 +75,7 @@ def check_android_dry_run(directory, badging):
         'PATH': f'{binary}{os.pathsep}{os.environ["PATH"]}',
         'TOWORK_SKIP_BUILD': '1',
         'TOWORK_DRY_RUN': '1',
+        'TOWORK_ANDROID_DELTA_BASES': '',
     }
     result = subprocess.run(
         ['bash', 'tool/publish_android.sh', '测试发布'], cwd=project,
@@ -84,6 +86,19 @@ def check_android_dry_run(directory, badging):
     assert 'DRY RUN：产物写到' in result.stdout, result.stdout
     manifest = json.loads((project / 'build/releases/1.2.3+4/latest.json').read_text())
     assert manifest['android']['certSha256'] == 'a' * 64
+    # Trial APKs can serve as sources, never as a stable release target.
+    trial = badging.replace("versionCode='4'", "versionCode='3'").replace(
+        "versionName='1.2.3'", "versionName='1.2.3-preview'")
+    rejects(lambda: explicit_bases([apk], manifest, signer))
+    aapt.write_text(f'#!/usr/bin/env python3\nprint({trial!r})\n')
+    assert explicit_bases([apk], manifest, signer) == [(3, hashlib.sha256(apk.read_bytes()).hexdigest(), apk)]
+    rejects(lambda: explicit_bases([apk, apk], manifest, signer))
+    rejects(lambda: explicit_bases([apk] * 4, manifest, signer))
+    different = dict(manifest, android=dict(manifest['android'], certSha256='b' * 64))
+    rejects(lambda: explicit_bases([apk], different, signer))
+    debug = trial + '\napplication-debuggable'
+    aapt.write_text(f'#!/usr/bin/env python3\nprint({debug!r})\n')
+    rejects(lambda: explicit_bases([apk], manifest, signer))
     assert manifest['releaseNotes'] == ['测试发布']
     assert manifest['android']['full']['sha256'] == hashlib.sha256(apk.read_bytes()).hexdigest()
 
