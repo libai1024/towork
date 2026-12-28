@@ -3731,6 +3731,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createdThisRow => 'Created this row';
 
   @override
+  String get restoredThisRow => 'Restored this row';
+
+  @override
   String get deletedThisRow => 'Deleted this row';
 
   @override

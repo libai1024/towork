@@ -2629,6 +2629,7 @@
   },
   "me": "Me",
   "createdThisRow": "Created this row",
+  "restoredThisRow": "Restored this row",
   "deletedThisRow": "Deleted this row",
   "viewOriginalImage": "View original image",
   "viewOriginal": "{v0} View original ▸",

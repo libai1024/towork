@@ -46,12 +46,14 @@ class _RowHistorySheet extends ConsumerWidget {
     final bundle = ref.watch(dataTableProvider);
     final repo = ref.read(dataTableProvider.notifier);
     final logs = repo.logsOfRow(rowId);
+    final current = repo.tableById(table.id);
     DataRow? row;
     for (final r in repo.rowsOf(table.id)) {
       if (r.id == rowId) row = r;
     }
     final rowLabel =
-        row?.values[table.columns.firstOrNull?.name] ?? context.strings.thisRow;
+        row?.values[current?.columns.firstOrNull?.name] ??
+        context.strings.thisRow;
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -130,11 +132,16 @@ class _RowHistorySheet extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: logs.length,
                     itemBuilder: (context, i) => _HistoryEntry(
-                      table: table,
+                      table: current ?? table,
                       log: logs[i],
                       isLast: i == logs.length - 1,
                       laterCount: repo.changesAfter(rowId, logs[i].createdAt),
-                      onRollback: () => _rollback(context, ref, logs[i]),
+                      onRollback:
+                          row != null &&
+                              current != null &&
+                              logs[i].canRestoreTo(current)
+                          ? () => _rollback(context, ref, logs[i])
+                          : null,
                     ),
                   ),
           ),
@@ -194,18 +201,12 @@ class _HistoryEntry extends StatelessWidget {
   final DataChangeLog log;
   final bool isLast;
   final int laterCount;
-  final VoidCallback onRollback;
+  final VoidCallback? onRollback;
 
-  DataColumnDef? _columnOf(String field) {
-    for (final col in table.columns) {
-      if (col.name == field) return col;
-    }
-    return null;
-  }
-
-  String _format(String field, String? raw) {
+  String _format(String field, String? raw, {bool before = false}) {
     if (raw == null) return '';
-    final col = _columnOf(field);
+    final schema = (before ? log.beforeTable : log.afterTable) ?? table;
+    final col = schema.columns.where((c) => c.name == field).firstOrNull;
     return col == null ? raw : formatCellValue(col, raw);
   }
 
@@ -268,7 +269,7 @@ class _HistoryEntry extends StatelessWidget {
                           ),
                         ),
                       const Spacer(),
-                      if (log.action != DataChangeAction.delete)
+                      if (onRollback != null)
                         AppButton(
                           label: context.strings.restoreVersion,
                           type: AppButtonType.ghost,
@@ -306,7 +307,9 @@ class _HistoryEntry extends StatelessWidget {
         return DiffCard(
           children: [
             Text(
-              strings.createdThisRow,
+              log.restoredFromDeletion
+                  ? strings.restoredThisRow
+                  : strings.createdThisRow,
               style: AppTextStyles.body.copyWith(color: c.labelSecondary),
             ),
             const SizedBox(height: 4),
@@ -324,7 +327,10 @@ class _HistoryEntry extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             for (final e in (log.beforeValues ?? const {}).entries)
-              FieldDiffLine(field: e.key, before: _format(e.key, e.value)),
+              FieldDiffLine(
+                field: e.key,
+                before: _format(e.key, e.value, before: true),
+              ),
           ],
         );
       case DataChangeAction.update:
@@ -337,7 +343,7 @@ class _HistoryEntry extends StatelessWidget {
               })
                 FieldDiffLine(
                   field: key,
-                  before: _format(key, log.beforeValues![key]),
+                  before: _format(key, log.beforeValues![key], before: true),
                   after: _format(key, log.afterValues![key]),
                 ),
             ],

@@ -3562,6 +3562,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get createdThisRow => '行を作成';
 
   @override
+  String get restoredThisRow => 'この行を復元しました';
+
+  @override
   String get deletedThisRow => '行を削除';
 
   @override

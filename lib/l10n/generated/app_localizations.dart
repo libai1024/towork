@@ -6207,6 +6207,12 @@ abstract class AppLocalizations {
   /// **'Created this row'**
   String get createdThisRow;
 
+  /// No description provided for @restoredThisRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored this row'**
+  String get restoredThisRow;
+
   /// No description provided for @deletedThisRow.
   ///
   /// In en, this message translates to:

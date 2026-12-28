@@ -31,19 +31,20 @@ class LocalBusinessProjection extends DataTableRepository {
                 final changes = (jsonDecode(
                   row.read<String>('changes'),
                 ) as List).cast<Map<String, Object?>>();
+                final previous = <String, DataTableDef>{};
                 for (final change in changes) {
-                  final after = WorkspaceEntity.fromJson(
-                    (change['after']! as Map).cast<String, Object?>(),
-                  );
-                  if (after.kind == WorkspaceEntityKind.dataTable) {
-                    tables[after.id] = businessTable(after);
-                  }
+                  final raw = change['after']! as Map<String, Object?>;
+                  if (raw['kind'] != WorkspaceEntityKind.dataTable.name)
+                    continue;
+                  final after = WorkspaceEntity.fromJson(raw);
+                  final old = tables[after.id];
+                  if (old != null) previous.putIfAbsent(after.id, () => old);
+                  tables[after.id] = businessTable(after);
                 }
                 for (final change in changes) {
-                  final after = WorkspaceEntity.fromJson(
-                    (change['after']! as Map).cast<String, Object?>(),
-                  );
-                  if (after.kind != WorkspaceEntityKind.dataRow) continue;
+                  final raw = change['after']! as Map<String, Object?>;
+                  if (raw['kind'] != WorkspaceEntityKind.dataRow.name) continue;
+                  final after = WorkspaceEntity.fromJson(raw);
                   final before = change['before'] == null
                       ? null
                       : WorkspaceEntity.fromJson(
@@ -53,6 +54,7 @@ class LocalBusinessProjection extends DataTableRepository {
                   if (table == null) {
                     throw const FormatException('Missing table history');
                   }
+                  final beforeTable = previous[table.id] ?? table;
                   final values = after.data['values']! as Map<String, Object?>;
                   logs.add(
                     DataChangeLog(
@@ -68,6 +70,10 @@ class LocalBusinessProjection extends DataTableRepository {
                       createdAt: DateTime.fromMicrosecondsSinceEpoch(
                         row.read<int>('committed_at'),
                       ).toLocal(),
+                      beforeTable: beforeTable,
+                      afterTable: table,
+                      restoredFromDeletion:
+                          before?.isDeleted == true && !after.isDeleted,
                       action: after.isDeleted
                           ? DataChangeAction.delete
                           : before == null || before.isDeleted
@@ -76,7 +82,7 @@ class LocalBusinessProjection extends DataTableRepository {
                       beforeValues: before == null || before.isDeleted
                           ? null
                           : businessDisplayValues(
-                              table,
+                              beforeTable,
                               before.data['values']! as Map<String, Object?>,
                             ),
                       afterValues: after.isDeleted

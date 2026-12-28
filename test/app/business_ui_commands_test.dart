@@ -470,6 +470,20 @@ void main() {
       );
       final removed = projection.tableById(table.id)!;
       expect(removed.schemaVersion, 2);
+      await until(() => projection.snapshot.logs.length == 4);
+      final first = projection
+          .rowsOf(table.id)
+          .firstWhere((r) => r.values['名称'] == 'A');
+      final log = projection.logsOfRow(first.id);
+      expect(log.first.beforeValues, {'名称': 'A', '金额': '12.30'});
+      expect(log.first.afterValues, {'名称': 'A'});
+      expect(log.first.canRestoreTo(removed), isTrue);
+      expect(log.last.canRestoreTo(removed), isFalse);
+      await expectLater(
+        commands.restoreRow(first, log.last),
+        throwsA(isA<WorkspaceFailure>()),
+      );
+      expect(log.first.beforeTable!.columns.any((f) => f.name == '金额'), isTrue);
       for (final row in projection.rowsOf(table.id)) {
         expect(row.values.containsKey('金额'), isFalse);
         expect(row.values['名称'], isNotNull);
@@ -481,6 +495,14 @@ void main() {
       );
       final restored = projection.tableById(table.id)!;
       expect(restored.schemaVersion, 1);
+      expect(log.last.canRestoreTo(restored), isTrue);
+      await close();
+      await attach();
+      await until(() => projection.snapshot.logs.length == 6);
+      final history = projection.logsOfRow(first.id);
+      expect(history[1].beforeValues, {'名称': 'A', '金额': '12.30'});
+      expect(history[1].afterValues, {'名称': 'A'});
+      expect(history.first.afterValues!['金额'], '12.30');
       expect(
         projection
             .rowsOf(table.id)
@@ -513,6 +535,19 @@ void main() {
     await until(() => projection.tableById(table.id) != null);
     final restored = projection.tableById(table.id)!;
     expect(restored.schemaVersion, 1);
+    await close();
+    await attach();
+    await until(() => projection.snapshot.logs.length == 6);
+    for (final row in projection.rowsOf(table.id)) {
+      final history = projection.logsOfRow(row.id);
+      expect(history.map((log) => log.restoredFromDeletion), [
+        true,
+        false,
+        false,
+      ]);
+      expect(history.first.afterValues, row.values);
+      expect(history[1].canRestoreTo(restored), isFalse);
+    }
     expect(
       projection
           .rowsOf(table.id)

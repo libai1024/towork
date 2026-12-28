@@ -476,7 +476,11 @@ class BusinessUiCommands {
       store.rollbackTo(row.id, log.id);
       return;
     }
-    if (log.rowId != row.id || log.persistedValues == null) {
+    final table = store.tableById(row.tableId);
+    if (table == null ||
+        !log.canRestoreTo(table) ||
+        log.rowId != row.id ||
+        log.persistedValues == null) {
       throw const WorkspaceFailure(WorkspaceFailureCode.validation);
     }
     await _commit([

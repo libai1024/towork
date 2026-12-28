@@ -193,6 +193,9 @@ class DataChangeLog {
     required this.source,
     required this.createdAt,
     this.action = DataChangeAction.update,
+    this.restoredFromDeletion = false,
+    this.beforeTable,
+    this.afterTable,
     this.reason,
     this.sourceLabel,
     Map<String, Object?>? persistedValues,
@@ -218,6 +221,32 @@ class DataChangeLog {
   final DateTime createdAt;
 
   final DataChangeAction action;
+  final bool restoredFromDeletion;
+
+  /// A single operation can change both the schema and its rows.
+  final DataTableDef? beforeTable, afterTable;
+
+  bool canRestoreTo(DataTableDef table) {
+    if (table.id != tableId ||
+        table.archived ||
+        action == DataChangeAction.delete) {
+      return false;
+    }
+    final values = persistedValues;
+    if (values == null) return afterTable == null;
+    final columns = {for (final column in table.columns) column.id: column};
+    if (values.keys.any((id) => !columns.containsKey(id))) return false;
+    for (final column in table.columns) {
+      final value = values[column.id];
+      if (value == null) {
+        if (column.isRequired) return false;
+      } else if (column.fieldType == DataFieldType.selection &&
+          !column.enumOptions.contains(value)) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   /// AI 写入的理由（07-data-tables.md §3.4 reason 气泡）。
   final String? reason;

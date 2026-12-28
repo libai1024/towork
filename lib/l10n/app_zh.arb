@@ -1017,6 +1017,7 @@
   "restoredTheVersionFrom": "已回滚到 {v0} 的版本",
   "me": "我",
   "createdThisRow": "新建了这行",
+  "restoredThisRow": "恢复了这行",
   "deletedThisRow": "删除了这行",
   "viewOriginalImage": "查看原图",
   "viewOriginal": "{v0} 查看原图 ▸",

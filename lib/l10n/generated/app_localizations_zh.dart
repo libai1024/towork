@@ -3496,6 +3496,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get createdThisRow => '新建了这行';
 
   @override
+  String get restoredThisRow => '恢复了这行';
+
+  @override
   String get deletedThisRow => '删除了这行';
 
   @override
