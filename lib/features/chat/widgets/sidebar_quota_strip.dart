@@ -35,7 +35,6 @@ class SidebarQuotaStrip extends ConsumerWidget {
         child: AppPressable(
           onTap: onOpen,
           borderRadius: BorderRadius.circular(14),
-          semanticLabel: context.strings.addModelAccount,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(

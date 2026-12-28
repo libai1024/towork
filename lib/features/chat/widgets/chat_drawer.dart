@@ -1,39 +1,37 @@
-import 'package:towork/l10n/strings.dart';
-
-import '../../../app/app_preferences_provider.dart';
-import '../../../app/routes.dart';
-
 import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:towork/l10n/strings.dart';
 
+import '../../../app/app_preferences_provider.dart';
+import '../../../app/providers.dart';
+import '../../../app/routes.dart';
+import '../../../app/workspace_clock.dart';
+import '../../../core/categories/category_catalog.dart';
+import '../../../core/categories/widgets/category_action_sheets.dart';
+import '../../../core/categories/widgets/category_edit_sheet.dart';
+import '../../../core/membership/membership_badge.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_pressable.dart';
-import '../../../core/widgets/plush_edge.dart';
-import '../../../theme/winter_home_palette.dart';
 import '../../../core/widgets/app_toast.dart';
-import '../../../core/membership/membership_badge.dart';
-import '../../../app/providers.dart';
-import '../../../app/workspace_clock.dart';
-import '../view_models/chat_drafts.dart';
+import '../../../core/widgets/plush_edge.dart';
 import '../../../core/workspace_actions.dart';
 import '../../../domain/models/models.dart';
 import '../../../domain/use_cases/category_actions.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
-import 'workspace_search.dart';
-import '../../../core/categories/category_catalog.dart';
-import '../../../core/categories/widgets/category_action_sheets.dart';
-import '../../../core/categories/widgets/category_edit_sheet.dart';
+import '../../../theme/winter_home_palette.dart';
+import '../view_models/chat_drafts.dart';
 import 'sidebar_controls.dart';
 import 'sidebar_quota_strip.dart';
+import 'workspace_search.dart';
 
-import 'package:flutter/services.dart';
 part 'chat_drawer_categories.dart';
 part 'chat_drawer_history.dart';
 
@@ -137,81 +135,14 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
       ),
       leading: [
         SidebarQuotaStrip(onOpen: () => _go(AppRoutes.modelAccounts)),
-        GridView.count(
-          key: const ValueKey('sidebar-feature-grid'),
-          padding: winter ? const EdgeInsets.only(top: 12) : EdgeInsets.zero,
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: winter ? 8 : 4,
-          crossAxisSpacing: 4,
-          mainAxisExtent:
-              (winter ? 34 : 40) +
-              MediaQuery.textScalerOf(context).scale(winter ? 20 : 12) * 2,
-          children: [
-            for (final (icon, label, path) in workspaceEntries)
-              _feature(c, icon, label, path, route.path.startsWith(path)),
-          ],
-        ),
+        _featureGrid(c, route, winter),
         const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: AppPressable(
-                semanticLabel: _categoriesOpen
-                    ? context.strings.collapseCategories
-                    : context.strings.expandCategories,
-                onTap: () => setState(() => _categoriesOpen = !_categoriesOpen),
-                child: Row(
-                  children: [
-                    const SizedBox(width: 8),
-                    Text(
-                      context.strings.category,
-                      style: AppTextStyles.footnote.copyWith(
-                        color: c.labelSecondary,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Icon(
-                      _categoriesOpen
-                          ? LucideIcons.chevronDown
-                          : LucideIcons.chevronRight,
-                      size: 12,
-                      color: c.labelTertiary,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // 排序模式不再只能长按进入：显式按钮对键盘/
-            // 读屏/触屏用户同等可达（长按入口保留）。
-            if (!_sorting)
-              IconButton(
-                tooltip: context.strings.reorderCategoriesBuild,
-                onPressed: _categoriesOpen
-                    ? () => setState(() => _sorting = true)
-                    : null,
-                icon: Icon(
-                  LucideIcons.arrowUpDown,
-                  size: 16,
-                  color: c.labelTertiary,
-                ),
-              ),
-            if (_sorting)
-              TextButton(
-                onPressed: () => setState(() => _sorting = false),
-                child: Text(context.strings.complete),
-              ),
-            IconButton(
-              tooltip: context.strings.newCategory,
-              onPressed: () => CategoryEditSheet.showCreate(context),
-              icon: Icon(
-                LucideIcons.folderPlus,
-                size: 16,
-                color: c.labelTertiary,
-              ),
-            ),
-          ],
+        SidebarCategoryHeader(
+          open: _categoriesOpen,
+          sorting: _sorting,
+          toggle: () => setState(() => _categoriesOpen = !_categoriesOpen),
+          onSort: (value) => setState(() => _sorting = value),
+          onCreate: () => CategoryEditSheet.showCreate(context),
         ),
         if (_categoriesOpen) ...[
           _categoryList(c, categories, route, null),
@@ -386,7 +317,6 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
                   Expanded(
                     child: AppPressable(
                       minSize: 44,
-                      semanticLabel: cat.name,
                       onLongPress: () {
                         HapticFeedback.selectionClick();
                         setState(() => _sorting = true);

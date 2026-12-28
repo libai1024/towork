@@ -18,7 +18,6 @@ extension _ChatDrawerCategories on _ChatDrawerState {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final palette = WinterHomePalette.of(context);
     return AppPressable(
-      semanticLabel: label,
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: Container(
@@ -67,6 +66,29 @@ extension _ChatDrawerCategories on _ChatDrawerState {
     );
   }
 
+  Widget _featureGrid(AppColors c, Uri route, bool winter) {
+    final style = winter ? AppTextStyles.body : AppTextStyles.caption;
+    final size = MediaQuery.textScalerOf(context).scale(style.fontSize!);
+    // Reserve two *scaled* lines plus the icon, gap and vertical breathing room.
+    final extent = (winter ? 34 : 32) + (size * style.height!).ceil() * 2;
+    return LayoutBuilder(
+      builder: (context, bounds) => GridView.count(
+        key: const ValueKey('sidebar-feature-grid'),
+        padding: winter ? const EdgeInsets.only(top: 12) : EdgeInsets.zero,
+        crossAxisCount: bounds.maxWidth / 3 < size * 4 ? 2 : 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: winter ? 8 : 4,
+        crossAxisSpacing: 4,
+        mainAxisExtent: extent.toDouble(),
+        children: [
+          for (final (icon, label, path) in workspaceEntries)
+            _feature(c, icon, label, path, route.path.startsWith(path)),
+        ],
+      ),
+    );
+  }
+
   Widget _feature(
     AppColors c,
     IconData icon,
@@ -76,7 +98,6 @@ extension _ChatDrawerCategories on _ChatDrawerState {
   ) {
     final winter = widget.desktop && PlushEdgeScope.referenceHomeOf(context);
     return AppPressable(
-      semanticLabel: label,
       borderRadius: BorderRadius.circular(10),
       onTap: () => _go(path),
       child: Container(

@@ -206,6 +206,92 @@ class SidebarHeader extends StatelessWidget {
   }
 }
 
+class SidebarCategoryHeader extends StatelessWidget {
+  const SidebarCategoryHeader({
+    super.key,
+    required this.open,
+    required this.sorting,
+    required this.toggle,
+    required this.onSort,
+    required this.onCreate,
+  });
+
+  final bool open, sorting;
+  final VoidCallback toggle, onCreate;
+  final ValueChanged<bool> onSort;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final labels = context.strings;
+    final large = MediaQuery.textScalerOf(context).scale(14) > 19;
+    const done = ValueKey('sidebar-sort-done');
+    return Row(
+      children: [
+        Expanded(
+          child: AppPressable(
+            semanticLabel: open
+                ? labels.collapseCategories
+                : labels.expandCategories,
+            onTap: toggle,
+            child: ExcludeSemantics(
+              child: Row(
+                children: [
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      labels.category,
+                      maxLines: large ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.footnote.copyWith(
+                        color: c.labelSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Icon(
+                    open ? LucideIcons.chevronDown : LucideIcons.chevronRight,
+                    size: 12,
+                    color: c.labelTertiary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (!sorting)
+          IconButton(
+            tooltip: labels.reorderCategoriesBuild,
+            onPressed: open ? () => onSort(true) : null,
+            icon: Icon(
+              LucideIcons.arrowUpDown,
+              size: 16,
+              color: c.labelTertiary,
+            ),
+          )
+        else if (large)
+          IconButton(
+            key: done,
+            tooltip: labels.complete,
+            onPressed: () => onSort(false),
+            icon: Icon(LucideIcons.check, size: 20, color: c.accentText),
+          )
+        else
+          TextButton(
+            key: done,
+            onPressed: () => onSort(false),
+            child: Text(labels.complete),
+          ),
+        IconButton(
+          tooltip: labels.newCategory,
+          onPressed: onCreate,
+          icon: Icon(LucideIcons.folderPlus, size: 16, color: c.labelTertiary),
+        ),
+      ],
+    );
+  }
+}
+
 class SidebarSearchBar extends StatelessWidget {
   const SidebarSearchBar({
     super.key,
@@ -226,7 +312,6 @@ class SidebarSearchBar extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final palette = WinterHomePalette.of(context);
     final content = AppPressable(
-      semanticLabel: context.strings.search,
       onTap: onSearch,
       borderRadius: BorderRadius.circular(height / 2),
       child: SizedBox(

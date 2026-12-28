@@ -442,6 +442,7 @@ class GlassIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Tooltip(
     message: label,
+    excludeFromSemantics: true,
     child: GlassSurface(
       radius: 999,
       floatingRail: floatingRail,

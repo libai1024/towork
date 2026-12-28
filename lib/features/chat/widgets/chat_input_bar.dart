@@ -261,6 +261,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       Key? key,
     }) => Tooltip(
       message: label,
+      excludeFromSemantics: true,
       child: AppPressable(
         key: key,
         minSize: targetSize,

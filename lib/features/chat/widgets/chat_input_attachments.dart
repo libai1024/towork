@@ -256,12 +256,13 @@ class _AttachmentSources extends StatelessWidget {
             );
             buttons.add(list ? button : Expanded(child: button));
           }
-          if (list)
+          if (list) {
             return Column(
               mainAxisSize: MainAxisSize.min,
               spacing: gap,
               children: buttons,
             );
+          }
           return IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,

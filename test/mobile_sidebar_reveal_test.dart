@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/app/providers.dart';
 import 'package:towork/app/workspace_state.dart';
+import 'package:towork/core/widgets/app_pressable.dart';
 import 'package:towork/core/widgets/mobile_sidebar_reveal.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
 import 'package:towork/features/chat/widgets/chat_drawer.dart';
+import 'package:towork/l10n/strings.dart';
 import 'package:towork/main.dart';
 import 'package:towork/theme/app_theme.dart';
 
@@ -20,6 +24,85 @@ Future<void> mount(WidgetTester tester) async {
 }
 
 void main() {
+  for (final language in ['zh', 'en', 'ja']) {
+    testWidgets('窄屏大字侧栏能读出每个入口并完成分类排序 $language', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 560);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appPreferencesSnapshotProvider.overrideWith(
+              (_) => AppPreferences(language: language, fontScale: 1.15),
+            ),
+          ],
+          child: const ToWorkApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-header-menu')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final grid = find.byKey(const ValueKey('sidebar-feature-grid'));
+      final search = find.byKey(const ValueKey('sidebar-search'));
+      final labels = tester.element(grid).strings;
+      expect(labels.localeName, language);
+      final entries = find.descendant(
+        of: grid,
+        matching: find.byType(AppPressable),
+      );
+      expect(entries, findsNWidgets(6));
+      for (final (i, (_, label, _)) in workspaceEntries.indexed) {
+        final entry = entries.at(i);
+        await Scrollable.ensureVisible(tester.element(entry), alignment: .5);
+        await tester.pumpAndSettle();
+        expect(entry.hitTestable(), findsOneWidget);
+        expect(tester.getSemantics(entry).label, label);
+      }
+      final searchButton = find.descendant(
+        of: search,
+        matching: find.byType(AppPressable),
+      );
+      expect(tester.getSemantics(searchButton).label, labels.search);
+      final sort = find.byTooltip(labels.reorderCategoriesBuild);
+      await Scrollable.ensureVisible(tester.element(sort), alignment: .5);
+      await tester.pumpAndSettle();
+      await tester.tap(sort);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final done = find.byKey(const ValueKey('sidebar-sort-done'));
+      expect(done.hitTestable(), findsOneWidget);
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+      expect(sort, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('首页按钮和侧栏入口只朗读一次名称', (tester) async {
+    await mount(tester);
+    for (final label in ['打开菜单', '添加附件']) {
+      final target = find.byWidgetPredicate(
+        (w) => w is AppPressable && w.semanticLabel == label,
+      );
+      expect(tester.getSemantics(target).label, label);
+      final tooltip = find
+          .ancestor(of: target, matching: find.byType(Tooltip))
+          .first;
+      expect(tester.widget<Tooltip>(tooltip).excludeFromSemantics, isTrue);
+    }
+    await tester.tap(find.byKey(const ValueKey('chat-header-menu')));
+    await tester.pumpAndSettle();
+    final grid = find.byKey(const ValueKey('sidebar-feature-grid'));
+    for (final (_, label, _) in workspaceEntries) {
+      final title = find.descendant(of: grid, matching: find.text(label));
+      expect(tester.getSemantics(title).label, label);
+    }
+  });
+
   testWidgets('外部交接选择会话时收起侧栏并显示该会话', (tester) async {
     await mount(tester);
     final container = ProviderScope.containerOf(
