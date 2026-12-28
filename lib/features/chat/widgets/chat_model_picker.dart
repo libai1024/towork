@@ -384,7 +384,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
           })
             ChatModelPickerRow(
               key: ValueKey('model-${account.id}-$model'),
-              label: account.descriptor.preset(model)?.label ?? model,
+              label: account.descriptor.choiceLabel(model),
               showFullLabel: account.profile.product == ProviderKind.custom,
               leading: BrandLogo(brand: account.iconFor(model)),
               semanticValue: account.profile.product == ProviderKind.custom
@@ -396,6 +396,8 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
                   : null,
               semanticLabel: account.profile.product == ProviderKind.custom
                   ? '${snapshot.providerName(account)}，$model'
+                  : accounts.length > 1
+                  ? '${snapshot.connectionPrefix(account)}，$model'
                   : model,
               selected:
                   !autoRoute &&

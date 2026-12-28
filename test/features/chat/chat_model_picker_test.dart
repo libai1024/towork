@@ -354,6 +354,46 @@ void main() {
     }
   });
 
+  testWidgets('同名的 K3 显示原始模型 ID 并提交准确的选项', (tester) async {
+    await add(ProviderKind.moonshot, model: 'kimi-k3');
+    await mount(tester);
+    await provider(tester, 'platform');
+    expect(menuText('Kimi K3 (kimi-k3)'), findsOneWidget);
+    expect(menuText('Kimi K3 (k3)'), findsOneWidget);
+    expect(menuText('Kimi K3 256K'), findsOneWidget);
+    final alias = menuText('Kimi K3 (k3)');
+    await tester.ensureVisible(alias);
+    await tester.tap(alias);
+    await tester.pumpAndSettle();
+    expect(store.configuration.profile.model, 'k3');
+    expect(find.bySemanticsLabel('选择模型，Kimi K3 (k3)'), findsOneWidget);
+  });
+
+  testWidgets('同一模型的不同订阅和同组账户在选择后仍可区分', (tester) async {
+    await add(ProviderKind.moonshot, model: 'kimi-k3');
+    await add(ProviderKind.kimiCode, model: 'k3');
+    await add(ProviderKind.kimiCode, model: 'k3');
+    final saved = await service.load();
+    final secondCode = saved.accounts.last;
+    await mount(tester, size: const Size(320, 660), scale: 1.34);
+    expect(
+      find.bySemanticsLabel('选择模型，Kimi / Kimi K3 (kimi-k3)'),
+      findsOneWidget,
+    );
+    await provider(tester, 'code');
+    final option = find.byKey(ValueKey('model-${secondCode.id}-k3'));
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect((await service.load()).activeId, secondCode.id);
+    expect(
+      find.bySemanticsLabel('选择模型，Kimi Code (2) / Kimi K3'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('provider then model, browsing preserves configuration', (
     tester,
   ) async {

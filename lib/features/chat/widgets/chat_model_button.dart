@@ -11,7 +11,6 @@ import '../../../app/workspace_state.dart';
 import '../../../core/ai/brand_logos.dart';
 import '../../../core/ai/model_identity.dart';
 import '../../../core/ai/model_identity_label.dart';
-import '../../../domain/ai/model_gateway.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
@@ -64,8 +63,9 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
         : live
         ? context.strings.connectModel
         : model;
-    final custom =
-        !automatic && account?.profile.product == ProviderKind.custom;
+    final prefix = !automatic && account != null
+        ? accounts!.connectionPrefix(account)
+        : null;
     final menu = widget.onMenuSelect != null;
     final glyphSize = widget.iconOnly || menu ? 19.0 : 15.0;
     final glyph = automatic
@@ -77,8 +77,8 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
           )
         : null;
     Widget identity(TextStyle style) => ModelIdentityLabel(
-      provider: custom ? accounts!.providerName(account!) : null,
-      model: custom ? account!.profile.model : label,
+      provider: prefix,
+      model: prefix == null ? label : account!.modelLabel,
       style: style,
     );
     if (menu) {

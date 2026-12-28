@@ -148,7 +148,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
             children: [
               for (final preset in widget.descriptor.models)
                 SheetOptionRow(
-                  title: preset.label,
+                  title: widget.descriptor.choiceLabel(preset.id),
                   leading: ProviderLogo(widget.descriptor.kind),
                   selected: !_custom && preset.id == widget.controller.text,
                   onTap: () => Navigator.of(sheet).pop(preset.id),
@@ -190,7 +190,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
                     : ProviderLogo(widget.descriptor.kind, size: 14),
                 value: _custom
                     ? context.strings.customModel
-                    : widget.descriptor.preset(widget.controller.text)?.label,
+                    : widget.descriptor.choiceLabel(widget.controller.text),
                 showChevron: true,
                 enabled: widget.enabled,
                 onTap: _choose,
