@@ -749,6 +749,69 @@ void main() {
       expect(find.text('fixture-secret'), findsNothing);
     },
   );
+  for (final cached in [false, true]) {
+    testWidgets('连接测试挂起时可打开${cached ? "缓存" : "新"}目录，迟到的测试不干扰新模型', (
+      tester,
+    ) async {
+      await mount(tester);
+      Finder key(String id) => find.byKey(ValueKey(id));
+      Future<void> tap(String id) async {
+        await tester.ensureVisible(key(id));
+        await tester.tap(key(id));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('provider-field');
+      await tap('provider-custom');
+      await tester.enterText(
+        key('custom-base-url-input'),
+        'https://office.test/v1',
+      );
+      await tester.enterText(key('model-key-input'), 'test-only');
+      await tester.enterText(key('model-name-input'), 'missing-model');
+      await tester.pumpAndSettle();
+      if (cached) {
+        await tap('model-fetch');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('选择已获取的模型'), findsOneWidget);
+      }
+      final stale = Completer<void>();
+      gateway.waitForResponse = stale;
+      await tap('model-test');
+      expect(gateway.calls, 1);
+      expect(find.byTooltip('取消测试'), findsOneWidget);
+      await tap('model-fetch');
+      expect(
+        find.widgetWithText(SheetOptionRow, 'second-model'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(SheetOptionRow, 'second-model'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('测试连接'), findsOneWidget);
+      expect(gateway.directoryCalls, 1);
+      expect(
+        tester.widget<TextField>(key('model-name-input')).controller!.text,
+        'second-model',
+      );
+
+      final current = Completer<void>();
+      gateway.waitForResponse = current;
+      await tap('model-test');
+      expect(gateway.calls, 2);
+      expect(gateway.request!.profile.model, 'second-model');
+      stale.complete();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('取消测试'), findsOneWidget);
+      expect(find.textContaining('连接成功'), findsNothing);
+      expect(find.text('已取消测试'), findsNothing);
+      current.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('连接成功（未保存）'), findsOneWidget);
+      expect(vault.values, isEmpty);
+    });
+  }
+
   testWidgets('cancelled late response does not become successful', (
     tester,
   ) async {
@@ -762,6 +825,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('model-test')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('取消测试'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('测试连接'), findsOneWidget);
+    expect(find.text('已取消测试'), findsOneWidget);
     gateway.waitForResponse!.complete();
     await tester.pumpAndSettle();
     expect(find.text('已取消测试'), findsOneWidget);

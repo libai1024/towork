@@ -55,9 +55,8 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
   bool _loading = false;
   bool _loaded = false;
   bool _needsReload = false;
-  bool _busy = false;
+  bool _saving = false;
   final _drafts = <ProviderKind, ({String model, ProviderRegion region})>{};
-  int _inputRevision = 0;
   int _credentialsRevision = 0;
   String? _feedback;
   VoidCallback? _dismissTestToast;
@@ -148,13 +147,24 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
     });
   }
 
-  void _edited({bool credentials = false}) => setState(() {
+  // Detach immediately, even if the underlying transport ignores cancellation.
+  // A late result must not replace feedback or unlock a newer request.
+  void _cancelTest({bool announce = false}) {
     _dismissTestToast?.call();
-    if (credentials) _credentialsRevision++;
-    _cancellation?.cancel();
-    _inputRevision++;
-    if (!_needsReload) _feedback = null;
-  });
+    final pending = _cancellation;
+    if (pending == null) return;
+    setState(() => _cancellation = null);
+    pending.cancel();
+    if (announce) _showTestResult(context.strings.testCanceled);
+  }
+
+  void _edited({bool credentials = false}) {
+    _cancelTest();
+    setState(() {
+      if (credentials) _credentialsRevision++;
+      if (!_needsReload) _feedback = null;
+    });
+  }
 
   Future<void> _save() async {
     final service = _service;
@@ -162,7 +172,7 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
     _dismissTestToast?.call();
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      _busy = true;
+      _saving = true;
       _feedback = null;
     });
     try {
@@ -195,7 +205,7 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
         });
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -203,14 +213,10 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
     final service = _service;
     if (_busy || !_canTest || service == null) return;
     _dismissTestToast?.call();
-    final inputRevision = _inputRevision;
     final isDraft = _dirty || _account == null;
     final cancellation = ModelCancellation();
     final clock = Stopwatch()..start();
-    setState(() {
-      _busy = true;
-      _cancellation = cancellation;
-    });
+    setState(() => _cancellation = cancellation);
     try {
       final result = isDraft
           ? await service.testDraft(
@@ -220,22 +226,19 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
               key: _key.text.isEmpty ? null : _key.text,
             )
           : await service.test(_account!.id, cancellation);
-      if (!mounted || inputRevision != _inputRevision) return;
+      if (!mounted || !identical(_cancellation, cancellation)) return;
       final tokens = result.usage?['total_tokens'];
       _showTestResult(
         '${isDraft ? context.strings.connectedUnsaved : context.strings.connected} ${clock.elapsedMilliseconds} ms'
         '${tokens is num ? ' $tokens tokens' : ''}',
       );
     } catch (error) {
-      if (mounted && inputRevision == _inputRevision) {
+      if (mounted && identical(_cancellation, cancellation)) {
         _showTestResult(describeModelSettingsError(error));
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _cancellation = null;
-        });
+      if (mounted && identical(_cancellation, cancellation)) {
+        setState(() => _cancellation = null);
       }
     }
   }
@@ -369,7 +372,7 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
                             ? LucideIcons.square
                             : LucideIcons.plug,
                         onPressed: _cancellation != null
-                            ? _cancellation!.cancel
+                            ? () => _cancelTest(announce: true)
                             : !_busy && _canTest
                             ? _test
                             : null,
@@ -383,7 +386,8 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
                     controller: _model,
                     enabled: _fieldsEnabled,
                     onChanged: _edited,
-                    load: _canFetch && !_busy ? _fetchModels : null,
+                    load: _canFetch ? _fetchModels : null,
+                    onBrowse: _cancelTest,
                     credentialsRevision: _credentialsRevision,
                     icons: _icons,
                     onIconChanged: (model, icon) {

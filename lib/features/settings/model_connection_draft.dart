@@ -4,7 +4,8 @@ part of 'model_connection_page.dart';
 /// carries an API key. Only the visible provider is written on save.
 extension _ConnectionDraft on _ModelConnectionPageState {
   ProviderDescriptor get _descriptor => ProviderCatalog.of(_product);
-  bool get _fieldsEnabled => !_busy || _cancellation != null;
+  bool get _fieldsEnabled => !_saving;
+  bool get _busy => _saving || _cancellation != null;
   bool get _endpointUnchanged {
     final saved = _account?.profile;
     return saved != null &&
@@ -36,7 +37,6 @@ extension _ConnectionDraft on _ModelConnectionPageState {
 
   bool get _canSave =>
       !_busy && !_loading && !_needsReload && _canTest && _dirty;
-  bool get _saving => _busy && _cancellation == null;
   ModelDisplay get _display =>
       ModelDisplay(name: _providerName.text, icons: _icons);
 

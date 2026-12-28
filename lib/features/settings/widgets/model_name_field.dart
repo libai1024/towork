@@ -22,6 +22,7 @@ class ModelNameField extends StatefulWidget {
     required this.enabled,
     required this.onChanged,
     required this.load,
+    this.onBrowse,
     required this.credentialsRevision,
     required this.icons,
     required this.onIconChanged,
@@ -34,6 +35,7 @@ class ModelNameField extends StatefulWidget {
   final void Function(String, String?) onIconChanged;
   final Future<List<String>> Function(ModelCancellation)? load;
   final VoidCallback onChanged;
+  final VoidCallback? onBrowse;
   @override
   State<ModelNameField> createState() => _ModelNameFieldState();
 }
@@ -52,7 +54,8 @@ class _ModelNameFieldState extends State<ModelNameField> {
 
   Future<void> _browse() async {
     final load = widget.load;
-    if (load == null) return;
+    if (!widget.enabled || load == null) return;
+    widget.onBrowse?.call();
     final revision = widget.credentialsRevision;
     final choice = await AppSheet.show<String>(
       context,
@@ -71,7 +74,10 @@ class _ModelNameFieldState extends State<ModelNameField> {
         },
       ),
     );
-    if (!mounted || choice == null || revision != widget.credentialsRevision) {
+    if (!mounted ||
+        !widget.enabled ||
+        choice == null ||
+        revision != widget.credentialsRevision) {
       return;
     }
     setState(() => _custom = widget.descriptor.preset(choice) == null);
@@ -209,7 +215,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
             ? context.strings.fetchModelList
             : context.strings.selectAFetchedModel,
         icon: _cached == null ? LucideIcons.download : LucideIcons.listChecks,
-        onPressed: widget.load == null ? null : _browse,
+        onPressed: !widget.enabled || widget.load == null ? null : _browse,
       ),
     ],
   );
