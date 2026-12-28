@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers.dart';
-import '../workspace_clock.dart';
 import '../../domain/models/models.dart';
 import 'todo_view_model.dart';
 
@@ -18,7 +17,9 @@ final dailyOverviewProvider = Provider.autoDispose
           : categories.subtreeIds(query.categoryId!);
       return DailyOverview.from(
         todos: ref.watch(todoListProvider),
-        day: query.day ?? ref.watch(workspaceClockProvider).now,
+        // Counts and the selected day must agree even if a repository event
+        // lands between midnight and the clock's next invalidation.
+        day: query.day ?? base.now,
         now: base.now,
         categoryIds: scope,
       );

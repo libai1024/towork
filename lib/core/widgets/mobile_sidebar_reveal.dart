@@ -36,7 +36,6 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
   );
   LocalHistoryEntry? _history;
   bool _sidebarMounted = false;
-  bool _endSidebarMounted = false;
   double _dragSide = 1;
   double _width = 0;
   bool _disposing = false;
@@ -46,9 +45,7 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
 
   void _prepareOpening({bool end = false}) {
     FocusManager.instance.primaryFocus?.unfocus();
-    if (end && !_endSidebarMounted) {
-      setState(() => _endSidebarMounted = true);
-    } else if (!end && !_sidebarMounted) {
+    if (!end && !_sidebarMounted) {
       setState(() => _sidebarMounted = true);
     }
     final route = ModalRoute.of(context);
@@ -84,7 +81,7 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
   }
 
   void _settle(double target) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (MediaQuery.disableAnimationsOf(context) || _animation.value == target) {
       _animation.value = target;
     } else {
       _animation.animateTo(target, curve: Curves.easeOutCubic);
@@ -186,7 +183,10 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
                           ),
                         ),
                       ),
-                    if (_endSidebarMounted && widget.endSidebar != null)
+                    // Release the daily panel and its date filters once closed.
+                    // Keep the drag recognizer mounted until the finger lifts.
+                    if (widget.endSidebar != null &&
+                        (_animation.value < 0 || (_dragging && _dragSide < 0)))
                       Positioned(
                         right: 0,
                         top: 0,
