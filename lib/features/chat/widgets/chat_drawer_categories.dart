@@ -75,7 +75,9 @@ extension _ChatDrawerCategories on _ChatDrawerState {
       builder: (context, bounds) => GridView.count(
         key: const ValueKey('sidebar-feature-grid'),
         padding: winter ? const EdgeInsets.only(top: 12) : EdgeInsets.zero,
-        crossAxisCount: bounds.maxWidth / 3 < size * 4 ? 2 : 3,
+        crossAxisCount: !widget.desktop && bounds.maxWidth / 3 < size * 4
+            ? 2
+            : 3,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         mainAxisSpacing: winter ? 8 : 4,

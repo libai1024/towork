@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../app/workspace_layout.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import 'app_pressable.dart';
@@ -49,7 +50,7 @@ class AppSheet {
     // 遮罩走 scrim token（黑色基底），沿用既有的明暗两档透明度。
     final barrier = AppColors.of(context).scrim
         .withValues(alpha: dark ? .36 : .18);
-    if (MediaQuery.sizeOf(context).width >= 900) {
+    if (usesDesktopWorkspace(MediaQuery.sizeOf(context))) {
       return showDialog<T>(
         context: context,
         useRootNavigator: false,

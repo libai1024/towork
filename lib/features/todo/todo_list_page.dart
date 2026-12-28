@@ -464,7 +464,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
         ],
       ),
     ];
-    if (MediaQuery.sizeOf(context).width >= desktopBreakpoint) {
+    if (usesDesktopWorkspace(MediaQuery.sizeOf(context))) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Row(

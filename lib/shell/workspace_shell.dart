@@ -24,7 +24,7 @@ class WorkspaceShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (MediaQuery.sizeOf(context).width < desktopBreakpoint) return child;
+    if (!usesDesktopWorkspace(MediaQuery.sizeOf(context))) return child;
     final c = AppColors.of(context);
     final winter = PlushEdgeScope.referenceHomeOf(context);
     final railWidth = winter

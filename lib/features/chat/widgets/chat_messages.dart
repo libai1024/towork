@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/widgets/reply_copy_button.dart';
 import '../../../core/widgets/plush_edge.dart';
-import '../../../app/workspace_state.dart' show desktopBreakpoint;
+import '../../../app/workspace_state.dart' show usesDesktopWorkspace;
 import '../../../theme/winter_home_palette.dart';
 
 import 'package:intl/intl.dart';
@@ -63,8 +63,7 @@ class UserBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final winter = PlushEdgeScope.referenceHomeOf(context);
-    final wide =
-        winter && MediaQuery.sizeOf(context).width >= desktopBreakpoint;
+    final wide = winter && usesDesktopWorkspace(MediaQuery.sizeOf(context));
     final palette = WinterHomePalette.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final outline = !wide && dark ? palette.hairline : palette.bubbleLine;
@@ -329,7 +328,7 @@ class _StreamingTextState extends State<_StreamingText>
     final c = AppColors.of(context);
     final wide =
         PlushEdgeScope.referenceHomeOf(context) &&
-        MediaQuery.sizeOf(context).width >= desktopBreakpoint;
+        usesDesktopWorkspace(MediaQuery.sizeOf(context));
     final style = AppTextStyles.chatBody.copyWith(
       color: c.labelPrimary,
       fontSize: wide ? 16.5 : null,

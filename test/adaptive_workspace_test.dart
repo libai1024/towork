@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:towork/shell/router.dart';
 import 'package:towork/app/workspace_state.dart';
 import 'package:towork/features/chat/widgets/chat_drawer.dart';
+import 'package:towork/features/todo/todo_list_page.dart';
 import 'package:towork/main.dart';
 import 'package:towork/app/providers.dart';
 
@@ -40,6 +41,32 @@ GoRouter routerOf(WidgetTester tester) =>
         .read(appRouterProvider);
 
 void main() {
+  testWidgets('长屏手机横屏保留移动入口，待办可以返回原对话', (tester) async {
+    await mount(tester, const Size(915, 412));
+    final menu = find.byKey(const ValueKey('chat-header-menu'));
+    expect(menu.hitTestable(), findsOneWidget);
+    expect(find.byType(ChatDrawer), findsNothing);
+    final plus = find.byKey(const ValueKey('add-attachment'));
+    expect(tester.getSize(plus).width, 48);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('待办'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TodoListPage), findsOneWidget);
+    expect(find.byType(ChatDrawer), findsNothing);
+    await tester.tap(find.byTooltip('返回对话首页'));
+    await tester.pumpAndSettle();
+    expect(menu.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('平板横屏继续使用常驻侧栏', (tester) async {
+    await mount(tester, const Size(960, 600));
+    expect(find.byType(ChatDrawer), findsOneWidget);
+    expect(find.byTooltip('收起侧栏').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'desktop grid is 3 by 2, and sidebar persists through all tools',
     (tester) async {

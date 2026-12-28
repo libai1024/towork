@@ -115,7 +115,7 @@ class _WorkspaceSearchState extends ConsumerState<_WorkspaceSearch> {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final media = MediaQuery.of(context);
-    final desktop = media.size.width >= desktopBreakpoint;
+    final desktop = usesDesktopWorkspace(media.size);
     final results = ref.watch(workspaceSearchResultsProvider(_query));
     final sessions = results.sessions;
     final todos = results.todos;

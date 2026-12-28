@@ -289,7 +289,7 @@ components:
 - 输入区水平留白使用 `page-inset`，贴近底部安全区并保留 10 逻辑像素间距。待办、资料和设置从侧栏进入。
 - 对话阅读栏最大宽度为 760 逻辑像素，手机与桌面内边距分别使用 `reading-inset` 与 `desktop-reading-inset`。顶部操作覆盖在同一个 Stack 中，消息初始上留白为 76 逻辑像素。输入区高度由 `ChatComposerLayout` 测量，列表底部留白等于实际输入区高度加 16，末条内容可滚至完整可见。
 - 桌面空首页内容最大宽度为 768 逻辑像素，W 与问候相距 14 逻辑像素，问候下方保留 32 逻辑像素再呈现输入区。窗口变窄时内容按可用宽度收缩。
-- Desktop breakpoint: 900 logical px. Persistent sidebar 276px; collapsed rail 60px. Desktop feature grid remains exactly 3 columns and 2 rows; mobile uses vertical icon-and-label entries matching the supplied sidebar. Categories immediately follow; recent conversation groups occupy remaining scroll space; glass search and account anchored below. The new-conversation action is aligned to the right edge of the sidebar header on both platforms.
+- [工作区布局](lib/app/workspace_layout.dart)在窗口宽度达到 900 逻辑像素时显示常驻侧栏。Android 与 iOS 同时要求短边达到 600 逻辑像素，横屏手机继续使用抽屉和页面返回键。标准桌面侧栏展开宽 276、收起宽 60，六个入口排成三列两行。手机在大字号窄窗口中改用两列，入口高度随两行文字的实际行高调整。分类和最近会话在入口下方滚动，搜索与账户固定在侧栏两端。
 
 - Mobile sidebar reveal follows the supplied Kimi sliding-page reference: the sidebar stays on the bottom layer while the full-width main page translates right by 85% of the viewport (maximum 380px, at least 48px of the page remains visible). The page keeps its layout and draft, with 36px continuous corners, a fine outline, soft leading shadow and a light wash. No dark scrim covers the sidebar. Edge swipes track the finger; swiping left, tapping the exposed page or Android Back closes it. Vertical scrolling and category long presses remain independent. Reduced motion skips the settling animation. Android system bars are transparent, with safe areas protecting controls.
 
@@ -301,7 +301,7 @@ components:
 
 顶部栏背景保持透明，菜单按钮与右侧操作组分别保留局部玻璃材质。控件亮色 tint 透明度为 0.62，深色为 0.45，模糊 sigma 为 18，关闭投影。消息真实地从操作组下方滚过，初始留白由阅读栏提供。
 
-输入区 tint 透明度为亮色 0.84、深色 0.80，模糊 sigma 为 16。模型菜单沿用共享玻璃默认值，亮色 0.92、深色 0.88，模糊 sigma 为 12。共享悬浮投影分为环境层与近接层，具体值记录于 `.impeccable/design.json`。连续曲率由 `RoundedSuperellipseBorder` 与 `ClipRSuperellipse` 提供。[玻璃组件](lib/core/widgets/glass_surface.dart)
+输入区 tint 透明度为亮色 0.84、深色 0.80，模糊 sigma 为 16。白色预览只给首页左右两组导航使用[渐变和悬浮阴影](lib/theme/white_light_surfaces.dart)，输入框与普通转写结果使用实白底深色字。附件面板保留 0.97 的底色不透明度。模型菜单沿用共享玻璃默认值，亮色 0.92、深色 0.88，模糊 sigma 为 12。共享悬浮投影分为环境层与近接层，具体值记录于 `.impeccable/design.json`。连续曲率由 `RoundedSuperellipseBorder` 与 `ClipRSuperellipse` 提供。[玻璃组件](lib/core/widgets/glass_surface.dart)
 
 高对比度或 `accessibleNavigation` 生效时，玻璃使用实色、清晰边线并关闭模糊与投影。降低动态效果由支持该设置的共享控件关闭过渡。Flutter 当前通过自身材质与模糊实现层级。
 
@@ -332,19 +332,21 @@ AI 待办结果与 Agent 审批使用 `bg-primary` 实体色和细分界线。�
 
 ### 输入区
 
-横屏键盘或小窗压缩可用高度时，输入框和操作合成一行。优先保证编辑、附件和发送可用，宽度足够时保留模型入口。高度不足时暂时收起顶栏，附件预览可在输入区内向上回看。键盘收起或屏幕旋转后恢复原有布局，保留草稿、选区与焦点。
+横屏键盘或小窗压缩可用高度时，输入框和操作合成一行。编辑、附件、模型和发送操作始终可达。单行内宽不足 420 逻辑像素时只显示模型图标，读屏仍报告完整名称。高度不足时暂时收起顶栏，附件预览可在输入区内向上回看。键盘收起或屏幕旋转后恢复原有布局，保留草稿、选区与焦点。
 
-主聊天输入区采用两排布局。文字或语音状态位于上排，下排依次放附件、模型名称和语音、键盘、发送或停止操作。发送与停止使用主题前景实心圆，其他操作保持清晰图标。手机主输入区的圆形操作采用 `button-primary-mobile` 与 `button-ghost-mobile`，语音点击区与模型入口最小尺寸同为 48 逻辑像素。桌面与快问紧凑输入区沿用 44 逻辑像素规格，分别对应基础 `button-primary` 与 `button-ghost`。模型入口使用黑白供应商图标和当前模型名称，标签使用 12/16 字阶。模型菜单、配置表单、模型目录与待办来源使用同一图标映射。已知账户按实际供应商取标，自定义账户使用通用连接图标。侧栏额度卡第一行显示供应商黑白图标和名称，第二行以并排横条显示各周期的剩余百分比。标签按接口返回的周期使用 5h、日限、周限、月限。按量账户显示余额。[输入组件](lib/features/chat/widgets/chat_input_bar.dart)、[模型入口](lib/features/chat/widgets/chat_model_button.dart)
+主聊天输入区采用两排布局。文字或语音状态位于上排，下排依次放附件、模型名称和语音、键盘、发送或停止操作。发送与停止使用主题前景实心圆，其他操作保持清晰图标。手机主输入区的圆形操作采用 `button-primary-mobile` 与 `button-ghost-mobile`，语音点击区与模型入口最小尺寸同为 48 逻辑像素。桌面与快问紧凑输入区沿用 44 逻辑像素规格，分别对应基础 `button-primary` 与 `button-ghost`。模型入口使用黑白供应商图标和当前模型名称，标签使用 12/16 字阶。模型菜单、配置表单、模型目录与待办来源使用同一图标映射。内置供应商按账户取标，自定义账户按当前模型匹配图标并允许手动覆盖。侧栏额度卡第一行显示供应商黑白图标和名称，第二行以并排横条显示各周期的剩余百分比。标签按接口返回的周期使用 5h、日限、周限、月限。按量账户显示余额。[输入组件](lib/features/chat/widgets/chat_input_bar.dart)、[模型入口](lib/features/chat/widgets/chat_model_button.dart)
 
 模型与额度页的 API 和 Plan 卡片等高。供应商图标、名称、计费标记与模型在首行，第二行展示余额或并排的周期横条。周期和百分比沿用侧栏组件，窄屏或大字号时可横向滑动。额度重置时间和账户优先级在更多菜单中查看。
 
-首次使用遵循默认语音偏好，输入模式切换一步可达。输入内容、发送失败草稿、附件、语音取消窗口和键盘快捷键继续由原交互链路管理。主聊天和半屏快问共用按住说话交互。开始录音时轻震，聊天内容隐入当前主题的暖纸或炭灰底色。默认皮肤的居中转写采用与发送键一致的反色文字和背景。[冬日软绒首页](docs/design/EDGE-SKINS.md)的转写框随主题使用燕麦色或石墨色绒面。取消态使用项目警示色。底部弧面供拇指停留，两侧弧区贴着屏幕外缘。手指滑入左侧取消区或右侧编辑区时整片变色并轻震，转写下方显示松手动作。滑回中央松手发送。半屏快问只在卡片内显示录音反馈。选择编辑后将最终转写放入草稿并聚焦输入框。手机文字模式下，空且未聚焦的输入框支持点按打字、长按转文字。已有草稿保留系统选字手势。键盘空格按住与松开共用录音流程，读屏操作与系统语音快捷入口保留直接听写。减少动态效果时使用静态麦克风图标。失败通过简短 Toast 反馈，Android 使用随包本地识别器。
+首次使用遵循默认语音偏好，输入模式切换一步可达。输入内容、发送失败草稿、附件、语音取消窗口和键盘快捷键继续由原交互链路管理。主聊天和半屏快问共用按住说话交互。开始录音时轻震，聊天内容隐入当前主题的暖纸或炭灰底色。默认皮肤的居中转写采用与发送键一致的反色文字和背景。[冬日软绒首页](docs/design/EDGE-SKINS.md)的转写框随主题使用燕麦色或石墨色绒面。取消态使用项目警示色。底部弧面供拇指停留，两侧弧区贴着屏幕外缘。手指滑入左侧取消区或右侧编辑区时整片变色并轻震，转写下方显示松手动作。滑回中央松手发送。半屏快问只在卡片内显示录音反馈。录音中点编辑或在转写中改选编辑，都会等待最后一句写入草稿再聚焦输入框。转写时切至后台则保留文字并停止自动发送。Android 返回键先退出当前录音层。旋转屏幕后，重新以第一个触点确认滑动距离。手机文字模式下，空且未聚焦的输入框支持点按打字、长按转文字。已有草稿保留系统选字手势。键盘空格按住与松开共用录音流程，读屏操作与系统语音快捷入口保留直接听写。减少动态效果时使用静态麦克风图标。失败通过简短 Toast 反馈，Android 使用随包本地识别器。
+
+添加附件时，拍照、选图和文本文件入口按内容等高排列。大字号或空间不足时改为可滚动列表。桌面只显示设备支持的来源。模型菜单的深度思考与分类编辑的归档开关均可点按整行切换，读屏聚焦一次即可获取名称和开关状态。
 
 ### 模型菜单与品牌
 
 菜单锚定输入区模型入口，位置随键盘与窗口变化更新，使用透明遮罩。生产入口先按供应商分组，点击后在同一浮层显示模型名称，并提供返回供应商的操作。浏览供应商时保持当前配置，选择模型后保存。自动换用和管理账户位于一级列表，深度思考位于当前供应商的二级列表。重复供应商账户在二级列表分组，历史和自定义模型仍可选择。模型菜单宽 208、最大高 300 逻辑像素，使用 12/16 字阶。按用户要求采用 36 最小行高的紧凑菜单行，外边距 4、行内水平 6，正文到边缘共 10，图文间距 6。长名称允许两行，系统及应用字号放大后自然撑高；完整模型标识提供读屏标签。可用高度受安全区与键盘限制，内容滚动。主聊天与快问共用入口和两级菜单。[模型菜单](lib/features/chat/widgets/chat_model_picker.dart)、[锚定容器](lib/core/widgets/app_anchored_popover.dart)
 
-Kimi、DeepSeek、Claude、Gemini 和 OpenAI 使用来源明确的 SVG，浅色主题统一黑色、深色主题统一白色。智谱保留官方 PNG 的字母标识，通过灰度滤镜显示。所有素材保持原始比例。自定义兼容连接使用中性插头图标，模型名称保留真实身份。品牌素材出处与许可集中记录。[素材说明](assets/brands/README.md)、[品牌映射](lib/core/ai/brand_logos.dart)
+Kimi、DeepSeek、Claude、Gemini 和 OpenAI 使用来源明确的 SVG，浅色主题统一黑色、深色主题统一白色。智谱保留官方 PNG 的字母标识，通过灰度滤镜显示。所有素材保持原始比例。自定义连接可以命名，每个模型优先使用该账户保存的手动图标，恢复自动时按模型名称识别。无法识别时显示中性插头图标，模型名称保持原值。品牌素材出处与许可集中记录。[素材说明](assets/brands/README.md)、[品牌映射](lib/core/ai/brand_logos.dart)
 
 ### 手机主入口
 

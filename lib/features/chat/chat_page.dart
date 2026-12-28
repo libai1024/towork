@@ -68,7 +68,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final session = ref
         .read(sessionListProvider.notifier)
         .sessionById(_currentSessionId);
-    final desktop = MediaQuery.sizeOf(context).width >= desktopBreakpoint;
+    final desktop = usesDesktopWorkspace(MediaQuery.sizeOf(context));
     final empty = session == null;
     final content = empty ? _emptyHome(desktop) : _conversation(c, desktop);
     // The floating header paints after the composer. Hide its actions from

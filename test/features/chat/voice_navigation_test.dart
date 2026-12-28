@@ -177,6 +177,42 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final width in [844.0, 915.0]) {
+    testWidgets('按住说话旋转到横屏后，首次触点不误取消，仍能主动选择编辑 $width', (tester) async {
+      await mount(tester, Size(412, width));
+      final gesture = await tester.startGesture(tester.getCenter(voice));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      final id = speech.starts.single;
+      speech.emit(id, SpeechEventKind.partial, text: '旋转时记录');
+      tester.view.physicalSize = Size(width, 412);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('voice-live-panel')), findsOneWidget);
+      final cancel = find.byKey(const ValueKey('voice-target-cancel'));
+      final revise = find.byKey(const ValueKey('voice-target-revise'));
+      final resumed = width < 900
+          ? tester.getCenter(cancel)
+          : const Offset(457, 326);
+      await gesture.moveTo(resumed);
+      await tester.pump();
+      await gesture.moveBy(const Offset(1, 0));
+      await tester.pump();
+      expect(find.text('松开取消'), findsNothing);
+      expect(find.text('松开发送'), findsOneWidget);
+      expect(speech.cancels, isEmpty);
+      await gesture.moveTo(tester.getCenter(revise));
+      await tester.pump();
+      expect(find.text('松开编辑'), findsOneWidget);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(speech.stops, [id]);
+      speech.emit(id, SpeechEventKind.finalResult, text: '旋转时记录的完整一句话');
+      await tester.pumpAndSettle();
+      expect(find.text('旋转时记录的完整一句话'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('主动取消不保留文字', (tester) async {
     final scope = await mount(tester, const Size(390, 844));
     await dictate(tester);

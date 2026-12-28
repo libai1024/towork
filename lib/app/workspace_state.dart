@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app_preferences_provider.dart';
 import 'local_chat_runtime.dart';
 
+export 'workspace_layout.dart';
+
 /// UI-only state shared by the desktop shell and the mobile conversation.
 final currentSessionIdProvider = StateProvider<String?>((ref) => null);
 
@@ -34,8 +36,6 @@ final chatModelProvider = StateProvider<String>((ref) {
             .profile
             .model;
 });
-
-const desktopBreakpoint = 900.0;
 
 final chatAgentEnabledProvider = StateProvider<bool>((ref) => true);
 

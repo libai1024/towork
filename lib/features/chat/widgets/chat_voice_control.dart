@@ -50,6 +50,7 @@ class ChatVoiceControl extends StatefulWidget {
 
 class _ChatVoiceControlState extends State<ChatVoiceControl> {
   Offset _pressOrigin = Offset.zero;
+  Size? _pressViewport;
   bool _keyHeld = false, _touchHeld = false;
   Offset? _contact;
   int _pressSerial = 0;
@@ -122,13 +123,25 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
             : null,
         onLongPressStart: widget.enabled
             ? (details) {
-                final box = context.findRenderObject()! as RenderBox;
-                _pressOrigin = box.localToGlobal(details.localPosition);
+                _pressOrigin = details.globalPosition;
+                _pressViewport = MediaQuery.sizeOf(context);
                 widget.onStart();
               }
             : null,
         onLongPressMoveUpdate: widget.enabled
-            ? (details) => widget.onMove(_pressOrigin, details.offsetFromOrigin)
+            ? (details) {
+                final viewport = MediaQuery.sizeOf(context);
+                if (_pressViewport != viewport) {
+                  // The first sample after rotation belongs to a new coordinate
+                  // system. Restart the drag threshold at this touch point.
+                  _pressOrigin = details.globalPosition;
+                  _pressViewport = viewport;
+                }
+                widget.onMove(
+                  _pressOrigin,
+                  details.globalPosition - _pressOrigin,
+                );
+              }
             : null,
         onLongPressEnd: widget.enabled
             ? (_) {

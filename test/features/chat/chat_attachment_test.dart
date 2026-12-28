@@ -186,6 +186,24 @@ void main() {
     expect(first.top, greaterThan(640));
   });
 
+  testWidgets('宽屏手机横向显示时附件仍从底部展开，键盘上方可关闭', (tester) async {
+    await mount(tester, mobile: true, size: const Size(915, 412));
+    await tester.tap(find.byTooltip('添加附件'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 248);
+    await tester.pumpAndSettle();
+    for (final label in sources) {
+      final tile = sourceTile(label);
+      expect(tile.hitTestable(), findsOneWidget);
+      expect(tester.getRect(tile).bottom, lessThanOrEqualTo(164));
+    }
+    await tester.tap(find.byTooltip('关闭'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('大字号小窗键盘上方可滚动到每个附件入口并选取文本文件', (tester) async {
     await mount(tester, mobile: true, scale: 2.2, size: const Size(320, 530));
     await tester.tap(find.byTooltip('添加附件'));
