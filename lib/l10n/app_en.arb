@@ -270,6 +270,14 @@
       }
     }
   },
+  "rejectAllPending": "Reject all {count}",
+  "@rejectAllPending": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
   "rejectAction": "Reject",
   "acceptAll": "Accept all",
   "acceptSelected": "Accept selected ({v0})",
@@ -280,7 +288,7 @@
       }
     }
   },
-  "rejectSelected": "Reject selected ({v0})",
+  "rejectSelected": "Reject {v0}",
   "@rejectSelected": {
     "placeholders": {
       "v0": {

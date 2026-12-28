@@ -551,6 +551,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String rejectAllPending(Object count) {
+    return 'Reject all $count';
+  }
+
+  @override
   String get rejectAction => 'Reject';
 
   @override
@@ -563,7 +568,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String rejectSelected(Object v0) {
-    return 'Reject selected ($v0)';
+    return 'Reject $v0';
   }
 
   @override

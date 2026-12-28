@@ -10,7 +10,9 @@ class AgentApprovalActions extends StatelessWidget {
   const AgentApprovalActions({
     super.key,
     required this.selected,
-    required this.multiple,
+    required this.total,
+    this.onSetAll,
+    this.onRejectAll,
     required this.onConfirm,
     required this.onReject,
     required this.onCancel,
@@ -19,7 +21,10 @@ class AgentApprovalActions extends StatelessWidget {
   });
 
   final int selected;
-  final bool multiple;
+  final int total;
+  bool get multiple => total > 1;
+  final ValueChanged<bool>? onSetAll;
+  final VoidCallback? onRejectAll;
   final VoidCallback? onConfirm, onReject, onRefresh, onCancel;
   final String? replyText;
 
@@ -36,47 +41,73 @@ class AgentApprovalActions extends StatelessWidget {
       tapTargetSize: MaterialTapTargetSize.padded,
       visualDensity: VisualDensity.standard,
     );
-    return Row(
+    return OverflowBar(
+      alignment: MainAxisAlignment.spaceBetween,
+      overflowAlignment: OverflowBarAlignment.end,
       children: [
-        if (replyText != null) ReplyCopyButton(text: replyText!),
-        MenuAnchor(
-          menuChildren: [
-            if (onRefresh != null)
-              MenuItemButton(
-                onPressed: onRefresh,
-                child: Text(s.refreshChanges),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (replyText != null) ReplyCopyButton(text: replyText!),
+            MenuAnchor(
+              menuChildren: [
+                if (multiple && onSetAll != null)
+                  MenuItemButton(
+                    onPressed: () => onSetAll!(selected != total),
+                    child: Text(
+                      selected == total ? s.deselectAll : s.selectAll,
+                    ),
+                  ),
+                if (multiple && onRejectAll != null)
+                  MenuItemButton(
+                    key: const ValueKey('agent-reject-all'),
+                    onPressed: onRejectAll,
+                    child: Text(s.rejectAllPending(total)),
+                  ),
+                if (onRefresh != null)
+                  MenuItemButton(
+                    onPressed: onRefresh,
+                    child: Text(s.refreshChanges),
+                  ),
+                MenuItemButton(
+                  onPressed: onCancel,
+                  child: Text(s.cancelRequest),
+                ),
+              ],
+              builder: (context, menu, _) => IconButton(
+                key: const ValueKey('agent-approval-more'),
+                tooltip: s.more,
+                icon: Icon(
+                  LucideIcons.ellipsis,
+                  size: 18,
+                  color: c.labelSecondary,
+                ),
+                onPressed: onCancel == null
+                    ? null
+                    : (menu.isOpen ? menu.close : menu.open),
               ),
-            MenuItemButton(onPressed: onCancel, child: Text(s.cancelRequest)),
+            ),
           ],
-          builder: (context, menu, _) => IconButton(
-            key: const ValueKey('agent-approval-more'),
-            tooltip: s.more,
-            icon: Icon(LucideIcons.ellipsis, size: 18, color: c.labelSecondary),
-            onPressed: onCancel == null
-                ? null
-                : (menu.isOpen ? menu.close : menu.open),
-          ),
         ),
-        Expanded(
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Flexible(
-                child: TextButton(
+        if (multiple && selected == 0)
+          TextButton(
+            key: const ValueKey('agent-select-all'),
+            onPressed: onSetAll == null ? null : () => onSetAll!(true),
+            child: Text(s.selectAll),
+          )
+        else
+          LayoutBuilder(
+            builder: (context, space) {
+              final buttons = [
+                TextButton(
                   key: const ValueKey('agent-reject'),
                   onPressed: onReject,
                   style: style,
                   child: Text(
-                    s.rejectAction,
-                    semanticsLabel: multiple
-                        ? s.rejectSelected(selected)
-                        : null,
+                    multiple ? s.rejectSelected(selected) : s.rejectAction,
                   ),
                 ),
-              ),
-              Flexible(
-                flex: 2,
-                child: FilledButton(
+                FilledButton(
                   key: const ValueKey('agent-approve'),
                   onPressed: onConfirm,
                   style: style,
@@ -84,10 +115,25 @@ class AgentApprovalActions extends StatelessWidget {
                     multiple ? s.confirmSelection(selected) : s.confirm,
                   ),
                 ),
-              ),
-            ],
+              ];
+              // Preserve the action pair on one row at typical sizes. Very
+              // large text needs a full line for the longer translations.
+              final em = MediaQuery.textScalerOf(context)
+                  .scale(AppTextStyles.footnote.fontSize!);
+              if (space.maxWidth < 11 * em) {
+                return OverflowBar(
+                  overflowAlignment: OverflowBarAlignment.end,
+                  children: buttons,
+                );
+              }
+              return Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final button in buttons) Flexible(child: button),
+                ],
+              );
+            },
           ),
-        ),
       ],
     );
   }

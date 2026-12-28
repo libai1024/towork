@@ -976,6 +976,12 @@ abstract class AppLocalizations {
   /// **'Confirm {count}'**
   String confirmSelection(int count);
 
+  /// No description provided for @rejectAllPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject all {count}'**
+  String rejectAllPending(Object count);
+
   /// No description provided for @rejectAction.
   ///
   /// In en, this message translates to:
@@ -997,7 +1003,7 @@ abstract class AppLocalizations {
   /// No description provided for @rejectSelected.
   ///
   /// In en, this message translates to:
-  /// **'Reject selected ({v0})'**
+  /// **'Reject {v0}'**
   String rejectSelected(Object v0);
 
   /// No description provided for @refreshChanges.

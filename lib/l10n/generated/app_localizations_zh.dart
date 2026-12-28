@@ -490,6 +490,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String rejectAllPending(Object count) {
+    return '拒绝全部 $count 项';
+  }
+
+  @override
   String get rejectAction => '拒绝';
 
   @override
@@ -502,7 +507,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String rejectSelected(Object v0) {
-    return '拒绝选中（$v0）';
+    return '拒绝 $v0 项';
   }
 
   @override

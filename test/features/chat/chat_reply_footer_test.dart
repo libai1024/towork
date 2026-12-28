@@ -35,6 +35,16 @@ class _Generation extends ChatViewModel {
         selectSession: (_) {},
       );
   final undone = <String>[];
+  final decisions = <AgentApproval>[];
+  @override
+  Future<void> resumeRun(
+    String id, {
+    AgentApproval? approval,
+    bool retry = false,
+  }) async {
+    decisions.add(approval!);
+  }
+
   void publish(ChatGenerationState value) => state = value;
   @override
   Future<void> undoRun(String id) async => undone.add(id);
@@ -195,6 +205,95 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 16));
   }
+
+  AgentRun pending({
+    int revision = 1,
+    int round = 1,
+    List<String> ids = const ['a', 'b', 'c'],
+  }) {
+    var initial = run(
+      status: AgentRunStatus.awaitingConfirmation,
+      writes: false,
+    );
+    for (var i = 0; i < revision; i++) {
+      initial = initial.next(
+        AgentRunStatus.awaitingConfirmation,
+        round: round,
+        proposal: {
+          'id': 'proposal-$revision',
+          'digest': 'digest-$revision',
+          'calls': [
+            for (final id in ids)
+              {
+                'tool_call_id': id,
+                'operation': 'create',
+                'name': 'todo_create',
+                'intent_patch': {'title': '任务 $id'},
+                'after': {'title': '任务 $id'},
+                'mutation': {'entity_id': 'todo-$id'},
+              },
+          ],
+        },
+      );
+    }
+    return initial;
+  }
+
+  testWidgets('刷新、离开再回来均保留已取消的勾选，确认绑定最新预览和确切子集', (tester) async {
+    project([turn(pending())]);
+    await mount(tester);
+    final second = find.byKey(const ValueKey('agent-select-b'));
+    await tester.tap(second);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(second).value, isFalse);
+    final refreshed = pending(revision: 2, ids: ['b', 'c', 'a']);
+    project([turn(refreshed)]);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(second).value, isFalse);
+    await unmount(tester);
+    await mount(tester);
+    expect(tester.widget<Checkbox>(second).value, isFalse);
+    expect(find.text('确认 2 项'), findsOneWidget);
+    expect(find.text('拒绝 2 项'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('agent-approve')));
+    await tester.pumpAndSettle();
+    final decision = generation.decisions.single;
+    expect(decision.runRevision, refreshed.revision);
+    expect(decision.digest, 'digest-2');
+    expect(decision.selectedToolCallIds, unorderedEquals(['a', 'c']));
+    expect(decision.reject, isFalse);
+    project([turn(pending(revision: 3, round: 2))]);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Checkbox>(second).value, isTrue);
+    await unmount(tester);
+  });
+
+  testWidgets('取消全选不会授权任何修改，可重新全选或明确拒绝全部', (tester) async {
+    project([turn(pending())]);
+    await mount(tester);
+    final more = find.byKey(const ValueKey('agent-approval-more'));
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(more);
+    await tap(find.text('取消全选'));
+    expect(find.byKey(const ValueKey('agent-approve')), findsNothing);
+    expect(find.byKey(const ValueKey('agent-reject')), findsNothing);
+    expect(generation.decisions, isEmpty);
+    await tap(find.byKey(const ValueKey('agent-select-all')));
+    expect(find.text('确认 3 项'), findsOneWidget);
+    await tap(find.byKey(const ValueKey('agent-select-b')));
+    await tap(more);
+    await tap(find.text('拒绝全部 3 项'));
+    expect(generation.decisions.single.reject, isTrue);
+    expect(
+      generation.decisions.single.selectedToolCallIds,
+      unorderedEquals(['a', 'b', 'c']),
+    );
+    await unmount(tester);
+  });
 
   testWidgets('multiple interactive panels share one terminal action row', (
     tester,

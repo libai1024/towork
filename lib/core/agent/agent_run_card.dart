@@ -95,10 +95,24 @@ class AgentRunCard extends ConsumerStatefulWidget {
   ConsumerState<AgentRunCard> createState() => _AgentRunCardState();
 }
 
+/// An unchecked write must stay unchecked when the same round is refreshed,
+/// reordered or scrolled off screen. Retain only this window's pending choices.
+final _selectionProvider = StateProvider.autoDispose
+    .family<Set<String>?, (String, int)>((ref, key) {
+      final keep = ref.keepAlive();
+      ref.listen(sessionListProvider, (_, _) {
+        final run = ref
+            .read(localChatRuntimeProvider)
+            ?.projection
+            .turn(key.$1)
+            ?.run;
+        if (run?.round != key.$2 || run?.proposal == null) keep.close();
+      });
+      return null;
+    });
+
 class _AgentRunCardState extends ConsumerState<AgentRunCard> {
   bool _busy = false;
-  String? _selectionProposal;
-  Set<String> _selected = {};
   Future<void> _perform(Future<void> Function(ChatViewModel) work) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -162,22 +176,26 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
         );
     final selectionProposal =
         '${run.id}/${run.revision}/${run.proposal?['digest']}';
-    if (_selectionProposal != selectionProposal) {
-      _selectionProposal = selectionProposal;
-      _selected = changes.map((c) => c['tool_call_id']! as String).toSet();
-    }
-    Future<void> decide({required bool reject}) => _perform(
-      (vm) => vm.resumeRun(
-        run.id,
-        approval: AgentApproval(
-          runRevision: run.revision,
-          proposalId: run.proposal!['id']! as String,
-          digest: run.proposal!['digest']! as String,
-          selectedToolCallIds: _selected.toList(),
-          reject: reject,
-        ),
-      ),
-    );
+    final all = changes.map((c) => c['tool_call_id']! as String).toSet();
+    final selection = _selectionProvider((run.id, run.round));
+    final selected = waiting && changes.length > 1
+        ? ref.watch(selection)?.intersection(all) ?? all
+        : all;
+    void select(Set<String> ids) => ref.read(selection.notifier).state = ids;
+    Future<void> decide({required bool reject, bool rejectAll = false}) =>
+        _perform(
+          (vm) => vm.resumeRun(
+            run.id,
+            approval: AgentApproval(
+              runRevision: run.revision,
+              proposalId: run.proposal!['id']! as String,
+              digest: run.proposal!['digest']! as String,
+              selectedToolCallIds: (reject && rejectAll ? all : selected)
+                  .toList(),
+              reject: reject,
+            ),
+          ),
+        );
     final label = turn.undoneAt != null
         ? context.strings.changesUndone
         : switch (run.status) {
@@ -299,16 +317,18 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                                     ? approvalRowName(context, change)
                                     : '${(change['after'] as Map?)?['name'] ?? (change['after'] as Map?)?['title'] ?? (change['before'] as Map?)?['data']?['title'] ?? context.strings.actions}',
                               ),
-                              value: _selected.contains(change['tool_call_id']),
+                              value: selected.contains(change['tool_call_id']),
                               onChanged: blocked
                                   ? null
-                                  : (checked) => setState(() {
+                                  : (checked) {
                                       final id =
                                           change['tool_call_id']! as String;
-                                      checked == true
-                                          ? _selected.add(id)
-                                          : _selected.remove(id);
-                                    }),
+                                      select(
+                                        checked == true
+                                            ? {...selected, id}
+                                            : selected.difference({id}),
+                                      );
+                                    },
                             ),
                           Expanded(child: AgentChangePreview(change: change)),
                         ],
@@ -322,13 +342,17 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
           if (waiting)
             AgentApprovalActions(
               key: ValueKey(selectionProposal),
-              selected: _selected.length,
-              multiple: changes.length > 1,
+              selected: selected.length,
+              total: changes.length,
+              onSetAll: blocked ? null : (value) => select(value ? all : {}),
+              onRejectAll: blocked
+                  ? null
+                  : () => decide(reject: true, rejectAll: true),
               replyText: canCopy ? widget.replyText : null,
-              onConfirm: blocked || _selected.isEmpty
+              onConfirm: blocked || selected.isEmpty
                   ? null
                   : () => decide(reject: false),
-              onReject: blocked || _selected.isEmpty
+              onReject: blocked || selected.isEmpty
                   ? null
                   : () => decide(reject: true),
               onCancel: blocked

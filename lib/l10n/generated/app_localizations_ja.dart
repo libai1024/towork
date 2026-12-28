@@ -515,6 +515,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String rejectAllPending(Object count) {
+    return '全$count件を却下';
+  }
+
+  @override
   String get rejectAction => '却下';
 
   @override
@@ -527,7 +532,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String rejectSelected(Object v0) {
-    return '選択項目を却下（$v0）';
+    return '$v0件を却下';
   }
 
   @override

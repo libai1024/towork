@@ -216,6 +216,38 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final language in ['zh', 'ja', 'en']) {
+    testWidgets('多选拒绝和确认在大字号窄屏都可见且包含作用数量 $language', (tester) async {
+      var approved = 0, denied = 0;
+      await mount(
+        tester,
+        AgentApprovalActions(
+          selected: 17,
+          total: 20,
+          replyText: '仅供测试',
+          onConfirm: () => approved++,
+          onReject: () => denied++,
+          onCancel: () {},
+        ),
+        lang: language,
+        scale: 2.3,
+      );
+      final confirm = find.byKey(const ValueKey('agent-approve'));
+      final reject = find.byKey(const ValueKey('agent-reject'));
+      for (final button in [confirm, reject]) {
+        expect(button.hitTestable(), findsOneWidget);
+        expect(
+          find.descendant(of: button, matching: find.textContaining('17')),
+          findsOneWidget,
+        );
+        expect(tester.getSize(button).height, greaterThanOrEqualTo(44));
+        await tester.tap(button);
+      }
+      expect([approved, denied], [1, 1]);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'approval actions share a narrow row in English, secondary actions stay reachable',
     (tester) async {
@@ -224,7 +256,7 @@ void main() {
         tester,
         AgentApprovalActions(
           selected: 2,
-          multiple: true,
+          total: 3,
           replyText: 'Summary',
           onConfirm: () => confirmed++,
           onReject: () => rejected++,
