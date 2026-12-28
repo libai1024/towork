@@ -104,3 +104,53 @@ class ChatHeader extends StatelessWidget {
     );
   }
 }
+
+/// Fade the history itself, leaving the floating controls and their shadows
+/// unmodified. Do not let a tap in the gap between the rails approve an
+/// obscured action. The lower, transparent edge still passes gestures through.
+class ChatHeaderFade extends StatelessWidget {
+  const ChatHeaderFade({super.key, required this.desktop});
+  final bool desktop;
+
+  static double extent(bool winterDesktop) => winterDesktop ? 98 : 76;
+
+  @override
+  Widget build(BuildContext context) {
+    final winter = desktop && PlushEdgeScope.referenceHomeOf(context);
+    final ground = AppColors.of(context).bgGround;
+    final contrast = MediaQuery.highContrastOf(context);
+    return SizedBox(
+      height: extent(winter),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: DecoratedBox(
+              key: const ValueKey('chat-header-fade'),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    ground,
+                    ground.withValues(alpha: contrast ? 1 : .96),
+                    ground.withValues(alpha: contrast ? 1 : .80),
+                    ground.withValues(alpha: 0),
+                  ],
+                  stops: const [0, .42, .69, 1],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: winter ? 70 : 54,
+            child: const AbsorbPointer(child: SizedBox.expand()),
+          ),
+        ],
+      ),
+    );
+  }
+}

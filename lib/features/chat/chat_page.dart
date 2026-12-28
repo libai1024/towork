@@ -143,6 +143,13 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                           child: content,
                         ),
                       ),
+                      if (!empty && clearance > 0)
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: ChatHeaderFade(desktop: desktop),
+                        ),
                       if (clearance > 0)
                         Align(alignment: Alignment.topCenter, child: header),
                     ],
@@ -307,7 +314,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             horizontalPadding: winter ? 83 : (desktop ? 28 : 20),
             rightPadding: winter ? 61 : null,
             bottomPadding: bottomPadding,
-            topPadding: winter ? 98 : 76,
+            topPadding: ChatHeaderFade.extent(winter),
           ),
           composer: Column(
             mainAxisSize: MainAxisSize.min,

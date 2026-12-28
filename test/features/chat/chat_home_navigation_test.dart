@@ -12,6 +12,7 @@ import 'package:towork/features/chat/widgets/chat_header.dart';
 import 'package:towork/features/chat/widgets/chat_model_button.dart';
 import 'package:towork/main.dart';
 import 'package:towork/shell/router.dart';
+import 'package:towork/theme/app_theme.dart';
 
 void main() {
   for (final skin in AppearanceSkin.values) {
@@ -39,6 +40,7 @@ void main() {
         final scope = ProviderScope.containerOf(
           tester.element(find.byType(ToWorkApp)),
         );
+        expect(find.byType(ChatHeaderFade), findsNothing);
         if (conversation) {
           scope.read(currentSessionIdProvider.notifier).state = scope
               .read(sessionListProvider)
@@ -165,6 +167,39 @@ void main() {
     });
   }
 
+  testWidgets('faded actions cannot receive taps between the floating rails', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => taps++,
+                ),
+              ),
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: ChatHeaderFade(desktop: false),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.tapAt(const Offset(120, 32));
+    expect(taps, 0);
+    await tester.tapAt(const Offset(120, 70));
+    expect(taps, 1);
+  });
+
   testWidgets('messages scroll behind the translucent header controls', (
     tester,
   ) async {
@@ -186,6 +221,18 @@ void main() {
     );
     final header = tester.getRect(find.byType(ChatHeader));
     expect(list.top, header.top);
+    final fade = find.byKey(const ValueKey('chat-header-fade'));
+    expect(tester.getRect(fade).top, list.top);
+    expect(tester.getRect(fade).bottom, greaterThan(header.bottom));
+    final decoration =
+        tester.widget<DecoratedBox>(fade).decoration as BoxDecoration;
+    final ramp = decoration.gradient! as LinearGradient;
+    expect(ramp.colors[1].a, greaterThan(.90));
+    expect(ramp.colors.last.a, 0);
+    expect(
+      find.byKey(const ValueKey('chat-header-menu')).hitTestable(),
+      findsOneWidget,
+    );
     final glass = tester.widget<GlassSurface>(
       find.byKey(const ValueKey('chat-header-glass')),
     );
