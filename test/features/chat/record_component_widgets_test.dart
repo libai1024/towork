@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:flutter/material.dart' hide DataRow;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -255,7 +256,7 @@ void main() {
         'type': 'business_rows',
         'query': <String, Object?>{
           'table_id': 'book',
-          'field_ids': ['sku', 'status'],
+          'field_ids': ['sku', 'status', 'instant'],
         },
         'action': {'field_id': 'status', 'value': '已付款'},
       })!;
@@ -265,6 +266,7 @@ void main() {
         createdAt: now,
         columns: [
           DataColumnDef(id: 'sku', name: '项目', type: 'text'),
+          DataColumnDef(id: 'instant', name: '登记时间', type: 'datetime'),
           DataColumnDef(
             id: 'status',
             name: '状态',
@@ -278,7 +280,11 @@ void main() {
           DataRow(
             id: 'r$i',
             tableId: 'book',
-            values: {'项目': '物品 $i', '状态': '未付款'},
+            values: {
+              '项目': '物品 $i',
+              '状态': '未付款',
+              if (i == 4 || i == 6) '登记时间': '2026-01-01T16:00:00.000Z',
+            },
             updatedAt: now,
           ),
       ];
@@ -307,6 +313,9 @@ void main() {
           ),
         ],
       );
+      final local = DateFormat('yyyy-MM-dd HH:mm')
+          .format(DateTime.utc(2026, 1, 1, 16).toLocal());
+      expect(find.text(local), findsOneWidget);
       expect(find.text('物品 4'), findsOneWidget);
       expect(find.text('物品 5'), findsNothing);
       await t.tap(find.bySemanticsLabel('下一页'));
@@ -314,6 +323,7 @@ void main() {
       await t.tap(find.text('物品 6'));
       await t.pumpAndSettle();
       expect(selected, isNull);
+      expect(find.text(local), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('business-propose')));
       await t.pumpAndSettle();
       expect(selected, ('将「物品 6」的状态改为已付款。', 'r6'));

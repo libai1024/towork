@@ -227,6 +227,27 @@ String _calendar(Object? value, {required bool instant}) {
   return instant ? parsed.toUtc().toIso8601String() : value;
 }
 
+/// Filters accept the explicit local offset used in the Agent's time anchor.
+/// Persisted date-time cells retain the strict UTC contract.
+String canonicalBusinessCalendarFilter(Object? value, {required bool instant}) {
+  if (!instant || value is! String || value.endsWith('Z')) {
+    return _calendar(value, instant: instant);
+  }
+  final zone = RegExp(r'([+-])(\d\d):(\d\d)$').firstMatch(value);
+  if (zone == null) _invalid();
+  final hours = int.parse(zone[2]!);
+  final minutes = int.parse(zone[3]!);
+  if (hours > 14 || minutes >= 60 || (hours == 14 && minutes != 0)) {
+    _invalid();
+  }
+  // Check the civil time before applying the offset. Dart otherwise accepts
+  // impossible dates by carrying them over to the next month.
+  _calendar('${value.substring(0, zone.start)}Z', instant: true);
+  final parsed = DateTime.tryParse(value);
+  if (parsed == null || parsed.year < 1 || parsed.year > 9999) _invalid();
+  return parsed.toUtc().toIso8601String();
+}
+
 /// Normalize against the final schema, including a table created in this batch.
 Map<String, Object?> normalizeBusinessValues(
   Map<String, Object?> table,

@@ -31,6 +31,11 @@ class SqliteRowQuery {
     return "json_extract(payload, '\$.values.$fieldId')";
   }
 
+  // Canonical UTC strings may have three or six fractional digits. Compare
+  // six digits so ".001Z" sorts before ".001001Z" without losing precision.
+  static String _instantKey(String expr) =>
+      "substr(rtrim($expr, 'Z') || '000', 1, 26)";
+
   static String _sortExpr(Map<String, Object?> field) {
     final id = field['id']! as String;
     final type = field['type']! as String;
@@ -38,7 +43,7 @@ class SqliteRowQuery {
     if (type == 'number' || type == 'money') {
       return 'CAST($extract AS REAL)';
     }
-    return extract;
+    return type == 'datetime' ? _instantKey(extract) : extract;
   }
 
   static String _sqlOp(String op) => switch (op) {
@@ -314,9 +319,13 @@ class SqliteRowQuery {
           variables.add(Variable.withReal(number));
         }
       } else if (type == 'date' || type == 'datetime') {
-        if (value is! String || !_rangeOps.contains(op)) _invalid();
-        conditions.add('$expr ${_sqlOp(op)} ?');
-        variables.add(Variable.withString(value));
+        if (!_rangeOps.contains(op)) _invalid();
+        final instant = type == 'datetime';
+        final date = canonicalBusinessCalendarFilter(value, instant: instant);
+        final key = instant ? _instantKey(expr) : expr;
+        final bound = instant ? _instantKey('?') : '?';
+        conditions.add('$key ${_sqlOp(op)} $bound');
+        variables.add(Variable.withString(date));
       } else {
         _invalid();
       }

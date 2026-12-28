@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/chat/business_panel_page.dart';
 import '../../../app/providers.dart';
+import '../../../core/data_tables/cell_format.dart';
 import '../../../core/widgets/ai_component_card.dart';
 import '../../../core/widgets/choice_answer_summary.dart';
 import '../../../core/widgets/app_inline_input.dart';
@@ -105,10 +106,7 @@ class _BusinessPanelState extends ConsumerState<AiBusinessPanel> {
     }
     String value(DataColumnDef column, String? raw) {
       if (raw == null || raw.isEmpty) return '—';
-      if (column.fieldType == DataFieldType.boolean) {
-        return raw == 'true' ? l.yes : l.no;
-      }
-      return [raw, if (column.unit?.isNotEmpty == true) column.unit!].join(' ');
+      return formatCellValue(column, raw);
     }
 
     final current = bundle.rows
