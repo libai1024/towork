@@ -9,7 +9,7 @@ import '../../domain/ai/model_transmission.dart';
 import 'chat_stream_assembler.dart';
 import 'sse_decoder.dart';
 
-class OpenAiCompatibleGateway implements ModelGateway, ModelDirectory {
+class OpenAiCompatibleGateway implements DeferredModelGateway, ModelDirectory {
   OpenAiCompatibleGateway({
     required this.authorize,
     HttpClientAdapter? transport,
@@ -89,14 +89,16 @@ class OpenAiCompatibleGateway implements ModelGateway, ModelDirectory {
     ModelRequest request, {
     required String apiKey,
     ModelCancellation? cancellation,
+    Future<void> Function()? beforeSend,
   }) async* {
     if (apiKey.trim().isEmpty) {
       throw const ModelFailure(ModelFailureCode.configuration);
     }
     await authorizeModelRequest(authorize, request.profile, cancellation);
-    if (cancellation?.isCancelled ?? false) {
-      throw const ModelFailure(ModelFailureCode.cancelled);
+    if (beforeSend != null) {
+      await prepareModelTransmission(cancellation, beforeSend);
     }
+    cancellation?.checkCancelled();
     final token = CancelToken();
     var expired = false;
     final detach = cancellation?.onCancel(() => token.cancel());

@@ -60,6 +60,16 @@ class SqliteModelAccountStore implements ModelAccountStore {
     db.providerAccounts,
   )..where((r) => r.id.equals(id))).getSingleOrNull();
 
+  /// Read inside the transaction that checks the active configuration.
+  /// Excluding one account leaves the global mode and its revision unchanged.
+  Future<bool> allowsRouting(bool automatic) async {
+    final mode = await SqliteAppPreferencesStore(db).loadOrCreate();
+    if (mode.autoRoute != automatic) return false;
+    if (!automatic) return true;
+    final id = await db.activeAccountId();
+    return id != null && (await _row(id))?.autoRoute == true;
+  }
+
   @override
   Future<ModelAccountsSnapshot> readAccounts() => db.transaction(_readAccounts);
 

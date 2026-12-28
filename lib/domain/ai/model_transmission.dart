@@ -12,22 +12,27 @@ Future<void> authorizeModelRequest(
   AuthorizeModelTransmission authorize,
   ModelProfile profile,
   ModelCancellation? cancellation,
+) => prepareModelTransmission(
+  cancellation,
+  () => authorize(profile.completionsUri.origin, profile.descriptor.label),
+);
+
+/// Consent and attachment reads may finish after the user leaves. Stop
+/// waiting immediately, keeping an error handler on the losing future.
+Future<T> prepareModelTransmission<T>(
+  ModelCancellation? cancellation,
+  Future<T> Function() prepare,
 ) async {
-  if (cancellation?.isCancelled ?? false) {
-    throw const ModelFailure(ModelFailureCode.cancelled);
-  }
-  final pending = authorize(
-    profile.completionsUri.origin,
-    profile.descriptor.label,
-  );
-  if (cancellation == null) return pending;
-  final stopped = Completer<void>();
-  final detach = cancellation.onCancel(stopped.complete);
+  if (cancellation == null) return prepare();
+  cancellation.checkCancelled();
+  final stopped = Completer<T>();
+  final detach = cancellation.onCancel(() {
+    stopped.completeError(const ModelFailure(ModelFailureCode.cancelled));
+  });
   try {
-    await Future.any([pending, stopped.future]);
-    if (cancellation.isCancelled) {
-      throw const ModelFailure(ModelFailureCode.cancelled);
-    }
+    final value = await Future.any([Future<T>.sync(prepare), stopped.future]);
+    cancellation.checkCancelled();
+    return value;
   } finally {
     detach();
   }

@@ -153,12 +153,25 @@ class ModelFailure implements Exception {
 /// A detachable cancellation signal that is independent of the HTTP library.
 class ModelCancellation {
   bool _cancelled = false;
+  bool _configurationChanged = false;
   final Set<void Function()> _listeners = {};
 
   bool get isCancelled => _cancelled;
 
-  void cancel() {
+  /// A change of connection interrupts work but leaves an accepted input
+  /// retryable. The first reason wins if the user also taps Stop.
+  bool get configurationChanged => _configurationChanged;
+
+  void checkCancelled() {
+    if (_configurationChanged) {
+      throw const ModelFailure(ModelFailureCode.configuration);
+    }
+    if (_cancelled) throw const ModelFailure(ModelFailureCode.cancelled);
+  }
+
+  void cancel({bool configurationChanged = false}) {
     if (_cancelled) return;
+    _configurationChanged = configurationChanged;
     _cancelled = true;
     final pending = List<void Function()>.of(_listeners);
     _listeners.clear();
@@ -263,5 +276,17 @@ abstract interface class ModelGateway {
     ModelRequest request, {
     required String apiKey,
     ModelCancellation? cancellation,
+  });
+}
+
+/// A transport that may await user consent before submitting a request.
+/// Recheck the selected destination once that wait is over.
+abstract interface class DeferredModelGateway implements ModelGateway {
+  @override
+  Stream<ModelEvent> stream(
+    ModelRequest request, {
+    required String apiKey,
+    ModelCancellation? cancellation,
+    Future<void> Function()? beforeSend,
   });
 }

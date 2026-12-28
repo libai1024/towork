@@ -301,18 +301,23 @@ class AgentRunner {
               error.code == AgentFailureCode.storage)) {
         rethrow;
       }
-      final code = switch (error) {
-        ModelFailure failure => 'model_${failure.code.name}',
-        AgentFailure failure => 'agent_${failure.code.name}',
-        WorkspaceFailure failure => 'workspace_${failure.code.name}',
-        PreferenceFailure _ => 'preferences_unavailable',
-        AttachmentFailure failure => 'attachment_${failure.code.name}',
-        _ => 'internal',
-      };
+      final code = signal.configurationChanged
+          ? 'model_configuration'
+          : switch (error) {
+              ModelFailure failure => 'model_${failure.code.name}',
+              AgentFailure failure => 'agent_${failure.code.name}',
+              WorkspaceFailure failure => 'workspace_${failure.code.name}',
+              PreferenceFailure _ => 'preferences_unavailable',
+              AttachmentFailure failure => 'attachment_${failure.code.name}',
+              _ => 'internal',
+            };
       final cancelled =
-          signal.isCancelled ||
-          (error is ModelFailure && error.code == ModelFailureCode.cancelled) ||
-          (error is AgentFailure && error.code == AgentFailureCode.cancelled);
+          !signal.configurationChanged &&
+          (signal.isCancelled ||
+              (error is ModelFailure &&
+                  error.code == ModelFailureCode.cancelled) ||
+              (error is AgentFailure &&
+                  error.code == AgentFailureCode.cancelled));
       return store.save(
         run.next(
           cancelled ? AgentRunStatus.cancelled : AgentRunStatus.failed,

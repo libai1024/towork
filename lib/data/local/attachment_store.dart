@@ -353,7 +353,11 @@ class AttachmentStore {
   }
 
   /// Attach bytes only at the transport boundary; history keeps local IDs.
-  Future<ModelRequest> hydrate(ModelRequest request) async {
+  Future<ModelRequest> hydrate(
+    ModelRequest request, {
+    ModelCancellation? cancellation,
+  }) async {
+    cancellation?.checkCancelled();
     final messages = <JsonObject>[];
     var count = 0;
     for (final message in request.messages) {
@@ -369,6 +373,7 @@ class AttachmentStore {
       }
       final copy = {...message}..remove('_towork_attachment_id');
       final data = await bytes(attachmentId);
+      cancellation?.checkCancelled();
       copy['content'] = [
         {'type': 'text', 'text': message['content']},
         {
@@ -386,6 +391,7 @@ class AttachmentStore {
         const ImageToolScope(''),
       _ => null,
     };
+    cancellation?.checkCancelled();
     if (scope != null) {
       tools = [
         for (final tool in tools)

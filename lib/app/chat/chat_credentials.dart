@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../../data/local/app_preferences_store.dart';
+import '../../data/local/model_account_store.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/context_window.dart';
 import '../../domain/ai/model_gateway.dart';
@@ -25,34 +25,34 @@ class ChatModelChoice {
   }) async {
     final initial = await runtime.settings.store.readConfiguration();
     final automatic = await (readAutomatic?.call() ?? false);
-    _checkCancellation(signal);
+    signal.checkCancelled();
     if (!automatic) {
       final fixed = await runtime.settings.runtimeCredential(
         expectedVersion: initial.version,
       );
-      _checkCancellation(signal);
+      signal.checkCancelled();
       final profile = fixed.configuration.profile;
       if (profile.descriptor.preset(profile.model)?.vision == false &&
           await requiresVision()) {
-        _checkCancellation(signal);
+        signal.checkCancelled();
         throw const SelectedModelCannotSeeImages();
       }
       return ChatModelChoice(fixed, automatic: false);
     }
     final needsVision = await requiresVision();
-    _checkCancellation(signal);
+    signal.checkCancelled();
     final routed = await runtime.accounts.route(
       needsVision: needsVision,
       expectedVersion: initial.version,
       requireAutomatic: true,
       cancellation: signal,
     );
-    _checkCancellation(signal);
+    signal.checkCancelled();
     if (routed != null) {
       return ChatModelChoice(routed.credential, automatic: true);
     }
     final snapshot = await runtime.accounts.load();
-    _checkCancellation(signal);
+    signal.checkCancelled();
     if (!snapshot.accounts.any((account) => account.hasCredential)) {
       throw const SettingsFailure(SettingsFailureCode.missingKey);
     }
@@ -83,21 +83,16 @@ class ChatModelChoice {
     Future<T> Function() persist,
   ) => runtime.db.transaction(() async {
     final current = await runtime.db.readConfiguration();
-    final mode = await SqliteAppPreferencesStore(runtime.db).loadOrCreate();
-    _checkCancellation(signal);
+    final allowed = await SqliteModelAccountStore(runtime.db)
+        .allowsRouting(automatic);
+    signal.checkCancelled();
     if (current.version != credential.configuration.version ||
         current.credentialRef != credential.configuration.credentialRef ||
-        mode.autoRoute != automatic) {
+        !allowed) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
     final result = await persist();
-    _checkCancellation(signal);
+    signal.checkCancelled();
     return result;
   });
-
-  static void _checkCancellation(ModelCancellation signal) {
-    if (signal.isCancelled) {
-      throw const ModelFailure(ModelFailureCode.cancelled);
-    }
-  }
 }

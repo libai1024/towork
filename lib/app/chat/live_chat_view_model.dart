@@ -32,8 +32,10 @@ class LiveChatViewModel extends ChatViewModel {
        _select = selectSession,
        super(chats: runtime.projection, gateway: _UnusedGateway()) {
     _configuration = runtime.configurations.listen((config) {
-      if (_activeVersion != null && config.version != _activeVersion) cancel();
-    }, onError: (Object _) => cancel());
+      if (_activeVersion != null && config.version != _activeVersion) {
+        _signal?.cancel(configurationChanged: true);
+      }
+    }, onError: (Object _) => _signal?.cancel(configurationChanged: true));
   }
   final LocalChatRuntime runtime;
   final LocalWorkspaceSession? localWorkspace;
@@ -99,9 +101,7 @@ class LiveChatViewModel extends ChatViewModel {
       );
       final credential = choice.credential;
       _activeVersion = credential.configuration.version;
-      if (signal.isCancelled) {
-        throw const ModelFailure(ModelFailureCode.cancelled);
-      }
+      signal.checkCancelled();
       if (!separateSession &&
           (_pendingInput == null ||
               (inputId != null && _pendingInput != inputId) ||
@@ -199,6 +199,7 @@ class LiveChatViewModel extends ChatViewModel {
 
     final runner = runtime.runner(
       turn.agentEnabled,
+      automatic: choice.automatic,
       onRoundStart: (_) {
         streaming = '';
         publish();

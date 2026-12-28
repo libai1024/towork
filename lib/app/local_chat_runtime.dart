@@ -16,6 +16,7 @@ import '../data/local/model_account_store.dart';
 import '../domain/ai/agent_run.dart';
 import '../domain/ai/context_window.dart';
 import '../domain/ai/model_gateway.dart';
+import '../domain/ai/model_transmission.dart';
 import '../domain/attachments/image_tool_scope.dart';
 import '../domain/chat/local_chat.dart';
 import '../domain/models/chat.dart';
@@ -223,13 +224,17 @@ class LocalChatRuntime {
     }
   }
 
-  AgentRunner runner(bool agentEnabled, {void Function(int)? onRoundStart}) {
+  AgentRunner runner(
+    bool agentEnabled, {
+    bool? automatic,
+    void Function(int)? onRoundStart,
+  }) {
     final executor = SqliteAgentToolExecutor(
       db,
       requireCurrentConfiguration: true,
     );
     return AgentRunner(
-      gateway: _ConfiguredGateway(settings, attachments),
+      gateway: _ConfiguredGateway(this, automatic),
       store: runs,
       tools: agentEnabled ? executor : _ChatOnlyTools(executor),
       // 参数写错或版本过期时让模型自己改两次，而不是让用户重说。
@@ -257,40 +262,64 @@ class LocalChatRuntime {
 }
 
 class _ConfiguredGateway implements ModelGateway {
-  const _ConfiguredGateway(this.settings, this.attachments);
-  final ModelSettingsService settings;
-  final Future<AttachmentStore> Function()? attachments;
+  const _ConfiguredGateway(this.runtime, this.automatic);
+  final LocalChatRuntime runtime;
+  final bool? automatic;
+
+  Future<void> _validate(ModelProfile profile) =>
+      runtime.db.transaction(() async {
+        final config = await runtime.db.readConfiguration();
+        if (config.version != profile.revision ||
+            config.credentialRef == null ||
+            config.profile.model != profile.model ||
+            config.profile.product != profile.product ||
+            config.profile.region != profile.region ||
+            config.profile.baseUrl != profile.baseUrl ||
+            config.profile.disableThinking != profile.disableThinking ||
+            (automatic != null &&
+                !await SqliteModelAccountStore(runtime.db)
+                    .allowsRouting(automatic!))) {
+          throw const ModelFailure(ModelFailureCode.configuration);
+        }
+      });
+
   @override
   Stream<ModelEvent> stream(
     ModelRequest request, {
     required String apiKey,
     ModelCancellation? cancellation,
   }) async* {
-    final config = await settings.store.readConfiguration();
-    if (config.version != request.profile.revision ||
-        config.credentialRef == null ||
-        config.profile.model != request.profile.model ||
-        config.profile.product != request.profile.product ||
-        config.profile.region != request.profile.region ||
-        config.profile.baseUrl != request.profile.baseUrl) {
-      throw const ModelFailure(ModelFailureCode.configuration);
-    }
     var outgoing = request;
     if (ContextWindow.hasImages(request.messages) ||
         ImageToolScope.isClarification(request.messages)) {
+      final attachments = runtime.attachments;
       if (attachments == null) {
         throw const ModelFailure(ModelFailureCode.configuration);
       }
-      outgoing = await (await attachments!()).hydrate(request);
+      outgoing = await prepareModelTransmission(cancellation, () async {
+        final store = await attachments();
+        return store.hydrate(request, cancellation: cancellation);
+      });
     }
-    if (cancellation?.isCancelled ?? false) {
-      throw const ModelFailure(ModelFailureCode.cancelled);
+    // Never keep a database transaction open during file I/O or consent.
+    Future<void> validate() => _validate(request.profile);
+    await prepareModelTransmission(cancellation, validate);
+    cancellation?.checkCancelled();
+    final gateway = runtime.settings.gateway;
+    if (gateway is DeferredModelGateway) {
+      yield* gateway.stream(
+        outgoing,
+        apiKey: apiKey,
+        cancellation: cancellation,
+        beforeSend: validate,
+      );
+    } else {
+      yield* gateway.stream(
+        outgoing,
+        apiKey: apiKey,
+        cancellation: cancellation,
+      );
     }
-    yield* settings.gateway.stream(
-      outgoing,
-      apiKey: apiKey,
-      cancellation: cancellation,
-    );
   }
 }
 
