@@ -114,7 +114,7 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: AppTheme.light,
-          home: Scaffold(body: SidebarQuotaStrip(onOpen: () {})),
+          home: Scaffold(body: SidebarQuotaStrip(onNavigate: (_) {})),
         ),
       ),
     );
@@ -286,7 +286,7 @@ void main() {
           home: Scaffold(
             body: Column(
               children: [
-                SidebarQuotaStrip(onOpen: () {}),
+                SidebarQuotaStrip(onNavigate: (_) {}),
                 const ChatModelButton(),
               ],
             ),

@@ -77,6 +77,7 @@ mixin _ChatInputVoice
     final route = ModalRoute.of(context);
     final navigation = GoRouter.maybeOf(context)?.routeInformationProvider;
     final originUri = navigation?.value.uri;
+    var submissionExplained = false;
     final capture = SpeechCaptureController(
       input: ref.read(speechInputProvider),
       waitForRelease: held,
@@ -95,7 +96,17 @@ mixin _ChatInputVoice
             ref.read(currentSessionIdProvider) != originSession) {
           return false;
         }
-        return await widget.onVoiceSubmit?.call(text, id) ?? false;
+        final before = ref.exists(chatViewModelProvider)
+            ? ref.read(chatViewModelProvider)
+            : null;
+        final accepted = await widget.onVoiceSubmit?.call(text, id) ?? false;
+        // The chat listener already showed the specific error and its action.
+        if (!accepted && mounted && ref.exists(chatViewModelProvider)) {
+          final after = ref.read(chatViewModelProvider);
+          submissionExplained =
+              !identical(before, after) && after.error != null;
+        }
+        return accepted;
       },
       cancelSubmission: () {
         if (!_disposing && widget.controller == originEditor) {
@@ -160,7 +171,7 @@ mixin _ChatInputVoice
           }
           if (snapshot.permissionDenied) {
             _showPermissionHint();
-          } else if (snapshot.problem != null) {
+          } else if (snapshot.problem != null && !submissionExplained) {
             // 上屏前经白名单映射：未知 problem 不透传。
             AppToast.show(
               context,

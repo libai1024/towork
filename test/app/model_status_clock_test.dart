@@ -94,7 +94,7 @@ void main() {
               : Scaffold(
                   body: SizedBox(
                     width: drawerWidth,
-                    child: SidebarQuotaStrip(onOpen: () {}),
+                    child: SidebarQuotaStrip(onNavigate: (_) {}),
                   ),
                 ),
         ),

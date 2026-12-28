@@ -124,14 +124,14 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
     ),
   );
 
-  void _manage() {
+  void _openAccountPage(String location) {
     final router = GoRouter.maybeOf(context);
     final requests = ref.read(appNavigationRequestsProvider);
     Navigator.of(context).pop();
     if (router != null) {
-      router.push(AppRoutes.modelAccounts);
+      router.push(location);
     } else {
-      requests.go(AppRoutes.modelAccounts);
+      requests.go(location);
     }
   }
 
@@ -281,7 +281,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
     }
 
     return [
-      if (!widget.demo)
+      if (!widget.demo && groups.isNotEmpty)
         ChatModelPickerRow(
           label: context.strings.automaticFallback,
           leading: Icon(LucideIcons.route, size: 16, color: c.labelPrimary),
@@ -318,12 +318,12 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
         ),
       if (!widget.demo) ...[
         if (groups.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            child: Text(
-              context.strings.addModelAccount,
-              style: AppTextStyles.modelLabel.copyWith(color: c.labelSecondary),
-            ),
+          ChatModelPickerRow(
+            label: context.strings.addModelAccount,
+            leading: Icon(LucideIcons.plus, size: 16, color: c.labelPrimary),
+            onTap: _saving
+                ? null
+                : () => _openAccountPage(AppRoutes.modelAccountNew),
           ),
         _divider(),
         ChatModelPickerRow(
@@ -333,7 +333,9 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
             size: 16,
             color: c.labelSecondary,
           ),
-          onTap: _saving ? null : _manage,
+          onTap: _saving
+              ? null
+              : () => _openAccountPage(AppRoutes.modelAccounts),
         ),
       ],
     ];

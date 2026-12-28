@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/model_settings_provider.dart';
+import '../../../app/routes.dart';
 import '../../../app/model_status_clock.dart';
 import '../../../core/ai/quota_widgets.dart';
 import '../../../core/ai/brand_logos.dart';
@@ -17,8 +18,8 @@ import '../../../theme/app_text_styles.dart';
 
 /// 侧栏额度速览：当前供应商与已返回的额度窗口。
 class SidebarQuotaStrip extends ConsumerWidget {
-  const SidebarQuotaStrip({super.key, required this.onOpen});
-  final VoidCallback onOpen;
+  const SidebarQuotaStrip({super.key, required this.onNavigate});
+  final ValueChanged<String> onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,7 +34,11 @@ class SidebarQuotaStrip extends ConsumerWidget {
       return Padding(
         padding: EdgeInsets.fromLTRB(4, reference ? 4 : 0, 4, 8),
         child: AppPressable(
-          onTap: onOpen,
+          onTap: () => onNavigate(
+            accounts?.accounts.isEmpty == true
+                ? AppRoutes.modelAccountNew
+                : AppRoutes.modelAccounts,
+          ),
           borderRadius: BorderRadius.circular(14),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -77,7 +82,7 @@ class SidebarQuotaStrip extends ConsumerWidget {
     return Padding(
       padding: EdgeInsets.fromLTRB(4, reference ? 4 : 0, 4, 8),
       child: AppPressable(
-        onTap: onOpen,
+        onTap: () => onNavigate(AppRoutes.modelAccounts),
         borderRadius: BorderRadius.circular(14),
         semanticLabel: context.strings.modelsAndUsage(name),
         child: Container(

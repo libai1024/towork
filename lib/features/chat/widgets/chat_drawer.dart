@@ -134,7 +134,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
         controlHeight + 16,
       ),
       leading: [
-        SidebarQuotaStrip(onOpen: () => _go(AppRoutes.modelAccounts)),
+        SidebarQuotaStrip(onNavigate: _go),
         _featureGrid(c, route, winter),
         const SizedBox(height: 10),
         SidebarCategoryHeader(

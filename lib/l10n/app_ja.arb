@@ -189,7 +189,7 @@
   "accessDeniedCheckYourSubscriptionAndApi": "アクセスが拒否されました。プランまたはAPIの利用範囲を確認してください（403）",
   "rateLimitReachedTryAgainLater": "リクエスト上限に達しました。しばらくしてからお試しください（429）",
   "quotaOrBalanceExhaustedCheckTheProvider": "利用枠または残高を使い切りました。プロバイダの管理画面を確認してください",
-  "modelOrEndpointNotFoundCheckYour": "モデルまたはAPIが見つかりません。設定を確認してください（404）",
+  "modelOrEndpointNotFoundCheckYour": "モデルまたはAPIが見つかりません。モデルIDと接続先を確認してください。",
   "testCanceled": "テストをキャンセルしました",
   "connectionTimedOutCheckYourNetworkAnd": "接続がタイムアウトしました。接続を確認して再試行してください",
   "connectionFailedTryAgain": "接続できませんでした。もう一度お試しください",

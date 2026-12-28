@@ -56,6 +56,7 @@ String runFailureMessage(String? code) => switch (code) {
   'model_quota' => strings.thisAccountIsOutOfQuotaSelect,
   'attachment_missing' => strings.theSourceImageIsUnavailableSelectIt,
   'attachment_storage' => strings.couldntReadTheSourceImageTryAgain,
+  'model_unavailableModel' => strings.modelOrEndpointNotFoundCheckYour,
   'model_configuration' => strings.modelSettingsChangedDuringTheRequestRetry,
   'model_contextBudget' => strings.inputOrToolResultsAreTooLong,
   'model_budget' ||

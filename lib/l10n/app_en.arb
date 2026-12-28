@@ -371,7 +371,7 @@
   "accessDeniedCheckYourSubscriptionAndApi": "Access denied. Check your subscription and API permissions (403).",
   "rateLimitReachedTryAgainLater": "Rate limit reached. Try again later (429).",
   "quotaOrBalanceExhaustedCheckTheProvider": "Quota or balance exhausted. Check the provider console.",
-  "modelOrEndpointNotFoundCheckYour": "Model or endpoint not found. Check your settings (404).",
+  "modelOrEndpointNotFoundCheckYour": "Model or endpoint not found. Check the model ID and API URL.",
   "testCanceled": "Test canceled",
   "connectionTimedOutCheckYourNetworkAnd": "Connection timed out. Check your network and retry.",
   "connectionFailedTryAgain": "Connection failed. Try again.",

@@ -664,7 +664,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get modelOrEndpointNotFoundCheckYour =>
-      'モデルまたはAPIが見つかりません。設定を確認してください（404）';
+      'モデルまたはAPIが見つかりません。モデルIDと接続先を確認してください。';
 
   @override
   String get testCanceled => 'テストをキャンセルしました';

@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/app/local_chat_runtime.dart';
 import 'package:towork/app/model_settings_provider.dart';
+import 'package:towork/app/navigation_requests.dart';
+import 'package:towork/app/routes.dart';
 import 'package:towork/app/workspace_state.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/settings/app_preferences.dart';
@@ -115,6 +117,18 @@ void main() {
 
   final panel = find.byKey(const ValueKey('model-picker'));
   final back = find.byKey(const ValueKey('model-picker-back'));
+
+  testWidgets('快捷面板无账户可直接请求打开第一个连接页面', (tester) async {
+    final destinations = <String>[];
+    container.read(appNavigationRequestsProvider).attach(destinations.add);
+    await mount(tester);
+    expect(menuText(strings.automaticFallback), findsNothing);
+    await tester.tap(menuText(strings.addModelAccount));
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(destinations, [AppRoutes.modelAccountNew]);
+    expect(store.accounts, isEmpty);
+  });
 
   for (final key in ['Android', 'Escape']) {
     testWidgets('$key 从模型返回供应商，再返回聊天，浏览不切换账户', (tester) async {

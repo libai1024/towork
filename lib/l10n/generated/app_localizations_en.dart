@@ -704,7 +704,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modelOrEndpointNotFoundCheckYour =>
-      'Model or endpoint not found. Check your settings (404).';
+      'Model or endpoint not found. Check the model ID and API URL.';
 
   @override
   String get testCanceled => 'Test canceled';

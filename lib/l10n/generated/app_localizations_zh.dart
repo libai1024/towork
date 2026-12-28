@@ -634,7 +634,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quotaOrBalanceExhaustedCheckTheProvider => '额度或余额已用尽，请到服务商控制台查看';
 
   @override
-  String get modelOrEndpointNotFoundCheckYour => '未找到模型或接口，请检查配置（404）';
+  String get modelOrEndpointNotFoundCheckYour => '未找到模型或接口，请检查模型 ID 和接口地址';
 
   @override
   String get testCanceled => '已取消测试';

@@ -1237,7 +1237,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelOrEndpointNotFoundCheckYour.
   ///
   /// In en, this message translates to:
-  /// **'Model or endpoint not found. Check your settings (404).'**
+  /// **'Model or endpoint not found. Check the model ID and API URL.'**
   String get modelOrEndpointNotFoundCheckYour;
 
   /// No description provided for @testCanceled.

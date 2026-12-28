@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../view_models/chat_drafts.dart';
 import '../view_models/speech_capture_controller.dart';
 import '../../../app/attachment_provider.dart';
+import '../../../app/chat/chat_view_model.dart';
 import '../../../app/speech_provider.dart';
 import '../../../app/update/restart_readiness.dart';
 import 'chat_speech_messages.dart';
