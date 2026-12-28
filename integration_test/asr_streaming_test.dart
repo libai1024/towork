@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -68,6 +68,26 @@ void main() {
         expect(path, isNull);
       },
     );
+  }
+
+  if (Platform.isAndroid) {
+    testWidgets('insufficient space leaves no partial copy', (_) async {
+      final scratch = await Directory.systemTemp.createTemp('speech-check');
+      addTearDown(() => scratch.delete(recursive: true));
+      final target = File('${scratch.path}/check.part');
+      await expectLater(
+        const MethodChannel('towork/assets').invokeMethod<void>('copyAsset', {
+          'asset': '${vad.spec.assetDir}/${vad.spec.modelFile}',
+          'target': target.path,
+          'bytes': 1 << 50,
+        }),
+        throwsA(
+          isA<PlatformException>().having((e) => e.code, 'code', 'no_space'),
+        ),
+      );
+      expect(await target.exists(), isFalse);
+      expect(senseVoice.usesBundledFiles, isFalse);
+    });
   }
 
   testWidgets('bundled SenseVoice + VAD previews Chinese with punctuation', (

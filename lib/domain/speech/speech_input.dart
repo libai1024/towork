@@ -1,6 +1,7 @@
 enum SpeechFailureCode {
   permissionDenied,
   unavailable,
+  storage,
   localeUnavailable,
   onDeviceUnavailable,
   interrupted,

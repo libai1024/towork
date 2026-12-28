@@ -239,6 +239,29 @@ void main() {
     },
   );
 
+  test('诊断不安装资源，安装失败仍允许下一次主动录音重试', () async {
+    var loads = 0;
+    bool available = false;
+    final offline = SherpaSpeechInput(
+      inspectReady: () async => available,
+      loadEngine: () async {
+        loads++;
+        return SherpaSpeechInput.engineOf(_Store());
+      },
+      recorderFactory: () async => recorder,
+    );
+    addTearDown(offline.dispose);
+    expect((await offline.inspect('zh-CN')).available, isFalse);
+    expect(loads, 0);
+    expect(recorder.permissions, isEmpty);
+    expect((await offline.prepare('zh-CN')).available, isTrue);
+    expect(loads, 1);
+    available = true;
+    expect((await offline.inspect('zh-CN')).authorized, isTrue);
+    expect(recorder.permissions, [true, false]);
+    expect(loads, 1);
+  });
+
   test('Linux reports the offline recognizer unavailable without opening a recorder', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     final caps = await input.inspect('zh-CN');

@@ -933,6 +933,37 @@ void main() {
     });
   }
 
+  for (final cancel in [true, false]) {
+    testWidgets('准备语音期间松手后保留空间不足提示，系统中断为 $cancel', (tester) async {
+      await mount(tester);
+      final response = await releaseDuringPrompt(tester, cancelled: cancel);
+      response.completeError(const SpeechFailure(SpeechFailureCode.storage));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(strings.storageIsFullOrUnavailableFreeUp),
+        findsOneWidget,
+      );
+      expect(settingsAction, findsNothing);
+      expect(input.starts, isEmpty);
+      expect(sent, isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+    });
+  }
+
+  testWidgets('松手后收到复制失败，仅显示通用提示，隐藏内部路径', (tester) async {
+    await mount(tester);
+    final response = await releaseDuringPrompt(tester, cancelled: false);
+    response.completeError(
+      PlatformException(code: 'copy_failed', message: 'private/local-path'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(strings.voiceInputUnavailable), findsOneWidget);
+    expect(find.textContaining('local-path'), findsNothing);
+    expect(settingsAction, findsNothing);
+    expect(input.starts, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('平台不可用时不提示用户更改权限', (tester) async {
     await mount(tester);
     final response = await releaseDuringPrompt(tester);

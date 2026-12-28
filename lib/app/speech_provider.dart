@@ -4,9 +4,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart' show MethodChannel, rootBundle;
+import 'package:flutter/services.dart'
+    show MethodChannel, PlatformException, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart' show SqlError, SqliteException;
 
 import '../data/platform/native_speech_input.dart';
 import '../data/platform/offline_asr_model_store.dart';
@@ -17,11 +19,12 @@ import '../domain/speech/speech_input.dart';
 /// Android streams from the APK. iOS can read verified files in place.
 /// Keep the large asset out of the Dart heap on both mobile platforms.
 const _assetChannel = MethodChannel('towork/assets');
-AssetFileCopier? get _assetCopier {
+AssetFileCopier? _assetCopier(AsrModelSpec spec) {
   if (Platform.isAndroid) {
     return (asset, target) => _assetChannel.invokeMethod<void>('copyAsset', {
       'asset': asset,
       'target': target,
+      'bytes': spec.files[asset.split('/').last],
     });
   }
   if (Platform.isIOS) {
@@ -49,7 +52,7 @@ Future<OfflineAsrModelStore> _prepareStore(AsrModelSpec spec) async {
     unawaited(store.removeRedundantCopy().catchError((_) {}));
     return store;
   }
-  await store.installFromAssets(rootBundle.load, copy: _assetCopier);
+  await store.installFromAssets(rootBundle.load, copy: _assetCopier(spec));
   return store;
 }
 
@@ -94,8 +97,19 @@ final asrEngineLoaderProvider = Provider<AsrEngineLoader>((ref) {
       (store) => store.isReady ? store.modelPath : null,
       onError: (Object _) => null,
     );
-    final bundled = await load(offlineAsrStoreProvider);
-    return SherpaSpeechInput.engineOf(bundled, vadPath: await preview);
+    try {
+      final bundled = await load(offlineAsrStoreProvider);
+      return SherpaSpeechInput.engineOf(bundled, vadPath: await preview);
+    } catch (error) {
+      // Android asset copy, POSIX ENOSPC, or a full model lock store.
+      if (error is PlatformException && error.code == 'no_space' ||
+          error is FileSystemException && error.osError?.errorCode == 28 ||
+          error is SqliteException &&
+              error.resultCode == SqlError.SQLITE_FULL) {
+        throw const SpeechFailure(SpeechFailureCode.storage);
+      }
+      rethrow;
+    }
   };
 });
 
@@ -135,7 +149,10 @@ class OfflineAsrModelController extends StateNotifier<OfflineAsrModelState> {
     }
     state = const OfflineAsrModelState(installing: true);
     try {
-      await _store.installFromAssets(rootBundle.load, copy: _assetCopier);
+      await _store.installFromAssets(
+        rootBundle.load,
+        copy: _assetCopier(_store.spec),
+      );
       state = const OfflineAsrModelState(ready: true);
     } catch (_) {
       // 回到下载兜底；失败原因多为包体异常，提示用户联网下载。
@@ -206,10 +223,31 @@ final offlineAsrModelProvider =
       return controller;
     });
 
+/// Inspect existing files or an in-progress prefetch. The diagnostic screen
+/// alone must not initiate an install, cleanup or permission prompt.
+final offlineSpeechReadyProvider = Provider<Future<bool> Function()>(
+  (ref) => () async {
+    try {
+      if (ref.exists(offlineAsrStoreProvider)) {
+        return (await ref.read(offlineAsrStoreProvider.future)).isReady;
+      }
+      final store = OfflineAsrModelStore(
+        Dio(),
+        root: await getApplicationSupportDirectory(),
+      );
+      return store.isReady ||
+          Platform.isIOS && await store.useVerifiedBundle(_resolveBundle);
+    } catch (_) {
+      return false;
+    }
+  },
+);
+
 /// 离线输入（预热用）。
 final _offlineSpeechProvider = Provider<SherpaSpeechInput>((ref) {
   final input = SherpaSpeechInput(
     loadEngine: ref.watch(asrEngineLoaderProvider),
+    inspectReady: ref.watch(offlineSpeechReadyProvider),
   );
   ref.onDispose(() => unawaited(input.dispose()));
   return input;

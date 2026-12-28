@@ -2,7 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqlite3/sqlite3.dart' show SqlError, SqliteException;
+import 'package:towork/domain/speech/speech_input.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/speech_provider.dart';
 import 'package:towork/data/platform/offline_asr_model_store.dart';
@@ -16,6 +19,54 @@ class _Installed extends OfflineAsrModelStore {
 }
 
 void main() {
+  for (final error in <Object>[
+    PlatformException(code: 'no_space'),
+    const FileSystemException(
+      'write failed',
+      'fixture',
+      OSError('no space', 28),
+    ),
+    SqliteException(extendedResultCode: SqlError.SQLITE_FULL, message: 'full'),
+  ]) {
+    test(
+      'storage error from ${error.runtimeType} stays actionable and read-only diagnostics do not retry',
+      () async {
+        var attempts = 0;
+        final scope = ProviderContainer(
+          overrides: [
+            offlineAsrStoreProvider.overrideWith((ref) async {
+              attempts++;
+              if (attempts == 1) throw error;
+              return _Installed();
+            }),
+            offlineVadStoreProvider.overrideWith(
+              (ref) async => _Installed(spec: AsrModelSpec.sileroVad),
+            ),
+          ],
+        );
+        addTearDown(scope.dispose);
+        final ready = scope.read(offlineSpeechReadyProvider);
+        final load = scope.read(asrEngineLoaderProvider);
+        await expectLater(
+          load(),
+          throwsA(
+            isA<SpeechFailure>().having(
+              (e) => e.code,
+              'code',
+              SpeechFailureCode.storage,
+            ),
+          ),
+        );
+        expect(await ready(), isFalse);
+        expect(await ready(), isFalse);
+        expect(attempts, 1);
+        expect(await load(), isNotNull);
+        expect(attempts, 2);
+        expect(await ready(), isTrue);
+      },
+    );
+  }
+
   test('failed prefetch can retry and concurrent capture attempts share one install', () async {
     var tries = 0;
     final retry = Completer<OfflineAsrModelStore>();

@@ -58,7 +58,7 @@ mixin _ChatInputVoice
     if (capture.snapshot.phase == SpeechPhase.submitting) return;
     // The system permission prompt temporarily makes the app inactive.
     if (capture.snapshot.phase == SpeechPhase.requesting) {
-      if (state != AppLifecycleState.inactive) _endPermissionPrompt(capture);
+      if (state != AppLifecycleState.inactive) _endPreparation(capture);
       return;
     }
     _useKeyboard(focus: false);
@@ -193,21 +193,30 @@ mixin _ChatInputVoice
     _dismissPermissionHint = null;
   }
 
-  void _endPermissionPrompt(SpeechCaptureController capture) {
-    final denied = capture.permissionDeniedAfterRelease();
+  void _endPreparation(SpeechCaptureController capture) {
+    final pending = capture.preparationFailureAfterRelease();
     final attempt = _voiceAttempt;
     final route = ModalRoute.of(context);
-    // Retire the recording immediately. Only a denial can outlive the press.
+    // Release the microphone now and ignore stale replies from older attempts.
     _clearCapture();
     unawaited(
-      denied.then((show) {
-        if (!show ||
+      pending.then((code) {
+        if (code == null ||
             !mounted ||
             attempt != _voiceAttempt ||
             route?.isCurrent == false) {
           return;
         }
-        _showPermissionHint();
+        if (code == SpeechFailureCode.permissionDenied) {
+          _showPermissionHint();
+        } else {
+          _dismissPermissionHint = AppToast.show(
+            context,
+            message: speechProblemMessage(
+              speechErrorMessage(SpeechFailure(code)),
+            ),
+          );
+        }
       }),
     );
   }
@@ -335,7 +344,7 @@ mixin _ChatInputVoice
     if (capture == null) return;
     if (capture.snapshot.phase == SpeechPhase.requesting &&
         zone != VoiceZone.cancel) {
-      _endPermissionPrompt(capture);
+      _endPreparation(capture);
     } else if (cancelled) {
       // 系统打断（来电、下拉通知栏等）不是用户的取消意图：
       // 已识别文本按草稿保留，与生命周期打断的行为一致。

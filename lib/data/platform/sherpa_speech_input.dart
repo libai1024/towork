@@ -22,6 +22,7 @@ class SherpaSpeechInput implements SpeechInput {
     OfflineAsrModelStore? store,
     Future<OfflineAsrModelStore> Function()? loadStore,
     AsrEngineLoader? loadEngine,
+    this.inspectReady,
     RecorderFactory? recorderFactory,
     AsrDecoder? decoder,
   }) : assert(store != null || loadStore != null || loadEngine != null),
@@ -44,6 +45,8 @@ class SherpaSpeechInput implements SpeechInput {
         )
       : null;
 
+  /// Diagnostics can check an existing store without installing or repairing it.
+  final Future<bool> Function()? inspectReady;
   final AsrEngineLoader _loadEngine;
   final RecorderFactory _recorderFactory;
   final AsrDecoder _decoder;
@@ -80,7 +83,12 @@ class SherpaSpeechInput implements SpeechInput {
           TargetPlatform.iOS,
           TargetPlatform.macOS,
         }.contains(defaultTargetPlatform);
-    final ready = supported && await _loadEngine() != null;
+    final check = inspectReady;
+    final ready =
+        supported &&
+        (!request && check != null
+            ? await check()
+            : await _loadEngine() != null);
     if (!ready || _disposed) {
       return SpeechCapabilities(
         available: false,

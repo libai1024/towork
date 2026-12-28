@@ -92,18 +92,21 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
   Completer<void>? _ended;
   Future<SpeechCapabilities>? _preparing;
 
-  /// A system prompt can cancel the press before its reply arrives. Observe
-  /// only the existing request. This never reopens the recorder or the prompt.
-  Future<bool> permissionDeniedAfterRelease() async {
+  /// Preparation may finish after the system has taken the gesture. Retain
+  /// actionable failures, never reopen the recorder or the permission prompt.
+  Future<SpeechFailureCode?> preparationFailureAfterRelease() async {
     final pending = _preparing;
-    if (pending == null || state.phase != SpeechPhase.requesting) return false;
+    if (pending == null || state.phase != SpeechPhase.requesting) return null;
     try {
       final reply = await pending.timeout(prepareTimeout);
-      return reply.available && !reply.authorized;
+      if (!reply.available) return SpeechFailureCode.unavailable;
+      return reply.authorized ? null : SpeechFailureCode.permissionDenied;
     } on SpeechFailure catch (error) {
-      return error.code == SpeechFailureCode.permissionDenied;
+      return error.code == SpeechFailureCode.interrupted ? null : error.code;
+    } on TimeoutException {
+      return null;
     } catch (_) {
-      return false;
+      return SpeechFailureCode.unavailable;
     }
   }
 
@@ -380,6 +383,8 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
 String speechErrorMessage(Object error) => switch (error) {
   SpeechFailure(code: SpeechFailureCode.permissionDenied) =>
     strings.allowMicrophoneAccessInSystemSettings,
+  SpeechFailure(code: SpeechFailureCode.storage) =>
+    strings.storageIsFullOrUnavailableFreeUp,
   SpeechFailure(code: SpeechFailureCode.localeUnavailable) =>
     strings.selectedLanguageIsUnavailable,
   SpeechFailure(code: SpeechFailureCode.onDeviceUnavailable) =>

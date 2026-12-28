@@ -18,6 +18,7 @@ Set<String> get _stableSpeechProblems => <String>{
   strings.microphoneInUse,
   strings.recordingInterrupted,
   strings.voiceInputUnavailable,
+  strings.storageIsFullOrUnavailableFreeUp,
 };
 
 String speechProblemMessage(String? problem) =>
