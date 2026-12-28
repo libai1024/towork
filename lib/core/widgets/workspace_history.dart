@@ -29,3 +29,52 @@ LocalHistoryEntry addWorkspaceHistory(
   notify();
   return entry;
 }
+
+/// An in-page panel occupies a back-stack entry only while it is visible.
+/// Layout changes can replace an overlay with a persistent panel.
+class WorkspaceOverlayBack extends StatefulWidget {
+  const WorkspaceOverlayBack({
+    super.key,
+    required this.onClose,
+    required this.child,
+  });
+
+  final VoidCallback onClose;
+  final Widget child;
+
+  @override
+  State<WorkspaceOverlayBack> createState() => _WorkspaceOverlayBackState();
+}
+
+class _WorkspaceOverlayBackState extends State<WorkspaceOverlayBack> {
+  LocalHistoryEntry? _entry;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route == null) return;
+      _entry = addWorkspaceHistory(
+        route,
+        onRemove: () {
+          if (_entry == null) return;
+          _entry = null;
+          widget.onClose();
+        },
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    final entry = _entry;
+    _entry = null;
+    entry?.remove();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

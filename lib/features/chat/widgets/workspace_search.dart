@@ -27,6 +27,11 @@ part 'workspace_search_row.dart';
 /// Capture the router before opening because a mobile drawer can close while
 /// this route is visible and its original BuildContext can be disposed.
 Future<void> showWorkspaceSearch(BuildContext context) async {
+  // A temporary route restores its previous focus on pop. Clear the mobile
+  // editor first so a search hit can scroll into view without reopening IME.
+  if (!usesDesktopWorkspace(MediaQuery.sizeOf(context))) {
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
   final router = GoRouter.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
   final location = await showGeneralDialog<ChatLocation>(

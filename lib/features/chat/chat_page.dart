@@ -14,6 +14,7 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/mobile_sidebar_reveal.dart';
+import '../../core/widgets/workspace_history.dart';
 import '../../theme/app_colors.dart';
 import 'chat_actions.dart';
 import 'view_models/chat_drafts.dart';
@@ -46,6 +47,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   set _currentSessionId(String? value) =>
       ref.read(currentSessionIdProvider.notifier).state = value;
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!usesDesktopWorkspace(MediaQuery.sizeOf(context))) {
+      _desktopOverviewOpen = false;
+    }
+  }
+
+  @override
   void dispose() {
     _focusNode.dispose();
     _scrollController.dispose();
@@ -64,6 +73,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       if (previous != next) {
         _revealKey.currentState?.close();
       }
+    });
+    // Opening the source of a task may target the conversation already
+    // selected. It still needs to reveal the message and its highlight.
+    ref.listen(chatLocationProvider, (_, location) {
+      if (location == null) return;
+      _focusNode.unfocus();
+      _revealKey.currentState?.close();
+      if (_desktopOverviewOpen) setState(() => _desktopOverviewOpen = false);
     });
     final session = ref
         .read(sessionListProvider.notifier)
@@ -145,7 +162,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       void closeOverview() => setState(() => _desktopOverviewOpen = false);
       return CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): closeOverview,
+          if (_desktopOverviewOpen)
+            const SingleActivator(LogicalKeyboardKey.escape): closeOverview,
         },
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -168,17 +186,32 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             }
             return Stack(
               children: [
-                Positioned.fill(child: page),
-                if (_desktopOverviewOpen) ...[
-                  Positioned.fill(
-                    child: GestureDetector(
-                      onTap: closeOverview,
-                      child: ColoredBox(
-                        color: c.labelPrimary.withValues(alpha: .12),
-                      ),
+                Positioned.fill(
+                  child: ExcludeFocus(
+                    excluding: _desktopOverviewOpen,
+                    child: ExcludeSemantics(
+                      excluding: _desktopOverviewOpen,
+                      child: page,
                     ),
                   ),
-                  Positioned(top: 0, bottom: 0, right: 0, child: panel),
+                ),
+                if (_desktopOverviewOpen) ...[
+                  Positioned.fill(
+                    child: ModalBarrier(
+                      color: c.labelPrimary.withValues(alpha: .12),
+                      onDismiss: closeOverview,
+                      semanticsLabel: context.strings.dismiss,
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    child: WorkspaceOverlayBack(
+                      onClose: closeOverview,
+                      child: FocusScope(autofocus: true, child: panel),
+                    ),
+                  ),
                 ],
               ],
             );
@@ -209,6 +242,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         ? setState(() => _desktopOverviewOpen = !_desktopOverviewOpen)
         : _revealKey.currentState?.openEnd(),
     onNew: () {
+      _focusNode.unfocus();
       _stopGenerating();
       _currentSessionId = null;
     },

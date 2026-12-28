@@ -35,6 +35,7 @@ class WorkspaceShell extends ConsumerWidget {
     void toggle() =>
         ref.read(sidebarExpandedProvider.notifier).state = !expanded;
     void newChat() {
+      FocusManager.instance.primaryFocus?.unfocus();
       ref.read(currentSessionIdProvider.notifier).state = null;
       context.go(AppRoutes.home);
     }
@@ -65,6 +66,7 @@ class WorkspaceShell extends ConsumerWidget {
                         currentSessionId: session,
                         onNewSession: newChat,
                         onSessionSelected: (id) {
+                          FocusManager.instance.primaryFocus?.unfocus();
                           ref.read(currentSessionIdProvider.notifier).state =
                               id;
                           context.go(AppRoutes.home);
