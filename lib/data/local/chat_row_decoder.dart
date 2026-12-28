@@ -9,7 +9,7 @@ typedef _DecodedRun = ({String payload, AgentRun run});
 class _ChatRowDecoder {
   Map<String, _DecodedRun> _previous = const {};
 
-  LocalChatSnapshot decode(List<QueryRow> rows) {
+  LocalChatSnapshot decode(List<QueryRow> rows, {bool replaceCache = true}) {
     final next = <String, _DecodedRun>{};
     var remaining = 2 * 1024 * 1024;
     final conversations = <String, LocalConversation>{};
@@ -73,7 +73,7 @@ class _ChatRowDecoder {
                 : date(row, 'undone_at'),
           ),
         );
-        if (payload.length <= remaining) {
+        if (replaceCache && payload.length <= remaining) {
           next[inputId] = (payload: payload, run: run);
           remaining -= payload.length;
         }
@@ -82,7 +82,7 @@ class _ChatRowDecoder {
         continue;
       }
     }
-    _previous = next;
+    if (replaceCache) _previous = next;
     return LocalChatSnapshot(
       conversations.values,
       turns,

@@ -90,7 +90,7 @@ class LiveChatViewModel extends ChatViewModel {
         requiresVision: () {
           if (attachmentId != null) return true;
           return runtime.persistence.retainsImages(
-            previous: runtime.projection.lastTurn(originalSession),
+            sessionId: originalSession,
             replyToInputId: replyToInputId,
             text: text,
             agentEnabled: agentEnabled,

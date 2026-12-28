@@ -53,8 +53,12 @@ class ChatPersistence {
     }
   }
 
-  Selectable<QueryRow> _query() => db.customSelect(
-    '''
+  Selectable<QueryRow> _query({String? latestSession}) {
+    final tail = latestSession == null
+        ? 'ORDER BY c.updated_at DESC, c.id, t.position'
+        : 'WHERE c.id = ? AND c.deleted_at IS NULL ORDER BY t.position DESC LIMIT 1';
+    return db.customSelect(
+      '''
     SELECT c.id AS session_id, c.revision, c.created_at AS session_created,
       CASE WHEN c.deleted_at IS NULL THEN c.title ELSE '' END AS title,
       c.updated_at, c.deleted_at, t.input_id, t.position, t.history_start,
@@ -62,10 +66,12 @@ class ChatPersistence {
       t.created_at AS input_created, t.agent_enabled, t.undone_at, r.payload AS run_payload
     FROM chat_conversations c LEFT JOIN chat_turns t ON t.session_id=c.id
     LEFT JOIN agent_run_rows r ON c.deleted_at IS NULL AND t.run_id=r.id
-    ORDER BY c.updated_at DESC, c.id, t.position
+    $tail
   ''',
-    readsFrom: {db.chatConversations, db.chatTurns, db.agentRunRows},
-  );
+      variables: [if (latestSession != null) Variable<String>(latestSession)],
+      readsFrom: {db.chatConversations, db.chatTurns, db.agentRunRows},
+    );
+  }
 
   final _decoder = _ChatRowDecoder();
 
@@ -134,13 +140,25 @@ class ChatPersistence {
   /// Preview only mixed-media follow-ups. Use the same compaction, prompt
   /// budget and turn boundaries as prepare without shelving a pending proposal.
   Future<bool> retainsImages({
-    required LocalChatTurn? previous,
+    required String? sessionId,
     String? replyToInputId,
     required String text,
     required bool agentEnabled,
     required bool voice,
     required RecordTarget? recordTarget,
   }) async {
+    if (sessionId == null) return false;
+    // Quick Ask may have committed a turn since the latest UI projection.
+    // Fetch just the tail without replacing the full watch decoder's cache.
+    final previous = await _guard(
+      () async => _decoder
+          .decode(
+            await _query(latestSession: sessionId).get(),
+            replaceCache: false,
+          )
+          .turns
+          .firstOrNull,
+    );
     if (previous == null || !ContextWindow.hasImages(previous.run.history)) {
       return false;
     }

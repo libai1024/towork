@@ -13,6 +13,7 @@ import '../../../app/local_chat_runtime.dart';
 import '../../../app/routes.dart';
 import '../../../app/workspace_state.dart';
 import '../../../domain/ai/model_gateway.dart';
+import '../../../domain/settings/app_preferences.dart';
 import '../../../domain/settings/model_account_service.dart';
 import '../../../domain/settings/model_accounts.dart';
 import '../../../domain/settings/model_settings.dart';
@@ -88,7 +89,9 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
       if (mounted) {
         final stale =
             error is SettingsFailure &&
-            error.code == SettingsFailureCode.conflict;
+                error.code == SettingsFailureCode.conflict ||
+            error is PreferenceFailure &&
+                error.code == PreferenceFailureCode.conflict;
         if (stale || error is ModelSelectionRestoreFailure) {
           ref.invalidate(modelAccountsProvider);
           setState(() => _group = null);

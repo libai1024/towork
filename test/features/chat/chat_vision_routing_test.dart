@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/chat/live_chat_view_model.dart';
@@ -92,7 +93,7 @@ void main() {
 
   setUp(() async {
     dir = await Directory.systemTemp.createTemp('towork-chat-vision');
-    db = AppDatabase(NativeDatabase.memory());
+    db = AppDatabase(NativeDatabase(File('${dir.path}/chat.sqlite')));
     final prefs = SqliteAppPreferencesStore(db);
     await prefs.update({
       'auto_route': true,
@@ -322,6 +323,49 @@ void main() {
     await chooseManual(saved.accounts.last.id);
     expect(await send('读图', image: photo), isTrue);
     expect(model.sent, [('my-vision', 1)]);
+  });
+
+  Future<void> appendFromPeer(String text, {ImageAttachment? image}) async {
+    // Two independent Drift connections, as used by Quick Ask and the app.
+    final warn = driftRuntimeOptions.dontWarnAboutMultipleDatabases;
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    addTearDown(
+      () => driftRuntimeOptions.dontWarnAboutMultipleDatabases = warn,
+    );
+    final peer = AppDatabase(NativeDatabase(File('${dir.path}/chat.sqlite')));
+    try {
+      await ChatPersistence(peer).prepare(
+        inputId: image?.inputId ?? 'other-entry',
+        sessionId: runtime.projection.data.turns.single.sessionId,
+        attachmentId: image?.id,
+        content: text,
+        profile: (await peer.readConfiguration()).profile,
+        agentEnabled: true,
+      );
+    } finally {
+      await peer.close();
+    }
+    expect(runtime.projection.data.turns, hasLength(1));
+    expect((await runtime.persistence.load()).turns, hasLength(2));
+  }
+
+  test('另一窗口刚发图而主窗口未刷新，发送前按已提交历史保留看图能力', () async {
+    expect(await send('讨论行程'), isTrue);
+    await runtime.accounts.activate(vision);
+    final before = (await db.readConfiguration()).version;
+    await appendFromPeer('票据在这里', image: photo);
+    expect(await send('金额呢'), isTrue);
+    expect(model.sent, [(textModel, 0), (visionModel, 1)]);
+    expect((await db.readConfiguration()).version, before);
+  });
+
+  test('主窗口仍显示旧图片，但另一窗口已裁掉该轮，允许继续用文字模型', () async {
+    final huge = '票' * 18000;
+    expect(await send(huge, image: photo), isTrue);
+    await appendFromPeer(huge);
+    await chooseManual(plain);
+    expect(await send('继续'), isTrue);
+    expect(model.sent, [(visionModel, 1), (textModel, 0)]);
   });
 
   test('同一会话的纯文字追问，历史仍含图时继续使用看图模型', () async {

@@ -13,6 +13,7 @@ import 'package:towork/app/local_chat_runtime.dart';
 import 'package:towork/app/model_settings_provider.dart';
 import 'package:towork/app/workspace_state.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
 import 'package:towork/domain/settings/model_account_service.dart';
 import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
@@ -21,8 +22,22 @@ import 'package:towork/theme/app_theme.dart';
 import 'package:towork/l10n/strings.dart';
 
 import '../../support/free/fake_model_gateway.dart';
+import '../../support/free/fake_workspace.dart';
 
 class _Runtime extends Fake implements LocalChatRuntime {}
+
+class _CheckedPreferences extends FixturePreferencesStore {
+  @override
+  Future<AppPreferences> update(
+    Map<String, Object?> changes, {
+    required int expectedVersion,
+  }) {
+    if (value.version != expectedVersion) {
+      throw const PreferenceFailure(PreferenceFailureCode.conflict);
+    }
+    return super.update(changes, expectedVersion: expectedVersion);
+  }
+}
 
 void main() {
   late FakeKimiConfigurationStore store;
@@ -150,6 +165,36 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(panel, findsNothing);
+  });
+
+  testWidgets('另一窗口改过偏好，切自动时提示重新选择，二次点击才更新', (tester) async {
+    final preferences = _CheckedPreferences();
+    container.read(activePreferencesStoreProvider.notifier).state = preferences;
+    await container.read(appPreferencesControllerProvider).refresh();
+    await add(ProviderKind.moonshot);
+    final original = store.activeId;
+    await mount(tester);
+    await preferences.update({
+      'auto_route': false,
+    }, expectedVersion: preferences.value.version);
+    final current = preferences.value;
+    await tester.tap(menuText('自动换用'));
+    await tester.pumpAndSettle();
+    expect(menuText('自动换用'), findsOneWidget);
+    expect(find.text(strings.modelAccountsChanged), findsOneWidget);
+    expect(store.activeId, original);
+    expect(preferences.value, same(current));
+    expect(
+      container.read(appPreferencesSnapshotProvider).version,
+      current.version,
+    );
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pumpAndSettle();
+    await tester.tap(menuText('自动换用'));
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+    expect(preferences.value.autoRoute, isTrue);
+    expect(store.activeId, original);
   });
 
   testWidgets('模型菜单变旧时保留新的线路、自动换用和当前账户，重新显示供应商', (tester) async {
