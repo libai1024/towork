@@ -49,13 +49,14 @@ class _Setting<T> implements AppearanceSettingStore<T> {
 }
 
 void main() {
-  late _Setting<bool> preview;
+  late _Setting<bool> preview, warmWhite;
   late _Setting<AppearanceSkin> skin;
   final toggle = find.byKey(const ValueKey('white-light-preview'));
   const quick = ValueKey('quick-frame');
 
   setUp(() {
     preview = _Setting(true);
+    warmWhite = _Setting(false);
     skin = _Setting(AppearanceSkin.standard);
   });
 
@@ -75,6 +76,7 @@ void main() {
         overrides: [
           lightPreviewBuildProvider.overrideWithValue(trial),
           whitePreviewStoreProvider.overrideWithValue(preview),
+          warmWhiteStoreProvider.overrideWithValue(warmWhite),
           appearanceSkinStoreProvider.overrideWithValue(skin),
           appPreferencesSnapshotProvider.overrideWith(
             (_) => AppPreferences(theme: theme, language: 'zh'),
@@ -108,6 +110,7 @@ void main() {
         overrides: [
           lightPreviewBuildProvider.overrideWithValue(trial),
           whitePreviewStoreProvider.overrideWithValue(preview),
+          warmWhiteStoreProvider.overrideWithValue(warmWhite),
           appearanceSkinStoreProvider.overrideWithValue(skin),
           localChatLoaderProvider.overrideWith((_) async => null),
           appPreferencesStoreProvider.overrideWith(
@@ -216,6 +219,56 @@ void main() {
     expect(preview.writes, isEmpty);
   });
 
+  testWidgets('正式版可单独启用暖白，浅色预览和皮肤没有被改写', (tester) async {
+    final setting = find.byKey(const ValueKey('warm-white'));
+    await mount(tester, trial: false);
+    expect(appearance(tester), same(AppColors.light));
+    expect(find.text('暖白底色'), findsOneWidget);
+    expect(toggle, findsNothing);
+    await tester.ensureVisible(setting);
+    await tester.tap(setting);
+    await tester.pumpAndSettle();
+    expect(appearance(tester), same(AppColors.whiteLight));
+    await mount(tester, trial: false, panel: true);
+    expect(
+      AppColors.of(tester.element(find.byKey(quick))),
+      same(AppColors.whiteLight),
+    );
+    await mount(tester, trial: false, theme: 'dark');
+    expect(appearance(tester), same(AppColors.dark));
+    skin.choice = AppearanceSkin.winterPlush;
+    await mount(tester, trial: false);
+    expect(appearance(tester), same(AppColors.light));
+    skin.choice = AppearanceSkin.standard;
+    await mount(tester, trial: false);
+    expect(appearance(tester), same(AppColors.whiteLight));
+    await tester.ensureVisible(setting);
+    await tester.tap(setting);
+    await tester.pumpAndSettle();
+    expect(appearance(tester), same(AppColors.light));
+    expect(warmWhite.writes, [true, false]);
+    expect(skin.writes, isEmpty);
+    expect(preview.writes, isEmpty);
+    expect(preview.reads, 0);
+  });
+
+  testWidgets('正式版暖白首帧等待独立偏好，无法读取时保留原浅色', (tester) async {
+    warmWhite.choice = true;
+    warmWhite.readGate = Completer<void>();
+    await startWorkspace(tester, trial: false);
+    await tester.pump();
+    expect(warmWhite.reads, 1);
+    expect(find.byType(AppearancePage), findsNothing);
+    warmWhite.readGate!.complete();
+    await tester.pumpAndSettle();
+    expect(appearance(tester), same(AppColors.whiteLight));
+    warmWhite.fail = true;
+    await startWorkspace(tester, trial: false);
+    await tester.pumpAndSettle();
+    expect(appearance(tester), same(AppColors.light));
+    expect(preview.reads, 0);
+  });
+
   testWidgets('体验包切换浅色可对照，重启后保留选择，且不写入皮肤', (tester) async {
     final scope = await mount(tester);
     expect(appearance(tester), same(AppColors.whiteLight));
@@ -291,7 +344,7 @@ void main() {
     const caret = TextSelection.collapsed(offset: 3);
     editor.controller!.selection = caret;
     final oldState = tester.state<EditableTextState>(find.byType(EditableText));
-    await scope.read(whitePreviewProvider.notifier).select(false);
+    await scope.read(lightToneProvider.notifier).select(false);
     await tester.pumpAndSettle();
     expect(
       tester.state<EditableTextState>(find.byType(EditableText)),
@@ -305,7 +358,7 @@ void main() {
 
   testWidgets('保存与刷新有序，保存失败不覆盖已生效的选择', (tester) async {
     final scope = await mount(tester);
-    final controller = scope.read(whitePreviewProvider.notifier);
+    final controller = scope.read(lightToneProvider.notifier);
     preview.gate = Completer<void>();
     final first = controller.select(false);
     final reload = controller.refresh();

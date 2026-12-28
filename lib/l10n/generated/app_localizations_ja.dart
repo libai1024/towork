@@ -4692,6 +4692,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get newData => '追加されたデータ';
 
   @override
+  String get warmWhiteLight => 'ウォームホワイト';
+
+  @override
+  String get warmWhiteLightHint => 'ライトモードの「紙とインク」で、会話と入力欄の背景を白に近づけます。';
+
+  @override
   String get whiteLightPreview => 'Claude ホワイトのプレビュー';
 
   @override

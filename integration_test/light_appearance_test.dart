@@ -101,7 +101,7 @@ void main() {
 
       Future<void> compare(String name) async {
         for (final white in [false, true]) {
-          await scope.read(whitePreviewProvider.notifier).select(white);
+          await scope.read(lightToneProvider.notifier).select(white);
           await tester.pumpAndSettle();
           final colors = AppColors.of(tester.element(keyed('home-greeting')));
           expect(colors.whitePreview, white);
@@ -133,7 +133,7 @@ void main() {
       final voice = keyed('voice-input');
       for (final scene in ['press', 'hint']) {
         for (final white in [false, true]) {
-          await scope.read(whitePreviewProvider.notifier).select(white);
+          await scope.read(lightToneProvider.notifier).select(white);
           await tester.pumpAndSettle();
           final name = '${white ? 'white' : 'paper'}-$scene';
           if (scene == 'press') {

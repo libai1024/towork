@@ -3475,6 +3475,8 @@
   "needsAttention": "Needs attention",
   "noneOverdue": "None overdue",
   "newData": "New data",
+  "warmWhiteLight": "Warm white",
+  "warmWhiteLightHint": "In light mode, give chats and the message field a softer white background with Paper and Ink.",
   "whiteLightPreview": "Claude White preview",
   "whiteLightPreviewHint": "Use Light mode with Paper and Ink. Turn off the preview to compare with the original.",
   "appearanceSkin": "Skin",

@@ -101,46 +101,50 @@ class AppearancePage extends ConsumerWidget {
                                 message: _moonPhaseLine(),
                               ),
                             ),
-                          if (trial)
-                            SettingsSwitchRow(
-                              key: const ValueKey('white-light-preview'),
-                              icon: LucideIcons.layers,
-                              title: context.strings.whiteLightPreview,
-                              value: ref.watch(whiteLightEnabledProvider),
-                              onChanged: (enabled) async {
-                                try {
-                                  await ref
-                                      .read(whitePreviewProvider.notifier)
-                                      .select(enabled);
-                                } catch (_) {
-                                  if (context.mounted) {
-                                    AppToast.show(
-                                      context,
-                                      message: context
-                                          .strings
-                                          .couldntSaveSettingsTryAgain,
-                                    );
-                                  }
-                                }
-                              },
+                          SettingsSwitchRow(
+                            key: ValueKey(
+                              trial ? 'white-light-preview' : 'warm-white',
                             ),
+                            icon: LucideIcons.layers,
+                            title: trial
+                                ? context.strings.whiteLightPreview
+                                : context.strings.warmWhiteLight,
+                            value: ref.watch(whiteLightEnabledProvider),
+                            onChanged: (enabled) async {
+                              try {
+                                await ref
+                                    .read(lightToneProvider.notifier)
+                                    .select(enabled);
+                              } catch (_) {
+                                if (context.mounted) {
+                                  AppToast.show(
+                                    context,
+                                    message: context
+                                        .strings
+                                        .couldntSaveSettingsTryAgain,
+                                  );
+                                }
+                              }
+                            },
+                          ),
                         ],
                       ),
-                      if (trial)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.pageHorizontal,
-                            6,
-                            AppSpacing.pageHorizontal,
-                            0,
-                          ),
-                          child: Text(
-                            context.strings.whiteLightPreviewHint,
-                            style: AppTextStyles.footnote.copyWith(
-                              color: AppColors.of(context).labelSecondary,
-                            ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.pageHorizontal,
+                          6,
+                          AppSpacing.pageHorizontal,
+                          0,
+                        ),
+                        child: Text(
+                          trial
+                              ? context.strings.whiteLightPreviewHint
+                              : context.strings.warmWhiteLightHint,
+                          style: AppTextStyles.footnote.copyWith(
+                            color: AppColors.of(context).labelSecondary,
                           ),
                         ),
+                      ),
                       const AppearanceSkinPicker(),
                       SettingsSectionTitle(label: context.strings.textSize),
                       SettingsGroupCard(

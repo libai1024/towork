@@ -21,25 +21,34 @@ final currentAppearanceSkinProvider = Provider<AppearanceSkin>(
       ref.watch(appearanceSkinProvider).valueOrNull ?? AppearanceSkin.standard,
 );
 
-/// Only a dedicated comparison build exposes the alternate light palette.
-/// A normal upgrade ignores the experiment even when its preference remains.
+/// The comparison package has an independent, default-on preference.
 final lightPreviewBuildProvider = Provider<bool>(
   (ref) => const bool.fromEnvironment('TOWORK_LIGHT_PREVIEW'),
 );
 
 final whitePreviewStoreProvider = Provider<AppearanceSettingStore<bool>>(
-  (ref) => SharedWhitePreviewStore(),
+  (ref) => SharedLightToneStore(trial: true),
 );
 
-final whitePreviewProvider =
+final warmWhiteStoreProvider = Provider<AppearanceSettingStore<bool>>(
+  (ref) => SharedLightToneStore(trial: false),
+);
+
+final _lightToneStoreProvider = Provider<AppearanceSettingStore<bool>>(
+  (ref) => ref.watch(lightPreviewBuildProvider)
+      ? ref.watch(whitePreviewStoreProvider)
+      : ref.watch(warmWhiteStoreProvider),
+);
+
+final lightToneProvider =
     AsyncNotifierProvider<AppearanceController<bool>, bool>(
-      () => AppearanceController(whitePreviewStoreProvider),
+      () => AppearanceController(_lightToneStoreProvider),
     );
 
 final whiteLightEnabledProvider = Provider<bool>(
   (ref) =>
-      ref.watch(lightPreviewBuildProvider) &&
-      (ref.watch(whitePreviewProvider).valueOrNull ?? true),
+      ref.watch(lightToneProvider).valueOrNull ??
+      ref.watch(lightPreviewBuildProvider),
 );
 
 /// Read the same providers the main window and Quick Ask will watch.
@@ -58,10 +67,9 @@ Future<void> prepareAppearance(WidgetRef ref) async {
       final skin = await ref.read(appearanceSkinProvider.future);
       if (skin == AppearanceSkin.winterPlush) await ReferenceFelt.prepare();
     }),
-    if (ref.read(lightPreviewBuildProvider))
-      load(() async {
-        await ref.read(whitePreviewProvider.future);
-      }),
+    load(() async {
+      await ref.read(lightToneProvider.future);
+    }),
   ]).timeout(const Duration(seconds: 1), onTimeout: () => const []);
 }
 
@@ -77,8 +85,8 @@ final appearanceLifecycleProvider = Provider<void>((ref) {
       if (ref.exists(appearanceSkinProvider)) {
         unawaited(ref.read(appearanceSkinProvider.notifier).refresh());
       }
-      if (ref.exists(whitePreviewProvider)) {
-        unawaited(ref.read(whitePreviewProvider.notifier).refresh());
+      if (ref.exists(lightToneProvider)) {
+        unawaited(ref.read(lightToneProvider.notifier).refresh());
       }
     },
   );

@@ -4614,6 +4614,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newData => '新增数据';
 
   @override
+  String get warmWhiteLight => '暖白底色';
+
+  @override
+  String get warmWhiteLightHint => '在浅色模式下，淡化「暖纸墨迹」的对话和输入框底色。';
+
+  @override
   String get whiteLightPreview => 'Claude 白预览';
 
   @override

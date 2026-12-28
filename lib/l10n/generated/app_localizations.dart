@@ -8169,6 +8169,18 @@ abstract class AppLocalizations {
   /// **'New data'**
   String get newData;
 
+  /// No description provided for @warmWhiteLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm white'**
+  String get warmWhiteLight;
+
+  /// No description provided for @warmWhiteLightHint.
+  ///
+  /// In en, this message translates to:
+  /// **'In light mode, give chats and the message field a softer white background with Paper and Ink.'**
+  String get warmWhiteLightHint;
+
   /// No description provided for @whiteLightPreview.
   ///
   /// In en, this message translates to:
