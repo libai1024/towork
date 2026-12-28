@@ -11,9 +11,9 @@ import 'package:towork/theme/app_theme.dart';
 
 void main() {
   for (final (language, prompt) in [
-    ('zh', '今天想做点什么'),
-    ('en', 'What’s on your list today?'),
-    ('ja', '今日は何をしましょうか？'),
+    ('zh', '想先做哪件事？'),
+    ('en', 'Where should we start?'),
+    ('ja', '何から始めましょうか？'),
   ]) {
     testWidgets('默认称呼不进入首页问候，用户设置的同名昵称照常显示 $language', (tester) async {
       Future<String?> greeting(bool placeholder) async {
@@ -38,7 +38,7 @@ void main() {
         await tester.pumpAndSettle();
         return tester
             .widget<Text>(find.byKey(const ValueKey('home-greeting')))
-            .data;
+            .semanticsLabel;
       }
 
       expect(await greeting(true), prompt);
@@ -55,9 +55,11 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await tester.pumpWidget(const ProviderScope(child: ToWorkApp()));
       await tester.pumpAndSettle();
-      final greeting = tester.widget<Text>(find.textContaining('今天想做点什么'));
+      final greeting = tester.widget<Text>(
+        find.byKey(const ValueKey('home-greeting')),
+      );
       expect(greeting.style!.fontFamily, 'serif');
-      expect(greeting.style!.fontSize, 21);
+      expect(greeting.style!.fontSize, size.width < 500 ? 26 : 30);
       expect(find.byKey(const ValueKey('voice-input')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

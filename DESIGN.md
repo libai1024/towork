@@ -19,6 +19,12 @@ colors:
   separator: "#E8E6DC"
   separator-dark: "#3D3D3A"
 typography:
+  home-greeting:
+    fontFamily: "serif, Noto Serif CJK SC, Source Han Serif SC, Songti SC, STSong, Georgia"
+    fontSize: "26px"
+    fontWeight: 400
+    lineHeight: "35px"
+    letterSpacing: "-0.2px"
   display:
     fontFamily: "serif, Noto Serif CJK SC, Source Han Serif SC, Songti SC, STSong, Georgia"
     fontSize: "21px"
@@ -260,7 +266,8 @@ components:
 
 | Token | 当前用途 |
 | --- | --- |
-| `display` | 首页个性化问候 |
+| `home-greeting` | 首页个性化问候，手机 26/35，桌面字号 30，保持相同行高比例 |
+| `display` | 会员页展示标题 |
 | `display-small` | 半屏问候与短空态标题 |
 | `body` | 通用正文与列表主标题 |
 | `chat-body` | 用户消息、助手正文与流式回复 |
@@ -277,9 +284,11 @@ components:
 
 ## Layout
 
-- 手机首页以居中的 WorkMark 和问候语建立入口，标记与问候间隔 20 逻辑像素。输入区水平留白使用 `page-inset`，贴近底部安全区并保留 10 逻辑像素间距。待办、资料和设置从侧栏进入。
+- 手机首页把[手写 W](lib/features/chat/widgets/home_work_mark.dart) 与[简短问候](lib/features/chat/widgets/chat_home_welcome.dart)居中排在同一行，间距 12 逻辑像素。W 用陶土色，高对比度下跟随文字颜色。空间不足时标志移至文字上方，行间距 10 逻辑像素。昵称和问候在语义边界换行，读屏只读一次完整标题。启动图标仍使用带底板的 WorkMark。
+- 用户未设置称呼时，首页显示「想先做哪件事？」。已设置称呼时，按设备本地时间在 5 时、12 时、18 时切换早上、下午、晚上问候，午夜至 5 时使用中性问候。切回应用后重新核对时段。
+- 输入区水平留白使用 `page-inset`，贴近底部安全区并保留 10 逻辑像素间距。待办、资料和设置从侧栏进入。
 - 对话阅读栏最大宽度为 760 逻辑像素，手机与桌面内边距分别使用 `reading-inset` 与 `desktop-reading-inset`。顶部操作覆盖在同一个 Stack 中，消息初始上留白为 76 逻辑像素。输入区高度由 `ChatComposerLayout` 测量，列表底部留白等于实际输入区高度加 16，末条内容可滚至完整可见。
-- 桌面空首页内容最大宽度为 768 逻辑像素，问候下方保留 40 逻辑像素再呈现输入区。窗口变窄时内容按可用宽度收缩。
+- 桌面空首页内容最大宽度为 768 逻辑像素，W 与问候相距 14 逻辑像素，问候下方保留 32 逻辑像素再呈现输入区。窗口变窄时内容按可用宽度收缩。
 - Desktop breakpoint: 900 logical px. Persistent sidebar 276px; collapsed rail 60px. Desktop feature grid remains exactly 3 columns and 2 rows; mobile uses vertical icon-and-label entries matching the supplied sidebar. Categories immediately follow; recent conversation groups occupy remaining scroll space; glass search and account anchored below. The new-conversation action is aligned to the right edge of the sidebar header on both platforms.
 
 - Mobile sidebar reveal follows the supplied Kimi sliding-page reference: the sidebar stays on the bottom layer while the full-width main page translates right by 85% of the viewport (maximum 380px, at least 48px of the page remains visible). The page keeps its layout and draft, with 36px continuous corners, a fine outline, soft leading shadow and a light wash. No dark scrim covers the sidebar. Edge swipes track the finger; swiping left, tapping the exposed page or Android Back closes it. Vertical scrolling and category long presses remain independent. Reduced motion skips the settling animation. Android system bars are transparent, with safe areas protecting controls.

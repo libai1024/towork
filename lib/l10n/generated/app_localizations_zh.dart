@@ -2392,12 +2392,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deleteChat => '删除会话';
 
   @override
-  String get homePrompt => '今天想做点什么';
+  String homeMorning(Object v0) {
+    return '早上好，$v0';
+  }
 
   @override
-  String hiWhatsOnYourListToday(Object v0) {
-    return '嗨 $v0，今天想做点什么';
+  String homeAfternoon(Object v0) {
+    return '下午好，$v0';
   }
+
+  @override
+  String homeEvening(Object v0) {
+    return '晚上好，$v0';
+  }
+
+  @override
+  String homeHello(Object v0) {
+    return '你好，$v0';
+  }
+
+  @override
+  String get homePrompt => '想先做哪件事？';
 
   @override
   String get replyIncomplete => '回复未完成';

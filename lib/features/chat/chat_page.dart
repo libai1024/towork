@@ -14,14 +14,13 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/mobile_sidebar_reveal.dart';
-import '../../core/widgets/work_mark.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_text_styles.dart';
 import 'chat_actions.dart';
 import 'view_models/chat_drafts.dart';
 import 'widgets/chat_composer_layout.dart';
 import 'widgets/chat_drawer.dart';
 import 'widgets/chat_header.dart';
+import 'widgets/chat_home_welcome.dart';
 import 'widgets/chat_input_bar.dart';
 import 'widgets/chat_thread.dart';
 import 'widgets/workspace_search.dart';
@@ -71,7 +70,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         .sessionById(_currentSessionId);
     final desktop = MediaQuery.sizeOf(context).width >= desktopBreakpoint;
     final empty = session == null;
-    final content = empty ? _emptyHome(c, desktop) : _conversation(c, desktop);
+    final content = empty ? _emptyHome(desktop) : _conversation(c, desktop);
     // The floating header paints after the composer. Hide its actions from
     // assistive technology as well as the content below the recording panel.
     final recording = ref

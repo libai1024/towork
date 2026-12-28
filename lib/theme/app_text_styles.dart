@@ -42,7 +42,10 @@ class AppTextStyles {
     );
   }
 
-  /// 21/28 衬线 —— 首页问候语
+  /// Home is a single, personable headline. Keep dynamic type and CJK fallbacks.
+  static TextStyle get homeGreeting => _serif(size: 26, height: 35);
+
+  /// 21/28 衬线 —— 展示标题
   static TextStyle get display => _serif(size: 21, height: 28);
 
   /// 18/24 衬线 —— 半屏面板问候、空状态标题

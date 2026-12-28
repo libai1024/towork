@@ -1738,15 +1738,39 @@
   "deleteThisChat": "Delete this chat?",
   "tasksCreatedInThisChatWillBe": "Tasks created in this chat will be kept.",
   "deleteChat": "Delete chat",
-  "homePrompt": "What’s on your list today?",
-  "hiWhatsOnYourListToday": "Hi {v0}, what’s on your list today?",
-  "@hiWhatsOnYourListToday": {
+  "homeMorning": "Good morning, {v0}",
+  "@homeMorning": {
     "placeholders": {
       "v0": {
         "type": "Object"
       }
     }
   },
+  "homeAfternoon": "Good afternoon, {v0}",
+  "@homeAfternoon": {
+    "placeholders": {
+      "v0": {
+        "type": "Object"
+      }
+    }
+  },
+  "homeEvening": "Good evening, {v0}",
+  "@homeEvening": {
+    "placeholders": {
+      "v0": {
+        "type": "Object"
+      }
+    }
+  },
+  "homeHello": "Hello, {v0}",
+  "@homeHello": {
+    "placeholders": {
+      "v0": {
+        "type": "Object"
+      }
+    }
+  },
+  "homePrompt": "Where should we start?",
   "replyIncomplete": "Reply incomplete",
   "voiceInputInterrupted": "Voice input interrupted",
   "couldntStartVoiceInput": "Couldn’t start voice input",

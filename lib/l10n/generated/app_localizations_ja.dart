@@ -2451,12 +2451,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get deleteChat => 'チャットを削除';
 
   @override
-  String get homePrompt => '今日は何をしましょうか？';
+  String homeMorning(Object v0) {
+    return '$v0さん、おはようございます';
+  }
 
   @override
-  String hiWhatsOnYourListToday(Object v0) {
-    return '$v0さん、今日は何をしましょうか？';
+  String homeAfternoon(Object v0) {
+    return '$v0さん、こんにちは';
   }
+
+  @override
+  String homeEvening(Object v0) {
+    return '$v0さん、こんばんは';
+  }
+
+  @override
+  String homeHello(Object v0) {
+    return '$v0さん、こんばんは';
+  }
+
+  @override
+  String get homePrompt => '何から始めましょうか？';
 
   @override
   String get replyIncomplete => '返信が完了していません';

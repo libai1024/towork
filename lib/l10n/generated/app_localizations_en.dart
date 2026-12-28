@@ -2576,12 +2576,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteChat => 'Delete chat';
 
   @override
-  String get homePrompt => 'What’s on your list today?';
+  String homeMorning(Object v0) {
+    return 'Good morning, $v0';
+  }
 
   @override
-  String hiWhatsOnYourListToday(Object v0) {
-    return 'Hi $v0, what’s on your list today?';
+  String homeAfternoon(Object v0) {
+    return 'Good afternoon, $v0';
   }
+
+  @override
+  String homeEvening(Object v0) {
+    return 'Good evening, $v0';
+  }
+
+  @override
+  String homeHello(Object v0) {
+    return 'Hello, $v0';
+  }
+
+  @override
+  String get homePrompt => 'Where should we start?';
 
   @override
   String get replyIncomplete => 'Reply incomplete';

@@ -4312,17 +4312,35 @@ abstract class AppLocalizations {
   /// **'Delete chat'**
   String get deleteChat;
 
+  /// No description provided for @homeMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Good morning, {v0}'**
+  String homeMorning(Object v0);
+
+  /// No description provided for @homeAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Good afternoon, {v0}'**
+  String homeAfternoon(Object v0);
+
+  /// No description provided for @homeEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Good evening, {v0}'**
+  String homeEvening(Object v0);
+
+  /// No description provided for @homeHello.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, {v0}'**
+  String homeHello(Object v0);
+
   /// No description provided for @homePrompt.
   ///
   /// In en, this message translates to:
-  /// **'What’s on your list today?'**
+  /// **'Where should we start?'**
   String get homePrompt;
-
-  /// No description provided for @hiWhatsOnYourListToday.
-  ///
-  /// In en, this message translates to:
-  /// **'Hi {v0}, what’s on your list today?'**
-  String hiWhatsOnYourListToday(Object v0);
 
   /// No description provided for @replyIncomplete.
   ///
