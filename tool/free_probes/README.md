@@ -17,6 +17,25 @@ dart run tool/free_probes/kimi_smoke.dart --allow-paid-request
 
 环境字段：`KIMI_API_KEY`；开放平台 `KIMI_MODEL_DEFAULT`，Code `KIMI_CODE_MODEL`（默认 kimi-for-coding）。产品只由显式参数选定，失败不跨端点重试。User-Agent 为真实 ToWork/1.0；诊断成功不表示官方授权范围或产品上线条件自动满足。
 
+## Android 中转站的 Agent 验收（显式付费）
+
+只用可丢弃的干净 Android 模拟器和独立测试账户。先在服务端将短期令牌限制到测试模型，设定较小的硬额度与过期时间。一次验收包含多轮真实请求，模型重试和工具回执都可能计费。默认 CI 不联网调用模型。
+
+将令牌单独存到仓库外仅当前用户可读的文件。下面的地址、模型名、设备和文件路径需替换为实际测试配置。地址与模型 ID 会编入测试应用，请只使用公开值。
+
+```sh
+TOWORK_RELAY_DEVICE=emulator-5554 \
+TOWORK_RELAY_BASE_URL=https://example.org/v1 \
+TOWORK_RELAY_MODEL=example-model \
+TOWORK_RELAY_KEY_FILE="$HOME/.config/towork/qa-key" \
+TOWORK_RELAY_REPORT="build/relay-ui-$(date +%s)" \
+bash tool/verify_android_relay.sh --allow-paid-requests
+```
+
+脚本先校验离线模型，拒绝已有 ToWork 数据的模拟器。安装测试包后，脚本通过 adb 标准输入把令牌短暂写入测试应用私有缓存，读取后立即删除，使用内存密钥库和一次性数据库。正常流程覆盖创建、修改、查询、完成、删除确认、撤销、重开工作区、总是询问和凭据读取失败。只导出指定界面截图、阶段记录和本地测试日志。报告可能含模型回复，请保留在本机，检查后再分享。运行结束或中断后撤销测试令牌并清理模拟器与外部文件。
+
+可选用 `TOWORK_RELAY_SCENARIO=tables` 单独检查表格。模型需支持单轮多工具调用。在自动模式下创建合成采购表并确认，随后核对三行金额、跨日时间与布尔值，取消勾选一项并刷新差异，批准两项、拒绝剩余一项，重开后撤销两行并保留表结构。若模型生成的表结构、字段或行数不符，测试直接失败。两种场景均有实际模型调用费用，请使用独立限额令牌。
+
 ## SQLite（本地）
 
 ```sh
