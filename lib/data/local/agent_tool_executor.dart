@@ -464,8 +464,12 @@ class SqliteAgentToolExecutor
                   'ap_${TodoAgentTools.digest({'previous': proposal['id'], 'revision': run.revision})}',
               'run_id': run.id,
               'round': run.round,
-              'calls': remaining,
+              'calls': BusinessAgentTools.afterTableWrite(remaining, receipt),
             };
+      if (remainder != null &&
+          utf8.encode(jsonEncode(remainder)).length > 2 * 1024 * 1024) {
+        throw const AgentFailure(AgentFailureCode.budget);
+      }
       beforeJournal?.call();
       final committed = await store.save(
         run.next(

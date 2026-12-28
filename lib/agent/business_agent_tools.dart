@@ -275,20 +275,7 @@ class BusinessAgentTools {
       'requires_review': true,
       'uncertain_field_ids': uncertain,
       'business_intent': {'args': args, 'suffix': suffix, 'input_id': inputId},
-      'business_table': {
-        'id': table.id,
-        'version': table.version,
-        'name': table.data['name'],
-        'fields': [
-          for (final f in BusinessQueries.fields(table))
-            {
-              'id': f['id'],
-              'name': f['name'],
-              'type': f['type'],
-              'unit': f['unit'],
-            },
-        ],
-      },
+      'business_table': _previewTable(table),
       'mutation': WorkspaceMutation(
         actionId: 'ba_$suffix',
         kind: WorkspaceEntityKind.dataRow,
@@ -302,6 +289,56 @@ class BusinessAgentTools {
         patch: after ?? {},
       ).toJson(),
     });
+  }
+
+  static JsonObject _previewTable(WorkspaceEntity table) => {
+    'id': table.id,
+    'version': table.version,
+    'name': table.data['name'],
+    'fields': [
+      for (final f in BusinessQueries.fields(table))
+        {
+          'id': f['id'],
+          'name': f['name'],
+          'type': f['type'],
+          'unit': f['unit'],
+        },
+    ],
+  };
+
+  /// A partial decision may just have renamed the table or its columns. The
+  /// remaining rows were checked against the combined graph at proposal time.
+  /// Advance only that exact schema revision, never a pending row's version,
+  /// values or a separate edit by the user. A fresh decision is still required.
+  static List<JsonObject> afterTableWrite(
+    List<JsonObject> pending,
+    WorkspaceReceipt? receipt,
+  ) {
+    if (receipt == null) return pending;
+    final tables = {
+      for (final entity in receipt.affected)
+        if (entity.kind == WorkspaceEntityKind.dataTable && !entity.isDeleted)
+          entity.id: entity,
+    };
+    if (tables.isEmpty) return pending;
+    return pending.map((call) {
+      final before = call['business_table'];
+      final intent = call['business_intent'];
+      if (before is! JsonObject || intent is! JsonObject) return call;
+      final table = tables[before['id']];
+      if (table == null || before['version'] != table.version - 1) return call;
+      return immutableJson({
+        ...call,
+        'business_table': _previewTable(table),
+        'business_intent': {
+          ...intent,
+          'args': {
+            ...intent['args']! as JsonObject,
+            'expected_table_version': table.version,
+          },
+        },
+      });
+    }).toList();
   }
 
   /// Refresh sparse intent against current values and schema, then the caller

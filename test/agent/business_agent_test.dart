@@ -194,6 +194,108 @@ void main() {
     );
   });
 
+  List<JsonObject> schemaAndRow({bool create = true}) => [
+    businessCall('schema', 'data_table_update', {
+      'table_id': 'ledger',
+      'expected_table_version': 1,
+      'patch': {
+        'name': '新账本',
+        'update_fields': [
+          {'id': 'amount', 'name': '含税金额'},
+        ],
+      },
+    }),
+    if (create)
+      businessCall('row', 'data_row_create', {
+        'table_id': 'ledger',
+        'expected_table_version': 1,
+        'values': {'title': '新增行', 'amount': '2.20'},
+      })
+    else
+      businessCall('row', 'data_row_update', {
+        ...target(),
+        'values': {'amount': '2.20'},
+      }),
+  ];
+
+  test('approving a table rename refreshes pending row labels and preserves its own undo', () async {
+    await policy('askAll');
+    final original = await tools.execute(await propose(schemaAndRow()));
+    final first = approve(original, selected: ['schema']);
+    var run = await tools.execute(original, approval: first);
+    expect(run.status, AgentRunStatus.awaitingConfirmation);
+    expect(run.receipts, hasLength(1));
+    expect((await workspace.load()).dataRows, hasLength(2));
+    final pending = (run.proposal!['calls'] as List).single as JsonObject;
+    final table = pending['business_table'] as JsonObject;
+    expect(table['name'], '新账本');
+    expect(table['version'], 2);
+    expect((table['fields'] as List)[1]['name'], '含税金额');
+    expect(
+      (pending['business_intent'] as Map)['args']['expected_table_version'],
+      2,
+    );
+    expect(
+      (await tools.execute(original, approval: first)).toJson(),
+      run.toJson(),
+    );
+    await expectLater(
+      tools.execute(run, approval: approve(original, selected: ['row'])),
+      throwsA(isA<AgentFailure>()),
+    );
+    await db.close();
+    connect();
+    run = await runs.read(run.id);
+    final second = approve(run);
+    final completed = await tools.execute(run, approval: second);
+    expect(completed.receipts, hasLength(2));
+    expect(completed.proposal, isNull);
+    expect(
+      (await tools.execute(run, approval: second)).toJson(),
+      completed.toJson(),
+    );
+    expect((await workspace.load()).dataRows, hasLength(3));
+    await workspace.undoMany(completed.receipts, operationId: 'undo-split');
+    final restored = await workspace.load();
+    expect(restored.dataTables.single.data['name'], '项目账本');
+    expect(restored.dataRows, hasLength(2));
+  });
+
+  test(
+    'a table write never accepts an unrelated row or a later table revision',
+    () async {
+      var run = await tools.execute(await propose(schemaAndRow(create: false)));
+      final row = (await workspace.load()).find(
+        WorkspaceEntityKind.dataRow,
+        'keep',
+      )!;
+      await edit(row, {
+        'values': {...row.data['values']! as JsonObject, 'note': '同事已复核'},
+      });
+      run = await tools.execute(
+        run,
+        approval: approve(run, selected: ['schema']),
+      );
+      await expectLater(
+        tools.execute(run, approval: approve(run)),
+        throwsA(isA<WorkspaceFailure>()),
+      );
+      run = await tools.refreshProposal(run.id, expectedRevision: run.revision);
+      final table = (await workspace.load()).dataTables.single;
+      await edit(table, {'name': '同事的新账本'});
+      await expectLater(
+        tools.execute(run, approval: approve(run)),
+        throwsA(isA<WorkspaceFailure>()),
+      );
+      final current = (await workspace.load()).find(
+        WorkspaceEntityKind.dataRow,
+        'keep',
+      )!;
+      expect((current.data['values']! as Map)['note'], '同事已复核');
+      expect((await runs.read(run.id)).receipts, hasLength(1));
+    },
+  );
+
   test('schema and row changes reject stale approval; refreshed sparse intent preserves concurrent cell', () async {
     await policy('askAll');
     var run = await tools.execute(
