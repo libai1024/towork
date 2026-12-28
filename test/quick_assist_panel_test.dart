@@ -9,7 +9,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/appearance_skin_provider.dart';
 import 'package:towork/app/assist_provider.dart';
-import 'package:towork/app/providers.dart' show themeModeProvider;
+import 'package:towork/app/dependencies.dart';
+import 'package:towork/app/providers.dart'
+    show themeModeProvider, sessionListProvider, todoListProvider;
+import 'package:towork/domain/chat/record_target.dart';
 import 'package:towork/core/widgets/felt_face.dart';
 import 'package:towork/core/widgets/plush_edge.dart';
 import 'package:towork/domain/settings/appearance_skin.dart';
@@ -66,6 +69,39 @@ class _Host implements AssistHost {
   }
 }
 
+class _SavingChat extends ChatViewModel {
+  _SavingChat(Ref ref, this.gate)
+    : super(
+        chats: ref.read(sessionListProvider.notifier),
+        todos: ref.read(todoListProvider.notifier),
+        gateway: ref.read(chatGatewayProvider),
+        currentSession: () => ref.read(currentSessionIdProvider),
+        selectSession: (id) =>
+            ref.read(currentSessionIdProvider.notifier).state = id,
+      );
+
+  final Completer<bool> gate;
+
+  @override
+  Future<bool> sendPersisted(
+    String input, {
+    required String model,
+    bool agentEnabled = true,
+    String? inputId,
+    String? attachmentId,
+    String? replyToInputId,
+    RecordTarget? recordTarget,
+    int? replacePendingRevision,
+    bool fromVoice = false,
+    bool separateSession = false,
+  }) async {
+    state = const ChatGenerationState(isGenerating: true, isSavingInput: true);
+    final accepted = await gate.future;
+    state = const ChatGenerationState();
+    return accepted && send(input, model: model, agentEnabled: agentEnabled);
+  }
+}
+
 void main() {
   late FakeSpeechInput speech;
   setUp(() => speech = FakeSpeechInput());
@@ -88,6 +124,7 @@ void main() {
     ChatInputMode mode = ChatInputMode.keyboard,
     AppearanceSkin? skin,
     ThemeMode? themeMode,
+    Completer<bool>? saving,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
@@ -96,6 +133,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          if (saving != null)
+            chatViewModelProvider.overrideWith(
+              (ref) => _SavingChat(ref, saving),
+            ),
           if (skin != null)
             currentAppearanceSkinProvider.overrideWithValue(skin),
           if (themeMode != null)
@@ -877,6 +918,60 @@ void main() {
     expect(host.handoff!.sessionId, session);
     expect(host.handoff!.location, isNull);
     expect(host.keptPanel, isFalse);
+  });
+
+  testWidgets('首条快问正在落盘时连续点打开，只在会话可用后交接一次', (tester) async {
+    final host = _Host();
+    final saving = Completer<bool>();
+    final container = await mount(tester, host, saving: saving);
+    await tester.tap(suggestion('今天还有什么要做'));
+    await tester.pump();
+    const open = ValueKey('quick-assist-open-app');
+    await leave(tester, open);
+    expect(host.events, isEmpty);
+    expect(container.read(currentSessionIdProvider), isNull);
+    await tester.tap(find.byKey(open));
+    saving.complete(true);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(host.events, ['open']);
+    expect(host.handoff!.sessionId, isNotNull);
+    expect(host.handoff!.sessionId, container.read(currentSessionIdProvider));
+    expect(host.keptPanel, isTrue);
+    await finish(tester);
+    expect(host.events, ['open', 'close']);
+  });
+
+  testWidgets('保存失败留在快问并保留原稿，用户仍可以主动打开设置', (tester) async {
+    final host = _Host();
+    final saving = Completer<bool>();
+    final container = await mount(tester, host, saving: saving);
+    await tester.enterText(find.byKey(input), '保留这条草稿');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('发送消息'));
+    await tester.pump();
+    await leave(tester, const ValueKey('quick-assist-open-app'));
+    saving.complete(false);
+    await tester.pumpAndSettle();
+    expect(host.events, isEmpty);
+    expect(text(tester), '保留这条草稿');
+    container.read(appNavigationRequestsProvider).go(AppRoutes.modelAccounts);
+    await tester.pumpAndSettle();
+    expect(host.handoff!.location, AppRoutes.modelAccounts);
+  });
+
+  testWidgets('保存时被再次唤起，旧的打开请求不能带走新面板', (tester) async {
+    final host = _Host();
+    final saving = Completer<bool>();
+    await mount(tester, host, saving: saving);
+    await tester.tap(suggestion('今天还有什么要做'));
+    await tester.pump();
+    await leave(tester, const ValueKey('quick-assist-open-app'));
+    host.again.add(const AssistLaunch(source: AssistSource.assistant));
+    saving.complete(true);
+    await finish(tester);
+    expect(host.events, isEmpty);
+    expect(find.byKey(card), findsOneWidget);
   });
 
   testWidgets('生成中在 ToWork 中打开：面板留在后台收尾', (tester) async {

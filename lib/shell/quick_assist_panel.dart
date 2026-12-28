@@ -57,6 +57,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
 
   /// 面板正在离场，或已经收到后台。
   bool _leaving = false;
+  Future<bool>? _pendingSend;
 
   /// 每次被重新唤起加一，作废之前排队的「收完就关」。
   int _epoch = 0;
@@ -144,15 +145,14 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
     String? attachmentId,
     bool fromVoice = false,
   }) async {
-    if (_leaving) return false;
-    final sent = await sendChatMessage(
+    if (_leaving || _pendingSend != null) return false;
+    return _pendingSend = sendChatMessage(
       ref,
       text,
       inputId: inputId,
       attachmentId: attachmentId,
       fromVoice: fromVoice,
-    );
-    return sent;
+    ).whenComplete(() => _pendingSend = null);
   }
 
   Future<void> _send() async {
@@ -249,6 +249,14 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
   }
 
   Future<void> _openApp({String? location}) async {
+    // Wait for the first session ID, but let generation continue in the panel.
+    final launch = _epoch;
+    final pending = _pendingSend;
+    if (pending != null) {
+      final accepted = await pending;
+      if (!mounted || launch != _epoch || (!accepted && location == null))
+        return;
+    }
     final epoch = await _dismiss();
     if (epoch == null || !mounted || epoch != _epoch) return;
     final handoff = AssistHandoff(
