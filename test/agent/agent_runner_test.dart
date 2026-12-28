@@ -310,6 +310,52 @@ void main() {
     );
   });
 
+  for (final invalid in [false, true]) {
+    test('确认写入前${invalid ? "配置过期" : "取消"}，提案原样保留', () async {
+      await policy(AiWritePermission.askAll);
+      final waiting = await tools.execute(
+        await proposal([
+          _call('todo_create', {'title': '待确认'}),
+        ]),
+      );
+      final cancelled = ModelCancellation();
+      if (!invalid) cancelled.cancel();
+      final gateway = _Gateway([]);
+      final runner = AgentRunner(
+        gateway: gateway,
+        store: runs,
+        tools: SqliteAgentToolExecutor(
+          db,
+          requireCurrentConfiguration: invalid,
+        ),
+      );
+      await expectLater(
+        runner.resume(
+          waiting.id,
+          apiKey: _key,
+          cancellation: cancelled,
+          approval: _approve(waiting),
+        ),
+        throwsA(
+          isA<ModelFailure>().having(
+            (failure) => failure.code,
+            'code',
+            invalid
+                ? ModelFailureCode.configuration
+                : ModelFailureCode.cancelled,
+          ),
+        ),
+      );
+      expect((await runs.read(waiting.id)).toJson(), waiting.toJson());
+      expect(gateway.requests, isEmpty);
+      expect((await workspace.load()).todos, isEmpty);
+      expect(
+        (await runner.cancelWaiting(waiting.id)).status,
+        AgentRunStatus.cancelled,
+      );
+    });
+  }
+
   test('selected rejection is durable, unselected actions stay pending and no write occurs', () async {
     await policy(AiWritePermission.askAll);
     final waiting = await tools.execute(

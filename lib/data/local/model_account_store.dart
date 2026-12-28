@@ -60,6 +60,21 @@ class SqliteModelAccountStore implements ModelAccountStore {
     db.providerAccounts,
   )..where((r) => r.id.equals(id))).getSingleOrNull();
 
+  /// Call inside the transaction that sends a request or commits its tools.
+  Future<void> requireSelection(ModelProfile profile, {bool? automatic}) async {
+    final config = await db.readConfiguration();
+    if (config.version != profile.revision ||
+        config.credentialRef == null ||
+        config.profile.model != profile.model ||
+        config.profile.product != profile.product ||
+        config.profile.region != profile.region ||
+        config.profile.baseUrl != profile.baseUrl ||
+        config.profile.disableThinking != profile.disableThinking ||
+        (automatic != null && !await allowsRouting(automatic))) {
+      throw const ModelFailure(ModelFailureCode.configuration);
+    }
+  }
+
   /// Read inside the transaction that checks the active configuration.
   /// Excluding one account leaves the global mode and its revision unchanged.
   Future<bool> allowsRouting(bool automatic) async {

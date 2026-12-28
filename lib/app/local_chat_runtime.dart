@@ -232,6 +232,7 @@ class LocalChatRuntime {
     final executor = SqliteAgentToolExecutor(
       db,
       requireCurrentConfiguration: true,
+      automaticRouting: automatic,
     );
     return AgentRunner(
       gateway: _ConfiguredGateway(this, automatic),
@@ -244,8 +245,16 @@ class LocalChatRuntime {
   }
 
   /// 把失败的运行改绑到给定配置，供「换模型重试」与自动换用使用。
-  Future<AgentRun> rebind(AgentRun run, ModelProfile profile) =>
-      runs.rebind(run.id, expectedRevision: run.revision, profile: profile);
+  Future<AgentRun> rebind(
+    AgentRun run,
+    ModelProfile profile, {
+    bool? automaticRouting,
+  }) => runs.rebind(
+    run.id,
+    expectedRevision: run.revision,
+    profile: profile,
+    automaticRouting: automaticRouting,
+  );
 
   Future<AgentRun> refreshProposal(
     String id, {
@@ -266,22 +275,11 @@ class _ConfiguredGateway implements ModelGateway {
   final LocalChatRuntime runtime;
   final bool? automatic;
 
-  Future<void> _validate(ModelProfile profile) =>
-      runtime.db.transaction(() async {
-        final config = await runtime.db.readConfiguration();
-        if (config.version != profile.revision ||
-            config.credentialRef == null ||
-            config.profile.model != profile.model ||
-            config.profile.product != profile.product ||
-            config.profile.region != profile.region ||
-            config.profile.baseUrl != profile.baseUrl ||
-            config.profile.disableThinking != profile.disableThinking ||
-            (automatic != null &&
-                !await SqliteModelAccountStore(runtime.db)
-                    .allowsRouting(automatic!))) {
-          throw const ModelFailure(ModelFailureCode.configuration);
-        }
-      });
+  Future<void> _validate(ModelProfile profile) => runtime.db.transaction(
+    () =>
+        SqliteModelAccountStore(runtime.db)
+            .requireSelection(profile, automatic: automatic),
+  );
 
   @override
   Stream<ModelEvent> stream(

@@ -66,6 +66,7 @@ class AgentRunner {
         run.revision != expectedRevision) {
       throw const AgentFailure(AgentFailureCode.conflict);
     }
+    cancellation?.checkCancelled();
     if (run.round >= maxRounds ||
         (run.failureCode?.endsWith('budget') == true ||
             run.failureCode == 'model_contextBudget')) {
@@ -318,6 +319,13 @@ class AgentRunner {
                   error.code == ModelFailureCode.cancelled) ||
               (error is AgentFailure &&
                   error.code == AgentFailureCode.cancelled));
+      // Until the user's decision commits, stopping or switching the
+      // connection must not discard a durable confirmation card.
+      if (run.status == AgentRunStatus.awaitingConfirmation &&
+          (cancelled || code == 'model_configuration')) {
+        signal.checkCancelled();
+        rethrow;
+      }
       return store.save(
         run.next(
           cancelled ? AgentRunStatus.cancelled : AgentRunStatus.failed,

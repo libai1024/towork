@@ -189,6 +189,7 @@ class ChatPersistence {
     RecordTarget? recordTarget,
     int? replacePendingRevision,
     bool voice = false,
+    bool automaticRouting = false,
   }) => _guard(() async {
     validateWorkspaceId(inputId);
     final text = content.trim();
@@ -288,6 +289,7 @@ class ChatPersistence {
           inputId: inputId,
           profile: profile,
           history: selected.messages,
+          automaticRouting: automaticRouting,
           memoryWriteEpoch: memoryWriteEpoch,
           historyOmittedTurns:
               (previous?.run.historyOmittedTurns ?? 0) + selected.omittedTurns,

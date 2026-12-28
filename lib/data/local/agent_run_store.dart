@@ -126,6 +126,7 @@ class SqliteAgentRunStore implements AgentRunStore {
           old.inputId != next.inputId ||
           old.historyOmittedTurns != next.historyOmittedTurns ||
           old.memoryWriteEpoch != next.memoryWriteEpoch ||
+          old.automaticRouting != next.automaticRouting ||
           canonicalWorkspaceJson(old.toJson()['profile']) !=
               canonicalWorkspaceJson(next.toJson()['profile']) ||
           (old.isTerminal &&
@@ -179,6 +180,7 @@ class SqliteAgentRunStore implements AgentRunStore {
     String id, {
     required int expectedRevision,
     required ModelProfile profile,
+    bool? automaticRouting,
   }) => _guard(
     () => db.transaction(() async {
       final old = await read(id);
@@ -187,7 +189,7 @@ class SqliteAgentRunStore implements AgentRunStore {
         throw const AgentFailure(AgentFailureCode.conflict);
       }
       await _checkRetry(old.id);
-      final next = old.rebound(profile);
+      final next = old.rebound(profile, automaticRouting: automaticRouting);
       final count =
           await (db.update(db.agentRunRows)..where(
                 (r) => r.id.equals(id) & r.revision.equals(expectedRevision),

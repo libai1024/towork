@@ -32,8 +32,10 @@ String chatFailureMessage(Object? error) => switch (error) {
     needsVision ? strings.noAutomaticVisionModel : strings.noAutomaticModel,
   SettingsFailure(code: SettingsFailureCode.missingKey) =>
     strings.modelApiKeyRequired,
-  SettingsFailure(code: SettingsFailureCode.conflict) =>
-    strings.modelSettingsChangedSendANewRequest,
+  SettingsFailure(code: SettingsFailureCode.conflict) ||
+  ModelFailure(
+    code: ModelFailureCode.configuration,
+  ) => strings.modelSettingsChangedSendANewRequest,
   ModelFailure(code: ModelFailureCode.contextBudget) =>
     strings.inputIsTooLongShortenItOr,
   ModelFailure(code: ModelFailureCode.cancelled) => strings.requestStopped,

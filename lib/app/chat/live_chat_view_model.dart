@@ -100,7 +100,6 @@ class LiveChatViewModel extends ChatViewModel {
         },
       );
       final credential = choice.credential;
-      _activeVersion = credential.configuration.version;
       signal.checkCancelled();
       if (!separateSession &&
           (_pendingInput == null ||
@@ -129,15 +128,19 @@ class LiveChatViewModel extends ChatViewModel {
           recordTarget: recordTarget,
           replacePendingRevision: replacePendingRevision,
           voice: fromVoice,
+          automaticRouting: choice.automatic,
         ),
       );
       accepted = true;
+      _activeVersion = credential.configuration.version;
       if (!separateSession) _pendingInput = null;
-      await runtime.refresh();
-      if (!separateSession &&
-          mounted &&
-          !signal.isCancelled &&
-          _current() == originalSession) {
+      try {
+        await runtime.refresh();
+      } catch (_) {
+        // The commit already succeeded. The runner reloads its durable turn
+        // and retries the UI refresh when the operation settles.
+      }
+      if (!separateSession && mounted && _current() == originalSession) {
         _selecting = true;
         try {
           _select(turn.sessionId);
@@ -239,7 +242,7 @@ class LiveChatViewModel extends ChatViewModel {
         // 自动模式下，额度用尽、限流、Key 失效这类失败换下一个账户重试。
         // 每个账户本轮最多试一次；没有候选就把真实失败留给用户。
         // Enabling automatic routing later cannot forward a manual request.
-        if (!choice.automatic) break;
+        if (!choice.automatic || !turn.run.automaticRouting) break;
         final _Failover? next;
         try {
           next = await _failover(ended, signal, tried);
@@ -295,6 +298,7 @@ class LiveChatViewModel extends ChatViewModel {
     );
     try {
       await runtime.refresh();
+      signal.checkCancelled();
       var turn = runtime.projection.turn(id);
       if (turn == null ||
           runtime.projection.sessionById(turn.sessionId) == null) {
@@ -314,15 +318,25 @@ class LiveChatViewModel extends ChatViewModel {
         );
         final credential = choice.credential;
         final changed =
-            original.profile.revision != credential.configuration.version;
+            original.profile.revision != credential.configuration.version ||
+            original.automaticRouting != choice.automatic;
         await choice.commit(runtime, signal, () async {
           if (changed) {
-            await runtime.rebind(original, credential.configuration.profile);
+            await runtime.rebind(
+              original,
+              credential.configuration.profile,
+              automaticRouting: choice.automatic,
+            );
           }
         });
         if (changed) {
           await runtime.refresh();
-          turn = runtime.projection.turn(id)!;
+          turn = runtime.projection.turn(id);
+          if (turn == null ||
+              turn.undoneAt != null ||
+              runtime.projection.sessionById(turn.sessionId) == null) {
+            throw const AgentFailure(AgentFailureCode.conflict);
+          }
         }
       } else {
         final automatic = await _auto;
@@ -331,6 +345,7 @@ class LiveChatViewModel extends ChatViewModel {
         );
         choice = ChatModelChoice(credential, automatic: automatic);
       }
+      signal.checkCancelled();
       _activeVersion = choice.credential.configuration.version;
       _launch(turn, choice, signal, approval: approval, retry: retry);
       await _operation;

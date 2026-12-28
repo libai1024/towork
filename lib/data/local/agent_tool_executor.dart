@@ -20,6 +20,7 @@ import 'agent_run_store.dart';
 import 'app_database.dart';
 import 'app_preferences_store.dart';
 import 'memory_persistence.dart';
+import 'model_account_store.dart';
 import 'sqlite_row_query.dart';
 import 'workspace_command_store.dart';
 
@@ -35,6 +36,7 @@ class SqliteAgentToolExecutor
     DateTime Function()? clock,
     this.beforeJournal,
     this.requireCurrentConfiguration = false,
+    this.automaticRouting,
   }) : _clock = clock ?? DateTime.now;
   final AppDatabase db;
   final DateTime Function() _clock;
@@ -42,6 +44,7 @@ class SqliteAgentToolExecutor
   /// Synchronous fault injection for the business-write / journal crash window.
   final void Function()? beforeJournal;
   final bool requireCurrentConfiguration;
+  final bool? automaticRouting;
   @override
   List<JsonObject> get schemas => TodoAgentTools.schemas;
 
@@ -323,14 +326,8 @@ class SqliteAgentToolExecutor
     return db.transaction(() async {
       final store = SqliteAgentRunStore(db);
       if (requireCurrentConfiguration) {
-        final config = await db.readConfiguration();
-        if (config.version != run.profile.revision ||
-            config.credentialRef == null ||
-            config.profile.model != run.profile.model ||
-            config.profile.product != run.profile.product ||
-            config.profile.region != run.profile.region) {
-          throw const ModelFailure(ModelFailureCode.configuration);
-        }
+        await SqliteModelAccountStore(db)
+            .requireSelection(run.profile, automatic: automaticRouting);
       }
       final current = await store.read(run.id);
       // The caller may only execute the exact durable preview, not a reconstructed

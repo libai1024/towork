@@ -41,6 +41,7 @@ class AgentRun {
     this.requestOmittedTurns = 0,
     this.estimatedInputTokens,
     this.memoryWriteEpoch,
+    this.automaticRouting = false,
   }) : history = List.unmodifiable(history.map(immutableJson)),
        proposal = proposal == null ? null : immutableJson(proposal),
        usage = List.unmodifiable(usage.map(immutableJson)),
@@ -86,6 +87,10 @@ class AgentRun {
   /// Local-only privacy epoch observed when the user started this turn.
   /// Null (paused, no tools, or older record) grants no memory writes.
   final int? memoryWriteEpoch;
+
+  /// Automatic failover must be explicitly enabled for this attempt.
+  /// Older and manually started turns never opt in on a later approval.
+  final bool automaticRouting;
   int get contextOmittedTurns => historyOmittedTurns + requestOmittedTurns;
 
   bool get isTerminal => {
@@ -124,11 +129,12 @@ class AgentRun {
     requestOmittedTurns: requestOmittedTurns ?? this.requestOmittedTurns,
     estimatedInputTokens: estimatedInputTokens ?? this.estimatedInputTokens,
     memoryWriteEpoch: memoryWriteEpoch,
+    automaticRouting: automaticRouting,
   );
 
   /// 把一次失败的运行改绑到另一个模型配置。输入、历史、回执原样保留，
   /// 只换「由谁回答」；之后必须经显式重试才会继续。
-  AgentRun rebound(ModelProfile profile) {
+  AgentRun rebound(ModelProfile profile, {bool? automaticRouting}) {
     if (status != AgentRunStatus.failed) {
       throw const AgentFailure(AgentFailureCode.conflict);
     }
@@ -150,6 +156,7 @@ class AgentRun {
       requestOmittedTurns: requestOmittedTurns,
       estimatedInputTokens: estimatedInputTokens,
       memoryWriteEpoch: memoryWriteEpoch,
+      automaticRouting: automaticRouting ?? this.automaticRouting,
     );
   }
 
@@ -177,6 +184,7 @@ class AgentRun {
     if (approvalChoices.isNotEmpty) 'approval_choices': approvalChoices,
     'failure_code': failureCode,
     if (memoryWriteEpoch != null) 'memory_write_epoch': memoryWriteEpoch,
+    if (automaticRouting) 'automatic_routing': true,
     if (historyOmittedTurns > 0) 'history_omitted_turns': historyOmittedTurns,
     if (requestOmittedTurns > 0) 'request_omitted_turns': requestOmittedTurns,
     if (estimatedInputTokens != null)
@@ -218,6 +226,7 @@ class AgentRun {
       requestOmittedTurns: json['request_omitted_turns'] as int? ?? 0,
       estimatedInputTokens: json['estimated_input_tokens'] as int?,
       memoryWriteEpoch: json['memory_write_epoch'] as int?,
+      automaticRouting: json['automatic_routing'] as bool? ?? false,
     );
   }
 }
