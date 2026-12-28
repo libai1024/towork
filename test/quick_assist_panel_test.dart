@@ -152,6 +152,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('快问首次滑入和重新唤起后，提示留在输入栏上方', (tester) async {
+    final host = _Host();
+    await mount(tester, host);
+    for (final relaunch in [false, true]) {
+      if (relaunch) {
+        host.again.add(const AssistLaunch());
+        await tester.pumpAndSettle();
+      }
+      final editor = find.byKey(const ValueKey('chat-composer'));
+      AppToast.show(tester.element(editor), message: '已复制');
+      await tester.pumpAndSettle();
+      final toast = find.byKey(const ValueKey('toast-surface'));
+      final gap = tester.getTopLeft(editor).dy - tester.getBottomLeft(toast).dy;
+      expect(gap, inInclusiveRange(10, 38), reason: 'relaunch=$relaunch');
+      AppToast.dismiss();
+      await tester.pump();
+    }
+  });
+
   testWidgets('键盘弹出时卡片整体上移，不被遮挡', (tester) async {
     await mount(tester, _Host());
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -70,15 +69,6 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
   bool _categoriesOpen = true;
   bool _sorting = false;
   final Set<String> _expanded = {};
-  UiCategoryUndo? _pendingUndo;
-  Timer? _undoTimer;
-
-  @override
-  void dispose() {
-    _undoTimer?.cancel();
-    _pendingUndo?.dispose();
-    super.dispose();
-  }
 
   void _close() {
     if (!widget.desktop) widget.onDismiss?.call();
@@ -468,26 +458,11 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
           undo.dispose();
           return;
         }
-        _undoTimer?.cancel();
-        _pendingUndo?.dispose();
-        _pendingUndo = undo;
-        _undoTimer = Timer(const Duration(seconds: 3), undo.dispose);
-        AppToast.show(
+        showCategoryUndo(
           context,
+          undo,
           message: context.strings.deletedEditcategory(undo.categoryName),
           actionLabel: context.strings.restore,
-          onAction: () async {
-            if (!mounted) return;
-            final result = await workspaceUi(context, undo.undo);
-            if (!mounted) return;
-            _undoTimer?.cancel();
-            if (result != null && result != CategoryUndoResult.restored) {
-              AppToast.show(
-                context,
-                message: context.strings.relatedRecordsHaveChangedAndCannotBe,
-              );
-            }
-          },
         );
       } catch (error) {
         if (mounted) {

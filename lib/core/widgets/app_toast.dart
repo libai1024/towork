@@ -38,7 +38,7 @@ class AppToast {
     bool completion = false,
   }) {
     return _show(
-      Overlay.of(context),
+      Overlay.of(context, rootOverlay: true),
       AppColors.of(context),
       message: message,
       actionLabel: actionLabel,

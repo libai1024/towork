@@ -8,8 +8,10 @@ class AppToastAnchor extends StatefulWidget {
 
   static final _anchors = Expando<_AppToastAnchorState>();
   static double? _bottomInset(BuildContext context) {
-    final owner = Overlay.maybeOf(context);
-    return owner == null ? null : _anchors[owner]?._inset;
+    final owner = Overlay.maybeOf(context, rootOverlay: true);
+    final anchor = owner == null ? null : _anchors[owner];
+    anchor?._measure();
+    return anchor?._inset;
   }
 
   @override
@@ -30,7 +32,7 @@ class _AppToastAnchorState extends State<AppToastAnchor> {
     MediaQuery.sizeOf(context);
     final next = ModalRoute.isCurrentOf(context) == false
         ? null
-        : Overlay.maybeOf(context);
+        : Overlay.maybeOf(context, rootOverlay: true);
     if (next != _overlay) {
       _release();
       _overlay = next;
@@ -59,6 +61,10 @@ class _AppToastAnchorState extends State<AppToastAnchor> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduled = false;
       if (!mounted || _overlay?.mounted != true) return;
+      if (AppToastAnchor._anchors[_overlay!] != this) return;
+      // A translated sheet can move without its editor rebuilding or resizing.
+      // Observe frames while feedback is visible, without scheduling new ones.
+      if (AppToast._current != null) _measure();
       final box = context.findRenderObject();
       final overlay = _overlay!.context.findRenderObject();
       if (box is! RenderBox ||

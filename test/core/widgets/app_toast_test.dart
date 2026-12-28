@@ -147,6 +147,83 @@ void main() {
     await t.pump(const Duration(seconds: 3));
   });
 
+  testWidgets('嵌套导航的两种提示共用根浮层，并避让当前输入栏', (tester) async {
+    final root = GlobalKey<NavigatorState>();
+    const field = ValueKey('nested-editor');
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: root,
+        theme: AppTheme.light,
+        home: Navigator(
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (context) => const Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: AppToastAnchor(
+                  child: SizedBox(key: field, width: 300, height: 138),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byKey(field));
+    final report = AppToast.presenter(context);
+    for (final show in <VoidCallback>[
+      () => report('已保存'),
+      () => AppToast.show(context, message: '已复制'),
+    ]) {
+      show();
+      await tester.pumpAndSettle();
+      expect(Overlay.of(tester.element(surface)), root.currentState!.overlay);
+      final gap =
+          tester.getTopLeft(find.byKey(field)).dy -
+          tester.getBottomLeft(surface).dy;
+      expect(gap, inInclusiveRange(10, 20));
+    }
+    AppToast.dismiss();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('已显示的提示跟随未重建的输入栏滑入，停下后不请求新帧', (tester) async {
+    final offset = ValueNotifier<double>(240);
+    addTearDown(offset.dispose);
+    const editor = ValueKey('sliding-editor');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: ValueListenableBuilder(
+              valueListenable: offset,
+              builder: (_, dy, child) =>
+                  Transform.translate(offset: Offset(0, dy), child: child),
+              child: const AppToastAnchor(
+                child: SizedBox(key: editor, width: 320, height: 128),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    AppToast.show(tester.element(find.byKey(editor)), message: '已保存');
+    await tester.pumpAndSettle();
+    for (final dy in [24.0, 0.0]) {
+      offset.value = dy;
+      await tester.pumpAndSettle();
+      final gap =
+          tester.getTopLeft(find.byKey(editor)).dy -
+          tester.getBottomLeft(surface).dy;
+      expect(gap, inInclusiveRange(10, 20));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    }
+    AppToast.dismiss();
+    await tester.pump();
+  });
+
   testWidgets('辅助导航保留带操作的提示，普通提示仍按时消失', (t) async {
     await t.pumpWidget(
       MaterialApp(

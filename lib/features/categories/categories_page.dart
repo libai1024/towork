@@ -56,9 +56,6 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
   Timer? _dwellTimer;
   String? _dwellRowId;
 
-  UiCategoryUndo? _pendingUndo;
-  Timer? _undoTimer;
-
   WorkspaceUiCommands get _categoryActions =>
       ref.read(workspaceUiCommandsProvider);
 
@@ -74,8 +71,6 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
   @override
   void dispose() {
     _dwellTimer?.cancel();
-    _undoTimer?.cancel();
-    _pendingUndo?.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -796,9 +791,12 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
         return;
       }
       HapticFeedback.mediumImpact();
-      _showUndo(
+      showCategoryUndo(
+        context,
         undo,
-        context.strings.archivedAndHiddenWhenCreatingTasks(undo.categoryName),
+        message: context.strings.archivedAndHiddenWhenCreatingTasks(
+          undo.categoryName,
+        ),
       );
     } catch (error) {
       if (mounted) {
@@ -849,7 +847,11 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
         return;
       }
       HapticFeedback.mediumImpact();
-      _showUndo(undo, context.strings.deletedEditcategory(undo.categoryName));
+      showCategoryUndo(
+        context,
+        undo,
+        message: context.strings.deletedEditcategory(undo.categoryName),
+      );
     } catch (error) {
       if (mounted) {
         AppToast.show(context, message: workspaceErrorMessage(error));
@@ -883,29 +885,5 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
     );
     if (!mounted || saved == null) return;
     setState(() => _entranceAnim = true);
-  }
-
-  void _showUndo(UiCategoryUndo undo, String message) {
-    _undoTimer?.cancel();
-    _pendingUndo?.dispose();
-    _pendingUndo = undo;
-    _undoTimer = Timer(const Duration(seconds: 3), undo.dispose);
-    AppToast.show(
-      context,
-      message: message,
-      actionLabel: context.strings.undo,
-      onAction: () async {
-        if (!mounted) return;
-        final result = await workspaceUi(context, undo.undo);
-        if (!mounted) return;
-        _undoTimer?.cancel();
-        if (result != null && result != CategoryUndoResult.restored) {
-          AppToast.show(
-            context,
-            message: context.strings.relatedRecordsHaveChangedAndCannotBe,
-          );
-        }
-      },
-    );
   }
 }
