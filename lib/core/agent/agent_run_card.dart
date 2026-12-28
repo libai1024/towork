@@ -218,7 +218,11 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
               run.receipts.isEmpty
                   ? context.strings.replySaved
                   : context.strings.actionBatchesSubmitted(run.receipts.length),
-            AgentRunStatus.failed => runFailureMessage(run.failureCode),
+            AgentRunStatus.failed => runFailureMessage(
+              run.usage.length >= AgentRun.defaultMaxRounds
+                  ? 'model_budget'
+                  : run.failureCode,
+            ),
             AgentRunStatus.cancelled => context.strings.requestStoppedBuild,
           };
     if (widget.replyText != null && active) {
@@ -430,11 +434,7 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                     ),
                   if (failed &&
                       turn.undoneAt == null &&
-                      !{
-                        'model_contextBudget',
-                        'model_budget',
-                        'agent_budget',
-                      }.contains(run.failureCode))
+                      !run.retryBudgetExhausted())
                     TextButton(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),

@@ -648,6 +648,23 @@ void main() {
     },
   );
 
+  testWidgets('真正耗尽响应轮次时不会提示重试或显示失效按钮', (tester) async {
+    final exhausted = run(status: AgentRunStatus.failed, writes: false).next(
+      AgentRunStatus.failed,
+      failureCode: 'model_network',
+      round: 9,
+      usage: [
+        for (var i = 1; i <= 8; i++) {'round': i, 'usage': null},
+      ],
+    );
+    project([turn(exhausted)]);
+    await mount(tester);
+    expect(find.text('重试'), findsNothing);
+    expect(find.textContaining('可以重试'), findsNothing);
+    expect(find.textContaining('上限'), findsAtLeastNWidgets(1));
+    await unmount(tester);
+  });
+
   testWidgets('undo removes result cards and keeps one readable footer', (
     tester,
   ) async {

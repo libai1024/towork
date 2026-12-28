@@ -18,7 +18,8 @@ class AgentRunner {
     required this.gateway,
     required this.store,
     required this.tools,
-    this.maxRounds = 8,
+    this.maxRounds = AgentRun.defaultMaxRounds,
+    this.attemptCeiling,
     this.maxTokens = 4096,
     this.maxContextBytes = 1024 * 1024,
     this.contextWindow = const ContextWindow(),
@@ -41,6 +42,9 @@ class AgentRunner {
   final AgentRunStore store;
   final AgentToolExecutor tools;
   final int maxRounds;
+
+  /// Last request allowed in a single user action, across automatic failover.
+  final int? attemptCeiling;
   final int maxTokens;
   final int maxContextBytes;
   final ContextWindow contextWindow;
@@ -68,9 +72,7 @@ class AgentRunner {
       throw const AgentFailure(AgentFailureCode.conflict);
     }
     cancellation?.checkCancelled();
-    if (run.round >= maxRounds ||
-        (run.failureCode?.endsWith('budget') == true ||
-            run.failureCode == 'model_contextBudget')) {
+    if (run.retryBudgetExhausted(maxRounds)) {
       throw const AgentFailure(AgentFailureCode.budget);
     }
     final history = <JsonObject>[...run.history];
@@ -211,9 +213,16 @@ class AgentRunner {
             expectedRevision: run.revision,
           );
         }
-        if (run.round >= maxRounds ||
+        if (run.usage.length >= maxRounds ||
             utf8.encode(jsonEncode(run.history)).length > maxContextBytes) {
           throw const ModelFailure(ModelFailureCode.budget);
+        }
+        if (attemptCeiling != null && run.round >= attemptCeiling!) {
+          if (run.status != AgentRunStatus.generating) return run;
+          return await store.save(
+            run.next(AgentRunStatus.interrupted),
+            expectedRevision: run.revision,
+          );
         }
         final schemas = RecordToolScope.schemasFor(run.history, tools.schemas);
         final selected = contextWindow.select(

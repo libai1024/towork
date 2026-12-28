@@ -1002,6 +1002,123 @@ void main() {
   );
 
   test(
+    'explicit offline retries preserve the budget for completed rounds',
+    () async {
+      final gateway = _Gateway(List.generate(10, (_) => [_answer()]))
+        ..beforeResponse = (attempt) {
+          if (attempt <= 9) throw const ModelFailure(ModelFailureCode.network);
+        };
+      AgentRunner runner() =>
+          AgentRunner(gateway: gateway, store: runs, tools: tools);
+      var run = await runner().start(_initial(), apiKey: _key);
+      for (var i = 1; i <= 9; i++) {
+        expect(run.failureCode, 'model_network');
+        expect(run.usage, isEmpty);
+        expect(run.receipts, isEmpty);
+        run = await runner().retry(
+          run.id,
+          expectedRevision: run.revision,
+          apiKey: _key,
+        );
+      }
+      expect(run.status, AgentRunStatus.succeeded);
+      expect(run.usage, hasLength(1));
+      expect(
+        run.round,
+        10,
+        reason: 'attempt IDs stay monotonic across retries',
+      );
+      expect(gateway.requests, hasLength(10));
+      expect((await workspace.load()).todos, isEmpty);
+    },
+  );
+
+  test('offline retries after a committed action cannot replay it', () async {
+    final gateway =
+        _Gateway([
+            [
+              _tools([
+                _call('todo_create', {'title': '只写入一次'}),
+              ]),
+            ],
+            [_answer()],
+            [_answer()],
+            [_answer()],
+          ])
+          ..beforeResponse = (attempt) {
+            if (attempt == 2 || attempt == 3) {
+              throw const ModelFailure(ModelFailureCode.network);
+            }
+          };
+    final runner = AgentRunner(
+      gateway: gateway,
+      store: runs,
+      tools: tools,
+      maxRounds: 2,
+    );
+    var run = await runner.start(_initial(), apiKey: _key);
+    for (var i = 0; i < 2; i++) {
+      expect(run.failureCode, 'model_network');
+      expect(run.usage, hasLength(1));
+      expect(run.receipts, hasLength(1));
+      run = await runner.retry(
+        run.id,
+        expectedRevision: run.revision,
+        apiKey: _key,
+      );
+    }
+    expect(run.status, AgentRunStatus.succeeded);
+    expect(run.usage, hasLength(2));
+    expect(run.receipts, hasLength(1));
+    expect((await workspace.load()).todos, hasLength(1));
+    expect(gateway.requests, hasLength(4));
+  });
+
+  test(
+    'a single action cannot exceed its transport ceiling after failover',
+    () async {
+      final gateway =
+          _Gateway([
+              [_answer()],
+              [
+                _tools([
+                  _call('todo_create', {'title': '保留回执'}),
+                ]),
+              ],
+              [_answer()],
+            ])
+            ..beforeResponse = (attempt) {
+              if (attempt == 1) {
+                throw const ModelFailure(ModelFailureCode.network);
+              }
+            };
+      final runner = AgentRunner(
+        gateway: gateway,
+        store: runs,
+        tools: tools,
+        attemptCeiling: 2,
+      );
+      final failed = await runner.start(_initial(), apiKey: _key);
+      final paused = await runner.retry(
+        failed.id,
+        expectedRevision: failed.revision,
+        apiKey: _key,
+      );
+      expect(gateway.requests, hasLength(2));
+      expect(paused.status, AgentRunStatus.interrupted);
+      expect(paused.receipts, hasLength(1));
+      final resumed = await AgentRunner(
+        gateway: gateway,
+        store: runs,
+        tools: tools,
+      ).resume(paused.id, apiKey: _key);
+      expect(resumed.status, AgentRunStatus.succeeded);
+      expect(resumed.receipts, paused.receipts);
+      expect(gateway.requests, hasLength(3));
+    },
+  );
+
+  test(
     'round limit stops loops with accurate already committed receipts',
     () async {
       final gateway = _Gateway([

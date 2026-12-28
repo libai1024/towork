@@ -227,6 +227,7 @@ class LocalChatRuntime {
   AgentRunner runner(
     bool agentEnabled, {
     bool? automatic,
+    int? attemptCeiling,
     void Function(int)? onRoundStart,
   }) {
     final executor = SqliteAgentToolExecutor(
@@ -240,6 +241,7 @@ class LocalChatRuntime {
       tools: agentEnabled ? executor : _ChatOnlyTools(executor),
       // 参数写错或版本过期时让模型自己改两次，而不是让用户重说。
       maxCorrections: agentEnabled ? 2 : 0,
+      attemptCeiling: attemptCeiling,
       onRoundStart: onRoundStart,
     );
   }

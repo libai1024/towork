@@ -203,8 +203,11 @@ class LiveChatViewModel extends ChatViewModel {
       }
     }
 
+    final attemptCeiling =
+        turn.run.round + AgentRun.defaultMaxRounds - turn.run.usage.length;
     final runner = runtime.runner(
       turn.agentEnabled,
+      attemptCeiling: attemptCeiling,
       automatic: choice.automatic,
       onRoundStart: (_) {
         streaming = '';
@@ -244,7 +247,12 @@ class LiveChatViewModel extends ChatViewModel {
         // 自动模式下，额度用尽、限流、Key 失效这类失败换下一个账户重试。
         // 每个账户本轮最多试一次；没有候选就把真实失败留给用户。
         // Enabling automatic routing later cannot forward a manual request.
-        if (!choice.automatic || !turn.run.automaticRouting) break;
+        if (!choice.automatic ||
+            !turn.run.automaticRouting ||
+            ended.round >= attemptCeiling ||
+            ended.retryBudgetExhausted()) {
+          break;
+        }
         final _Failover? next;
         try {
           next = await _failover(ended, signal, tried);
@@ -314,6 +322,9 @@ class LiveChatViewModel extends ChatViewModel {
       }
       final ChatModelChoice choice;
       if (retry && turn.run.status == AgentRunStatus.failed) {
+        if (turn.run.retryBudgetExhausted()) {
+          throw const AgentFailure(AgentFailureCode.budget);
+        }
         // 重试用的是「现在选中的模型」：失败后换了模型或账户，把这次运行
         // 改绑过去再继续，不必重新输入。
         final original = turn.run;

@@ -66,7 +66,17 @@ class AgentRun {
   final String inputId;
   final ModelProfile profile;
   final int revision;
+
+  /// Monotonic attempt number used by tool IDs and the event journal.
+  /// Only completed responses (including null usage) spend protocol rounds.
   final int round;
+  static const defaultMaxRounds = 8;
+
+  bool retryBudgetExhausted([int limit = defaultMaxRounds]) =>
+      usage.length >= limit ||
+      failureCode?.endsWith('budget') == true ||
+      failureCode == 'model_contextBudget';
+
   final AgentRunStatus status;
   final List<JsonObject> history;
   final JsonObject? proposal;
