@@ -419,62 +419,64 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
         key: const ValueKey('switch-to-voice'),
       );
     }
-    return CallbackShortcuts(
-      bindings: {
-        if (active)
-          const SingleActivator(LogicalKeyboardKey.escape): _clearCapture,
-      },
-      child: snapshot != null
-          ? ChatVoiceOverlay(
-              boundary: widget.voiceBounds,
-              press: voiceControl,
-              changes: _voiceFeedback,
-              stage: (_) => _capture == null
-                  ? const SizedBox.shrink()
-                  : VoiceRecordingPanel(
-                      snapshot: _capture!.snapshot,
-                      levels: _capture!.levels,
-                      zone: _zone,
-                      targets: _voiceTargets,
-                      holding: _holding,
-                      onActivate: _accessibleVoice,
-                      onCancel: _holding ? null : _clearCapture,
-                      onEdit:
-                          _holding || snapshot.phase == SpeechPhase.submitting
-                          ? null
-                          : _useKeyboard,
-                    ),
-            )
-          : GlassSurface(
-              key: const ValueKey('chat-composer'),
-              winterSurface: WinterSurface.composer,
-              radius: winterComposerRadius(context, widget.mobile),
-              blur: 16,
-              opacity: Theme.of(context).brightness == Brightness.dark
-                  ? .80
-                  : .84,
-              padding: winterComposerPadding(context, widget.mobile),
-              child: ChatComposerControls(
-                attachment: _hasAttachment ? _attachmentChip(c) : null,
-                actionSize: targetSize,
-                entry: entry,
-                leading: circle(
-                  LucideIcons.plus,
-                  context.strings.addAttachment,
-                  _openAttachments,
-                  key: const ValueKey('add-attachment'),
+    return AppToastAnchor(
+      child: CallbackShortcuts(
+        bindings: {
+          if (active)
+            const SingleActivator(LogicalKeyboardKey.escape): _clearCapture,
+        },
+        child: snapshot != null
+            ? ChatVoiceOverlay(
+                boundary: widget.voiceBounds,
+                press: voiceControl,
+                changes: _voiceFeedback,
+                stage: (_) => _capture == null
+                    ? const SizedBox.shrink()
+                    : VoiceRecordingPanel(
+                        snapshot: _capture!.snapshot,
+                        levels: _capture!.levels,
+                        zone: _zone,
+                        targets: _voiceTargets,
+                        holding: _holding,
+                        onActivate: _accessibleVoice,
+                        onCancel: _holding ? null : _clearCapture,
+                        onEdit:
+                            _holding || snapshot.phase == SpeechPhase.submitting
+                            ? null
+                            : _useKeyboard,
+                      ),
+              )
+            : GlassSurface(
+                key: const ValueKey('chat-composer'),
+                winterSurface: WinterSurface.composer,
+                radius: winterComposerRadius(context, widget.mobile),
+                blur: 16,
+                opacity: Theme.of(context).brightness == Brightness.dark
+                    ? .80
+                    : .84,
+                padding: winterComposerPadding(context, widget.mobile),
+                child: ChatComposerControls(
+                  attachment: _hasAttachment ? _attachmentChip(c) : null,
+                  actionSize: targetSize,
+                  entry: entry,
+                  leading: circle(
+                    LucideIcons.plus,
+                    context.strings.addAttachment,
+                    _openAttachments,
+                    key: const ValueKey('add-attachment'),
+                  ),
+                  modelBuilder: widget.showModelSelector
+                      ? (iconOnly) => ChatModelButton(
+                          iconOnly: iconOnly,
+                          enabled: !active,
+                          mobile: widget.mobile,
+                          anchorKey: widget.modelAnchorKey,
+                        )
+                      : null,
+                  trailing: trailing,
                 ),
-                modelBuilder: widget.showModelSelector
-                    ? (iconOnly) => ChatModelButton(
-                        iconOnly: iconOnly,
-                        enabled: !active,
-                        mobile: widget.mobile,
-                        anchorKey: widget.modelAnchorKey,
-                      )
-                    : null,
-                trailing: trailing,
               ),
-            ),
+      ),
     );
   }
 }

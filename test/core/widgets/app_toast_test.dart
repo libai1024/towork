@@ -4,6 +4,176 @@ import 'package:towork/core/widgets/app_toast.dart';
 import 'package:towork/theme/app_theme.dart';
 
 void main() {
+  final surface = find.byKey(const ValueKey('toast-surface'));
+  final closeToast = find.byKey(const ValueKey('toast-dismiss'));
+  for (final dark in [false, true]) {
+    testWidgets('短提示按文字收紧并可直接点按收起 dark=$dark', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(390, 844);
+      addTearDown(t.view.reset);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: dark ? AppTheme.dark : AppTheme.light,
+          home: const Scaffold(),
+        ),
+      );
+      final context = t.element(find.byType(Scaffold));
+      AppToast.show(context, message: '已复制');
+      await t.pumpAndSettle();
+      expect(closeToast, findsNothing);
+      expect(t.getSize(surface).height, 32);
+      expect(t.getSize(surface).width, lessThan(90));
+      expect(t.getCenter(surface).dx, 195);
+      expect(t.widget<Text>(find.text('已复制')).style!.fontSize, 12);
+      await t.tapAt(t.getCenter(surface));
+      await t.pumpAndSettle();
+      expect(surface, findsNothing);
+      AppToast.show(
+        context,
+        message: '待办已完成',
+        completion: true,
+        actionLabel: '撤销',
+        onAction: () {},
+      );
+      await t.pumpAndSettle();
+      expect(t.getSize(surface).height, 36);
+      expect(t.getSize(surface).width, lessThan(210));
+      expect(t.getSize(closeToast), const Size.square(44));
+      expect(closeToast.hitTestable(), findsOneWidget);
+      await t.tap(closeToast);
+      await t.pumpAndSettle();
+      expect(surface, findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('长提示会换行，居中测试结果不拦截点击', (t) async {
+    var taps = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => taps++,
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    final context = t.element(find.byType(Scaffold));
+    AppToast.show(
+      context,
+      message: 'The connection was closed. Please try again after checking your network settings.',
+    );
+    await t.pumpAndSettle();
+    expect(t.getSize(surface).width, lessThanOrEqualTo(296));
+    expect(t.getSize(surface).height, greaterThan(32));
+    AppToast.showCentered(context, '连接成功');
+    await t.pumpAndSettle();
+    expect(t.getCenter(surface), const Offset(400, 300));
+    expect(closeToast, findsNothing);
+    await t.tapAt(t.getCenter(surface));
+    expect(taps, 1);
+    await t.pump(const Duration(seconds: 3));
+    expect(surface, findsNothing);
+  });
+
+  testWidgets('提示跟随编辑框增高与键盘，切换页面后释放位置', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(390, 844);
+    addTearDown(t.view.reset);
+    final key = GlobalKey<NavigatorState>();
+    final height = ValueNotifier(112.0);
+    addTearDown(height.dispose);
+    const editor = ValueKey('editor');
+    await t.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        navigatorKey: key,
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: AppToastAnchor(
+              child: ValueListenableBuilder(
+                valueListenable: height,
+                builder: (_, value, _) =>
+                    SizedBox(key: editor, height: value, width: 345),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final context = t.element(find.byType(Scaffold));
+    AppToast.show(
+      context,
+      message: '请先保存草稿',
+      duration: const Duration(seconds: 15),
+    );
+    for (final (size, keyboard) in [
+      (112.0, 0.0),
+      (168.0, 0.0),
+      (170.0, 320.0),
+      (105.0, 320.0),
+    ]) {
+      height.value = size;
+      t.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await t.pumpAndSettle();
+      final gap =
+          t.getTopLeft(find.byKey(editor)).dy - t.getBottomLeft(surface).dy;
+      expect(gap, inInclusiveRange(10, 20));
+    }
+    t.view.viewInsets = FakeViewPadding.zero;
+    await t.pumpAndSettle();
+    key.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('另一页')),
+      ),
+    );
+    await t.pumpAndSettle();
+    AppToast.show(t.element(find.text('另一页')), message: '与上一页无关');
+    await t.pumpAndSettle();
+    expect(t.getBottomLeft(surface).dy, greaterThan(750));
+    key.currentState!.pop();
+    await t.pumpAndSettle();
+    AppToast.show(context, message: '已经回来');
+    await t.pumpAndSettle();
+    expect(
+      t.getBottomLeft(surface).dy,
+      lessThan(t.getTopLeft(find.byKey(editor)).dy - 9),
+    );
+    expect(t.takeException(), isNull);
+    await t.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('辅助导航保留带操作的提示，普通提示仍按时消失', (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(accessibleNavigation: true, disableAnimations: true),
+          child: child!,
+        ),
+        home: const Scaffold(),
+      ),
+    );
+    final context = t.element(find.byType(Scaffold));
+    AppToast.show(context, message: '已恢复', actionLabel: '撤销', onAction: () {});
+    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 10));
+    expect(find.text('撤销').hitTestable(), findsOneWidget);
+    await t.tap(closeToast);
+    await t.pumpAndSettle();
+    expect(surface, findsNothing);
+    AppToast.show(context, message: '已保存');
+    await t.pump();
+    await t.pump(const Duration(seconds: 3));
+    expect(surface, findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('撤销只对仍显示的那一条生效，连续触发只执行一次', (tester) async {
     var count = 0;
     await tester.pumpWidget(

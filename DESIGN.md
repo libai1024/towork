@@ -207,9 +207,9 @@ components:
   toast:
     backgroundColor: "{colors.brand}"
     textColor: "{colors.bg-ground}"
-    typography: "{typography.body}"
-    rounded: "{rounded.full}"
-    padding: "4px 16px"
+    typography: "{typography.caption}"
+    rounded: "{rounded.field}"
+    padding: "8px 14px"
   chip:
     backgroundColor: "{colors.bg-tertiary}"
     textColor: "{colors.label-secondary}"
@@ -372,7 +372,7 @@ Kimi、DeepSeek、Claude、Gemini 和 OpenAI 使用来源明确的 SVG，浅色�
 
 `TodoCheckbox` 在业务列表中的视觉圆形为 22，AI 结果和分页清单中为 18 逻辑像素，点击区采用 `todo-checkbox`。勾选由左向右显现，持续 240ms，采用 `easeOutCubic`，填充过渡为 160ms。`TodoSummary` 标题使用 200ms `easeOut` 过渡到次要文字色和删除线，日期、分类和优先级在下方自然换行。标题有效字号超过 20 时完整换行，常规字号最多两行。新完成回执卡在首次呈现时播放，进入历史会话时直接呈现已提交状态。降低动态效果时勾选、填充与标题立即更新。[完成控件](lib/core/todo/todo_checkbox.dart)、[待办摘要](lib/core/todo/todo_summary.dart)
 
-`AppToast` 使用反色胶囊，默认展示 2500ms，文案最多两行，操作与关闭点击区至少 44。完成提示附带 20 逻辑像素圆勾，进入时用 250ms 淡入与上移，圆勾从 0.8 缩放至 1。降低动态效果时直接呈现最终状态。提示包含可访问实时播报，按实际操作提供「撤销」或「恢复」。[轻提示](lib/core/widgets/app_toast.dart)
+`AppToast` 使用 12/16 字阶和轻阴影，默认显示 2500ms。普通单行提示高 32，按内容收宽，点按收起。居中的连接反馈允许点击穿透。带操作的单行提示高 36，操作与关闭各保留至少 44 的触控范围。默认字号下普通提示宽度不超过 296，带操作时不超过 316。长文换行，大字号可另起一行放置操作。主聊天和快问按当前输入框及键盘位置避让，窗口过矮时优先保留操作。完成提示附 16 像素圆勾，180ms 淡入并轻微上移。降低动态效果时直接呈现。启用辅助导航时带操作的提示保持到用户处理或下条提示替换。[轻提示](lib/core/widgets/app_toast.dart)和[安卓采样](integration_test/toast_capture_test.dart)覆盖普通、撤销、麦克风、连接、长文、深色与大字号。
 
 ### AI 交互卡片
 
