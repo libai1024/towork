@@ -447,6 +447,15 @@ void main() {
     expect(a2.sessionId, a1.sessionId);
   });
 
+  test('提示词省略初始占位名，用户主动保存的同名昵称按正常称呼处理', () async {
+    final first = await db.loadOrCreateProfile();
+    final before = await firstTurn('before');
+    expect(before.run.history.toString(), isNot(contains('用户称呼：本地用户')));
+    await db.renameProfile('本地用户', expectedVersion: first.version);
+    final after = await firstTurn('after');
+    expect(after.run.history.toString(), contains('用户称呼：本地用户'));
+  });
+
   test('系统提示写入常识默认与时间基准', () async {
     final turn = await firstTurn('i1');
     final system = turn.run.history.first['content']! as String;

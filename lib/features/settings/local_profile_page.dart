@@ -26,7 +26,7 @@ class _LocalProfilePageState extends ConsumerState<LocalProfilePage> {
   String? _feedback;
   bool _needsReload = false;
   bool get _edited =>
-      _profile != null && _name.text.trim() != _profile!.nickname;
+      _profile != null && _name.text.trim() != _profile!.editableNickname;
   bool get _canSave => _edited && !_saving && !_loading && !_needsReload;
 
   @override
@@ -71,7 +71,7 @@ class _LocalProfilePageState extends ConsumerState<LocalProfilePage> {
     setState(() {
       _needsReload = false;
       _profile = profile;
-      _name.text = profile.nickname;
+      _name.text = profile.editableNickname;
     });
   }
 

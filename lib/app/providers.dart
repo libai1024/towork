@@ -43,8 +43,7 @@ final userProfileProvider = Provider<UserProfile>((ref) {
       : UserProfile(
           nickname: profile.nickname,
           tier: '免费版',
-          hasDefaultNickname:
-              profile.version == 1 && profile.nickname == '本地用户',
+          hasDefaultNickname: profile.hasDefaultNickname,
         );
 });
 

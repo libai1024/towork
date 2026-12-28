@@ -588,7 +588,7 @@ class AppDatabase extends _$AppDatabase
         LocalProfilesCompanion.insert(
           singletonId: const Value(1),
           localUserId: createLocalUserId(),
-          nickname: '本地用户',
+          nickname: LocalProfile.initialNickname,
           version: 1,
           createdAt: DateTime.now().toUtc(),
         ),

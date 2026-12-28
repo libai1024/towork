@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/features/settings/settings_page.dart';
 import 'package:towork/features/settings/widgets/settings_shared.dart';
 import 'package:towork/app/providers.dart';
+import 'package:towork/app/app_preferences_provider.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
 import 'package:towork/domain/models/models.dart';
 import 'package:towork/shell/router.dart';
 import 'package:towork/app/routes.dart';
@@ -54,6 +56,37 @@ void main() {
     expect(find.text('1.1.2 (4)'), findsOneWidget);
     expect(find.text('开源许可'), findsOneWidget);
   });
+
+  for (final (language, values) in [
+    ('en', ['Always ask', 'Smart confirmation', 'Run automatically']),
+    ('ja', ['毎回確認', 'スマート確認', '自動実行']),
+  ]) {
+    testWidgets('设置页的全部写入权限跟随当前语言 $language', (tester) async {
+      tallSurface(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            initialAppLocationProvider.overrideWithValue(AppRoutes.settings),
+            appPreferencesSnapshotProvider.overrideWith(
+              (_) => AppPreferences(language: language),
+            ),
+            appVersionProvider.overrideWithValue('1.3.2 (24)'),
+          ],
+          child: const ToWorkApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(SettingsPage)),
+      );
+      for (final option in AiWritePermission.values) {
+        scope.read(aiWritePermissionProvider.notifier).state = option;
+        await tester.pumpAndSettle();
+        expect(find.text(values[option.index]), findsOneWidget);
+        expect(find.text(option.label), findsNothing);
+      }
+    });
+  }
 
   testWidgets('Android 从设置进入真实更新页面', (tester) async {
     tallSurface(tester);

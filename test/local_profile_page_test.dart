@@ -16,6 +16,7 @@ import 'package:towork/app/providers.dart';
 import 'package:towork/shell/router.dart';
 import 'package:towork/app/routes.dart';
 import 'package:towork/domain/settings/local_profile.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
 import 'package:towork/features/settings/local_profile_page.dart';
 import 'package:towork/main.dart';
 import 'package:towork/theme/app_theme.dart';
@@ -58,6 +59,52 @@ class FixtureProfileStore implements LocalProfileStore {
 void main() {
   late FixtureProfileStore store;
   setUp(() => store = FixtureProfileStore());
+  for (final (language, hint) in [
+    ('zh', '输入用户名'),
+    ('en', 'Enter a name'),
+    ('ja', 'ユーザー名を入力'),
+  ]) {
+    testWidgets('默认名称只是占位，用户主动输入同名仍可保存 $language', (tester) async {
+      store.profile = LocalProfile(
+        id: 'user',
+        nickname: '本地用户',
+        version: 1,
+        createdAt: DateTime(2026),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            localProfileStoreProvider.overrideWith((_) async => store),
+            appPreferencesSnapshotProvider.overrideWith(
+              (_) => AppPreferences(language: language),
+            ),
+            initialAppLocationProvider.overrideWithValue(
+              AppRoutes.localProfile,
+            ),
+          ],
+          child: const ToWorkApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey('local-nickname-input'));
+      final save = find.byKey(const ValueKey('save-local-profile'));
+      final input = tester.widget<TextField>(field);
+      expect(input.controller!.text, isEmpty);
+      expect(input.decoration!.hintText, hint);
+      expect(store.profile.version, 1);
+      await tester.enterText(field, '本地用户');
+      await tester.pump();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(store.profile.version, 2);
+      expect(tester.widget<TextField>(field).controller!.text, '本地用户');
+      final user = ProviderScope.containerOf(tester.element(field))
+          .read(userProfileProvider);
+      expect(user.hasDefaultNickname, isFalse);
+      expect(user.nickname, '本地用户');
+    });
+  }
+
   testWidgets('profile draft survives back, rotation, and a pending save', (
     tester,
   ) async {

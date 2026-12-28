@@ -150,13 +150,15 @@ extension _ChatPromptContext on ChatPersistence {
     final nickname = await attempt(() async {
       final row = await db
           .customSelect(
-            'SELECT nickname FROM local_profiles WHERE singleton_id = 1',
+            'SELECT nickname, version FROM local_profiles WHERE singleton_id = 1',
             readsFrom: {db.localProfiles},
           )
           .getSingleOrNull();
-      final name = row?.read<String>('nickname');
-      // 默认占位名不是用户告诉我们的称呼。
-      return name == '本地用户' ? null : name;
+      if (row == null) return null;
+      final name = row.read<String>('nickname');
+      return LocalProfile.isPlaceholder(name, row.read<int>('version'))
+          ? null
+          : name;
     });
     var categories = const <PromptCategory>[];
     var todos = const <PromptTodo>[];

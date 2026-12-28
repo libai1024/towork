@@ -232,7 +232,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             compact: true,
             icon: LucideIcons.penLine,
             title: context.strings.aiWritePermissions,
-            value: writePermission.label,
+            value: localizedBuiltin(writePermission.label),
             valueColor: c.labelSecondary,
             showChevron: true,
             onTap: () => showAiWritePermissionSheet(context, ref),

@@ -14,6 +14,7 @@ import '../../domain/chat/local_chat.dart';
 import '../../domain/text_limits.dart';
 import '../../domain/chat/record_target.dart';
 import '../../domain/repositories/memory_persistence.dart';
+import '../../domain/settings/local_profile.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import '../../domain/workspace/workspace_validation.dart';
 import 'agent_run_store.dart';
