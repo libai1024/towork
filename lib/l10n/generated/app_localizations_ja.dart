@@ -5274,6 +5274,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get providerNameHint => '任意（例：社内サーバー）';
 
   @override
+  String automaticModelIconValue(Object brand) {
+    return '自動判別したアイコン、$brand';
+  }
+
+  @override
+  String manualModelIconValue(Object brand) {
+    return '手動で選んだアイコン、$brand';
+  }
+
+  @override
+  String get genericModelBrand => '汎用';
+
+  @override
+  String accountActionValue(Object action, Object account) {
+    return '$action、$account';
+  }
+
+  @override
   String get modelIcon => 'モデルアイコン';
 
   @override
@@ -5308,9 +5326,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get provider => 'プロバイダ';
-
-  @override
-  String get current => '、現在のモデル';
 
   @override
   String get locked => '、未解放';

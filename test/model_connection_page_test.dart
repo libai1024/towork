@@ -275,6 +275,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byTooltip('当前使用'), findsNothing);
     expect(tester.getSemantics(card).label, isNot(contains('当前使用')));
+    expect(tester.getSemantics(card).label, contains('仅手动'));
+    final more = find.descendant(of: card, matching: find.byTooltip('更多操作'));
+    final action = find.descendant(
+      of: more,
+      matching: find.bySemanticsLabel('更多操作，仅人工选择'),
+    );
+    expect(action, findsOneWidget);
+    expect(
+      tester.getSemantics(action),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
     await tester.tap(
       find.descendant(of: card, matching: find.byTooltip('更多操作')),
     );

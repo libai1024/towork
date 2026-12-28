@@ -317,6 +317,7 @@ class SheetOptionRow extends StatelessWidget {
     this.subtitle,
     this.subtitleColor,
     this.subtitleMaxLines,
+    this.semanticValue,
     this.icon,
     this.leading,
     this.selected = false,
@@ -331,6 +332,7 @@ class SheetOptionRow extends StatelessWidget {
   /// 说明文字色（如 自动执行档的 orange 警示），默认 `labelTertiary`。
   final Color? subtitleColor;
   final int? subtitleMaxLines;
+  final String? semanticValue;
 
   /// 可选左侧线性图标（20px labelSecondary，与设置行同语法）。
   final IconData? icon;
@@ -347,6 +349,7 @@ class SheetOptionRow extends StatelessWidget {
 
     return Semantics(
       selected: selected,
+      value: semanticValue,
       child: AppPressable(
         onTap: locked ? null : onTap,
         onLongPress: locked ? null : onLongPress,
@@ -374,8 +377,9 @@ class SheetOptionRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      semanticsLabel:
-                          '$title${selected ? context.strings.current : ''}${locked ? context.strings.locked : ''}',
+                      semanticsLabel: locked
+                          ? '$title${context.strings.locked}'
+                          : null,
                       style: AppTextStyles.body.copyWith(
                         color: fg,
                         fontWeight: FontWeight.w500,

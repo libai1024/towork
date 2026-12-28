@@ -5479,6 +5479,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get providerNameHint => 'Optional, e.g. Home server';
 
   @override
+  String automaticModelIconValue(Object brand) {
+    return 'Detected icon, $brand';
+  }
+
+  @override
+  String manualModelIconValue(Object brand) {
+    return 'Manually selected icon, $brand';
+  }
+
+  @override
+  String get genericModelBrand => 'Generic';
+
+  @override
+  String accountActionValue(Object action, Object account) {
+    return '$action, $account';
+  }
+
+  @override
   String get modelIcon => 'Model icon';
 
   @override
@@ -5513,9 +5531,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get provider => 'Provider';
-
-  @override
-  String get current => ', current';
 
   @override
   String get locked => ', locked';

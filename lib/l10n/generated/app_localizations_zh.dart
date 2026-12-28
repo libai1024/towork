@@ -5190,6 +5190,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get providerNameHint => '选填，如公司网关';
 
   @override
+  String automaticModelIconValue(Object brand) {
+    return '自动识别的图标，$brand';
+  }
+
+  @override
+  String manualModelIconValue(Object brand) {
+    return '手动图标，$brand';
+  }
+
+  @override
+  String get genericModelBrand => '通用';
+
+  @override
+  String accountActionValue(Object action, Object account) {
+    return '$action，$account';
+  }
+
+  @override
   String get modelIcon => '模型图标';
 
   @override
@@ -5224,9 +5242,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get provider => '服务商';
-
-  @override
-  String get current => '，当前';
 
   @override
   String get locked => '，未解锁';

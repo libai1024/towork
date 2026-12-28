@@ -60,7 +60,8 @@ class _AccountCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       semanticLabel:
           '$providerName / $model'
-          '${context.strings.priorityBuild(active ? context.strings.inUseBuild : '', priority, account.descriptor.accessLabel)}',
+          '${context.strings.priorityBuild(active ? context.strings.inUseBuild : '', priority, account.descriptor.accessLabel)}'
+          '${account.autoRoute ? '' : context.strings.manualOnly}',
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 0, 3, 7),
         decoration: BoxDecoration(
@@ -124,12 +125,14 @@ class _AccountCard extends StatelessWidget {
                   _IconAction(
                     icon: LucideIcons.refreshCw,
                     label: context.strings.refreshQuota,
+                    accountName: providerName,
                     spinning: refreshing,
                     onTap: refreshing ? null : onRefresh,
                   ),
                 _IconAction(
                   icon: LucideIcons.ellipsis,
                   label: context.strings.moreActions,
+                  accountName: providerName,
                   onTap: onMenu,
                 ),
               ],
@@ -188,11 +191,12 @@ class _IconAction extends StatelessWidget {
   const _IconAction({
     required this.icon,
     required this.label,
+    required this.accountName,
     required this.onTap,
     this.spinning = false,
   });
   final IconData icon;
-  final String label;
+  final String label, accountName;
   final VoidCallback? onTap;
   final bool spinning;
 
@@ -204,7 +208,7 @@ class _IconAction extends StatelessWidget {
       message: label,
       child: AppPressable(
         onTap: onTap,
-        semanticLabel: label,
+        semanticLabel: context.strings.accountActionValue(label, accountName),
         borderRadius: BorderRadius.circular(999),
         child: SizedBox(
           width: 44,

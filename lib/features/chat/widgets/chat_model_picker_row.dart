@@ -15,6 +15,7 @@ class ChatModelPickerRow extends StatelessWidget {
     this.selected = false,
     this.next = false,
     this.semanticLabel,
+    this.semanticValue,
     this.showFullLabel = false,
   });
 
@@ -22,7 +23,7 @@ class ChatModelPickerRow extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget? leading;
   final bool selected, next, showFullLabel;
-  final String? semanticLabel;
+  final String? semanticLabel, semanticValue;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +31,7 @@ class ChatModelPickerRow extends StatelessWidget {
     final color = onTap == null ? c.labelTertiary : c.labelPrimary;
     return Semantics(
       selected: selected,
+      value: semanticValue,
       child: AppPressable(
         minSize: 36,
         compact: true,

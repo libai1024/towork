@@ -166,7 +166,16 @@ void main() {
       expect(menuText(officeName), findsOneWidget);
       expect(icon('provider-custom-$home'), AiBrand.deepseek);
       expect(icon('provider-custom-$office'), AiBrand.qwen);
+      final homeRow = find.byKey(ValueKey('provider-custom-$home'));
+      final officeRow = find.byKey(ValueKey('provider-custom-$office'));
+      expect(tester.getSemantics(homeRow).value, '自动识别的图标，DeepSeek');
+      expect(tester.getSemantics(officeRow).value, '手动图标，Qwen');
       await provider(tester, 'custom-$office');
+      final back = tester.getSemantics(
+        find.byKey(const ValueKey('model-picker-back')),
+      );
+      expect(back.label, '返回供应商列表');
+      expect(back.value, officeName);
       expect(menuText(model), findsOneWidget);
       expect(find.byKey(ValueKey('model-$home-$model')), findsNothing);
       expect(icon('model-$office-$model'), AiBrand.qwen);
@@ -300,7 +309,7 @@ void main() {
 
   testWidgets('单行输入栏极窄时保留模型区别和完整读屏标签', (tester) async {
     for (final suffix in ['a', 'b']) {
-      final name = '公司开发部门${suffix}号测试环境推理网关';
+      final name = '公司开发部门$suffix号测试环境推理网关';
       final model = 'project/preview-model-$suffix';
       await service.save(
         profile: ModelProfile(

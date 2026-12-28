@@ -9255,6 +9255,30 @@ abstract class AppLocalizations {
   /// **'Optional, e.g. Home server'**
   String get providerNameHint;
 
+  /// No description provided for @automaticModelIconValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected icon, {brand}'**
+  String automaticModelIconValue(Object brand);
+
+  /// No description provided for @manualModelIconValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Manually selected icon, {brand}'**
+  String manualModelIconValue(Object brand);
+
+  /// No description provided for @genericModelBrand.
+  ///
+  /// In en, this message translates to:
+  /// **'Generic'**
+  String get genericModelBrand;
+
+  /// No description provided for @accountActionValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{action}, {account}'**
+  String accountActionValue(Object action, Object account);
+
   /// No description provided for @modelIcon.
   ///
   /// In en, this message translates to:
@@ -9326,12 +9350,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Provider'**
   String get provider;
-
-  /// No description provided for @current.
-  ///
-  /// In en, this message translates to:
-  /// **', current'**
-  String get current;
 
   /// No description provided for @locked.
   ///

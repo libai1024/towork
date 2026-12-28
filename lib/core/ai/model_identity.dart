@@ -69,6 +69,21 @@ AiBrand modelBrand(
     ? savedBrand(icons[model]) ?? brandOfModel(model)
     : brandOfProduct(product);
 
+String modelIconValue(
+  AppLocalizations copy,
+  String model,
+  Map<String, String> icons,
+) {
+  final manual = savedBrand(icons[model]);
+  final brand = manual ?? brandOfModel(model);
+  final name = brand == AiBrand.compatible
+      ? copy.genericModelBrand
+      : brandLabel(brand);
+  return manual == null
+      ? copy.automaticModelIconValue(name)
+      : copy.manualModelIconValue(name);
+}
+
 extension ModelAccountIdentity on ModelAccount {
   AiBrand iconFor([String? model]) =>
       modelBrand(profile.product, model ?? profile.model, display.icons);

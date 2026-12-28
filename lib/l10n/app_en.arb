@@ -3761,6 +3761,34 @@
   "availableModels": "Available models",
   "customProviderName": "Provider name",
   "providerNameHint": "Optional, e.g. Home server",
+  "automaticModelIconValue": "Detected icon, {brand}",
+  "@automaticModelIconValue": {
+    "placeholders": {
+      "brand": {
+        "type": "Object"
+      }
+    }
+  },
+  "manualModelIconValue": "Manually selected icon, {brand}",
+  "@manualModelIconValue": {
+    "placeholders": {
+      "brand": {
+        "type": "Object"
+      }
+    }
+  },
+  "genericModelBrand": "Generic",
+  "accountActionValue": "{action}, {account}",
+  "@accountActionValue": {
+    "placeholders": {
+      "action": {
+        "type": "Object"
+      },
+      "account": {
+        "type": "Object"
+      }
+    }
+  },
   "modelIcon": "Model icon",
   "changeModelIcon": "Change model icon",
   "autoModelIcon": "Automatic",
@@ -3773,7 +3801,6 @@
   "fetchModelList": "Fetch model list",
   "selectAFetchedModel": "Select a fetched model",
   "provider": "Provider",
-  "current": ", current",
   "locked": ", locked",
   "aiWritePermissionsSetTo": "AI write permissions set to “{v0}”",
   "@aiWritePermissionsSetTo": {

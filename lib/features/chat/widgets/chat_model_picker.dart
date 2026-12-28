@@ -219,6 +219,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
                               color: c.labelPrimary,
                             ),
                             semanticLabel: context.strings.backToProviders,
+                            semanticValue: _groupLabel(_group!, accounts),
                             onTap: _saving
                                 ? null
                                 : () => setState(() => _group = null),
@@ -264,6 +265,18 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
         ? {(ProviderKind.moonshot, null)}
         : snapshot!.accounts.map(_groupOf).toSet();
     final active = snapshot?.active;
+    String? iconValue((ProviderKind, String?) group) {
+      if (group.$2 == null) return null;
+      final custom = snapshot?.byId(group.$2!);
+      return custom == null
+          ? null
+          : modelIconValue(
+              context.strings,
+              custom.profile.model,
+              custom.display.icons,
+            );
+    }
+
     return [
       if (!widget.demo)
         ChatModelPickerRow(
@@ -286,6 +299,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
                 : 'provider-custom-${group.$2}',
           ),
           label: _groupLabel(group, snapshot),
+          semanticValue: iconValue(group),
           showFullLabel: group.$2 != null,
           leading: BrandLogo(
             brand: group.$2 == null
@@ -355,6 +369,9 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
             label: account.descriptor.preset(model)?.label ?? model,
             showFullLabel: account.profile.product == ProviderKind.custom,
             leading: BrandLogo(brand: account.iconFor(model)),
+            semanticValue: account.profile.product == ProviderKind.custom
+                ? modelIconValue(context.strings, model, account.display.icons)
+                : null,
             semanticLabel: account.profile.product == ProviderKind.custom
                 ? '${snapshot.providerName(account)}，$model'
                 : model,

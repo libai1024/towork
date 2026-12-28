@@ -9,6 +9,7 @@ import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/features/settings/widgets/model_name_field.dart';
 import 'package:towork/features/settings/widgets/settings_shared.dart';
 import 'package:towork/theme/app_theme.dart';
+import 'package:towork/l10n/strings.dart';
 
 void main() {
   final field = find.byKey(const ValueKey('model-name-input'));
@@ -26,6 +27,7 @@ void main() {
     WidgetTester tester, {
     Size screen = const Size(390, 844),
     double scale = 1,
+    String language = 'zh',
     Future<List<String>> Function(ModelCancellation)? load,
   }) async {
     text = TextEditingController(text: ' Team/V1 ');
@@ -39,6 +41,9 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
+        locale: Locale(language),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: SafeArea(
             child: SingleChildScrollView(
@@ -176,6 +181,26 @@ void main() {
     expect(icons, {'Team/V1': 'compatible'});
   });
 
+  for (final manual in [false, true]) {
+    testWidgets('日文图标选择器不把选中的图标称为当前模型 $manual', (tester) async {
+      await mount(tester, language: 'ja');
+      if (manual) {
+        icons[ids.first] = 'compatible';
+      } else {
+        icons.clear();
+      }
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      final option = find.byKey(
+        ValueKey(manual ? 'model-icon-compatible' : 'model-icon-auto'),
+      );
+      final node = tester.getSemantics(option);
+      expect(node, isSemantics(isSelected: true, hasTapAction: true));
+      expect(node.label, contains(manual ? '汎用' : '自動判別'));
+      expect(node.label, isNot(contains('現在のモデル')));
+    });
+  }
+
   testWidgets('读屏只读一次模型名称、当前状态及自动识别的品牌', (tester) async {
     await mount(tester);
     await browse(tester);
@@ -187,6 +212,9 @@ void main() {
       reason: entry.label,
     );
     expect(entry, isSemantics(isSelected: true, hasTapAction: true));
+    expect(entry.value, '手动图标，Qwen');
+    final automaticRow = find.widgetWithText(SheetOptionRow, ids[1]);
+    expect(tester.getSemantics(automaticRow).value, '自动识别的图标，通用');
     await tester.tap(selected);
     await tester.pumpAndSettle();
     await tester.enterText(field, 'team/openai:gpt-4.1');

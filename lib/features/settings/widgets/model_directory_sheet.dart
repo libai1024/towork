@@ -140,6 +140,9 @@ class _ModelDirectorySheetState extends State<ModelDirectorySheet> {
                   final id = _matches[status == null ? index : index - 1];
                   return SheetOptionRow(
                     title: id,
+                    semanticValue: widget.product == ProviderKind.custom
+                        ? modelIconValue(context.strings, id, widget.icons)
+                        : null,
                     leading: BrandLogo(
                       brand: modelBrand(widget.product, id, widget.icons),
                     ),
