@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/app/chat_bootstrap_provider.dart';
 import 'package:towork/app/free_workspace_bootstrap.dart';
 import 'package:towork/app/local_profile_provider.dart';
+import 'package:towork/app/navigation_requests.dart';
 import 'package:towork/app/routes.dart';
 import 'package:towork/app/workspace_command_provider.dart';
 import 'package:towork/domain/settings/app_preferences.dart';
@@ -29,6 +32,21 @@ class _ProfileStore implements LocalProfileStore {
     String name, {
     required int expectedVersion,
   }) async => _profile;
+}
+
+class _DelayedStore extends FixturePreferencesStore {
+  final ready = Completer<void>();
+  int updates = 0;
+
+  @override
+  Future<AppPreferences> update(
+    Map<String, Object?> changes, {
+    required int expectedVersion,
+  }) async {
+    updates++;
+    await ready.future;
+    return super.update(changes, expectedVersion: expectedVersion);
+  }
 }
 
 void main() {
@@ -110,6 +128,14 @@ void main() {
 
     await tester.tap(find.byTooltip('返回'));
     await tester.pumpAndSettle();
+    expect(find.text('放弃这次编辑？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input).controller!.text, 'towork');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃编辑'));
+    await tester.pumpAndSettle();
     expect(find.byType(AssistantPreferencesPage), findsNothing);
     expect(find.text('已写说明 1 个常用词'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -136,6 +162,79 @@ void main() {
     expect(find.byKey(const ValueKey('assistant-word-周报')), findsOneWidget);
     expect(find.textContaining('最多 12 条进行中待办'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('直接进入助手偏好后关闭空表单会回到设置', (tester) async {
+    await mount(tester, AppRoutes.assistantPreferences);
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(find.text('放弃这次编辑？'), findsNothing);
+    expect(find.byType(AssistantPreferencesPage), findsNothing);
+    expect(find.text('助手偏好'), findsOneWidget);
+  });
+
+  testWidgets('外部跳转保留说明草稿，明确丢弃后才切走', (tester) async {
+    await mount(tester, AppRoutes.assistantPreferences);
+    final context = tester.element(find.byType(AssistantPreferencesPage));
+    final container = ProviderScope.containerOf(context);
+    final nav = container.read(appNavigationRequestsProvider);
+    final input = find.byKey(const ValueKey('assistant-instructions'));
+    await tester.enterText(input, '给我简短的建议');
+    var accepted = false;
+    nav.go(AppRoutes.home, onAccepted: () => accepted = true);
+    await tester.pumpAndSettle();
+    expect(find.text('放弃这次编辑？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(accepted, isFalse);
+    expect(tester.widget<TextField>(input).controller!.text, '给我简短的建议');
+    nav.go(AppRoutes.home, onAccepted: () => accepted = true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃编辑'));
+    await tester.pumpAndSettle();
+    expect(accepted, isTrue);
+    expect(preferences.value.customInstructions, isEmpty);
+    expect(input, findsNothing);
+  });
+
+  testWidgets('跨窗口更新只刷新尚未动过的说明', (tester) async {
+    await mount(tester, AppRoutes.assistantPreferences);
+    final context = tester.element(find.byType(AssistantPreferencesPage));
+    final container = ProviderScope.containerOf(context);
+    final state = container.read(appPreferencesSnapshotProvider.notifier);
+    final input = find.byKey(const ValueKey('assistant-instructions'));
+    state.state = const AppPreferences(version: 2, customInstructions: '简短');
+    await tester.pump();
+    expect(tester.widget<TextField>(input).controller!.text, '简短');
+    await tester.enterText(input, '本窗口正在编辑');
+    state.state = const AppPreferences(version: 3, customInstructions: '详细');
+    await tester.pump();
+    expect(tester.widget<TextField>(input).controller!.text, '本窗口正在编辑');
+  });
+
+  testWidgets('词库写入中忽略重复提交和系统返回，完成后可直接关闭', (tester) async {
+    final pending = _DelayedStore();
+    preferences = pending;
+    await mount(tester, AppRoutes.assistantPreferences);
+    final input = find.byKey(const ValueKey('assistant-word-input'));
+    await tester.enterText(input, '香樟');
+    await tester.pump();
+    final add = find.byKey(const ValueKey('assistant-word-add'));
+    await tester.tap(add);
+    await tester.tap(add);
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(pending.updates, 1);
+    expect(find.text('放弃这次编辑？'), findsNothing);
+    expect(input, findsOneWidget);
+    pending.ready.complete();
+    await tester.pumpAndSettle();
+    expect(preferences.value.speechVocabulary, ['香樟']);
+    expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(input, findsNothing);
   });
 
   test('摘要文案', () {

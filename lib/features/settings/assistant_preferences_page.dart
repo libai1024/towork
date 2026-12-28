@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../app/app_preferences_provider.dart';
 import '../../app/routes.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
+import '../../core/widgets/sheet_form_guard.dart';
 import '../../core/widgets/app_field_label.dart';
 import '../../core/widgets/app_pressable.dart';
 import '../../core/widgets/app_toast.dart';
@@ -63,6 +64,11 @@ class _AssistantPreferencesPageState
     super.dispose();
   }
 
+  bool get _edited =>
+      _word.text.trim().isNotEmpty ||
+      _instructions.text.trim() !=
+          ref.read(appPreferencesSnapshotProvider).customInstructions;
+
   Future<void> _saveInstructions() async {
     if (_saving) return;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -83,6 +89,7 @@ class _AssistantPreferencesPageState
   }
 
   Future<void> _addWord() async {
+    if (_saving) return;
     final word = _word.text.trim();
     final words = ref.read(appPreferencesSnapshotProvider).speechVocabulary;
     final String? problem;
@@ -106,158 +113,179 @@ class _AssistantPreferencesPageState
       AppToast.show(context, message: problem);
       return;
     }
-    final saved = await savePreferences(context, ref, {
-      'speech_vocabulary': [...words, word],
-    });
-    if (!mounted || !saved) return;
+    final saved = await _saveWords([...words, word]);
+    if (!mounted || !saved || _word.text.trim() != word) return;
     _word.clear();
     _wordFocus.requestFocus();
   }
 
-  Future<void> _removeWord(String word) => savePreferences(context, ref, {
-    'speech_vocabulary': [
+  Future<bool> _saveWords(List<String> words) async {
+    if (_saving) return false;
+    setState(() => _saving = true);
+    try {
+      return await savePreferences(context, ref, {'speech_vocabulary': words});
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _removeWord(String word) async {
+    await _saveWords([
       for (final item
           in ref.read(appPreferencesSnapshotProvider).speechVocabulary)
         if (item != word) item,
-    ],
-  });
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final preferences = ref.watch(appPreferencesSnapshotProvider);
+    ref.listen(
+      appPreferencesSnapshotProvider.select((p) => p.customInstructions),
+      (previous, next) {
+        if (_instructions.text.trim() == previous) _instructions.text = next;
+      },
+    );
     final words = preferences.speechVocabulary;
     final changed = _instructions.text.trim() != preferences.customInstructions;
     final caption = AppTextStyles.caption.copyWith(color: c.labelSecondary);
 
-    return Scaffold(
-      backgroundColor: c.bgGround,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SettingsNavBar(
-              title: context.strings.assistantPreferences,
-              onBack: () => context.popOrGo(AppRoutes.settings),
-              actions: [
-                WorkspaceToolbarGroup(
-                  children: [
-                    WorkspaceToolbarAction(
-                      key: const ValueKey('save-assistant-instructions'),
-                      label: context.strings.saveInstructions,
-                      icon: LucideIcons.check,
-                      onTap: changed && !_saving ? _saveInstructions : null,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 640),
-                  child: ListView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.pageHorizontal,
-                      4,
-                      AppSpacing.pageHorizontal,
-                      16,
-                    ),
+    return SheetFormGuard(
+      isSaving: () => _saving,
+      hasChanges: () => _edited,
+      onClose: () => context.popOrGo(AppRoutes.settings),
+      child: Scaffold(
+        backgroundColor: c.bgGround,
+        body: SafeArea(
+          child: Column(
+            children: [
+              SettingsNavBar(
+                title: context.strings.assistantPreferences,
+                onBack: () => Navigator.of(context).maybePop(),
+                actions: [
+                  WorkspaceToolbarGroup(
                     children: [
-                      AppFieldLabel(
-                        label: context.strings.customInstructions,
-                        child: TextField(
-                          key: const ValueKey('assistant-instructions'),
-                          controller: _instructions,
-                          enabled: !_saving,
-                          minLines: 2,
-                          maxLines: 10,
-                          maxLength: AppPreferences.maxInstructionLength,
-                          textInputAction: TextInputAction.newline,
-                          decoration: InputDecoration(
-                            hintText: context.strings.eGReplyInEnglish,
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: AppFieldLabel(
-                              label: context.strings.vocabulary,
-                              child: TextField(
-                                key: const ValueKey('assistant-word-input'),
-                                controller: _word,
-                                focusNode: _wordFocus,
-                                maxLength: AppPreferences.maxVocabularyLength,
-                                textInputAction: TextInputAction.done,
-                                decoration: InputDecoration(
-                                  counterText: '',
-                                  hintText: context
-                                      .strings
-                                      .personProjectOrProductName,
-                                ),
-                                onChanged: (_) => setState(() {}),
-                                onSubmitted: (_) => _addWord(),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          WorkspaceToolbarAction(
-                            key: const ValueKey('assistant-word-add'),
-                            label: context.strings.addBuild,
-                            icon: LucideIcons.plus,
-                            onTap: _word.text.trim().isEmpty ? null : _addWord,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        context.strings.speechVocabulary(
-                          words.length,
-                          AppPreferences.maxVocabulary,
-                        ),
-                        style: caption,
-                      ),
-                      if (words.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Wrap(
-                            spacing: 4,
-                            runSpacing: 4,
-                            children: [
-                              for (final word in words)
-                                _WordChip(
-                                  key: ValueKey('assistant-word-$word'),
-                                  word: word,
-                                  onRemove: () => _removeWord(word),
-                                ),
-                            ],
-                          ),
-                        ),
-                      const SizedBox(height: 14),
-                      Text(
-                        context.strings.whatTheModelReceives,
-                        style: AppTextStyles.body.copyWith(
-                          color: c.labelPrimary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        context.strings.eachRequestIncludesTheTimeYourName,
-                        style: caption,
+                      WorkspaceToolbarAction(
+                        key: const ValueKey('save-assistant-instructions'),
+                        label: context.strings.saveInstructions,
+                        icon: LucideIcons.check,
+                        onTap: changed && !_saving ? _saveInstructions : null,
                       ),
                     ],
                   ),
+                ],
+              ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: ListView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.pageHorizontal,
+                        4,
+                        AppSpacing.pageHorizontal,
+                        16,
+                      ),
+                      children: [
+                        AppFieldLabel(
+                          label: context.strings.customInstructions,
+                          child: TextField(
+                            key: const ValueKey('assistant-instructions'),
+                            controller: _instructions,
+                            enabled: !_saving,
+                            minLines: 2,
+                            maxLines: 10,
+                            maxLength: AppPreferences.maxInstructionLength,
+                            textInputAction: TextInputAction.newline,
+                            decoration: InputDecoration(
+                              hintText: context.strings.eGReplyInEnglish,
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: AppFieldLabel(
+                                label: context.strings.vocabulary,
+                                child: TextField(
+                                  key: const ValueKey('assistant-word-input'),
+                                  controller: _word,
+                                  focusNode: _wordFocus,
+                                  maxLength: AppPreferences.maxVocabularyLength,
+                                  textInputAction: TextInputAction.done,
+                                  decoration: InputDecoration(
+                                    counterText: '',
+                                    hintText: context
+                                        .strings
+                                        .personProjectOrProductName,
+                                  ),
+                                  onChanged: (_) => setState(() {}),
+                                  onSubmitted: (_) => _addWord(),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            WorkspaceToolbarAction(
+                              key: const ValueKey('assistant-word-add'),
+                              label: context.strings.addBuild,
+                              icon: LucideIcons.plus,
+                              onTap: _word.text.trim().isEmpty
+                                  ? null
+                                  : _addWord,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          context.strings.speechVocabulary(
+                            words.length,
+                            AppPreferences.maxVocabulary,
+                          ),
+                          style: caption,
+                        ),
+                        if (words.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Wrap(
+                              spacing: 4,
+                              runSpacing: 4,
+                              children: [
+                                for (final word in words)
+                                  _WordChip(
+                                    key: ValueKey('assistant-word-$word'),
+                                    word: word,
+                                    onRemove: () => _removeWord(word),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        const SizedBox(height: 14),
+                        Text(
+                          context.strings.whatTheModelReceives,
+                          style: AppTextStyles.body.copyWith(
+                            color: c.labelPrimary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          context.strings.eachRequestIncludesTheTimeYourName,
+                          style: caption,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
