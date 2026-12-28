@@ -25,7 +25,10 @@ class ApprovalChoiceSummary extends StatelessWidget {
       final label = [
         operation,
         if (choice['table'] case final String table) table,
-        name,
+        if (choice['title_label'] case final String field)
+          s.approvalFieldValue(field, name)
+        else
+          name,
         if (choice['scope'] case final String scope)
           scope == 'current' ? s.thisOccurrence : s.thisAndFutureOccurrences,
       ].join(' ');

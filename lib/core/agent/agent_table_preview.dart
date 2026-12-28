@@ -81,42 +81,97 @@ class AgentTablePreview extends StatelessWidget {
                   ),
                 ),
               ),
-            Table(
-              columnWidths: const {
-                0: FlexColumnWidth(1.1),
-                1: FlexColumnWidth(1.4),
-                2: FlexColumnWidth(.6),
-              },
-              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-              children: [
-                for (var i = 0; i < rows.length; i++)
-                  TableRow(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: c.separator, width: .5),
-                      ),
-                    ),
+            LayoutBuilder(
+              builder: (context, box) {
+                final em = MediaQuery.textScalerOf(context)
+                    .scale(AppTextStyles.footnote.fontSize!);
+                // Do not compress a long set of options into a narrow column.
+                if (box.maxWidth < em * 21 ||
+                    rows.skip(1).any((row) => row[1].length > 18)) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final value in rows[i])
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 5,
-                            horizontal: 2,
+                      for (final row in rows.skip(1))
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              top: BorderSide(color: c.separator, width: .5),
+                            ),
                           ),
-                          child: Text(
-                            value,
-                            style: i == 0
-                                ? AppTextStyles.caption.copyWith(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Wrap(
+                                  spacing: 10,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      row[0],
+                                      style: AppTextStyles.footnote.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      row[2],
+                                      style: AppTextStyles.caption.copyWith(
+                                        color: c.labelSecondary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Text(
+                                  row[1],
+                                  style: AppTextStyles.footnote.copyWith(
                                     color: c.labelSecondary,
-                                  )
-                                : AppTextStyles.footnote.copyWith(
-                                    color: c.labelPrimary,
                                   ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                     ],
-                  ),
-              ],
+                  );
+                }
+                return Table(
+                  columnWidths: const {
+                    0: FlexColumnWidth(1.1),
+                    1: FlexColumnWidth(1.4),
+                    2: IntrinsicColumnWidth(),
+                  },
+                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                  children: [
+                    for (var i = 0; i < rows.length; i++)
+                      TableRow(
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(color: c.separator, width: .5),
+                          ),
+                        ),
+                        children: [
+                          for (final value in rows[i])
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 5,
+                                horizontal: 2,
+                              ),
+                              child: Text(
+                                value,
+                                style: i == 0
+                                    ? AppTextStyles.caption.copyWith(
+                                        color: c.labelSecondary,
+                                      )
+                                    : AppTextStyles.footnote.copyWith(
+                                        color: c.labelPrimary,
+                                      ),
+                              ),
+                            ),
+                        ],
+                      ),
+                  ],
+                );
+              },
             ),
           ] else
             for (final line in lines)
