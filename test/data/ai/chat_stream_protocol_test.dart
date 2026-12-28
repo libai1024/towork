@@ -178,7 +178,27 @@ void main() {
         expect(() => missing.add('[DONE]'), fails(ModelFailureCode.truncated));
         final limited = ChatStreamAssembler()
           ..add(chunk({'content': 'partial'}, finish: 'length'));
-        expect(() => limited.add('[DONE]'), fails(ModelFailureCode.budget));
+        expect(
+          () => limited.add('[DONE]'),
+          fails(ModelFailureCode.outputLimit),
+        );
+        final partialTool = ChatStreamAssembler()
+          ..add(
+            chunk({
+              'tool_calls': [
+                {
+                  'index': 0,
+                  'id': 'incomplete',
+                  'function': {'name': 'todo_delete', 'arguments': '{"id":'},
+                },
+              ],
+            }, finish: 'length'),
+          );
+        expect(
+          () => partialTool.add('[DONE]'),
+          fails(ModelFailureCode.outputLimit),
+        );
+        expect(partialTool.isComplete, isFalse);
         final missingTool = ChatStreamAssembler()
           ..add(chunk({}, finish: 'tool_calls'));
         expect(

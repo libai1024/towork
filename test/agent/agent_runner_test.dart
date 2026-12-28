@@ -262,6 +262,45 @@ void main() {
     expect(gateway.requests, hasLength(1));
   });
 
+  test('output limit never commits an incomplete call and a manual retry still requires approval', () async {
+    await policy(AiWritePermission.askAll);
+    final gateway =
+        _Gateway([
+            [],
+            [
+              _tools([
+                _call('todo_create', {'title': '确认后再写入'}),
+              ]),
+            ],
+            [_answer()],
+          ])
+          ..beforeResponse = (round) {
+            if (round == 1) {
+              throw const ModelFailure(ModelFailureCode.outputLimit);
+            }
+          };
+    final runner = AgentRunner(gateway: gateway, store: runs, tools: tools);
+    final failed = await runner.start(_initial(), apiKey: _key);
+    expect(failed.failureCode, 'model_outputLimit');
+    expect(failed.receipts, isEmpty);
+    expect(gateway.requests, hasLength(1));
+    final waiting = await runner.retry(
+      failed.id,
+      expectedRevision: failed.revision,
+      apiKey: _key,
+    );
+    expect(waiting.status, AgentRunStatus.awaitingConfirmation);
+    expect((await workspace.load()).todos, isEmpty);
+    final done = await runner.resume(
+      waiting.id,
+      apiKey: _key,
+      approval: _approve(waiting),
+    );
+    expect(done.status, AgentRunStatus.succeeded);
+    expect((await workspace.load()).todos.single.data['title'], '确认后再写入');
+    expect(done.receipts, hasLength(1));
+  });
+
   test('partial acceptance survives reopen, deduplicates exact decision and waits for remaining calls', () async {
     await policy(AiWritePermission.askAll);
     final gateway = _Gateway([

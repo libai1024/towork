@@ -20,7 +20,7 @@ class ChatStreamAssembler {
       if (_finishReason != 'stop' && _finishReason != 'tool_calls') {
         throw ModelFailure(
           _finishReason == 'length'
-              ? ModelFailureCode.budget
+              ? ModelFailureCode.outputLimit
               : ModelFailureCode.truncated,
         );
       }

@@ -38,6 +38,14 @@ void main() {
     }
   });
 
+  test('output exhaustion has its own actionable message', () {
+    final output = runFailureMessage('model_outputLimit');
+    expect(output, contains('长度上限'));
+    expect(output, contains('重试'));
+    expect(output, isNot(runFailureMessage('model_budget')));
+    expect(output, isNot(runFailureMessage('model_contextBudget')));
+  });
+
   test('runFailureMessage never surfaces raw failure codes', () {
     final messages = [
       runFailureMessage(leaked),

@@ -460,6 +460,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Model settings changed during the request. Retry with the current model.';
 
   @override
+  String get modelOutputLimitReached =>
+      'The model reached its reply limit. Earlier changes are saved. Retry or switch models.';
+
+  @override
   String get inputOrToolResultsAreTooLong =>
       'Input or tool results are too long. Split the request. Completed actions are saved.';
 

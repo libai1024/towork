@@ -124,6 +124,7 @@
   "theSourceImageIsUnavailableSelectIt": "来源图片已不可用，请返回截图导入重新选择图片。",
   "couldntReadTheSourceImageTryAgain": "暂时无法读取来源图片，请稍后重试。",
   "modelSettingsChangedDuringTheRequestRetry": "模型配置在处理过程中发生了变化，可以用当前模型重试。",
+  "modelOutputLimitReached": "模型回复达到长度上限，未完成本轮操作。已完成的修改仍保留。可重试或换个模型。",
   "inputOrToolResultsAreTooLong": "本次内容或工具结果过长，请拆分请求；已完成操作仍保留。",
   "actionLimitReachedSendAnotherRequestOr": "本次执行已达上限，请发送新请求或新建会话。",
   "theTargetHasChangedYouCanReplan": "目标已经变化，可重新规划。",

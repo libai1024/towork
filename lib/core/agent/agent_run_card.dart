@@ -32,10 +32,16 @@ String chatFailureMessage(Object? error) => switch (error) {
     needsVision ? strings.noAutomaticVisionModel : strings.noAutomaticModel,
   SettingsFailure(code: SettingsFailureCode.missingKey) =>
     strings.modelApiKeyRequired,
+  SettingsFailure(code: SettingsFailureCode.credentials) =>
+    strings.secureStorageIsUnavailableUnlockTheDevice,
+  SettingsFailure(code: SettingsFailureCode.storage) =>
+    strings.couldntReadOrSaveLocalSettingsTry,
   SettingsFailure(code: SettingsFailureCode.conflict) ||
   ModelFailure(
     code: ModelFailureCode.configuration,
   ) => strings.modelSettingsChangedSendANewRequest,
+  ModelFailure(code: ModelFailureCode.outputLimit) =>
+    strings.modelOutputLimitReached,
   ModelFailure(code: ModelFailureCode.contextBudget) =>
     strings.inputIsTooLongShortenItOr,
   ModelFailure(code: ModelFailureCode.cancelled) => strings.requestStopped,
@@ -58,6 +64,7 @@ String runFailureMessage(String? code) => switch (code) {
   'attachment_storage' => strings.couldntReadTheSourceImageTryAgain,
   'model_unavailableModel' => strings.modelOrEndpointNotFoundCheckYour,
   'model_configuration' => strings.modelSettingsChangedDuringTheRequestRetry,
+  'model_outputLimit' => strings.modelOutputLimitReached,
   'model_contextBudget' => strings.inputOrToolResultsAreTooLong,
   'model_budget' ||
   'agent_budget' => strings.actionLimitReachedSendAnotherRequestOr,

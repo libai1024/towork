@@ -170,6 +170,7 @@ void main() {
       ModelFailureCode.cancelled,
       ModelFailureCode.protocol,
       ModelFailureCode.truncated,
+      ModelFailureCode.outputLimit,
       ModelFailureCode.budget,
       ModelFailureCode.contextBudget,
       ModelFailureCode.configuration,

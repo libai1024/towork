@@ -135,6 +135,10 @@ enum ModelFailureCode {
   cancelled,
   protocol,
   truncated,
+
+  /// The model explicitly ended an incomplete reply at its token ceiling.
+  /// No tool arguments from that reply may be used. Retrying is user-driven.
+  outputLimit,
   budget,
   contextBudget,
 }

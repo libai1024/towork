@@ -192,6 +192,32 @@ void main() {
   );
 
   testWidgets(
+    '密钥库暂时打不开时提示解锁，未创建回合且草稿保留',
+    (tester) => withApp(tester, () async {
+      await runtime.accounts.save(
+        profile: ModelProfile(
+          product: ProviderKind.kimiCode,
+          model: 'kimi-for-coding',
+        ),
+        newKey: 'synthetic-only',
+      );
+      await settle(tester);
+      (runtime.settings.vault as FakeKeyVault).failRead = true;
+      await typeDraft(tester, '暂时留在本机');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await settle(tester);
+      expect(
+        find.text(strings.secureStorageIsUnavailableUnlockTheDevice),
+        findsOneWidget,
+      );
+      expect(find.text(strings.addModelAccount), findsNothing);
+      expect(draft(tester), '暂时留在本机');
+      expect(gateway.calls, 0);
+      expect(runtime.projection.data.turns, isEmpty);
+    }),
+  );
+
+  testWidgets(
     '模型不可用时保留可重试卡片且没有成功震动',
     (tester) => withApp(tester, () async {
       await runtime.accounts.save(

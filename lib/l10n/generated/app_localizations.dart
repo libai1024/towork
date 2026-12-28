@@ -844,6 +844,12 @@ abstract class AppLocalizations {
   /// **'Model settings changed during the request. Retry with the current model.'**
   String get modelSettingsChangedDuringTheRequestRetry;
 
+  /// No description provided for @modelOutputLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'The model reached its reply limit. Earlier changes are saved. Retry or switch models.'**
+  String get modelOutputLimitReached;
+
   /// No description provided for @inputOrToolResultsAreTooLong.
   ///
   /// In en, this message translates to:

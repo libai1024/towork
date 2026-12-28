@@ -179,6 +179,7 @@
   "theSourceImageIsUnavailableSelectIt": "The source image is unavailable. Select it again in Screenshot import.",
   "couldntReadTheSourceImageTryAgain": "Couldn’t read the source image. Try again later.",
   "modelSettingsChangedDuringTheRequestRetry": "Model settings changed during the request. Retry with the current model.",
+  "modelOutputLimitReached": "The model reached its reply limit. Earlier changes are saved. Retry or switch models.",
   "inputOrToolResultsAreTooLong": "Input or tool results are too long. Split the request. Completed actions are saved.",
   "actionLimitReachedSendAnotherRequestOr": "Action limit reached. Send another request or start a new chat.",
   "theTargetHasChangedYouCanReplan": "The target has changed. You can replan.",

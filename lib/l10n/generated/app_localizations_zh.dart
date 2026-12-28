@@ -404,6 +404,10 @@ class AppLocalizationsZh extends AppLocalizations {
       '模型配置在处理过程中发生了变化，可以用当前模型重试。';
 
   @override
+  String get modelOutputLimitReached =>
+      '模型回复达到长度上限，未完成本轮操作。已完成的修改仍保留。可重试或换个模型。';
+
+  @override
   String get inputOrToolResultsAreTooLong => '本次内容或工具结果过长，请拆分请求；已完成操作仍保留。';
 
   @override
