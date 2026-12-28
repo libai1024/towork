@@ -73,9 +73,16 @@ LocalChatTurn _withResults(
     final after = entry.value;
     if (after == null || after['deleted_at'] != null) continue;
     final before = firstBefore[entry.key];
-    if (before == null) created.add(entry.key);
     final oldData = before?['data'];
     final newData = after['data'];
+    // The recurrence window stores future slots in the same receipt. Only
+    // the anchor is a new user-facing task, including after a series split.
+    final generated =
+        newData is Map &&
+        newData['series_id'] != null &&
+        newData['occurrence_index'] is int &&
+        (newData['occurrence_index'] as int) > 0;
+    if (before == null && !generated) created.add(entry.key);
     if (newData is Map &&
         newData['status'] == 'done' &&
         !(oldData is Map && oldData['status'] == 'done')) {

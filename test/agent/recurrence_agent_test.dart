@@ -7,6 +7,7 @@ import 'package:towork/data/local/agent_run_store.dart';
 import 'package:towork/data/local/agent_tool_executor.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/app_preferences_store.dart';
+import 'package:towork/data/local/chat_persistence.dart';
 import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/domain/ai/agent_run.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
@@ -130,6 +131,79 @@ void main() {
   tearDown(() async {
     await db.close();
     await directory.delete(recursive: true);
+  });
+
+  test('series creation shows only its anchor, edits and starts never add future cards', () async {
+    await policy(AiWritePermission.auto);
+    Future<AgentRun> write(String name, JsonObject args) async {
+      final turn = await ChatPersistence(db, clock: () => _now).prepare(
+        inputId: 'series${++sequence}',
+        content: '调整重复待办',
+        profile: ModelProfile(model: 'fixture'),
+        agentEnabled: true,
+      );
+      final running = await runs.save(
+        turn.run.next(AgentRunStatus.generating, round: 1),
+        expectedRevision: turn.run.revision,
+      );
+      final committed = await tools.execute(
+        await tools.propose(running, _tools([_call(name, args)])),
+      );
+      return runs.save(
+        committed.next(AgentRunStatus.succeeded),
+        expectedRevision: committed.revision,
+      );
+    }
+
+    Future<List<String>> cards(AgentRun run) async => (await ChatPersistence(
+      db,
+    ).load()).turns.singleWhere((t) => t.run.id == run.id).createdTodoIds;
+
+    final create = await write('todo_repeat_create', {
+      ..._create(),
+      'repeat_rule': 'FREQ=DAILY',
+    });
+    final snapshot = await workspace.load();
+    expect(snapshot.todos, hasLength(65));
+    final anchor = snapshot.todos.singleWhere(
+      (t) => t.data['occurrence_index'] == 0,
+    );
+    expect(await cards(create), [anchor.id]);
+    final second = snapshot.todos.singleWhere(
+      (t) => t.data['occurrence_index'] == 1,
+    );
+    final edit = await write('todo_repeat_update', {
+      ...target(snapshot, second),
+      'patch': {'title': '以后提前复盘', 'repeat_rule': 'FREQ=WEEKLY;COUNT=5'},
+    });
+    expect(await cards(edit), isEmpty);
+    final plain = await write('todo_create', {
+      'title': '每周发简报',
+      'due_at': _create()['due_at'],
+    });
+    final id = (await cards(plain)).single;
+    final start = await write('todo_repeat_start', {
+      'id': id,
+      'expected_version': 1,
+      'repeat_rule': 'FREQ=WEEKLY;COUNT=3',
+      'repeat_timezone': 'Asia/Shanghai',
+    });
+    await db.close();
+    connect();
+    expect(await cards(create), [anchor.id]);
+    expect(await cards(edit), isEmpty);
+    expect(await cards(plain), [id]);
+    expect(await cards(start), isEmpty);
+    expect(
+      (await workspace.load()).todos.where((e) => e.data['title'] == '每周发简报'),
+      hasLength(3),
+    );
+    await ChatPersistence(db).undo(start.id);
+    expect(
+      (await workspace.load()).todos.where((e) => e.data['title'] == '每周发简报'),
+      hasLength(1),
+    );
+    expect(await cards(plain), [id]);
   });
 
   test('create series is one approval, atomic after reopen, exact decision replay and undo', () async {
