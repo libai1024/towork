@@ -10,11 +10,10 @@ import '../../app/providers.dart';
 import '../../app/workspace_state.dart';
 import '../../core/agent/agent_run_card.dart';
 import '../../core/todo/daily_overview_panel.dart';
-import '../../core/widgets/app_button.dart';
-import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/mobile_sidebar_reveal.dart';
 import '../../core/widgets/workspace_history.dart';
+import '../../domain/models/chat.dart';
 import '../../theme/app_colors.dart';
 import 'chat_actions.dart';
 import 'view_models/chat_drafts.dart';
@@ -23,6 +22,7 @@ import 'widgets/chat_drawer.dart';
 import 'widgets/chat_header.dart';
 import 'widgets/chat_home_welcome.dart';
 import 'widgets/chat_input_bar.dart';
+import 'widgets/chat_session_options.dart';
 import 'widgets/chat_thread.dart';
 import 'widgets/workspace_search.dart';
 
@@ -102,7 +102,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         child: ExcludeFocus(excluding: active, child: child!),
       ),
     );
-    final header = behindRecording(_header(c, desktop, session?.title));
+    final header = behindRecording(_header(desktop, session));
     final page = Scaffold(
       backgroundColor: c.bgGround,
       body: SafeArea(
@@ -234,7 +234,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     );
   }
 
-  Widget _header(AppColors c, bool desktop, String? title) => ChatHeader(
+  Widget _header(bool desktop, ChatSession? session) => ChatHeader(
     desktop: desktop,
     onMenu: () => _revealKey.currentState?.open(),
     onSearch: () => showWorkspaceSearch(context),
@@ -246,129 +246,14 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       _stopGenerating();
       _currentSessionId = null;
     },
-    onOptions: title == null ? null : () => _rename(title),
+    onOptions: session == null
+        ? null
+        : () => showChatSessionOptions(
+            context,
+            sessionId: session.id,
+            title: session.title,
+          ),
   );
-
-  Future<void> _rename(String title) async {
-    final controller = TextEditingController(text: title);
-    final id = _currentSessionId;
-    if (id == null) return;
-    var saving = false;
-    String? error;
-    await AppSheet.show<void>(
-      context,
-      title: context.strings.renameChat,
-      child: StatefulBuilder(
-        builder: (sheetContext, update) {
-          Future<void> save() async {
-            if (saving) return;
-            update(() {
-              saving = true;
-              error = null;
-            });
-            try {
-              await ref
-                  .read(chatViewModelProvider.notifier)
-                  .renameSessionPersisted(id, controller.text);
-              if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-            } catch (failure) {
-              if (sheetContext.mounted) {
-                update(() {
-                  saving = false;
-                  error = chatFailureMessage(failure);
-                });
-              }
-            }
-          }
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  label: context.strings.chatName,
-                  child: TextField(
-                    key: const ValueKey('chat-session-name'),
-                    controller: controller,
-                    autofocus: true,
-                    readOnly: saving,
-                    maxLength: 100,
-                    decoration: InputDecoration(
-                      hintText: context.strings.chatName,
-                      errorText: error,
-                    ),
-                    onSubmitted: (_) => save(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                AppButton(
-                  label: context.strings.save,
-                  loading: saving,
-                  expand: true,
-                  onPressed: saving ? null : save,
-                ),
-                TextButton(
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          final confirmed = await showDialog<bool>(
-                            context: sheetContext,
-                            builder: (dialogContext) => AlertDialog(
-                              title: Text(context.strings.deleteThisChat),
-                              content: Text(
-                                context.strings.tasksCreatedInThisChatWillBe,
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(dialogContext).pop(false),
-                                  child: Text(context.strings.cancel),
-                                ),
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(dialogContext).pop(true),
-                                  child: Text(context.strings.deleteLabel),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (confirmed != true || !sheetContext.mounted) {
-                            return;
-                          }
-                          update(() {
-                            saving = true;
-                            error = null;
-                          });
-                          try {
-                            await ref
-                                .read(chatViewModelProvider.notifier)
-                                .deleteSessionPersisted(id);
-                            if (mounted && _currentSessionId == id) {
-                              _currentSessionId = null;
-                            }
-                            if (sheetContext.mounted) {
-                              Navigator.of(sheetContext).pop();
-                            }
-                          } catch (failure) {
-                            if (sheetContext.mounted) {
-                              update(() {
-                                saving = false;
-                                error = chatFailureMessage(failure);
-                              });
-                            }
-                          }
-                        },
-                  child: Text(context.strings.deleteChat),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-    Future.delayed(const Duration(milliseconds: 400), controller.dispose);
-  }
 
   Widget _composer(bool mobile) {
     final draft = ref.watch(chatDraftsProvider).forSession(_currentSessionId);
