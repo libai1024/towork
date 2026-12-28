@@ -185,6 +185,7 @@ class LiveChatViewModel extends ChatViewModel {
     AgentApproval? approval,
     bool retry = false,
   }) async {
+    var revision = turn.run.revision;
     var streaming = '';
     String? notice;
     void publish() {
@@ -193,6 +194,8 @@ class LiveChatViewModel extends ChatViewModel {
           isGenerating: true,
           sessionId: turn.sessionId,
           runId: turn.run.id,
+          inputId: turn.inputId,
+          baseRevision: revision,
           messageId: 'stream_${turn.run.id}',
           streamingText: streaming,
           notice: notice,
@@ -217,7 +220,6 @@ class LiveChatViewModel extends ChatViewModel {
     try {
       publish();
       var key = choice.credential.secret;
-      var revision = turn.run.revision;
       var retrying = retry;
       final tried = <String>{};
       while (true) {
@@ -291,10 +293,13 @@ class LiveChatViewModel extends ChatViewModel {
     if (!mounted || state.isGenerating) return;
     final signal = ModelCancellation();
     _signal = signal;
+    final previous = runtime.projection.turn(id);
     state = ChatGenerationState(
       isGenerating: true,
-      sessionId: _current(),
+      sessionId: previous?.sessionId ?? _current(),
       runId: id,
+      inputId: previous?.inputId,
+      baseRevision: previous?.run.revision,
     );
     try {
       await runtime.refresh();

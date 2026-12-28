@@ -153,16 +153,26 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
     ref.watch(todoListProvider);
     ref.watch(categoryListProvider);
     final messages = [...repo.messagesOf(widget.sessionId)];
-    final activeRun = ref
-        .watch(localChatRuntimeProvider)
-        ?.projection
-        .turn(generation.runId ?? '')
-        ?.run;
-    if (activeRun?.status == AgentRunStatus.generating &&
-        generation.isGenerating &&
+    final projection = ref.watch(localChatRuntimeProvider)?.projection;
+    final activeRun = projection?.turn(generation.runId ?? '')?.run;
+    // A committed input, model stream and database watch arrive independently.
+    // A newer terminal snapshot or a deletion always wins over late deltas.
+    final showLive = switch (activeRun?.status) {
+      AgentRunStatus.succeeded ||
+      AgentRunStatus.cancelled ||
+      AgentRunStatus.awaitingConfirmation => false,
+      AgentRunStatus.failed =>
+        activeRun!.revision <= (generation.baseRevision ?? 0),
+      _ => true,
+    };
+    var streamingId = generation.messageId;
+    if (generation.isGenerating &&
         generation.sessionId == widget.sessionId &&
         generation.runId != null &&
-        generation.messageId != null) {
+        showLive &&
+        projection?.conversation(widget.sessionId)?.deletedAt == null &&
+        projection?.data.deletedInputIds.contains(generation.inputId) != true) {
+      streamingId ??= 'stream_${generation.runId}';
       final runIndex = messages.indexWhere(
         (message) =>
             message.type == ChatMessageType.agentRun &&
@@ -171,7 +181,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       messages.insert(
         runIndex < 0 ? messages.length : runIndex,
         ChatMessage(
-          id: generation.messageId!,
+          id: streamingId,
           sessionId: widget.sessionId,
           role: ChatRole.assistant,
           type: ChatMessageType.text,
@@ -263,14 +273,14 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                 children: [
                   _buildMessage(
                     msg,
-                    streaming: msg.id == generation.messageId,
+                    streaming: msg.id == streamingId,
                     replyText: row.replyText,
                     hasResultCards: runsWithCards.contains(msg.runId),
                   ),
                   if (row.replyText != null &&
                       row.replyText!.isNotEmpty &&
                       msg.type != ChatMessageType.agentRun &&
-                      msg.id != generation.messageId)
+                      msg.id != streamingId)
                     Row(
                       children: [
                         ReplyCopyButton(text: row.replyText!),

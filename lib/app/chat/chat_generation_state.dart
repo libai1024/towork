@@ -7,6 +7,8 @@ class ChatGenerationState {
     this.error,
     this.sessionId,
     this.runId,
+    this.inputId,
+    this.baseRevision,
     this.streamingText = '',
     this.isSavingInput = false,
     this.notice,
@@ -15,6 +17,9 @@ class ChatGenerationState {
   final String? messageId;
   final Object? error;
   final String? sessionId, runId;
+  // The UI can briefly have an older snapshot while a retry is streaming.
+  final String? inputId;
+  final int? baseRevision;
   final String streamingText;
   final bool isSavingInput;
 
@@ -31,6 +36,8 @@ final chatActivityProvider = chatViewModelProvider.select(
     sessionId: state.sessionId,
     messageId: state.messageId,
     runId: state.runId,
+    inputId: state.inputId,
+    baseRevision: state.baseRevision,
     error: state.error,
     notice: state.notice,
   ),

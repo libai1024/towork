@@ -448,6 +448,96 @@ void main() {
     );
   }
 
+  testWidgets('重试准备期间显示思考，持久层仍在排队也要显示增量', (tester) async {
+    final queued = run(status: AgentRunStatus.queued, writes: false);
+    project([turn(queued)]);
+    generation.publish(
+      const ChatGenerationState(
+        isGenerating: true,
+        sessionId: 'session',
+        runId: 'run',
+      ),
+    );
+    await mount(tester);
+    expect(find.byType(TypingDots), findsOneWidget);
+    generation.publish(
+      const ChatGenerationState(
+        isGenerating: true,
+        sessionId: 'session',
+        runId: 'run',
+        messageId: 'stream_run',
+        streamingText: '排队后的第一句',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(TypingDots), findsNothing);
+    expect(find.text('排队后的第一句', findRichText: true), findsOneWidget);
+    expect(find.byTooltip('复制回复'), findsNothing);
+    project([turn(queued.next(AgentRunStatus.generating))]);
+    await tester.pumpAndSettle();
+    expect(find.text('排队后的第一句', findRichText: true), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets('首个持久快照之前，仅在本会话展示实时回复', (tester) async {
+    project([]);
+    void publish(String session) => generation.publish(
+      ChatGenerationState(
+        isGenerating: true,
+        sessionId: session,
+        runId: 'run',
+        messageId: 'stream_run',
+        streamingText: '投影刷新之前',
+      ),
+    );
+    publish('elsewhere');
+    await mount(tester);
+    expect(find.text('投影刷新之前', findRichText: true), findsNothing);
+    publish('session');
+    await tester.pumpAndSettle();
+    expect(find.text('投影刷新之前', findRichText: true), findsOneWidget);
+    project([turn(run(status: AgentRunStatus.cancelled, writes: false))]);
+    await tester.pumpAndSettle();
+    expect(find.text('投影刷新之前', findRichText: true), findsNothing);
+    await unmount(tester);
+  });
+
+  testWidgets('重试只覆盖旧的错误状态，新失败或删除会立刻清掉迟到的文字', (tester) async {
+    final old = run(status: AgentRunStatus.failed, writes: false);
+    project([turn(old)]);
+    void publish(int revision) => generation.publish(
+      ChatGenerationState(
+        isGenerating: true,
+        sessionId: 'session',
+        runId: 'run',
+        inputId: 'input-run',
+        baseRevision: revision,
+        messageId: 'stream_run',
+        streamingText: '重新尝试的内容',
+      ),
+    );
+    final text = find.text('重新尝试的内容', findRichText: true);
+    publish(old.revision);
+    await mount(tester);
+    expect(text, findsOneWidget);
+    final failed = old.next(
+      AgentRunStatus.failed,
+      failureCode: 'model_network',
+    );
+    project([turn(failed)]);
+    await tester.pumpAndSettle();
+    expect(text, findsNothing);
+    publish(failed.revision);
+    await tester.pumpAndSettle();
+    expect(text, findsOneWidget);
+    runtime.projection.accept(
+      LocalChatSnapshot([], [], deletedInputIds: {'input-run'}),
+    );
+    await tester.pumpAndSettle();
+    expect(text, findsNothing);
+    await unmount(tester);
+  });
+
   testWidgets(
     'streaming hides footer until persisted, historical reply remains independent',
     (tester) async {
