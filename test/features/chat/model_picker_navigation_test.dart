@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show Tristate;
 
 import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction, SemanticsData;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +57,7 @@ void main() {
     double scale = 1,
     Size size = const Size(360, 780),
     double keyboard = 0,
+    bool dark = false,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -62,7 +66,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme: AppTheme.light,
+          theme: dark ? AppTheme.dark : AppTheme.light,
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(scale),
@@ -219,6 +223,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(target.hitTestable(), findsOneWidget);
     expect(tester.getTopLeft(target).dy, closeTo(start, 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('深色思考开关滑块可见，整行、读屏和键盘均可切换', (tester) async {
+    await add(ProviderKind.deepseek);
+    await mount(tester, dark: true);
+    await provider(tester, 'deepseek');
+    final toggle = tester.widget<CupertinoSwitch>(find.byType(CupertinoSwitch));
+    final thumb = toggle.thumbColor ?? Colors.white;
+    final fg = thumb.computeLuminance();
+    final bg = toggle.activeTrackColor!.computeLuminance();
+    expect(
+      (math.max(fg, bg) + .05) / (math.min(fg, bg) + .05),
+      greaterThanOrEqualTo(4.5),
+    );
+    final node = find.bySemanticsLabel('深度思考');
+    expect(node, findsOneWidget);
+    expect(tester.getSize(node).height, greaterThanOrEqualTo(44));
+    SemanticsData data() => tester.getSemantics(node).getSemanticsData();
+    expect(data().hasAction(SemanticsAction.tap), isTrue);
+    expect(data().flagsCollection.isToggled, Tristate.isTrue);
+    final title = find.text('深度思考');
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    expect(store.configuration.profile.disableThinking, isTrue);
+    expect(data().flagsCollection.isToggled, Tristate.isFalse);
+    final semantics = tester.getSemantics(node);
+    semantics.owner!.performAction(semantics.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(store.configuration.profile.disableThinking, isFalse);
+    Focus.of(tester.element(title)).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(store.configuration.profile.disableThinking, isTrue);
+    expect(data().flagsCollection.isToggled, Tristate.isFalse);
     expect(tester.takeException(), isNull);
   });
 

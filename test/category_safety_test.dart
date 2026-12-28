@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart'
     show CustomSemanticsAction, SemanticsAction;
@@ -85,6 +87,30 @@ void main() {
     await tester.tapAt(arrow.topLeft + const Offset(2, 2));
     await tester.pumpAndSettle();
     expect(find.text('持仓'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('分类归档整行可点，无障碍开关跟随草稿直到确认保存', (tester) async {
+    final container = await _categories(tester);
+    final repo = container.read(categoryListProvider.notifier);
+    await tester.tap(find.text('家庭'));
+    await tester.pumpAndSettle();
+    final title = find.text('归档此分类');
+    await tester.ensureVisible(title);
+    await tester.pumpAndSettle();
+    final node = find.bySemanticsLabel('归档此分类');
+    expect(node, findsOneWidget);
+    final initial = tester.getSemantics(node).getSemanticsData();
+    expect(initial.hasAction(SemanticsAction.tap), isTrue);
+    expect(initial.flagsCollection.isToggled, Tristate.isFalse);
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    final changed = tester.getSemantics(node).getSemanticsData();
+    expect(changed.flagsCollection.isToggled, Tristate.isTrue);
+    expect(repo.byId('cat_family')!.archived, isFalse);
+    await tester.tap(find.text('完  成'));
+    await tester.pumpAndSettle();
+    expect(repo.byId('cat_family')!.archived, isTrue);
     expect(tester.takeException(), isNull);
   });
 

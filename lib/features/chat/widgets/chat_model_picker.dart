@@ -1,5 +1,4 @@
 import 'package:towork/l10n/strings.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +17,7 @@ import '../../../domain/settings/model_account_service.dart';
 import '../../../domain/settings/model_accounts.dart';
 import '../../../domain/settings/model_settings.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/widgets/app_switch.dart';
 import '../../../core/ai/quota_widgets.dart';
 import '../../../core/ai/brand_logos.dart';
 import '../../../core/ai/model_identity.dart';
@@ -409,22 +409,11 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
     ),
   ];
 
-  Widget _thinkingRow(bool value, ValueChanged<bool> onChanged) => Padding(
+  Widget _thinkingRow(bool value, ValueChanged<bool> onChanged) => AppSwitchRow(
     padding: const EdgeInsets.only(left: 6),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            context.strings.deepThinking,
-            style: AppTextStyles.modelLabel,
-          ),
-        ),
-        CupertinoSwitch(
-          value: value,
-          activeTrackColor: AppColors.of(context).labelPrimary,
-          onChanged: _saving ? null : onChanged,
-        ),
-      ],
-    ),
+    label: context.strings.deepThinking,
+    style: AppTextStyles.modelLabel,
+    value: value,
+    onChanged: _saving ? null : onChanged,
   );
 }

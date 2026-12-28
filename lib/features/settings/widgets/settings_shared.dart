@@ -2,12 +2,13 @@ import 'package:towork/l10n/strings.dart';
 
 import '../../../app/app_preferences_provider.dart';
 
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/widgets/app_switch.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/workspace_nav_bar.dart';
 import '../../../app/providers.dart';
@@ -249,38 +250,7 @@ class SettingsRow extends StatelessWidget {
   }
 }
 
-/// Cupertino-shaped switches remain consistent on the Android preview too.
-class SettingsSwitch extends StatelessWidget {
-  const SettingsSwitch({
-    super.key,
-    required this.value,
-    required this.onChanged,
-    this.semanticLabel,
-  });
-
-  final bool value;
-
-  /// 传 null 时渲染为禁用态（行级 enabled=false）。
-  final ValueChanged<bool>? onChanged;
-  final String? semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Semantics(
-      label: semanticLabel,
-      child: CupertinoSwitch(
-        value: value,
-        onChanged: onChanged,
-        thumbColor: value ? c.onBrand : c.bgPrimary,
-        activeTrackColor: c.brand,
-        inactiveThumbColor: c.bgPrimary,
-        inactiveTrackColor: c.fill3,
-        applyTheme: false,
-      ),
-    );
-  }
-}
+typedef SettingsSwitch = AppSwitch;
 
 /// 开关行（整行点按 == 切换开关的行专用）：
 /// 把「行按钮 + CupertinoSwitch」合并成单一读屏焦点——一个带
@@ -328,9 +298,11 @@ class SettingsSwitchRow extends StatelessWidget {
         enabled: enabled,
         compact: compact,
         onTap: enabled ? () => onChanged(!value) : null,
-        trailing: SettingsSwitch(
-          value: value,
-          onChanged: enabled ? onChanged : null,
+        trailing: ExcludeFocus(
+          child: SettingsSwitch(
+            value: value,
+            onChanged: enabled ? onChanged : null,
+          ),
         ),
       ),
     );
