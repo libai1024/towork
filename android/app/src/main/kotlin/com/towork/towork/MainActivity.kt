@@ -10,7 +10,9 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
-    override fun provideFlutterEngine(context: Context): FlutterEngine = MainFlutterEngine.get(context)
+    private var reusingEngine = false
+    override fun provideFlutterEngine(context: Context): FlutterEngine =
+        MainFlutterEngine.get(context).also { reusingEngine = it.dartExecutor.isExecutingDart }
     override fun shouldDestroyEngineWithHost(): Boolean = false
     private var speech: SpeechBridge? = null
     private var documentExport: DocumentExportBridge? = null
@@ -70,7 +72,16 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) todayWidgetEntry?.offer(intent)
+        if (savedInstanceState == null) {
+            todayWidgetEntry?.offer(intent)
+            // A retained engine already consumed its cold-start launch details.
+            // A new Activity receives this tap in onCreate, not onNewIntent.
+            if (reusingEngine && intent.action == "SELECT_NOTIFICATION" &&
+                intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+            ) {
+                flutterEngine?.activityControlSurface?.onNewIntent(intent)
+            }
+        }
         QuickAskShortcuts.refreshPinned(this)
         // Flutter lays out controls with safe insets; the window background must
         // still extend behind punch holes on Android versions before API 35.
