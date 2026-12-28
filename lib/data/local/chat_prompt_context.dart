@@ -56,8 +56,9 @@ extension _ChatPromptContext on ChatPersistence {
       }
       if (content.startsWith(_retrievedMemory) ||
           content == _undoNotice ||
-          content == _legacyUndoNotice)
+          content == _legacyUndoNotice) {
         continue;
+      }
       yield {
         ...message,
         'content':

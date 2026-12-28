@@ -194,6 +194,135 @@ void main() {
     );
   });
 
+  Future<void> deleteTargets() => workspace
+      .execute(
+        WorkspaceCommand(
+          operationId: 'manual-delete',
+          actions: [
+            for (final (kind, id) in [
+              (WorkspaceEntityKind.todo, 'todo'),
+              (WorkspaceEntityKind.dataRow, 'remove'),
+            ])
+              WorkspaceMutation(
+                actionId: id,
+                kind: kind,
+                entityId: id,
+                mutation: WorkspaceMutationKind.delete,
+                expectedVersion: 1,
+              ),
+          ],
+        ),
+      )
+      .then((_) {});
+
+  List<JsonObject> missingCalls() => [
+    businessCall('delete', 'data_row_delete', target('remove')),
+    businessCall('complete', 'todo_complete', {
+      'id': 'todo',
+      'expected_version': 1,
+    }),
+  ];
+
+  for (final afterFailure in [false, true]) {
+    test(
+      'refresh skips deleted row and todo, keeps surviving write pending, failed=$afterFailure',
+      () async {
+        await policy('askAll');
+        var run = await tools.execute(
+          await propose([
+            ...missingCalls(),
+            businessCall('edit', 'data_row_update', {
+              ...target(),
+              'values': {'amount': '9.50'},
+            }),
+          ]),
+        );
+        final stale = approve(run);
+        await deleteTargets();
+        if (afterFailure) {
+          final runner = AgentRunner(
+            gateway: ScriptedBusinessModel(),
+            store: runs,
+            tools: tools,
+          );
+          run = await runner.resume(
+            run.id,
+            apiKey: 'synthetic-test',
+            approval: stale,
+          );
+          expect(run.status, AgentRunStatus.failed);
+        }
+        run = await tools.refreshProposal(
+          run.id,
+          expectedRevision: run.revision,
+        );
+        expect(run.status, AgentRunStatus.awaitingConfirmation);
+        expect(run.receipts, isEmpty);
+        expect((run.proposal!['calls'] as List).single['tool_call_id'], 'edit');
+        expect(run.approvalChoices.map((c) => c['skipped']), [true, true]);
+        expect(run.approvalChoices.map((c) => c['title']), ['待删除项目', '核对账本']);
+        expect(run.approvalChoices.any((c) => c['rejected'] == true), isFalse);
+        final replies = run.history.where((m) => m['role'] == 'tool');
+        expect(replies.map((m) => m['tool_call_id']), ['delete', 'complete']);
+        for (final reply in replies) {
+          expect(jsonDecode(reply['content']! as String), {
+            'status': 'not_executed',
+            'reason': 'target_missing',
+          });
+        }
+        expect((await workspace.load()).dataRows.single.version, 1);
+        await expectLater(
+          tools.execute(run, approval: stale),
+          throwsA(isA<AgentFailure>()),
+        );
+        await db.close();
+        connect();
+        run = await runs.read(run.id);
+        run = await tools.refreshProposal(
+          run.id,
+          expectedRevision: run.revision,
+        );
+        expect(run.approvalChoices, hasLength(2));
+        final committed = await tools.execute(run, approval: approve(run));
+        expect(committed.receipts, hasLength(1));
+        expect(
+          committed.history.where((m) => m['role'] == 'tool'),
+          hasLength(3),
+        );
+        final updated = (await workspace.load()).dataRows.single;
+        expect((updated.data['values'] as Map)['amount'], '9.50');
+        await workspace.undoMany(
+          committed.receipts,
+          operationId: 'undo-after-skip',
+        );
+        final snapshot = await workspace.load();
+        expect(snapshot.todos, isEmpty);
+        expect(snapshot.dataRows.single.id, 'keep');
+      },
+    );
+  }
+
+  test(
+    'refresh with no remaining targets cannot create an empty approval',
+    () async {
+      await policy('askAll');
+      final waiting = await tools.execute(await propose(missingCalls()));
+      await deleteTargets();
+      await expectLater(
+        tools.refreshProposal(waiting.id, expectedRevision: waiting.revision),
+        throwsA(
+          isA<WorkspaceFailure>().having(
+            (e) => e.code,
+            'code',
+            WorkspaceFailureCode.notFound,
+          ),
+        ),
+      );
+      expect((await runs.read(waiting.id)).toJson(), waiting.toJson());
+      expect((await workspace.load()).dataRows.single.id, 'keep');
+    },
+  );
+
   List<JsonObject> schemaAndRow({bool create = true}) => [
     businessCall('schema', 'data_table_update', {
       'table_id': 'ledger',

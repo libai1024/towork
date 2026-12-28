@@ -49,6 +49,8 @@ String chatFailureMessage(Object? error) => switch (error) {
     strings.theContextOrActionLimitHasBeen,
   AgentFailure(code: AgentFailureCode.conflict) =>
     strings.theChatOrRecordHasChangedFinish,
+  WorkspaceFailure(code: WorkspaceFailureCode.notFound) =>
+    strings.recordNoLongerExists,
   WorkspaceFailure(code: WorkspaceFailureCode.versionConflict) =>
     strings.theRecordOrTableStructureHasSince,
   // 未知错误一律走稳定本地文案：原始异常可能携带 API Key、

@@ -7,7 +7,7 @@ import '../../agent/memory_agent_tools.dart';
 import '../../agent/todo_agent_tools.dart';
 import '../../agent/business_agent_tools.dart';
 import '../../agent/agent_tool_changes.dart';
-import '../../agent/recurrence_agent_tools.dart';
+import '../../agent/agent_proposal_refresh.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/attachments/image_tool_scope.dart';
@@ -15,7 +15,6 @@ import '../../domain/data_tables/business_queries.dart';
 import '../../domain/repositories/memory_persistence.dart';
 import '../../domain/settings/app_preferences.dart';
 import '../../domain/workspace/workspace_commands.dart';
-import '../../domain/workspace/workspace_validation.dart';
 import 'agent_run_store.dart';
 import 'app_database.dart';
 import 'app_preferences_store.dart';
@@ -69,51 +68,8 @@ class SqliteAgentToolExecutor
       }
       final snapshot = await SqliteWorkspaceCommandStore(db).load();
       final now = _clock().toUtc();
-      final calls = <JsonObject>[];
-      final entities = {...snapshot.entities};
-      for (final call in (run.proposal!['calls']! as List).cast<JsonObject>()) {
-        if (call['business_intent'] != null || call['table_intent'] != null) {
-          calls.add(BusinessAgentTools.refresh(call, snapshot, now));
-          continue;
-        }
-        if (call['recurrence_intent'] != null) {
-          calls.add(RecurrenceAgentTools.refresh(call, snapshot, now));
-          continue;
-        }
-        calls.add(AgentToolChanges.refreshTodo(call, snapshot, now));
-      }
-      final targets = <String>{};
-      for (final call in calls) {
-        for (final mutation in AgentToolChanges.mutations(call)) {
-          if (!targets.add(mutation.key)) {
-            throw const AgentFailure(AgentFailureCode.invalid);
-          }
-          entities[mutation.key] = AgentToolChanges.project(
-            mutation,
-            snapshot,
-            now,
-          );
-        }
-      }
-      if (targets.length > 500) {
-        throw const AgentFailure(AgentFailureCode.budget);
-      }
-      validateWorkspaceGraph(entities.values);
-      final proposal = <String, Object?>{
-        'id':
-            'ap_${TodoAgentTools.digest({'refresh': run.proposal!['id'], 'revision': run.revision})}',
-        'run_id': run.id,
-        'round': run.round,
-        'calls': calls,
-      };
-      if (utf8.encode(jsonEncode(proposal)).length > 2 * 1024 * 1024) {
-        throw const AgentFailure(AgentFailureCode.budget);
-      }
       return store.save(
-        run.next(
-          AgentRunStatus.awaitingConfirmation,
-          proposal: {...proposal, 'digest': TodoAgentTools.digest(proposal)},
-        ),
+        refreshAgentProposal(run, snapshot, now),
         expectedRevision: run.revision,
       );
     }),
