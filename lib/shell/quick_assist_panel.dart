@@ -274,7 +274,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
     final epoch = _epoch;
     final sessionId = ref.watch(currentSessionIdProvider);
     ref.watch(sessionListProvider);
-    final generation = ref.watch(chatActivityProvider);
+    final generation = ref.watch(chatComposerActivityProvider);
     listenChatFeedback(ref, context);
     final session = ref
         .read(sessionListProvider.notifier)
@@ -304,6 +304,7 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
                 focusNode: _focus,
                 isGenerating: generation.isGenerating,
                 isSavingInput: generation.isSavingInput,
+                inBackground: generation.inBackground,
                 mobile: true,
                 voiceSignal: _voice,
                 onSend: _send,

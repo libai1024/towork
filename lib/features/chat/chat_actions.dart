@@ -53,6 +53,11 @@ void listenChatFeedback(WidgetRef ref, BuildContext context) {
     ),
   );
   ref.listen(chatActivityProvider, (previous, next) {
+    final selected = ref.read(currentSessionIdProvider);
+    if ((next.separateSession && next.sessionId == null) ||
+        (next.sessionId != null && next.sessionId != selected)) {
+      return;
+    }
     if (next.error != null && previous?.error != next.error) {
       final live = ref.read(localChatRuntimeProvider) != null;
       final missing =

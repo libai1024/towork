@@ -83,7 +83,9 @@ final chatViewModelProvider =
               selectSession: selectSession,
             );
       ref.listen(currentSessionIdProvider, (previous, next) {
-        if (previous != next) controller.cancel();
+        if (previous != next && !controller.snapshot.separateSession) {
+          controller.cancel();
+        }
       });
       return controller;
     });

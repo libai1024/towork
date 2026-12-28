@@ -64,6 +64,7 @@ class ChatInputBar extends ConsumerStatefulWidget {
     required this.onStop,
     this.mobile = false,
     this.isSavingInput = false,
+    this.inBackground = false,
     this.onVoiceSubmit,
     this.onVoiceCancel,
     this.onSendMessage,
@@ -78,6 +79,7 @@ class ChatInputBar extends ConsumerStatefulWidget {
   final VoidCallback onSend, onStop;
   final bool mobile;
   final bool isSavingInput;
+  final bool inBackground;
   final Future<bool> Function(String text, String inputId)? onVoiceSubmit;
   final VoidCallback? onVoiceCancel;
 
@@ -110,6 +112,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       !_submitting &&
       _capture == null &&
       !widget.isSavingInput &&
+      !widget.inBackground &&
       !widget.isGenerating;
 
   @override
@@ -232,7 +235,8 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       _interruptVoice();
       _resetAttachments();
     });
-    final voice = (_mode ?? preferred) == ChatInputMode.voice;
+    final voice =
+        !widget.inBackground && (_mode ?? preferred) == ChatInputMode.voice;
     final canSend = widget.controller.text.trim().isNotEmpty || _hasAttachment;
     final keyboardHold =
         widget.mobile &&
@@ -240,6 +244,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
         !canSend &&
         !widget.focusNode.hasFocus &&
         !widget.isGenerating &&
+        !widget.inBackground &&
         !widget.isSavingInput;
     final snapshot = _capture?.snapshot;
     final active = snapshot != null;
@@ -299,7 +304,11 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     final voiceControl = ChatVoiceControl(
       key: _voiceGesture,
       keyboardEntry: keyboardHold && !active,
-      enabled: active || (!widget.isSavingInput && !widget.isGenerating),
+      enabled:
+          active ||
+          (!widget.isSavingInput &&
+              !widget.isGenerating &&
+              !widget.inBackground),
       phase: snapshot?.phase,
       onAccessibleActivate: _accessibleVoice,
       onStart: () => _startVoice(held: true),
@@ -368,7 +377,14 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     );
 
     final Widget trailing;
-    if (widget.isGenerating) {
+    if (widget.inBackground) {
+      trailing = circle(
+        LucideIcons.hourglass,
+        context.strings.generatingInBackground,
+        null,
+        key: const ValueKey('chat-background-generation'),
+      );
+    } else if (widget.isGenerating) {
       trailing = circle(
         LucideIcons.square,
         context.strings.stopGenerating,
@@ -460,7 +476,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                   modelBuilder: widget.showModelSelector && !widget.mobile
                       ? (iconOnly) => ChatModelButton(
                           iconOnly: iconOnly,
-                          enabled: !active,
+                          enabled: !active && !widget.inBackground,
                           mobile: widget.mobile,
                           anchorKey: widget.modelAnchorKey,
                         )

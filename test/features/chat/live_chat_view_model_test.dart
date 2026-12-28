@@ -310,6 +310,54 @@ void main() {
     expect(workspaceSession.automaticWorkDelay, const Duration(seconds: 15));
   });
 
+  Future<void> waitForRequest() async {
+    for (var i = 0; i < 400 && model.requests.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(model.requests, isNotEmpty);
+  }
+
+  test('停止后立即发送只排队一次，等旧请求退出后提交新消息', () async {
+    model.plain = true;
+    final gate = model.responseGate = Completer<void>();
+    expect(await vm.sendPersisted('上一条', model: 'fixture'), isTrue);
+    await waitForRequest();
+    vm.cancel();
+    final next = vm.sendPersisted('接着问', model: 'fixture');
+    final duplicate = vm.sendPersisted('重复点击', model: 'fixture');
+    gate.complete();
+    expect(await next, isTrue);
+    expect(await duplicate, isFalse);
+    await _idle(vm);
+    final turns = runtime.projection.data.turns;
+    expect(turns.map((t) => t.run.status), [
+      AgentRunStatus.cancelled,
+      AgentRunStatus.succeeded,
+    ]);
+    expect(model.requests, hasLength(2));
+    expect(model.requests.last.messages.last['content'], '接着问');
+    expect(workspaceSession.automaticWorkHeld, isFalse);
+  });
+
+  test('等待停止时离开又返回原会话，暂存的发送意图作废', () async {
+    model.plain = true;
+    final gate = model.responseGate = Completer<void>();
+    expect(await vm.sendPersisted('上一条', model: 'fixture'), isTrue);
+    await waitForRequest();
+    final before = selected;
+    vm.cancel();
+    final next = vm.sendPersisted('留在草稿', model: 'fixture');
+    selected = null;
+    vm.cancel();
+    selected = before;
+    vm.cancel();
+    gate.complete();
+    expect(await next, isFalse);
+    await _idle(vm);
+    expect(runtime.projection.data.turns, hasLength(1));
+    expect(model.requests, hasLength(1));
+  });
+
   test('cancelled transport releases automatic generation lease', () async {
     model.responseGate = Completer<void>();
     await vm.sendPersisted('新增待办', model: 'fixture');

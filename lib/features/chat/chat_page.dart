@@ -250,7 +250,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         : _revealKey.currentState?.openEnd(),
     onNew: () {
       _focusNode.unfocus();
-      _stopGenerating();
+      if (!ref.read(chatActivityProvider).separateSession) _stopGenerating();
       _currentSessionId = null;
     },
     onOptions: session == null
@@ -264,7 +264,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
 
   Widget _composer(bool mobile) {
     final draft = ref.watch(chatDraftsProvider).forSession(_currentSessionId);
-    final activity = ref.watch(chatActivityProvider);
+    final activity = ref.watch(chatComposerActivityProvider);
     Future<bool> submit(
       String content,
       String? inputId,
@@ -285,6 +285,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       focusNode: _focusNode,
       isGenerating: activity.isGenerating,
       isSavingInput: activity.isSavingInput,
+      inBackground: activity.inBackground,
       onVoiceSubmit: (text, inputId) {
         draft.text = text;
         return submit(text, inputId, null, fromVoice: true);

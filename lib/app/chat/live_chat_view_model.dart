@@ -53,6 +53,8 @@ class LiveChatViewModel extends ChatViewModel {
   int? _activeVersion;
   String? _activeRun;
   bool _selecting = false;
+  int _stopEpoch = 0;
+  bool _waitingForStop = false;
   String? _pendingInput, _pendingText, _pendingSession;
   RecordTarget? _pendingRecord;
 
@@ -74,13 +76,15 @@ class LiveChatViewModel extends ChatViewModel {
     bool separateSession = false,
   }) async {
     final text = input.trim();
-    if (!mounted || state.isGenerating || text.isEmpty) return false;
+    if (!mounted || text.isEmpty) return false;
+    if (state.isGenerating && !await _afterStop()) return false;
     final originalSession = separateSession ? null : _current();
     final signal = ModelCancellation();
     _signal = signal;
     state = ChatGenerationState(
       isGenerating: true,
       sessionId: originalSession,
+      separateSession: separateSession,
       isSavingInput: true,
     );
     var accepted = false;
@@ -158,7 +162,11 @@ class LiveChatViewModel extends ChatViewModel {
       _signal = null;
       _activeVersion = null;
       if (mounted) {
-        state = ChatGenerationState(error: error, sessionId: originalSession);
+        state = ChatGenerationState(
+          error: error,
+          sessionId: originalSession,
+          separateSession: separateSession,
+        );
       }
       // An acknowledged commit may clear the draft even if its projection failed.
       // Before acknowledgement the cached input ID remains available for retry.
@@ -186,6 +194,7 @@ class LiveChatViewModel extends ChatViewModel {
     AgentApproval? approval,
     bool retry = false,
   }) async {
+    final separate = mounted && state.separateSession;
     var revision = turn.run.revision;
     var streaming = '';
     String? notice;
@@ -193,6 +202,8 @@ class LiveChatViewModel extends ChatViewModel {
       if (mounted && identical(_signal, signal)) {
         state = ChatGenerationState(
           isGenerating: true,
+          isStopping: state.isStopping,
+          separateSession: separate,
           sessionId: turn.sessionId,
           runId: turn.run.id,
           inputId: turn.inputId,
@@ -285,6 +296,7 @@ class LiveChatViewModel extends ChatViewModel {
         if (mounted) {
           state = ChatGenerationState(
             error: error,
+            separateSession: separate,
             sessionId: turn.sessionId,
             notice: notice,
           );
@@ -300,13 +312,14 @@ class LiveChatViewModel extends ChatViewModel {
     bool retry = false,
     ResumeModelSelection? selection,
   }) async {
-    if (!mounted || state.isGenerating) return;
+    if (!mounted || (state.isGenerating && !await _afterStop())) return;
     final signal = ModelCancellation();
     _signal = signal;
     final previous = runtime.projection.turn(id);
     state = ChatGenerationState(
       isGenerating: true,
       sessionId: previous?.sessionId ?? _current(),
+      separateSession: previous != null && previous.sessionId != _current(),
       runId: id,
       inputId: previous?.inputId,
       baseRevision: previous?.run.revision,
@@ -336,17 +349,42 @@ class LiveChatViewModel extends ChatViewModel {
       if (mounted) {
         state = ChatGenerationState(
           error: error,
-          sessionId: _current(),
+          sessionId: state.sessionId,
+          separateSession: state.separateSession,
           runId: id,
         );
       }
     }
   }
 
+  // Permit a single immediate follow-up after Stop. A second stop, switching
+  // away and back, or disposing this window invalidates the queued gesture.
+  Future<bool> _afterStop() async {
+    if (!state.isStopping || _waitingForStop) return false;
+    final epoch = _stopEpoch;
+    final session = _current();
+    _waitingForStop = true;
+    try {
+      await for (final next in stream) {
+        if (!next.isGenerating) break;
+      }
+      return mounted &&
+          !state.isGenerating &&
+          epoch == _stopEpoch &&
+          session == _current();
+    } finally {
+      _waitingForStop = false;
+    }
+  }
+
   @override
   void cancel() {
     if (_selecting) return;
+    _stopEpoch++;
     _signal?.cancel();
+    if (mounted && state.isGenerating && !state.isStopping) {
+      state = state.stopping();
+    }
   }
 
   @override
@@ -362,7 +400,7 @@ class LiveChatViewModel extends ChatViewModel {
 
   @override
   bool retry() {
-    if (state.isGenerating) return false;
+    if (state.isGenerating && !state.isStopping) return false;
     final turns =
         runtime.projection.data.turns
             .where((t) => t.sessionId == _current())

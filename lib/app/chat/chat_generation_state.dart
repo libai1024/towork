@@ -19,6 +19,8 @@ class ChatGenerationState {
     this.baseRevision,
     this.streamingText = '',
     this.isSavingInput = false,
+    this.isStopping = false,
+    this.separateSession = false,
     this.notice,
   });
   final bool isGenerating;
@@ -30,6 +32,24 @@ class ChatGenerationState {
   final int? baseRevision;
   final String streamingText;
   final bool isSavingInput;
+  final bool isStopping;
+
+  /// Work started outside the active conversation, such as a table import.
+  final bool separateSession;
+
+  ChatGenerationState stopping() => ChatGenerationState(
+    isGenerating: true,
+    isStopping: true,
+    isSavingInput: isSavingInput,
+    separateSession: separateSession,
+    messageId: messageId,
+    sessionId: sessionId,
+    runId: runId,
+    inputId: inputId,
+    baseRevision: baseRevision,
+    streamingText: streamingText,
+    notice: notice,
+  );
 
   /// 需要让用户知道、但不是错误的事件（例如自动换用了另一个模型）。
   final String? notice;
@@ -41,6 +61,8 @@ final chatActivityProvider = chatViewModelProvider.select(
   (state) => (
     isGenerating: state.isGenerating,
     isSavingInput: state.isSavingInput,
+    isStopping: state.isStopping,
+    separateSession: state.separateSession,
     sessionId: state.sessionId,
     messageId: state.messageId,
     runId: state.runId,
@@ -50,3 +72,27 @@ final chatActivityProvider = chatViewModelProvider.select(
     notice: state.notice,
   ),
 );
+
+/// Only the window that owns the active reply can stop it. Other windows
+/// can keep editing their draft while the persisted turn is in flight.
+final chatComposerActivityProvider = Provider((ref) {
+  final local = ref.watch(chatActivityProvider);
+  final id = ref.watch(currentSessionIdProvider);
+  final sessions = ref.watch(sessionListProvider.notifier);
+  final peer =
+      id != null &&
+      sessions is LocalChatProjection &&
+      ref.watch(
+        sessionListProvider.select(
+          (_) => sessions.lastTurn(id)?.run.status == AgentRunStatus.generating,
+        ),
+      );
+  final own =
+      local.isGenerating &&
+      (!local.separateSession || id != null && id == local.sessionId);
+  return (
+    isGenerating: own && !local.isStopping,
+    isSavingInput: own && local.isSavingInput,
+    inBackground: !own && (local.isGenerating || peer),
+  );
+});

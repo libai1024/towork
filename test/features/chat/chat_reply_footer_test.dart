@@ -20,6 +20,7 @@ import 'package:towork/domain/chat/local_chat.dart';
 import 'package:towork/domain/chat/todo_panel.dart';
 import 'package:towork/domain/models/models.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
+import 'package:towork/features/chat/chat_page.dart';
 import 'package:towork/features/chat/widgets/chat_messages.dart';
 import 'package:towork/features/chat/widgets/chat_thread.dart';
 import 'package:towork/features/chat/widgets/ai_todo_panel.dart';
@@ -653,6 +654,38 @@ void main() {
       await unmount(tester);
     },
   );
+
+  testWidgets('主窗口只显示后台生成提示，允许编辑但不会重复发送，结束后恢复按钮', (tester) async {
+    final active = run(status: AgentRunStatus.generating, writes: false);
+    project([turn(active)]);
+    container.read(currentSessionIdProvider.notifier).state = 'session';
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(theme: AppTheme.light, home: const ChatPage()),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byTooltip('停止生成'), findsNothing);
+    expect(find.byTooltip('后台生成中'), findsOneWidget);
+    final editor = find.byKey(const ValueKey('chat-text-input'));
+    await tester.enterText(editor, '继续输入');
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    expect(find.byTooltip('发送消息'), findsNothing);
+    expect(tester.widget<TextField>(editor).controller!.text, '继续输入');
+    expect(generation.snapshot.isGenerating, isFalse);
+    project([turn(active.next(AgentRunStatus.succeeded))]);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('后台生成中'), findsNothing);
+    expect(find.byTooltip('发送消息'), findsOneWidget);
+    expect(tester.widget<TextField>(editor).controller!.text, '继续输入');
+    await unmount(tester);
+  });
 
   testWidgets('中断后模型已更换，按钮明确说明连接并校验用户看到的版本', (tester) async {
     final current = run(status: AgentRunStatus.interrupted, writes: false);

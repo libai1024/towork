@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -151,6 +152,42 @@ void main() {
     await tester.tap(target);
     await settle(tester);
   }
+
+  testImport('后台图片导入跨会话继续，不接管主窗口的停止按钮或草稿', (tester) async {
+    final scope = await open(tester);
+    final gate = gateway.waitForResponse = Completer<void>();
+    final draft = scope.read(chatDraftsProvider).forSession(null);
+    draft.text = '我的原稿';
+    await tester.ensureVisible(start);
+    await tester.pumpAndSettle();
+    await tester.tap(start);
+    for (var i = 0; i < 80 && gateway.calls == 0; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    }
+    expect(gateway.calls, 1);
+    final activity = scope.read(chatActivityProvider);
+    expect(activity.separateSession, isTrue);
+    expect(activity.isGenerating, isTrue);
+    expect(activity.sessionId, isNotNull);
+    final selection = scope.read(currentSessionIdProvider.notifier);
+    expect(scope.read(chatComposerActivityProvider).inBackground, isTrue);
+    expect(scope.read(chatComposerActivityProvider).isGenerating, isFalse);
+    selection.state = activity.sessionId;
+    expect(scope.read(chatComposerActivityProvider).isGenerating, isTrue);
+    selection.state = null;
+    expect(scope.read(chatComposerActivityProvider).inBackground, isTrue);
+    expect(scope.read(chatActivityProvider).isStopping, isFalse);
+    gate.complete();
+    await settle(tester);
+    expect(scope.read(chatComposerActivityProvider).inBackground, isFalse);
+    expect(
+      runtime.projection.data.turns.single.run.status,
+      AgentRunStatus.succeeded,
+    );
+    expect(draft.text, '我的原稿');
+    expect(gateway.calls, 1);
+  });
 
   testImport('导入自动选用看图账户，仅附加指定表，保留新聊天草稿', (tester) async {
     final scope = await open(tester);

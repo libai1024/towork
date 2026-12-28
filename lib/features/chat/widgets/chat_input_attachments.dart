@@ -17,6 +17,7 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
   bool get _recording;
   bool get _busy =>
       widget.isGenerating ||
+      widget.inBackground ||
       widget.isSavingInput ||
       _recording ||
       _picking ||
