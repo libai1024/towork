@@ -41,16 +41,16 @@ final offlineAsrStoreProvider = FutureProvider<OfflineAsrModelStore>((
 int get offlineAsrModelTotalBytes => OfflineAsrModelStore.totalBytes;
 
 /// 随包 Silero VAD；安装失败只是失去实时预览，不影响最终识别。
-final _vadStoreProvider = FutureProvider<OfflineAsrModelStore>((ref) async {
+final offlineVadStoreProvider = FutureProvider<OfflineAsrModelStore>((
+  ref,
+) async {
   final support = await getApplicationSupportDirectory();
   final store = OfflineAsrModelStore(
     Dio(),
     root: support,
     spec: AsrModelSpec.sileroVad,
   );
-  try {
-    await store.installFromAssets(rootBundle.load, copy: _assetCopier);
-  } catch (_) {}
+  await store.installFromAssets(rootBundle.load, copy: _assetCopier);
   return store;
 });
 
@@ -60,21 +60,34 @@ final prefetchOfflineSpeechProvider = Provider<void Function()>(
   (ref) => () {
     if (!Platform.isAndroid) return;
     ref.read(offlineAsrStoreProvider.future).ignore();
-    ref.read(_vadStoreProvider.future).ignore();
+    ref.read(offlineVadStoreProvider.future).ignore();
   },
 );
 
 /// 每次开始录音时解析引擎：内置 SenseVoice + VAD（分句与实时预览）。
-final asrEngineLoaderProvider = Provider<AsrEngineLoader>(
-  (ref) => () async {
-    final vad = await ref.read(_vadStoreProvider.future);
-    final bundled = await ref.read(offlineAsrStoreProvider.future);
-    return SherpaSpeechInput.engineOf(
-      bundled,
-      vadPath: vad.isReady ? vad.modelPath : null,
+final asrEngineLoaderProvider = Provider<AsrEngineLoader>((ref) {
+  Future<OfflineAsrModelStore> load(
+    FutureProvider<OfflineAsrModelStore> provider,
+  ) {
+    // Prefetch failures are cached by Riverpod. Retry on a new request, never
+    // while an earlier request is still loading or in a background loop.
+    final state = ref.read(provider);
+    if (!state.isLoading &&
+        (state.hasError || state.valueOrNull?.isReady == false)) {
+      return ref.refresh(provider.future);
+    }
+    return ref.read(provider.future);
+  }
+
+  return () async {
+    final preview = load(offlineVadStoreProvider).then<String?>(
+      (store) => store.isReady ? store.modelPath : null,
+      onError: (Object _) => null,
     );
-  },
-);
+    final bundled = await load(offlineAsrStoreProvider);
+    return SherpaSpeechInput.engineOf(bundled, vadPath: await preview);
+  };
+});
 
 /// 离线语音模型状态：未就绪 / 内置安装中 / 下载中（进度）/ 就绪 / 失败。
 class OfflineAsrModelState {

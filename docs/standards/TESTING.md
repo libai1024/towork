@@ -55,6 +55,8 @@ flutter build apk --release --target-platform android-arm64 --target lib/main.da
 flutter build macos --debug
 ```
 
+离线安装回归见 [独立引擎并发安装](../../test/data/platform/offline_asr_install_test.dart)、[模型复用与损坏恢复](../../test/data/platform/offline_asr_test.dart) 和 [预载失败后重试](../../test/app/speech_provider_test.dart)。轮换模型时同步更新 `tool/fetch_asr_models.sh` 和 `AsrModelSpec` 的文件长度、资产路径与 SHA-256，词表也要核对。
+
 ASR 集成测试通过实时节奏回放 WAV，使用真正的 SenseVoice/VAD FFI，记录首个 partial 和最终文本。真人普通话、方言、噪声、蓝牙与来电中断由目标设备人工录音验收。模型的线上鉴权、额度、故障转移使用明确的测试账户，记录服务商、模型与真实结果，凭据由既有设施读取。
 
 ## 移动端重启与授权
