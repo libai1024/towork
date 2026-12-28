@@ -1,17 +1,33 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:towork/l10n/strings.dart';
 
 import '../../../app/appearance_skin_provider.dart';
 import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/felt_face.dart';
 import '../../../domain/settings/appearance_skin.dart';
 import 'settings_shared.dart';
 
-class AppearanceSkinPicker extends ConsumerWidget {
+class AppearanceSkinPicker extends ConsumerStatefulWidget {
   const AppearanceSkinPicker({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppearanceSkinPicker> createState() =>
+      _AppearanceSkinPickerState();
+}
+
+class _AppearanceSkinPickerState extends ConsumerState<AppearanceSkinPicker> {
+  @override
+  void initState() {
+    super.initState();
+    // Decode while opening the options so tapping the skin feels instant.
+    unawaited(ReferenceFelt.prepare());
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final selected = ref.watch(currentAppearanceSkinProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

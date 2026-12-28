@@ -47,6 +47,10 @@ class QuickAssistApp extends ConsumerWidget {
     ),
     darkTheme: AppTheme.darkFor(ref.watch(currentAppearanceSkinProvider)),
     themeMode: ref.watch(themeModeProvider),
+    themeAnimationDuration: AppFrame.themeDuration(
+      context,
+      ref.watch(currentAppearanceSkinProvider),
+    ),
     builder: (context, child) => AppFrame(systemUi: systemUi, child: child),
     home: home,
   );

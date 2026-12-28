@@ -23,9 +23,7 @@ class AppSkinTheme extends ThemeExtension<AppSkinTheme> {
       AppSkinTheme(edgeOpacity: edgeOpacity ?? this.edgeOpacity);
 
   @override
-  AppSkinTheme lerp(covariant AppSkinTheme? other, double t) => other == null
-      ? this
-      : AppSkinTheme(
-          edgeOpacity: edgeOpacity * (1 - t) + other.edgeOpacity * t,
-        );
+  AppSkinTheme lerp(covariant AppSkinTheme? other, double t) => AppSkinTheme(
+    edgeOpacity: edgeOpacity * (1 - t) + (other?.edgeOpacity ?? 0) * t,
+  );
 }

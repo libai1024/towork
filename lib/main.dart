@@ -24,7 +24,6 @@ import 'data/services/input_preferences_service.dart';
 import 'data/update/code_update_gateway.dart';
 
 import 'app/providers.dart';
-import 'theme/app_spacing.dart';
 import 'theme/app_theme.dart';
 
 Future<void> main() async {
@@ -97,7 +96,7 @@ class ToWorkApp extends ConsumerWidget {
       ),
       darkTheme: AppTheme.darkFor(skin),
       themeMode: themeMode,
-      themeAnimationDuration: AppMotion.tabSwitch,
+      themeAnimationDuration: AppFrame.themeDuration(context, skin),
       themeAnimationCurve: Curves.easeOut,
       routerConfig: ref.watch(appRouterProvider),
       builder: (context, child) => NavigationGuardScope(

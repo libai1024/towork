@@ -22,41 +22,6 @@ import 'package:towork/features/settings/local_profile_page.dart';
 import 'package:towork/main.dart';
 import 'package:towork/theme/app_theme.dart';
 
-class FixtureProfileStore implements LocalProfileStore {
-  LocalProfile profile = LocalProfile(
-    id: 'stable-fixture-id',
-    nickname: '原用户名',
-    version: 1,
-    createdAt: DateTime.utc(2026, 9, 23),
-  );
-  bool fail = false;
-  Completer<void>? pending;
-  @override
-  Future<LocalProfile> loadOrCreateProfile() async {
-    if (fail) throw const ProfileFailure(ProfileFailureCode.storage);
-    return profile;
-  }
-
-  @override
-  Future<LocalProfile> renameProfile(
-    String name, {
-    required int expectedVersion,
-  }) async {
-    await pending?.future;
-    if (fail) throw const ProfileFailure(ProfileFailureCode.storage);
-    if (expectedVersion != profile.version) {
-      throw const ProfileFailure(ProfileFailureCode.conflict);
-    }
-    profile = LocalProfile(
-      id: profile.id,
-      nickname: normalizeNickname(name),
-      version: profile.version + 1,
-      createdAt: profile.createdAt,
-    );
-    return profile;
-  }
-}
-
 void main() {
   late FixtureProfileStore store;
   setUp(() => store = FixtureProfileStore());

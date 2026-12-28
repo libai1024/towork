@@ -16,6 +16,19 @@ class ReferenceFelt {
 
   static ReferenceFelt? readyFor(Brightness brightness) => _ready[brightness];
 
+  /// Prepare both palettes once so a system appearance change has the
+  /// appropriate material on its first frame.
+  static Future<void> prepare() async {
+    try {
+      await Future.wait([
+        for (final mode in Brightness.values)
+          if (readyFor(mode) == null) forBrightness(mode),
+      ]);
+    } catch (_) {
+      // Missing decoration must not block a usable workspace.
+    }
+  }
+
   static Widget buildWith(
     BuildContext context, {
     required Widget Function(BuildContext, ReferenceFelt?) builder,

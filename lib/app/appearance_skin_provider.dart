@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/widgets/felt_face.dart';
 import '../data/services/appearance_skin_store.dart';
 import '../domain/settings/appearance_skin.dart';
 
@@ -41,11 +42,38 @@ final whiteLightEnabledProvider = Provider<bool>(
       (ref.watch(whitePreviewProvider).valueOrNull ?? true),
 );
 
+/// Read the same providers the main window and Quick Ask will watch.
+/// Cosmetic storage can be unavailable independently of the workspace.
+Future<void> prepareAppearance(WidgetRef ref) async {
+  Future<void> load(Future<void> Function() read) async {
+    try {
+      await read();
+    } catch (_) {
+      // The UI providers supply their own fallbacks for failed reads.
+    }
+  }
+
+  await Future.wait<void>([
+    load(() async {
+      final skin = await ref.read(appearanceSkinProvider.future);
+      if (skin == AppearanceSkin.winterPlush) await ReferenceFelt.prepare();
+    }),
+    if (ref.read(lightPreviewBuildProvider))
+      load(() async {
+        await ref.read(whitePreviewProvider.future);
+      }),
+  ]).timeout(const Duration(seconds: 1), onTimeout: () => const []);
+}
+
 /// A retained Quick Ask engine cannot observe another engine's preferences
 /// via SQLite. Refresh both cosmetic settings when its window returns.
 final appearanceLifecycleProvider = Provider<void>((ref) {
   final listener = AppLifecycleListener(
-    onResume: () {
+    onStateChange: (state) {
+      if (state != AppLifecycleState.resumed &&
+          state != AppLifecycleState.inactive) {
+        return;
+      }
       if (ref.exists(appearanceSkinProvider)) {
         unawaited(ref.read(appearanceSkinProvider.notifier).refresh());
       }

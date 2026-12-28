@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/appearance_skin_provider.dart';
 import '../app/providers.dart';
+import '../domain/settings/appearance_skin.dart';
+import '../theme/app_spacing.dart';
 import '../theme/app_system_ui.dart';
 
 /// 所有窗口共用的外框：应用内字号和系统栏图标颜色。
@@ -12,6 +14,14 @@ import '../theme/app_system_ui.dart';
 /// 不替换系统设置；系统级大字号（含读屏放大档位）仍然生效。
 class AppFrame extends ConsumerWidget {
   const AppFrame({super.key, required this.child, this.systemUi});
+
+  // Winter surfaces and their textures are discrete light/dark palettes.
+  // Switch their text and backgrounds together, including in Quick Ask.
+  static Duration themeDuration(BuildContext context, AppearanceSkin skin) =>
+      skin == AppearanceSkin.winterPlush ||
+          (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
+      ? Duration.zero
+      : AppMotion.tabSwitch;
 
   final Widget? child;
 
