@@ -9,6 +9,7 @@ import 'local_chat_runtime.dart';
 import 'local_database_provider.dart';
 import 'local_workspace_session.dart';
 import 'navigation_requests.dart';
+import 'providers.dart' show sessionListProvider;
 import 'routes.dart';
 import 'workspace_state.dart';
 
@@ -38,6 +39,26 @@ final assistEntryStatusProvider = FutureProvider.autoDispose<AssistEntryStatus>(
   (ref) => ref.watch(assistEntriesProvider).status(),
 );
 
+/// Bringing the task to the front by itself must not change the open page.
+final assistHandoffProvider = Provider<void Function(AssistHandoff)>((ref) {
+  final requests = ref.watch(appNavigationRequestsProvider);
+  return (handoff) {
+    final session = handoff.sessionId;
+    bool available() =>
+        session != null &&
+        ref.read(sessionListProvider.notifier).sessionById(session) != null;
+    if (handoff.location == null && !available()) return;
+    requests.go(
+      handoff.location ?? AppRoutes.home,
+      onAccepted: () {
+        if (available()) {
+          ref.read(currentSessionIdProvider.notifier).state = session;
+        }
+      },
+    );
+  };
+});
+
 /// 工作区就绪后常驻，随前后台切换同步另一个引擎的提交。
 final engineSyncProvider = Provider<EngineSync?>((ref) {
   final db = ref.watch(localDatabaseProvider).valueOrNull;
@@ -50,16 +71,7 @@ final engineSyncProvider = Provider<EngineSync?>((ref) {
     refresh: chat.refresh,
     refreshPreferences: ref.watch(appPreferencesControllerProvider).refresh,
     busy: () => workspace.automaticWorkHeld,
-    onHandoff: (handoff) {
-      final session = handoff.sessionId;
-      // 会话必须已经读进本引擎，否则选中它只会得到一个空白首页。
-      if (session != null && chat.projection.sessionById(session) != null) {
-        ref.read(currentSessionIdProvider.notifier).state = session;
-      }
-      ref
-          .read(appNavigationRequestsProvider)
-          .go(handoff.location ?? AppRoutes.home);
-    },
+    onHandoff: ref.watch(assistHandoffProvider),
   );
   final lifecycle = _SyncLifecycle(sync, WidgetsBinding.instance);
   ref.onDispose(() {

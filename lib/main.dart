@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'shell/router.dart';
+import 'app/navigation_requests.dart';
+import 'core/widgets/navigation_guard.dart';
 import 'shell/app_frame.dart';
 import 'shell/quick_assist_app.dart';
 import 'shell/quick_assist_panel.dart';
@@ -98,7 +100,10 @@ class ToWorkApp extends ConsumerWidget {
       themeAnimationDuration: AppMotion.tabSwitch,
       themeAnimationCurve: Curves.easeOut,
       routerConfig: ref.watch(appRouterProvider),
-      builder: (context, child) => AppFrame(child: child),
+      builder: (context, child) => NavigationGuardScope(
+        requests: ref.read(appNavigationRequestsProvider),
+        child: AppFrame(child: child),
+      ),
     );
   }
 }

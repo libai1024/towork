@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../../l10n/strings.dart';
 import 'app_confirm_dialog.dart';
+import 'navigation_guard.dart';
 
 /// Pair with AppSheet's guarded drag. Read controllers when leaving so even
 /// a final keypress before the next frame participates in the decision.
@@ -23,16 +26,22 @@ class SheetFormGuard extends StatefulWidget {
   State<SheetFormGuard> createState() => _SheetFormGuardState();
 }
 
-class _SheetFormGuardState extends State<SheetFormGuard> {
+class _SheetFormGuardState extends State<SheetFormGuard>
+    with GuardExternalNavigation<SheetFormGuard> {
   bool _asking = false;
 
-  Future<void> _requestClose() async {
+  @override
+  FutureOr<bool> canLeaveForNavigation() {
+    if (_asking || widget.isSaving()) return false;
+    if (!widget.hasChanges()) return true;
     final route = ModalRoute.of(context);
-    if (_asking || widget.isSaving() || route == null || !route.isCurrent) {
-      return;
-    }
-    if (widget.hasChanges()) {
-      _asking = true;
+    if (route == null || !route.isCurrent) return false;
+    return _confirm(route);
+  }
+
+  Future<bool> _confirm(ModalRoute<dynamic> route) async {
+    _asking = true;
+    try {
       final strings = context.strings;
       final discard = await showAppConfirmDialog(
         context,
@@ -42,9 +51,18 @@ class _SheetFormGuardState extends State<SheetFormGuard> {
         cancelLabel: strings.continueEditing,
         destructive: true,
       );
+      return discard && mounted && !widget.isSaving() && route.isCurrent;
+    } finally {
       _asking = false;
-      if (!discard || !mounted || widget.isSaving() || !route.isCurrent) return;
     }
+  }
+
+  Future<void> _requestClose() async {
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    final result = canLeaveForNavigation();
+    final allowed = result is bool ? result : await result;
+    if (!allowed || !mounted || !route.isCurrent) return;
     final close = widget.onClose;
     if (close != null) {
       close();

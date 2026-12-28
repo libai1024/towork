@@ -4,7 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/assist_provider.dart';
+import 'package:towork/app/navigation_requests.dart';
 import 'package:towork/app/model_settings_provider.dart';
+import 'package:towork/app/providers.dart';
+import 'package:towork/app/workspace_state.dart';
+import 'package:towork/domain/assist/quick_assist.dart';
 import 'package:towork/app/routes.dart';
 import 'package:towork/core/ai/brand_logos.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
@@ -83,6 +88,71 @@ void main() {
     await _tap(tester, 'account-${saved.id}');
     expect(_editor, findsOneWidget);
   }
+
+  testWidgets('快问只唤醒应用时保留未保存的连接，有目的地才确认是否离开', (tester) async {
+    await mount(tester);
+    final scope = ProviderScope.containerOf(tester.element(_editor));
+    final handoff = scope.read(assistHandoffProvider);
+    final session = scope.read(sessionListProvider).last.id;
+    await tester.enterText(_key('custom-provider-name'), '留在这里');
+    await _tap(tester, 'model-icon-picker');
+    await _tap(tester, 'model-icon-claude');
+    handoff(const AssistHandoff());
+    handoff(const AssistHandoff(sessionId: 'removed-session'));
+    await tester.pumpAndSettle();
+    expect(_editor, findsOneWidget);
+    expect(find.text('放弃这次编辑？'), findsNothing);
+    handoff(AssistHandoff(sessionId: session));
+    await tester.pumpAndSettle();
+    expect(find.text('放弃这次编辑？'), findsOneWidget);
+    expect(scope.read(currentSessionIdProvider), isNull);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(scope.read(currentSessionIdProvider), isNull);
+    expect(_text(tester, 'custom-provider-name'), '留在这里');
+    expect(_icon(tester), AiBrand.claude);
+    handoff(const AssistHandoff(location: AppRoutes.modelAccounts));
+    await tester.pumpAndSettle();
+    expect(find.text('放弃这次编辑？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
+    expect(_icon(tester), AiBrand.claude);
+    handoff(AssistHandoff(sessionId: session));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('放弃编辑'));
+    await tester.pumpAndSettle();
+    expect(scope.read(currentSessionIdProvider), session);
+    expect(scope.read(appRouterProvider).state.uri.path, AppRoutes.home);
+    expect(_editor, findsNothing);
+    expect((await accounts.load()).active!.display.icons, saved.display.icons);
+  });
+
+  testWidgets('从通知进入待办后返回仍可继续编辑模型名称和图标', (tester) async {
+    await mount(tester);
+    final scope = ProviderScope.containerOf(tester.element(_editor));
+    await tester.enterText(_key('custom-provider-name'), '临时名字');
+    await _tap(tester, 'model-icon-picker');
+    await _tap(tester, 'model-icon-claude');
+    scope
+        .read(appNavigationRequestsProvider)
+        .go('${AppRoutes.todos}?notice=first');
+    await tester.pumpAndSettle();
+    expect(find.text('放弃这次编辑？'), findsNothing);
+    expect(scope.read(appRouterProvider).state.uri.path, AppRoutes.todos);
+    scope
+        .read(appNavigationRequestsProvider)
+        .go('${AppRoutes.todos}?notice=second');
+    await tester.pumpAndSettle();
+    expect(
+      scope.read(appRouterProvider).state.uri.queryParameters['notice'],
+      'second',
+    );
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(_editor, findsOneWidget);
+    expect(_text(tester, 'custom-provider-name'), '临时名字');
+    expect(_icon(tester), AiBrand.claude);
+  });
 
   for (final language in ['zh', 'en', 'ja']) {
     testWidgets(

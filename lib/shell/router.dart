@@ -46,14 +46,83 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   // 应用层的跳转请求（通知点击、快捷唤醒）由路由器接管；应用层不反向
   // 依赖外壳。
   final requests = ref.read(appNavigationRequestsProvider);
-  void go(String location) => router.go(location);
-  requests.attach(go);
+  final entry = _WorkspaceEntry(router);
+  final go = entry.open;
+  requests.attach(
+    go,
+    currentPage: entry.currentPage,
+    preservesPage: entry.preservesPage,
+  );
   ref.onDispose(() {
     requests.detach(go);
+    entry.dispose();
     router.dispose();
   });
   return router;
 });
+
+/// A reminder is a temporary visit. Keep the original chat (including its
+/// scroll position) underneath and replace only a previous task destination.
+class _WorkspaceEntry {
+  _WorkspaceEntry(this.router);
+
+  final GoRouter router;
+  String? _pending;
+  bool _scheduled = false;
+  bool _disposed = false;
+
+  bool _taskEntry(String location) {
+    final uri = Uri.tryParse(location);
+    return uri != null &&
+        uri.path == AppRoutes.todos &&
+        (uri.queryParameters.containsKey('notice') ||
+            uri.queryParameters.containsKey('todayEntry'));
+  }
+
+  Object? currentPage() => router.routerDelegate.currentConfiguration.isEmpty
+      ? null
+      : router.state.pageKey;
+
+  bool preservesPage(String location, Object? page) =>
+      _taskEntry(location) &&
+      (currentPage() != page ||
+          page == null ||
+          router.state.uri.path != AppRoutes.todos);
+
+  void open(String location) {
+    if (!_taskEntry(location)) {
+      _pending = null;
+      router.go(location);
+      return;
+    }
+    // At a cold start there is no root page yet. A burst of platform intents
+    // before that first frame only needs to open the most recent target.
+    _pending = location;
+    if (_scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      final target = _pending;
+      _pending = null;
+      if (_disposed || target == null) return;
+      if (router.routerDelegate.currentConfiguration.isEmpty) {
+        open(target);
+        return;
+      }
+      if (router.state.uri.path == AppRoutes.todos) {
+        router.pushReplacement<void>(target);
+      } else {
+        router.push<void>(target);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void dispose() {
+    _disposed = true;
+    _pending = null;
+  }
+}
 
 GoRouter createAppRouter({String? initialLocation}) => GoRouter(
   initialLocation: initialLocation,

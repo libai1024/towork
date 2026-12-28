@@ -1,4 +1,5 @@
 import 'package:towork/app/chat_bootstrap_provider.dart';
+import 'package:towork/app/navigation_requests.dart';
 import 'package:towork/app/app_preferences_provider.dart';
 
 import 'dart:async';
@@ -125,6 +126,13 @@ void main() {
     final field = find.byKey(const ValueKey('local-nickname-input'));
     final save = find.byKey(const ValueKey('save-local-profile'));
     await tester.enterText(field, '我的名字');
+    final nav = ProviderScope.containerOf(tester.element(field))
+        .read(appNavigationRequestsProvider);
+    nav.go(AppRoutes.modelAccounts);
+    await tester.pumpAndSettle();
+    expect(find.text('放弃这次编辑？'), findsOneWidget);
+    await tester.tap(find.text('继续编辑'));
+    await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('放弃这次编辑？'), findsOneWidget);
@@ -141,6 +149,7 @@ void main() {
     expect(save.hitTestable(), findsOneWidget);
     store.pending = Completer<void>();
     await tester.tap(save);
+    nav.go(AppRoutes.modelAccounts);
     await tester.binding.handlePopRoute();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(LocalProfilePage), findsOneWidget);

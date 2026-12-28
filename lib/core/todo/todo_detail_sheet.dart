@@ -19,6 +19,7 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_radii.dart';
 import '../../theme/app_text_styles.dart';
 import '../widgets/app_button.dart';
+import '../widgets/navigation_guard.dart';
 import 'todo_tags_editor.dart';
 import 'todo_steps_editor.dart';
 import 'todo_step_actions.dart';
@@ -73,7 +74,8 @@ class TodoDetailSheet extends ConsumerStatefulWidget {
   ConsumerState<TodoDetailSheet> createState() => _TodoDetailSheetState();
 }
 
-class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
+class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet>
+    with GuardExternalNavigation<TodoDetailSheet> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _noteCtrl;
   final _tagCtrl = TextEditingController();
@@ -258,20 +260,24 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
     return mounted && await _saveTag();
   }
 
-  Future<void> _afterDraft(FutureOr<void> Function(Todo) action) async {
+  Future<bool> _afterDraft([FutureOr<void> Function(Todo)? action]) async {
     if (_handlingAction ||
         (_editing && _textSave == null && _tagSave == null)) {
-      return;
+      return false;
     }
     _handlingAction = true;
     try {
-      if (!await _flushDraft() || !mounted) return;
+      if (!await _flushDraft() || !mounted) return false;
       final current = _todo;
-      if (current != null) await action(current);
+      if (current != null && action != null) await action(current);
+      return true;
     } finally {
       _handlingAction = false;
     }
   }
+
+  @override
+  Future<bool> canLeaveForNavigation() => _afterDraft();
 
   Future<void> _close() => _afterDraft((_) => Navigator.of(context).pop());
 
