@@ -173,11 +173,13 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
         profile: _draft(),
         display: _product == ProviderKind.custom ? _display : null,
         newKey: _key.text.isEmpty ? null : _key.text,
-        // 新添加的账户立即成为当前账户：加完就能用。
-        activate: creating,
       );
       if (!mounted) return;
-      final saved = creating ? snapshot.active : snapshot.byId(_account!.id);
+      // The store appends new rows inside its write transaction. Only the
+      // first connection becomes active until a user selects another one.
+      final saved = creating
+          ? snapshot.accounts.last
+          : snapshot.byId(_account!.id);
       _accept(saved);
       if (ModalRoute.isCurrentOf(context) == true &&
           Navigator.canPop(context)) {

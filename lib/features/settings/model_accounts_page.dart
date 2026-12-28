@@ -413,7 +413,9 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                                 providerName: value.providerName(
                                   value.accounts[i],
                                 ),
-                                active: value.activeId == value.accounts[i].id,
+                                active:
+                                    !autoRoute &&
+                                    value.activeId == value.accounts[i].id,
                                 priority: i + 1,
                                 now: now,
                                 refreshing: _refreshing.contains(

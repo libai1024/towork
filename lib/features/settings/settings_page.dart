@@ -167,8 +167,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final assistEntries = ref.watch(assistEntryStatusProvider).valueOrNull;
     final modelAccounts = ref.watch(liveModelAccountsProvider);
     final activeAccount = modelAccounts?.active;
+    final automatic = ref.watch(
+      appPreferencesSnapshotProvider.select((p) => p.autoRoute),
+    );
     final modelSummary = activeAccount == null
         ? context.strings.addKey
+        : automatic
+        ? context.strings.automaticFallback
         : '${modelAccounts!.providerName(activeAccount)} '
               '${accountStatusLabel(activeAccount, watchModelStatusTime(ref, [activeAccount]))}';
 
