@@ -2858,6 +2858,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get releaseToEdit => '松开编辑';
 
   @override
+  String get recordingStoppedReleaseToSend => '录音已结束，松开发送';
+
+  @override
   String get releaseToSend => '松开发送';
 
   @override

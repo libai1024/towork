@@ -48,6 +48,10 @@ class VoiceRecordingPanel extends StatelessWidget {
     _ when holding => switch (zone) {
       VoiceZone.cancel => copy.releaseToCancel,
       VoiceZone.revise => copy.releaseToEdit,
+      VoiceZone.none
+          when snapshot.phase == SpeechPhase.finalizing ||
+              snapshot.phase == SpeechPhase.pending =>
+        copy.recordingStoppedReleaseToSend,
       VoiceZone.none => copy.releaseToSend,
     },
     SpeechPhase.finalizing => copy.transcribing,
@@ -83,9 +87,12 @@ class VoiceRecordingPanel extends StatelessWidget {
       excludeSemantics: true,
       button: true,
       enabled: canFinish,
+      liveRegion:
+          snapshot.phase == SpeechPhase.finalizing ||
+          snapshot.phase == SpeechPhase.pending,
       label: voiceControlLabel(copy, snapshot.phase),
       hint: submitting
-          ? copy.stopGenerating
+          ? null
           : holding
           ? _caption(copy)
           : listening
@@ -204,6 +211,12 @@ class VoiceRecordingPanel extends StatelessWidget {
                       child: _WingLabel(
                         left: left,
                         submitting: submitting,
+                        // Keep a usable action focused when Finish disappears.
+                        autofocus: left
+                            ? submitting
+                            : !holding &&
+                                  (snapshot.phase == SpeechPhase.finalizing ||
+                                      snapshot.phase == SpeechPhase.pending),
                         selected: left
                             ? zone == VoiceZone.cancel
                             : zone == VoiceZone.revise,
@@ -284,10 +297,11 @@ class _WingLabel extends StatelessWidget {
   const _WingLabel({
     required this.left,
     required this.submitting,
+    required this.autofocus,
     required this.selected,
     required this.action,
   });
-  final bool left, selected, submitting;
+  final bool left, selected, submitting, autofocus;
   final VoidCallback? action;
 
   @override
@@ -331,6 +345,7 @@ class _WingLabel extends StatelessWidget {
               excludeFromSemantics: true,
               child: AppPressable(
                 onTap: action,
+                autofocus: autofocus,
                 borderRadius: BorderRadius.circular(24),
                 plushPlacement: null,
                 child: content,

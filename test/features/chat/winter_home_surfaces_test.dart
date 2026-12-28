@@ -127,10 +127,32 @@ void main() {
           expect(a > b ? a / b : b / a, greaterThan(4.5));
         }
 
+        void checkWing(Finder wing, String target) {
+          final label = tester.widget<Text>(
+            find.descendant(
+              of: find.byKey(ValueKey(target)),
+              matching: find.byType(Text),
+            ),
+          );
+          final ink = label.style!.color!.computeLuminance() + .05;
+          final face = tester
+              .widgetList<DecoratedBox>(
+                find.descendant(of: wing, matching: find.byType(DecoratedBox)),
+              )
+              .map((box) => box.decoration)
+              .whereType<ShapeDecoration>()
+              .firstWhere((shape) => shape.gradient != null);
+          for (final color in face.gradient!.colors) {
+            final b = color.computeLuminance() + .05;
+            expect(ink > b ? ink / b : b / ink, greaterThanOrEqualTo(4.5));
+          }
+        }
+
         checkTranscript();
         await hold.moveTo(left);
         await tester.pumpAndSettle();
         checkTranscript(cancelling: true);
+        checkWing(cancel, 'voice-target-cancel');
         expect(
           tester.widget<RecordingSurface>(cancel).interaction.pressed,
           isTrue,
@@ -147,6 +169,7 @@ void main() {
           tester.widget<RecordingSurface>(edit).interaction.pressed,
           isTrue,
         );
+        checkWing(edit, 'voice-target-revise');
         expect(find.text('松开编辑'), findsOneWidget);
         await hold.up();
         await tester.pump();

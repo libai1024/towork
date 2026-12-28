@@ -3057,6 +3057,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get releaseToEdit => 'Release to edit';
 
   @override
+  String get recordingStoppedReleaseToSend =>
+      'Recording stopped. Release to send.';
+
+  @override
   String get releaseToSend => 'Release to send';
 
   @override

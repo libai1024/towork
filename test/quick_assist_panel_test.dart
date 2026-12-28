@@ -5,7 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/appearance_skin_provider.dart';
 import 'package:towork/app/assist_provider.dart';
+import 'package:towork/app/providers.dart' show themeModeProvider;
+import 'package:towork/core/widgets/felt_face.dart';
+import 'package:towork/core/widgets/plush_edge.dart';
+import 'package:towork/domain/settings/appearance_skin.dart';
+import 'package:towork/features/chat/widgets/winter_recording.dart';
+import 'package:towork/theme/winter_home_palette.dart';
 import 'package:towork/app/navigation_requests.dart';
 import 'package:towork/app/routes.dart';
 import 'package:towork/app/speech_provider.dart';
@@ -75,6 +82,8 @@ void main() {
     WidgetTester tester,
     _Host host, {
     ChatInputMode mode = ChatInputMode.keyboard,
+    AppearanceSkin? skin,
+    ThemeMode? themeMode,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
@@ -83,6 +92,10 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          if (skin != null)
+            currentAppearanceSkinProvider.overrideWithValue(skin),
+          if (themeMode != null)
+            themeModeProvider.overrideWith((ref) => themeMode),
           assistHostProvider.overrideWithValue(host),
           speechInputProvider.overrideWithValue(speech),
           initialInputModeProvider.overrideWithValue(mode),
@@ -452,6 +465,71 @@ void main() {
     expect(find.byKey(const ValueKey('voice-live-panel')), findsNothing);
     expect(scope.read(currentSessionIdProvider), isNull);
     expect(host.events, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('快速提问录音层和转写框使用与首页一致的绒面 $brightness', (tester) async {
+      final felt = await tester.runAsync(
+        () => ReferenceFelt.forBrightness(brightness),
+      );
+      await mount(
+        tester,
+        _Host(const AssistLaunch(voice: true)),
+        skin: AppearanceSkin.winterPlush,
+        themeMode: brightness == Brightness.light
+            ? ThemeMode.light
+            : ThemeMode.dark,
+      );
+      final id = speech.starts.single;
+      speech.emit(id, SpeechEventKind.partial, text: '把想法写下来');
+      await tester.pumpAndSettle();
+      expect(find.byType(WinterRecordingBackdrop), findsOneWidget);
+      final live = find.byKey(const ValueKey('voice-live-text'));
+      final bubble = tester.widget<RecordingSurface>(
+        find.ancestor(of: live, matching: find.byType(RecordingSurface)).first,
+      );
+      final palette = WinterHomePalette.of(tester.element(live));
+      expect(
+        bubble.color,
+        brightness == Brightness.light
+            ? Color.lerp(palette.composer, palette.warmMarker, .25)
+            : palette.rail,
+      );
+      final edge = tester.widget<PlushEdge>(
+        find.ancestor(of: live, matching: find.byType(PlushEdge)).first,
+      );
+      expect(edge.placement, PlushPlacement.outside);
+      expect(edge.materialTexture, same(felt!.rail));
+      expect(
+        find.byKey(const ValueKey('voice-inline-status')).hitTestable(),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('voice-target-cancel')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('结束听写后保留键盘焦点，回车可编辑最终结果', (tester) async {
+    await mount(tester, _Host(const AssistLaunch(voice: true)));
+    final id = speech.starts.single;
+    final voice = find.byKey(const ValueKey('voice-input'));
+    final node = tester.getSemantics(voice);
+    node.owner!.performAction(node.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(speech.stops, [id]);
+    speech.emit(id, SpeechEventKind.finalResult, text: '明天先回邮件');
+    await tester.pumpAndSettle();
+    final focused = FocusManager.instance.primaryFocus;
+    expect(
+      focused?.context?.findAncestorWidgetOfExactType<VoiceRecordingPanel>(),
+      isNotNull,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(text(tester), '明天先回邮件');
+    expect(find.byKey(const ValueKey('voice-live-panel')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

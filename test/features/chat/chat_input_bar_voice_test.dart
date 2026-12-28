@@ -305,6 +305,52 @@ void main() {
     expect(sent, isEmpty);
   });
 
+  for (final revise in [false, true]) {
+    testWidgets('录到时限后明确显示停麦，等待松手再决定发送或编辑 revise=$revise', (tester) async {
+      await mount(tester);
+      final gesture = await tester.startGesture(tester.getCenter(voice));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      final id = input.starts.single;
+      input.emit(id, SpeechEventKind.partial, text: '讨论预算');
+      await tester.pump(const Duration(seconds: 60));
+      await tester.pumpAndSettle();
+      expect(input.stops, [id]);
+      const hint = '录音已结束，松开发送';
+      expect(find.text(hint), findsOneWidget);
+      expect(tester.getSemantics(voice).hint, hint);
+      expect(
+        tester
+            .getSemantics(voice)
+            .getSemanticsData()
+            .flagsCollection
+            .isLiveRegion,
+        isTrue,
+      );
+      input.emit(id, SpeechEventKind.finalResult, text: '讨论预算和上线时间');
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text(hint), findsOneWidget);
+      expect(sent, isEmpty);
+      if (revise) {
+        await gesture.moveTo(
+          tester.getCenter(find.byKey(const ValueKey('voice-target-revise'))),
+        );
+        await tester.pump();
+        expect(find.text('松开编辑'), findsOneWidget);
+      }
+      await gesture.up();
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(input.stops, [id]);
+      if (revise) {
+        expect(text.text, '讨论预算和上线时间');
+        expect(sent, isEmpty);
+      } else {
+        expect(sent, [('讨论预算和上线时间', id)]);
+      }
+    });
+  }
+
   testWidgets('dragging back from cancel sends once on release', (
     tester,
   ) async {

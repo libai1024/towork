@@ -840,6 +840,7 @@
   "preparingToRecord": "録音を準備",
   "releaseToCancel": "離してキャンセル",
   "releaseToEdit": "離して編集",
+  "recordingStoppedReleaseToSend": "録音が終了しました。離して送信",
   "releaseToSend": "離して送信",
   "transcribing": "認識中",
   "sendingShortly": "まもなく送信",

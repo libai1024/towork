@@ -12,6 +12,7 @@ import '../app/providers.dart';
 import '../app/workspace_state.dart';
 import '../core/widgets/app_button.dart';
 import '../core/widgets/app_chip.dart';
+import '../core/widgets/plush_edge.dart';
 import '../core/widgets/work_mark.dart';
 import '../domain/assist/quick_assist.dart';
 import '../theme/app_colors.dart';
@@ -287,39 +288,42 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
                 ),
           composer: Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: ChatInputBar(
-              key: ValueKey(epoch),
-              voiceBounds: _voiceBounds,
-              controller: _input,
-              focusNode: _focus,
-              isGenerating: generation.isGenerating,
-              isSavingInput: generation.isSavingInput,
-              mobile: true,
-              voiceSignal: _voice,
-              onSend: _send,
-              onSendMessage: (content, inputId, attachmentId) => _sendMessage(
-                content,
-                inputId: inputId,
-                attachmentId: attachmentId,
-              ),
-              onStop: _stop,
-              onVoiceSubmit: (text, inputId) async {
-                if (_leaving || epoch != _epoch) return false;
-                _input.text = text;
-                final accepted = await _sendMessage(
-                  text,
+            child: PlushEdgeScope(
+              quietInwardEdges: true,
+              child: ChatInputBar(
+                key: ValueKey(epoch),
+                voiceBounds: _voiceBounds,
+                controller: _input,
+                focusNode: _focus,
+                isGenerating: generation.isGenerating,
+                isSavingInput: generation.isSavingInput,
+                mobile: true,
+                voiceSignal: _voice,
+                onSend: _send,
+                onSendMessage: (content, inputId, attachmentId) => _sendMessage(
+                  content,
                   inputId: inputId,
-                  fromVoice: true,
-                );
-                if (mounted &&
-                    epoch == _epoch &&
-                    accepted &&
-                    _input.text == text) {
-                  _input.clear();
-                }
-                return accepted;
-              },
-              onVoiceCancel: _stop,
+                  attachmentId: attachmentId,
+                ),
+                onStop: _stop,
+                onVoiceSubmit: (text, inputId) async {
+                  if (_leaving || epoch != _epoch) return false;
+                  _input.text = text;
+                  final accepted = await _sendMessage(
+                    text,
+                    inputId: inputId,
+                    fromVoice: true,
+                  );
+                  if (mounted &&
+                      epoch == _epoch &&
+                      accepted &&
+                      _input.text == text) {
+                    _input.clear();
+                  }
+                  return accepted;
+                },
+                onVoiceCancel: _stop,
+              ),
             ),
           ),
         ),

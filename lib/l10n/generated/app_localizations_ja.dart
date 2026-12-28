@@ -2922,6 +2922,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get releaseToEdit => '離して編集';
 
   @override
+  String get recordingStoppedReleaseToSend => '録音が終了しました。離して送信';
+
+  @override
   String get releaseToSend => '離して送信';
 
   @override

@@ -2072,6 +2072,7 @@
   "preparingToRecord": "Preparing to record",
   "releaseToCancel": "Release to cancel",
   "releaseToEdit": "Release to edit",
+  "recordingStoppedReleaseToSend": "Recording stopped. Release to send.",
   "releaseToSend": "Release to send",
   "transcribing": "Transcribing",
   "sendingShortly": "Sending shortly",

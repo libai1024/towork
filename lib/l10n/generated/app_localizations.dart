@@ -5140,6 +5140,12 @@ abstract class AppLocalizations {
   /// **'Release to edit'**
   String get releaseToEdit;
 
+  /// No description provided for @recordingStoppedReleaseToSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording stopped. Release to send.'**
+  String get recordingStoppedReleaseToSend;
+
   /// No description provided for @releaseToSend.
   ///
   /// In en, this message translates to:

@@ -840,6 +840,7 @@
   "preparingToRecord": "准备录音",
   "releaseToCancel": "松开取消",
   "releaseToEdit": "松开编辑",
+  "recordingStoppedReleaseToSend": "录音已结束，松开发送",
   "releaseToSend": "松开发送",
   "transcribing": "正在识别",
   "sendingShortly": "即将发送",
