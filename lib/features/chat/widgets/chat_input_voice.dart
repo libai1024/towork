@@ -112,6 +112,18 @@ mixin _ChatInputVoice
       });
     }
 
+    // The home page is the first route of a nested Navigator. A local entry
+    // lets Android Back dismiss the recording before leaving the workspace.
+    var listeningForBack = true;
+    final back = LocalHistoryEntry(
+      impliesAppBarDismissal: false,
+      onRemove: () {
+        if (listeningForBack && mounted && identical(_capture, capture)) {
+          _clearCapture();
+        }
+      },
+    );
+    route?.addLocalHistoryEntry(back);
     navigation?.addListener(onNavigate);
     final unsubscribe = capture.addListener((snapshot) {
       if (!mounted || !identical(_capture, capture)) return;
@@ -131,6 +143,9 @@ mixin _ChatInputVoice
           if (_editingVoice && snapshot.text.trim().isNotEmpty) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted &&
+                  _capture == null &&
+                  widget.controller == originEditor &&
+                  route?.isCurrent != false &&
                   ref.read(currentSessionIdProvider) == originSession) {
                 widget.focusNode.requestFocus();
               }
@@ -155,6 +170,8 @@ mixin _ChatInputVoice
       if (phaseChanged) setState(() {});
     }, fireImmediately: false);
     _removeListener = () {
+      listeningForBack = false;
+      back.remove();
       navigation?.removeListener(onNavigate);
       unsubscribe();
     };
@@ -216,8 +233,22 @@ mixin _ChatInputVoice
   void _useKeyboard({bool focus = true}) {
     // The local send may already have committed. A stale tap from the
     // preceding countdown frame cannot turn it into an unsent draft.
-    if (_capture?.snapshot.phase == SpeechPhase.submitting) return;
-    final text = _capture?.snapshot.text ?? '';
+    final capture = _capture;
+    final phase = capture?.snapshot.phase;
+    if (phase == SpeechPhase.submitting) return;
+    if (capture != null &&
+        (phase == SpeechPhase.recording || phase == SpeechPhase.finalizing)) {
+      // Stop the mic now and let the decoder flush its final segment. A
+      // background interruption must never send or reopen the keyboard.
+      setState(() {
+        _holding = false;
+        _zone = VoiceZone.none;
+        _editingVoice = focus;
+      });
+      unawaited(capture.stop(forEditing: true));
+      return;
+    }
+    final text = capture?.snapshot.text ?? '';
     _clearCapture();
     _retainDraft(text);
     setState(() => _mode = ChatInputMode.keyboard);

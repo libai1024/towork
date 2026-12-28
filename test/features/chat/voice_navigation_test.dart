@@ -69,6 +69,34 @@ void main() {
   }
 
   for (final phase in ['recording', 'finalizing', 'pending']) {
+    testWidgets('系统返回优先取消录音，留在原会话 $phase', (tester) async {
+      final scope = await mount(tester, const Size(390, 844));
+      final id = scope.read(sessionListProvider).first.id;
+      scope.read(currentSessionIdProvider.notifier).state = id;
+      await tester.pumpAndSettle();
+      await dictate(tester);
+      final capture = speech.starts.single;
+      speech.emit(capture, SpeechEventKind.partial, text: '准备取消');
+      if (phase != 'recording') speech.emit(capture, SpeechEventKind.ended);
+      if (phase == 'pending') {
+        speech.emit(capture, SpeechEventKind.finalResult, text: '未发送的内容');
+      }
+      await tester.pump();
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(speech.cancels, [capture]);
+      speech.emit(capture, SpeechEventKind.finalResult, text: '取消后才收到');
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.byKey(const ValueKey('voice-live-panel')), findsNothing);
+      expect(voice.hitTestable(), findsOneWidget);
+      expect(Navigator.of(tester.element(voice)).canPop(), isFalse);
+      expect(scope.read(currentSessionIdProvider), id);
+      expect(scope.read(chatDraftsProvider).forSession(id).text, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final phase in ['recording', 'finalizing', 'pending']) {
     testWidgets('切换会话只在原会话保留未发转写 $phase', (tester) async {
       final scope = await mount(tester, const Size(1170, 810));
       final sessions = scope.read(sessionListProvider);

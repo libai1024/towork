@@ -623,6 +623,119 @@ void main() {
     expect(input.cancels, contains(id));
     noModal();
   });
+  for (final background in [false, true]) {
+    for (final held in [false, true]) {
+      testWidgets('收音后等待最后一句再保留草稿 按住=$held 后台=$background', (tester) async {
+        await mount(tester);
+        if (held) {
+          await start(tester);
+        } else {
+          final node = tester.getSemantics(voice);
+          node.owner!.performAction(node.id, SemanticsAction.tap);
+          await tester.pumpAndSettle();
+          expect(input.stops, isEmpty);
+        }
+        final id = input.starts.single;
+        input.emit(id, SpeechEventKind.partial, text: '先写提纲');
+        await tester.pump();
+        if (background) {
+          addTearDown(
+            () => tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.resumed,
+            ),
+          );
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.inactive,
+          );
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.paused,
+          );
+        } else {
+          await tester.tap(find.byKey(const ValueKey('voice-target-revise')));
+        }
+        await tester.pump();
+        expect(input.stops, [id]);
+        expect(input.cancels, isEmpty);
+        expect(sent, isEmpty);
+        input.emit(id, SpeechEventKind.finalResult, text: '先写提纲，再核对日期。');
+        await tester.pump();
+        if (background) {
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+        }
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 3));
+        expect(sent, isEmpty);
+        expect(text.text, '先写提纲，再核对日期。');
+        expect(text.selection.extentOffset, text.text.length);
+        expect(focus.hasFocus, !background);
+        expect(find.byKey(const ValueKey('voice-live-panel')), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('点击编辑后解码超时仍能修改已识别的部分', (tester) async {
+    await mount(tester);
+    await start(tester);
+    final id = input.starts.single;
+    input.emit(id, SpeechEventKind.partial, text: '需要保留的草稿');
+    await tester.pump();
+    await tester.tap(keyboard);
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pumpAndSettle();
+    expect(input.cancels, [id]);
+    expect(text.text, '需要保留的草稿');
+    expect(focus.hasFocus, isTrue);
+    expect(sent, isEmpty);
+    input.emit(id, SpeechEventKind.finalResult, text: '超时的文本');
+    await tester.pump(const Duration(seconds: 3));
+    expect(text.text, '需要保留的草稿');
+    expect(
+      Navigator.of(tester.element(find.byType(TextField))).canPop(),
+      isFalse,
+    );
+  });
+
+  testWidgets('编辑等待最终转写时仍然能主动取消，晚到的文本不写回', (tester) async {
+    await mount(tester);
+    await start(tester);
+    final id = input.starts.single;
+    input.emit(id, SpeechEventKind.partial, text: '正在识别');
+    await tester.pump();
+    await tester.tap(keyboard);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('voice-target-cancel')));
+    await tester.pumpAndSettle();
+    input.emit(id, SpeechEventKind.finalResult, text: '已经放弃的内容');
+    await tester.pump(const Duration(seconds: 3));
+    expect(input.cancels, [id]);
+    expect(text.text, isEmpty);
+    expect(sent, isEmpty);
+    expect(focus.hasFocus, isFalse);
+  });
+
+  testWidgets('提交中按系统返回只停止当前请求一次', (tester) async {
+    var cancels = 0;
+    final pending = Completer<bool>();
+    await mount(tester, pending: pending, onCancel: () => cancels++);
+    await start(tester);
+    input.emit(input.starts.single, SpeechEventKind.finalResult, text: '正在提交');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(sent, hasLength(1));
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(cancels, 1);
+    pending.complete(false);
+    await tester.pumpAndSettle();
+    expect(cancels, 1);
+    expect(sent, hasLength(1));
+    expect(text.text, isEmpty);
+    expect(find.byKey(const ValueKey('voice-live-panel')), findsNothing);
+  });
+
   testWidgets('switch to keyboard preserves transcript and cancels auto-send', (
     tester,
   ) async {

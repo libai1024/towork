@@ -522,7 +522,12 @@ void main() {
     );
     await tester.tapAt(edit.topCenter + const Offset(0, 2));
     await tester.pumpAndSettle();
-    expect(text(tester), '上周的项目总结' * 90);
+    expect(speech.stops, [id]);
+    expect(speech.cancels, isEmpty);
+    final full = '${'上周的项目总结' * 90}和明天的计划';
+    speech.emit(id, SpeechEventKind.finalResult, text: full);
+    await tester.pumpAndSettle();
+    expect(text(tester), full);
     expect(speech.cancels, [id]);
   });
 
