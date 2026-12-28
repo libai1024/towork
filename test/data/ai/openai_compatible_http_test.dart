@@ -202,6 +202,26 @@ void main() {
     });
   }
 
+  test(
+    'HTTP 400 with an explicit missing model survives the streaming error path',
+    () async {
+      final handled = server.first.then((request) async {
+        await request.drain<void>();
+        request.response.statusCode = 400;
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(
+          '{"error":{"code":"model_not_found","message":"private upstream message"}}',
+        );
+        await request.response.close();
+      });
+      await expectLater(
+        gateway.testConnection(profile: profile, apiKey: 'test-only'),
+        fails(ModelFailureCode.unavailableModel),
+      );
+      await handled;
+    },
+  );
+
   test('redirect cannot forward the bearer key', () async {
     var requests = 0;
     server.listen((request) async {

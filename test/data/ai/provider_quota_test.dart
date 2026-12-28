@@ -380,6 +380,51 @@ void main() {
       expect(classify(402, 'Insufficient Balance'), ModelFailureCode.quota);
     });
 
+    test('HTTP 400 只有明确的模型不存在才暂停单个模型', () {
+      for (final body in [
+        '{"error":{"code":"MODEL_NOT_FOUND","type":"invalid_request_error"}}',
+        '{"error":{"type":"unknown_model"}}',
+        '{"error":{"code":1211}}',
+        '{"code":"model_not_found","message":"Unknown ID"}',
+        '{"error":{"message":"Model Not Exist"}}',
+        '{"error":{"message":"The model `team/old-v2` does not exist or you do not have access to it."}}',
+        'Model not found.',
+      ]) {
+        expect(
+          classify(400, body),
+          ModelFailureCode.unavailableModel,
+          reason: body,
+        );
+      }
+      for (final body in [
+        '{"error":{"type":"invalid_request_error","message":"The model field is required"}}',
+        '{"request":{"code":"model_not_found"}}',
+        '{"error":{"code":"context_length_exceeded","message":"model_not_found"}}',
+        '{"error":{"message":"The file for this model was not found"}}',
+        '{"error":{"message":"Model not found in the request body"}}',
+        'Invalid input: model not found.',
+        'Model parameter missing',
+      ]) {
+        expect(classify(400, body), ModelFailureCode.provider, reason: body);
+      }
+    });
+
+    test('模型错误提示不覆盖认证、限流、账户额度或服务端故障', () {
+      const missing = '{"error":{"code":"model_not_found"}}';
+      expect(classify(401, missing), ModelFailureCode.authentication);
+      expect(classify(403, missing), ModelFailureCode.forbidden);
+      expect(classify(429, missing), ModelFailureCode.rateLimited);
+      expect(classify(503, missing), ModelFailureCode.provider);
+      expect(
+        classify(400, '{"error":{"code":"1308","message":"Model not found."}}'),
+        ModelFailureCode.quota,
+      );
+      expect(
+        classify(400, '{"error":{"code":"1311","message":"Model not found."}}'),
+        ModelFailureCode.forbidden,
+      );
+    });
+
     test('other statuses keep their existing meaning', () {
       expect(classify(401, ''), ModelFailureCode.authentication);
       expect(classify(403, ''), ModelFailureCode.forbidden);

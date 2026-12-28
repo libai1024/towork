@@ -207,6 +207,22 @@ class OpenAiCompatibleGateway implements DeferredModelGateway, ModelDirectory {
     }
   }
 
+  // Some compatible APIs report an unknown model as a 400. Do not apply
+  // a provider-wide pause to the replacement model. Only recognize complete
+  // error messages, never a model ID or an example echoed from the request.
+  static final _missingModelMessage = RegExp(
+    r'^(?:the )?model(?: ["\x27\x60][^"\x27\x60\r\n]{1,192}["\x27\x60])? '
+    r'(?:not found|not exist|does not exist(?: or you do not have access to it)?)[.!]?$',
+    caseSensitive: false,
+  );
+  static const _missingModelCodes = {
+    '1211',
+    'model_not_found',
+    'model_not_exist',
+    'model_does_not_exist',
+    'unknown_model',
+  };
+
   /// 把 HTTP 状态和错误体归类。各家把「额度用尽」和「一时限流」都放在
   /// 429（Kimi 偶尔是 403，DeepSeek 是 402），只能靠错误码或措辞区分：
   /// 前者换个账户才有用，后者等一会儿就好。
@@ -214,15 +230,19 @@ class OpenAiCompatibleGateway implements DeferredModelGateway, ModelDirectory {
     final text = body.toLowerCase();
     String? errorCode;
     String? errorType;
+    String? message;
     try {
       final Object? decoded = jsonDecode(body);
-      if (decoded is Map && decoded['error'] is Map) {
-        final error = decoded['error'] as Map;
-        errorCode = error['code']?.toString();
-        errorType = error['type']?.toString();
+      if (decoded is Map) {
+        final nested = decoded['error'];
+        final error = nested is Map ? nested : decoded;
+        errorCode = error['code']?.toString().toLowerCase();
+        errorType = error['type']?.toString().toLowerCase();
+        final detail = nested is String ? nested : error['message'];
+        if (detail is String) message = detail;
       }
     } on FormatException {
-      // 非 JSON 错误体按措辞判断。
+      message = body;
     }
     // 智谱：订阅窗口用尽、套餐到期、余额不足。
     const zhipuExhausted = {
@@ -240,6 +260,14 @@ class OpenAiCompatibleGateway implements DeferredModelGateway, ModelDirectory {
         text.contains('balance is insufficient');
     if (exhausted) return ModelFailureCode.quota;
     if (zhipuDenied.contains(errorCode)) return ModelFailureCode.forbidden;
+    if (status == 400 &&
+        (_missingModelCodes.contains(errorCode) ||
+            _missingModelCodes.contains(errorType) ||
+            (message != null &&
+                message.length <= 300 &&
+                _missingModelMessage.hasMatch(message.trim())))) {
+      return ModelFailureCode.unavailableModel;
+    }
     return switch (status) {
       401 => ModelFailureCode.authentication,
       403 => ModelFailureCode.forbidden,
