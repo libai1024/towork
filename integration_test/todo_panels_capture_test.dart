@@ -29,7 +29,7 @@ import 'package:towork/domain/settings/model_settings_service.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
 import 'package:towork/features/chat/widgets/ai_todo_panel.dart';
 import 'package:towork/features/chat/widgets/ai_todo_panel_item.dart';
-import 'package:towork/features/chat/widgets/ai_todo_pagination.dart';
+import 'package:towork/core/widgets/ai_panel_pagination.dart';
 import 'package:towork/main.dart';
 import 'package:towork/shell/quick_assist_app.dart';
 
@@ -217,7 +217,7 @@ void main() {
       expect(find.byTooltip('复制回复'), findsOneWidget);
       expect(find.byType(AiTodoPanelItem), findsNWidgets(5));
       void expectTightFooter() {
-        final footer = tester.getRect(find.byType(AiTodoPagination));
+        final footer = tester.getRect(find.byType(AiPanelPagination));
         final last = tester.getRect(find.byType(AiTodoPanelItem).last);
         final card = tester.getRect(
           find.byKey(const ValueKey('ai-todo-panel')),
@@ -310,7 +310,7 @@ void main() {
       await tester.pumpAndSettle();
       await top();
       await capture('panel-overview-large-type');
-      await tester.ensureVisible(find.byType(AiTodoPagination));
+      await tester.ensureVisible(find.byType(AiPanelPagination));
       await capture('panel-overview-large-type-footer');
       container.read(fontScaleProvider.notifier).state = 1;
       container.read(themeModeProvider.notifier).state = ThemeMode.light;

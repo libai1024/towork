@@ -126,7 +126,13 @@ void main() {
             attachmentId: image.id,
           );
           expect(duplicate.run.id, turn.run.id);
-          final session = (await chat.load()).conversations.single;
+          final snapshot = await ChatPersistence(db).load();
+          final change = snapshot.turns.single.tableChanges.single;
+          expect(change.tableId, 'ledger');
+          expect(change.rowId, row.id);
+          expect(change.created, isTrue);
+          expect(change.deleted, isFalse);
+          final session = snapshot.conversations.single;
           await chat.delete(session.id, expectedRevision: session.revision);
           expect((await chat.load()).turns, isEmpty);
           expect(await attachments.forTable('ledger'), isEmpty);

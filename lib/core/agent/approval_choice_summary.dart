@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../l10n/strings.dart';
 import '../widgets/choice_answer_summary.dart';
+import 'agent_row_preview.dart';
 
 class ApprovalChoiceSummary extends StatelessWidget {
   const ApprovalChoiceSummary({
@@ -26,12 +27,20 @@ class ApprovalChoiceSummary extends StatelessWidget {
         'delete' => s.deleteLabel,
         _ => s.change,
       };
-      final name = choice['title'] as String? ?? s.record(choice['id'] ?? '');
+      final name =
+          choice['title'] as String? ??
+          (choice['table'] == null ? s.record(choice['id'] ?? '') : s.thisRow);
       final label = [
         operation,
         if (choice['table'] case final String table) table,
         if (choice['title_label'] case final String field)
-          s.approvalFieldValue(field, name)
+          approvalCellName(
+            context,
+            name,
+            field,
+            choice['title_type'] as String?,
+            choice['title_unit'] as String?,
+          )
         else
           name,
         if (choice['scope'] case final String scope)

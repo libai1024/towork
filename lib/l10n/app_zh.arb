@@ -1018,6 +1018,8 @@
   "me": "我",
   "createdThisRow": "新建了这行",
   "restoredThisRow": "恢复了这行",
+  "openResultTable": "打开数据表「{name}」",
+  "openResultRow": "打开记录「{name}」",
   "deletedThisRow": "删除了这行",
   "viewOriginalImage": "查看原图",
   "viewOriginal": "{v0} 查看原图 ▸",

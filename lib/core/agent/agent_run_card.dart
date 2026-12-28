@@ -10,6 +10,7 @@ import '../widgets/app_toast.dart';
 import '../widgets/ai_component_card.dart';
 import 'agent_change_preview.dart';
 import 'agent_run_summary.dart';
+import 'agent_table_results.dart';
 import 'agent_resume_button.dart';
 import 'approval_choice_summary.dart';
 import '../../domain/chat/local_chat.dart';
@@ -140,16 +141,19 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
         .turn(widget.runId);
     if (turn == null) return const SizedBox.shrink();
     final controls = _controls(context, turn);
-    return turn.run.approvalChoices.isEmpty
+    final results = turn.undoneAt == null && turn.tableChanges.isNotEmpty;
+    return turn.run.approvalChoices.isEmpty && !results
         ? controls
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              ApprovalChoiceSummary(
-                choices: turn.run.approvalChoices,
-                undone: turn.undoneAt != null,
-              ),
+              if (turn.run.approvalChoices.isNotEmpty)
+                ApprovalChoiceSummary(
+                  choices: turn.run.approvalChoices,
+                  undone: turn.undoneAt != null,
+                ),
+              if (results) AgentTableResults(changes: turn.tableChanges),
               controls,
             ],
           );
@@ -245,7 +249,9 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
             widget.replyText != null &&
                 turn.undoneAt == null &&
                 run.status == AgentRunStatus.succeeded &&
-                (widget.hasResultCards || run.receipts.isEmpty)
+                (widget.hasResultCards ||
+                    turn.tableChanges.isNotEmpty ||
+                    run.receipts.isEmpty)
             ? ''
             : label,
         replyText: canCopy ? widget.replyText : null,

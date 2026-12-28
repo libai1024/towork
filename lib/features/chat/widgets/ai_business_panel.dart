@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../app/chat/business_panel_page.dart';
 import '../../../app/providers.dart';
 import '../../../core/data_tables/cell_format.dart';
+import '../../../core/data_tables/table_navigation.dart';
 import '../../../core/widgets/ai_component_card.dart';
 import '../../../core/widgets/choice_answer_summary.dart';
 import '../../../core/widgets/app_inline_input.dart';
@@ -16,7 +17,7 @@ import '../../../domain/models/data_table.dart';
 import '../../../l10n/strings.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
-import 'ai_todo_pagination.dart';
+import '../../../core/widgets/ai_panel_pagination.dart';
 
 class AiBusinessPanel extends ConsumerStatefulWidget {
   const AiBusinessPanel({
@@ -143,7 +144,19 @@ class _BusinessPanelState extends ConsumerState<AiBusinessPanel> {
       final next = canSuggest ? value(action, target) : '';
       return card([
         back,
-        Text(title, style: AppTextStyles.subhead),
+        AppPressable(
+          key: ValueKey('open-business-row-${current.id}'),
+          semanticLabel: l.openResultRow(title),
+          onTap: busy
+              ? null
+              : () => openChatTable(context, ref, table.id, rowId: current.id),
+          child: Row(
+            children: [
+              Expanded(child: Text(title, style: AppTextStyles.subhead)),
+              Icon(LucideIcons.arrowUpRight, size: 16, color: c.labelSecondary),
+            ],
+          ),
+        ),
         for (final col in table.columns.where((f) => f != columns.first))
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 2),
@@ -275,14 +288,21 @@ class _BusinessPanelState extends ConsumerState<AiBusinessPanel> {
       ],
     );
     return card([
-      Row(
-        children: [
-          Icon(LucideIcons.table2, size: 16, color: c.labelSecondary),
-          const SizedBox(width: 5),
-          Expanded(child: Text(table.name, style: AppTextStyles.subhead)),
-          if (result != null)
-            Text(l.resultRecordCount(result.total), style: muted),
-        ],
+      AppPressable(
+        key: ValueKey('open-business-table-${table.id}'),
+        semanticLabel: l.openResultTable(table.name),
+        onTap: busy ? null : () => openChatTable(context, ref, table.id),
+        child: Row(
+          children: [
+            Icon(LucideIcons.table2, size: 16, color: c.labelSecondary),
+            const SizedBox(width: 5),
+            Expanded(child: Text(table.name, style: AppTextStyles.subhead)),
+            if (result != null)
+              Text(l.resultRecordCount(result.total), style: muted),
+            const SizedBox(width: 4),
+            Icon(LucideIcons.arrowUpRight, size: 16, color: c.labelSecondary),
+          ],
+        ),
       ),
       ?summary,
       if (labels.isNotEmpty) Text(labels.join('，'), style: muted),
@@ -313,7 +333,7 @@ class _BusinessPanelState extends ConsumerState<AiBusinessPanel> {
             ),
           ],
         if (result.total > 5)
-          AiTodoPagination(
+          AiPanelPagination(
             count: result.total,
             page: visiblePage,
             onPage: (p) => setState(() => page = p),

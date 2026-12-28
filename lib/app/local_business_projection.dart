@@ -34,8 +34,9 @@ class LocalBusinessProjection extends DataTableRepository {
                 final previous = <String, DataTableDef>{};
                 for (final change in changes) {
                   final raw = change['after']! as Map<String, Object?>;
-                  if (raw['kind'] != WorkspaceEntityKind.dataTable.name)
+                  if (raw['kind'] != WorkspaceEntityKind.dataTable.name) {
                     continue;
+                  }
                   final after = WorkspaceEntity.fromJson(raw);
                   final old = tables[after.id];
                   if (old != null) previous.putIfAbsent(after.id, () => old);

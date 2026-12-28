@@ -14,7 +14,7 @@ import '../../../domain/chat/todo_panel.dart';
 import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
-import 'ai_todo_pagination.dart';
+import '../../../core/widgets/ai_panel_pagination.dart';
 import 'ai_todo_panel_item.dart';
 
 /// Membership is a saved snapshot. Completion and edits use live task data.
@@ -83,13 +83,13 @@ class _AiTodoPanelState extends ConsumerState<AiTodoPanel> {
     final page = (_pages[_section] ?? 0)
         .clamp(
           0,
-          math.max(0, (todos.length / AiTodoPagination.pageSize).ceil() - 1),
+          math.max(0, (todos.length / AiPanelPagination.pageSize).ceil() - 1),
         )
         .toInt();
     _pages[_section] = page;
     final shown = todos
-        .skip(page * AiTodoPagination.pageSize)
-        .take(AiTodoPagination.pageSize)
+        .skip(page * AiPanelPagination.pageSize)
+        .take(AiPanelPagination.pageSize)
         .toList();
     final completed = todos.where((t) => t.status == TodoStatus.done).length;
     final removed = section.todoIds.length - todos.length;
@@ -140,7 +140,7 @@ class _AiTodoPanelState extends ConsumerState<AiTodoPanel> {
                   now,
                 ),
               );
-              if ((i + 1) % AiTodoPagination.pageSize == 0 ||
+              if ((i + 1) % AiPanelPagination.pageSize == 0 ||
                   i == group.length - 1) {
                 tallest = math.max(tallest, pageHeight);
                 pageHeight = 0;
@@ -292,8 +292,8 @@ class _AiTodoPanelState extends ConsumerState<AiTodoPanel> {
                       ),
               ),
               if ((panel.overview ? largestCount : todos.length) >
-                  AiTodoPagination.pageSize)
-                AiTodoPagination(
+                  AiPanelPagination.pageSize)
+                AiPanelPagination(
                   count: todos.length,
                   page: page,
                   onPage: (value) => setState(() => _pages[_section] = value),

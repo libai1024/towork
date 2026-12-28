@@ -3734,6 +3734,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restoredThisRow => 'Restored this row';
 
   @override
+  String openResultTable(Object name) {
+    return 'Open table “$name”';
+  }
+
+  @override
+  String openResultRow(Object name) {
+    return 'Open record “$name”';
+  }
+
+  @override
   String get deletedThisRow => 'Deleted this row';
 
   @override

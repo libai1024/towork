@@ -286,7 +286,7 @@ void main() {
         },
       ),
     );
-    expect(find.text('记录 r-17'), findsOneWidget);
+    expect(find.textContaining('r-17'), findsNothing);
     expect(find.text('价格（元）：42.00'), findsOneWidget);
     expect(find.textContaining('→'), findsNothing);
   });

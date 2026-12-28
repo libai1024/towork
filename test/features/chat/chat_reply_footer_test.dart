@@ -10,6 +10,7 @@ import 'package:towork/app/local_chat_runtime.dart';
 import 'package:towork/app/providers.dart';
 import 'package:towork/app/workspace_state.dart';
 import 'package:towork/core/widgets/app_toast.dart';
+import 'package:towork/core/agent/agent_table_results.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/repositories/todo_repository.dart';
 import 'package:towork/data/services/mock_chat_service.dart';
@@ -72,6 +73,7 @@ void main() {
     AgentRun run, {
     DateTime? undoneAt,
     int position = 0,
+    List<ChatTableChange> changes = const [],
     String? inputId,
   }) => LocalChatTurn(
     inputId: inputId ?? 'input-${run.id}',
@@ -83,7 +85,10 @@ void main() {
     agentEnabled: true,
     run: run,
     undoneAt: undoneAt,
-    createdTodoIds: run.receipts.isEmpty ? [] : ['todo-1', 'todo-2'],
+    tableChanges: changes,
+    createdTodoIds: run.receipts.isEmpty || changes.isNotEmpty
+        ? []
+        : ['todo-1', 'todo-2'],
   );
 
   AgentRun run({
@@ -738,6 +743,47 @@ void main() {
     expect(find.text('重试'), findsNothing);
     expect(find.textContaining('可以重试'), findsNothing);
     expect(find.textContaining('上限'), findsAtLeastNWidgets(1));
+    await unmount(tester);
+  });
+
+  testWidgets('表格已写入且另一项被拒绝，撤销后移除入口并保留真实决策', (tester) async {
+    const changes = <ChatTableChange>[
+      (tableId: 'missing', rowId: 'r', created: true, deleted: false),
+    ];
+    final committed = run(
+      choices: const [
+        {
+          'operation': 'create',
+          'table': '采购',
+          'rejected': false,
+          'title': '42.00',
+          'title_type': 'money',
+          'title_unit': '元',
+          'title_label': '价格',
+        },
+        {
+          'operation': 'create',
+          'table': '采购',
+          'rejected': true,
+          'id': 'internal_hash',
+        },
+      ],
+    );
+    project([turn(committed, changes: changes)]);
+    await mount(tester, scale: 1.5);
+    expect(find.byType(AgentTableResults), findsOneWidget);
+    expect(find.text('数据表不存在或已归档'), findsOneWidget);
+    expect(find.textContaining('internal_hash'), findsNothing);
+    expect(find.textContaining('价格（元）：42.00'), findsOneWidget);
+    expect(find.textContaining('已拒绝'), findsOneWidget);
+    expect(find.byTooltip('撤销本次全部修改'), findsOneWidget);
+    project([turn(committed, changes: changes, undoneAt: now)]);
+    await tester.pumpAndSettle();
+    expect(find.byType(AgentTableResults), findsNothing);
+    expect(find.textContaining('已确认'), findsNothing);
+    expect(find.textContaining('已拒绝'), findsOneWidget);
+    expect(find.byTooltip('撤销本次全部修改'), findsNothing);
+    expect(tester.takeException(), isNull);
     await unmount(tester);
   });
 

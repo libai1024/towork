@@ -22,6 +22,14 @@ class LocalConversation {
   final DateTime? deletedAt;
 }
 
+/// Receipt identities only. Row values and schema names come from current data.
+typedef ChatTableChange = ({
+  String tableId,
+  String? rowId,
+  bool created,
+  bool deleted,
+});
+
 class LocalChatTurn {
   const LocalChatTurn({
     required this.inputId,
@@ -35,6 +43,7 @@ class LocalChatTurn {
     this.undoneAt,
     this.createdTodoIds = const [],
     this.completedTodoIds = const [],
+    this.tableChanges = const [],
   });
   final String inputId, sessionId, content;
   final int position, historyStart;
@@ -49,6 +58,7 @@ class LocalChatTurn {
 
   /// 本轮回执中从未完成变为完成的待办，撤销后为空。
   final List<String> completedTodoIds;
+  final List<ChatTableChange> tableChanges;
 
   /// Replacing a choice cannot rewind an accepted write or a newer question.
   bool get canReselectRecord =>

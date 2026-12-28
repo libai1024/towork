@@ -4,7 +4,7 @@ import '../../domain/chat/local_chat.dart';
 import 'app_database.dart';
 
 /// Result cards share the durable receipts used by undo and replay.
-Future<LocalChatSnapshot> withChatTodoResults(
+Future<LocalChatSnapshot> withChatResults(
   AppDatabase db,
   LocalChatSnapshot snapshot,
 ) async {
@@ -44,6 +44,7 @@ LocalChatTurn _withResults(
   LocalChatTurn turn,
   Map<String, List<Map<Object?, Object?>>> changesByReceipt,
 ) {
+  final tables = <(String, String?), ChatTableChange>{};
   final firstBefore = <String, Map<Object?, Object?>?>{};
   final lastAfter = <String, Map<Object?, Object?>?>{};
   if (turn.undoneAt == null) {
@@ -52,16 +53,32 @@ LocalChatTurn _withResults(
         final before = change['before'];
         final after = change['after'];
         final entity = after ?? before;
-        if (entity is! Map ||
-            entity['kind'] != 'todo' ||
-            entity['id'] is! String) {
-          continue;
-        }
+        if (entity is! Map || entity['id'] is! String) continue;
         if (before != null && before is! Map ||
             after != null && after is! Map) {
           continue;
         }
         final id = entity['id'] as String;
+        final kind = entity['kind'];
+        if (kind == 'dataRow' || kind == 'dataTable') {
+          final data = entity['data'];
+          final parent = kind == 'dataTable'
+              ? id
+              : data is Map
+              ? data['table_id']
+              : null;
+          if (parent is! String || parent.isEmpty || id.isEmpty) continue;
+          final row = kind == 'dataRow' ? id : null;
+          final key = (parent, row);
+          tables[key] = (
+            tableId: parent,
+            rowId: row,
+            created: tables[key]?.created ?? (before == null),
+            deleted: after == null || (after as Map)['deleted_at'] != null,
+          );
+          continue;
+        }
+        if (kind != 'todo') continue;
         firstBefore.putIfAbsent(id, () => before as Map?);
         lastAfter[id] = after as Map?;
       }
@@ -101,5 +118,6 @@ LocalChatTurn _withResults(
     undoneAt: turn.undoneAt,
     createdTodoIds: List.unmodifiable(created),
     completedTodoIds: List.unmodifiable(completed),
+    tableChanges: List.unmodifiable(tables.values),
   );
 }

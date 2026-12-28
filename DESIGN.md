@@ -370,7 +370,9 @@ Kimi、DeepSeek、Claude、Gemini 和 OpenAI 使用来源明确的 SVG，浅色�
 
 `AiTodoCard` 使用实时待办内容，状态文字随当前数据呈现「已创建」「进行中」「已完成」「已取消」或「已恢复为待办」。状态位于标题下的元数据行，修改按钮位于卡片右侧，点击区为 48×48。卡片圆角为 12，边线为 0.5 逻辑像素。标题采用 13/18、元数据采用 12/16，垂直内边距为 4。左右有操作控件时各留 2，无对应操作控件时各留 8。具备完成操作时，卡片左侧放共享 `TodoCheckbox`，保存期间显示局部进度并禁用卡片操作，降低动态效果时使用静态省略号，保存成功后由已提交状态更新勾选和标题。已完成待办可通过同一控件恢复。[待办结果卡](lib/features/chat/widgets/ai_todo_card.dart)
 
-结果卡来自持久操作回执投影的 `createdTodoIds` 与 `completedTodoIds`，完成集合按本轮回执中的前后状态推导。两组 ID 合并去重，并按当前仍存在的待办生成内容卡。数据来源沿用 `workspace_operations` 的既有回执结构。生产结果的「撤销本次全部修改」集中在整轮尾部，多个待办共用一个入口。手工完成或恢复后的 Toast 提供本次待办变更的撤销。[回执投影](lib/data/local/chat_todo_results.dart)、[会话结果装配](lib/features/chat/widgets/chat_thread.dart)
+结果卡来自持久操作回执投影的 `createdTodoIds` 与 `completedTodoIds`，完成集合按本轮回执中的前后状态推导。两组 ID 合并去重，并按当前仍存在的待办生成内容卡。数据来源沿用 `workspace_operations` 的既有回执结构。生产结果的「撤销本次全部修改」集中在整轮尾部，多个待办共用一个入口。手工完成或恢复后的 Toast 提供本次待办变更的撤销。[回执投影](lib/data/local/chat_turn_results.dart)、[会话结果装配](lib/features/chat/widgets/chat_thread.dart)
+
+表格写入共用同一份回执。结果按表分组，每页最多展示五行。点表名打开整张表，点行打开实际记录，快问会把目标交接给主窗口。金额、日期时间和单位按表格页的格式显示。拒绝的行不进入结果列表，已删除或归档的记录停止跳转，撤销本轮后只保留决策历史。[表格结果卡](lib/core/agent/agent_table_results.dart)
 
 `TodoCheckbox` 在业务列表中的视觉圆形为 22，AI 结果和分页清单中为 18 逻辑像素，点击区采用 `todo-checkbox`。勾选由左向右显现，持续 240ms，采用 `easeOutCubic`，填充过渡为 160ms。`TodoSummary` 标题使用 200ms `easeOut` 过渡到次要文字色和删除线，日期、分类和优先级在下方自然换行。标题有效字号超过 20 时完整换行，常规字号最多两行。新完成回执卡在首次呈现时播放，进入历史会话时直接呈现已提交状态。降低动态效果时勾选、填充与标题立即更新。[完成控件](lib/core/todo/todo_checkbox.dart)、[待办摘要](lib/core/todo/todo_summary.dart)
 

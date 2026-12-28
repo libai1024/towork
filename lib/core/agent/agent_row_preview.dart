@@ -8,14 +8,28 @@ import '../../theme/app_text_styles.dart';
 
 String approvalRowName(BuildContext context, JsonObject change) {
   final row = approvalRowIdentity(change);
-  if (row == null) {
-    return context.strings.record(
-      (change['mutation'] as Map)['entity_id'].toString(),
-    );
-  }
-  return row.label == null
-      ? row.title
-      : context.strings.approvalFieldValue(row.label!, row.title);
+  if (row == null) return context.strings.thisRow;
+  return approvalCellName(context, row.title, row.label, row.type, row.unit);
+}
+
+String approvalCellName(
+  BuildContext context,
+  String title,
+  String? field,
+  String? type,
+  String? unit,
+) {
+  final s = context.strings;
+  final value = switch (type) {
+    'datetime' => _localInstant(title),
+    'boolean' => title == 'true' ? s.yes : s.no,
+    _ => title,
+  };
+  if (field == null) return value;
+  final label = unit == null || unit.isEmpty
+      ? field
+      : s.fieldWithUnit(field, unit);
+  return s.approvalFieldValue(label, value);
 }
 
 /// A calendar date has no time zone. A datetime is a stored instant.
@@ -75,7 +89,7 @@ class AgentRowPreview extends StatelessWidget {
       if (create || delete) {
         final values = create ? newValues : oldValues;
         final shownInFull =
-            id == identity?.field && identity?.title == values[id];
+            id == identity?.field && identity?.title == values[id]?.toString();
         if (!shownInFull && values[id] != null) {
           details.add(s.approvalFieldValue(label, cell(values)));
         }

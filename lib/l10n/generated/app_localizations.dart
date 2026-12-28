@@ -6213,6 +6213,18 @@ abstract class AppLocalizations {
   /// **'Restored this row'**
   String get restoredThisRow;
 
+  /// No description provided for @openResultTable.
+  ///
+  /// In en, this message translates to:
+  /// **'Open table “{name}”'**
+  String openResultTable(Object name);
+
+  /// No description provided for @openResultRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Open record “{name}”'**
+  String openResultRow(Object name);
+
   /// No description provided for @deletedThisRow.
   ///
   /// In en, this message translates to:

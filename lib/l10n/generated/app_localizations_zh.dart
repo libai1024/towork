@@ -3499,6 +3499,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get restoredThisRow => '恢复了这行';
 
   @override
+  String openResultTable(Object name) {
+    return '打开数据表「$name」';
+  }
+
+  @override
+  String openResultRow(Object name) {
+    return '打开记录「$name」';
+  }
+
+  @override
   String get deletedThisRow => '删除了这行';
 
   @override

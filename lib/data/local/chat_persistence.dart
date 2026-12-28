@@ -18,7 +18,7 @@ import '../../domain/settings/local_profile.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import '../../domain/workspace/workspace_validation.dart';
 import 'agent_run_store.dart';
-import 'chat_todo_results.dart';
+import 'chat_turn_results.dart';
 import 'app_database.dart';
 import 'app_preferences_store.dart';
 import 'memory_persistence.dart';
@@ -77,7 +77,7 @@ class ChatPersistence {
 
   Future<LocalChatSnapshot> load() => _guard(() async {
     final snapshot = _decoder.decode(await _query().get());
-    return withChatTodoResults(db, snapshot);
+    return withChatResults(db, snapshot);
   });
 
   /// 行级容错后的 watch：解码错误以错误事件下发且不终止流；上游查询
@@ -95,7 +95,7 @@ class ChatPersistence {
             if (closed) return;
             try {
               final snapshot = _decoder.decode(rows);
-              controller.add(await withChatTodoResults(db, snapshot));
+              controller.add(await withChatResults(db, snapshot));
               failures = 0;
             } catch (_) {
               failures++;

@@ -1018,6 +1018,8 @@
   "me": "自分",
   "createdThisRow": "行を作成",
   "restoredThisRow": "この行を復元しました",
+  "openResultTable": "テーブル「{name}」を開く",
+  "openResultRow": "レコード「{name}」を開く",
   "deletedThisRow": "行を削除",
   "viewOriginalImage": "元の画像を表示",
   "viewOriginal": "{v0} 元の画像を表示 ▸",

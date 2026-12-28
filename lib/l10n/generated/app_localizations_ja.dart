@@ -3565,6 +3565,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get restoredThisRow => 'この行を復元しました';
 
   @override
+  String openResultTable(Object name) {
+    return 'テーブル「$name」を開く';
+  }
+
+  @override
+  String openResultRow(Object name) {
+    return 'レコード「$name」を開く';
+  }
+
+  @override
   String get deletedThisRow => '行を削除';
 
   @override
