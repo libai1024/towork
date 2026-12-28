@@ -11,13 +11,14 @@ class ChatComposerControls extends StatefulWidget {
     required this.leading,
     required this.trailing,
     required this.actionSize,
-    this.model,
+    this.modelBuilder,
     this.attachment,
   });
 
   final Widget entry, leading, trailing;
   final double actionSize;
-  final Widget? model, attachment;
+  final Widget Function(bool iconOnly)? modelBuilder;
+  final Widget? attachment;
 
   @override
   State<ChatComposerControls> createState() => _ChatComposerControlsState();
@@ -30,9 +31,11 @@ class _ChatComposerControlsState extends State<ChatComposerControls> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final model = widget.model;
         final action = widget.actionSize;
-        final split = model != null && box.maxHeight >= action * 2.5;
+        final split =
+            widget.modelBuilder != null && box.maxHeight >= action * 2;
+        final compact = !split && box.maxWidth < 420;
+        final model = widget.modelBuilder?.call(compact);
         final entry = ConstrainedBox(
           key: _editor,
           constraints: BoxConstraints(
@@ -48,9 +51,11 @@ class _ChatComposerControlsState extends State<ChatComposerControls> {
                 child: Align(alignment: Alignment.centerLeft, child: model),
               )
             else ...[
-              if (model != null && box.maxWidth >= 420)
+              if (model != null)
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: box.maxWidth * .25),
+                  constraints: compact
+                      ? BoxConstraints.tightFor(width: action)
+                      : BoxConstraints(maxWidth: box.maxWidth * .25),
                   child: model,
                 ),
               Expanded(child: entry),

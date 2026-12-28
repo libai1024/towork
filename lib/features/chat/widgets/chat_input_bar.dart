@@ -441,8 +441,9 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                   _openAttachments,
                   key: const ValueKey('add-attachment'),
                 ),
-                model: widget.showModelSelector
-                    ? ChatModelButton(
+                modelBuilder: widget.showModelSelector
+                    ? (iconOnly) => ChatModelButton(
+                        iconOnly: iconOnly,
                         enabled: !active,
                         mobile: widget.mobile,
                         anchorKey: widget.modelAnchorKey,

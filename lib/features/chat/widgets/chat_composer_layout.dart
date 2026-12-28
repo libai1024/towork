@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 /// The keyboard can leave less than two rows in a landscape or split window.
 /// Keep an editor on screen before reserving space for floating navigation.
-double chatHeaderClearance(BoxConstraints box) => box.maxHeight < 160 ? 0 : 60;
+// Two 48-point rows, up to 52 points of skin padding, and a 60-point header.
+double chatHeaderClearance(BoxConstraints box) => box.maxHeight < 208 ? 0 : 60;
 
 /// Empty chat and Quick Ask place the editor below the content. Give the
 /// editor the actual remaining viewport limit, even when the keyboard moves.

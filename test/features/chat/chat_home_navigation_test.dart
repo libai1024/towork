@@ -2,15 +2,110 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:towork/app/appearance_skin_provider.dart';
 import 'package:towork/app/model_settings_provider.dart';
 import 'package:towork/app/providers.dart';
 import 'package:towork/app/workspace_state.dart';
 import 'package:towork/core/widgets/glass_surface.dart';
+import 'package:towork/domain/settings/appearance_skin.dart';
 import 'package:towork/features/chat/widgets/chat_header.dart';
+import 'package:towork/features/chat/widgets/chat_model_button.dart';
 import 'package:towork/main.dart';
 import 'package:towork/shell/router.dart';
 
 void main() {
+  for (final skin in AppearanceSkin.values) {
+    for (final conversation in [false, true]) {
+      testWidgets('小窗和高键盘始终可切换模型，保留输入状态 $skin 已有会话 $conversation', (
+        tester,
+      ) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 640);
+        tester.view.viewPadding = const FakeViewPadding(top: 24);
+        tester.view.padding = const FakeViewPadding(top: 24);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              currentAppearanceSkinProvider.overrideWithValue(skin),
+              whiteLightEnabledProvider.overrideWithValue(
+                skin == AppearanceSkin.standard,
+              ),
+            ],
+            child: const ToWorkApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final scope = ProviderScope.containerOf(
+          tester.element(find.byType(ToWorkApp)),
+        );
+        if (conversation) {
+          scope.read(currentSessionIdProvider.notifier).state = scope
+              .read(sessionListProvider)
+              .first
+              .id;
+          await tester.pumpAndSettle();
+        }
+        await tester.tap(find.byKey(const ValueKey('switch-to-keyboard')));
+        await tester.pumpAndSettle();
+        final field = find.byKey(const ValueKey('chat-text-input'));
+        final input = find.descendant(
+          of: field,
+          matching: find.byType(EditableText),
+        );
+        final editor = tester.state<EditableTextState>(input);
+        final controller = tester.widget<TextField>(field).controller!;
+        const value = TextEditingValue(
+          text: '明天去哪里',
+          selection: TextSelection(baseOffset: 2, extentOffset: 4),
+        );
+        controller.value = value;
+        await tester.pumpAndSettle();
+        final model = find.byType(ChatModelButton);
+        final add = find.byKey(const ValueKey('add-attachment'));
+        final send = find.byTooltip('发送消息');
+        final label = tester
+            .getSemantics(find.bySemanticsLabel(RegExp('^选择模型，')))
+            .label;
+        for (final (width, available) in [
+          (390, 190),
+          (320, 106),
+          (360, 140),
+          (390, 210),
+          (390, 360),
+        ]) {
+          tester.view.physicalSize = Size(width.toDouble(), 640);
+          tester.view.viewInsets = FakeViewPadding(bottom: 616.0 - available);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(tester.state<EditableTextState>(input), same(editor));
+          expect(controller.value, value);
+          for (final control in [model, field, add, send]) {
+            expect(
+              control.hitTestable(),
+              findsOneWidget,
+              reason: '$width x $available',
+            );
+          }
+          expect(find.bySemanticsLabel(label), findsOneWidget);
+          expect(tester.getSize(model).shortestSide, greaterThanOrEqualTo(48));
+          if (available == 106) {
+            expect(tester.getSize(model).width, 48);
+            await tester.tap(model);
+            await tester.pumpAndSettle();
+            final picker = find.byKey(const ValueKey('model-picker'));
+            expect(picker.hitTestable(), findsOneWidget);
+            expect(tester.getRect(picker).bottom, lessThanOrEqualTo(130));
+            await tester.binding.handlePopRoute();
+            await tester.pumpAndSettle();
+            expect(picker, findsNothing);
+            expect(controller.value, value);
+          }
+        }
+      });
+    }
+  }
+
   for (final conversation in [false, true]) {
     testWidgets('横屏键盘打开时多行草稿和发送按钮均可用，已有会话 $conversation', (tester) async {
       tester.view.devicePixelRatio = 1;

@@ -23,10 +23,12 @@ class ChatModelButton extends ConsumerStatefulWidget {
     super.key,
     this.enabled = true,
     this.mobile = false,
+    this.iconOnly = false,
     this.anchorKey,
   });
   final bool enabled;
   final bool mobile;
+  final bool iconOnly;
   final GlobalKey? anchorKey;
 
   @override
@@ -59,6 +61,15 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
         : model;
     final custom =
         !automatic && account?.profile.product == ProviderKind.custom;
+    final glyphSize = widget.iconOnly ? 19.0 : 15.0;
+    final glyph = automatic
+        ? Icon(LucideIcons.route, size: glyphSize, color: colors.labelSecondary)
+        : account != null || !live
+        ? BrandLogo(
+            brand: account?.iconFor() ?? brandOfModel(model),
+            size: glyphSize,
+          )
+        : null;
     return Tooltip(
       excludeFromSemantics: true,
       message: context.strings.chooseModel,
@@ -77,7 +88,10 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
         child: ExcludeSemantics(
           child: Container(
             margin: raised
-                ? EdgeInsets.symmetric(vertical: widget.mobile ? 6 : 4)
+                ? EdgeInsets.symmetric(
+                    vertical: widget.mobile ? 6 : 4,
+                    horizontal: widget.iconOnly ? 6 : 0,
+                  )
                 : EdgeInsets.zero,
             constraints: BoxConstraints(minHeight: raised ? 36 : 44),
             decoration: raised
@@ -86,46 +100,44 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
                     borderRadius: BorderRadius.circular(20),
                   )
                 : null,
-            padding: EdgeInsets.symmetric(horizontal: raised ? 12 : 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (automatic) ...[
-                    Icon(
-                      LucideIcons.route,
-                      size: 15,
-                      color: colors.labelSecondary,
-                    ),
-                    const SizedBox(width: 5),
-                  ] else if (account != null || !live) ...[
-                    BrandLogo(
-                      brand: account == null
-                          ? brandOfModel(model)
-                          : account.iconFor(),
-                      size: 15,
-                    ),
-                    const SizedBox(width: 5),
-                  ],
-                  Flexible(
-                    child: ModelIdentityLabel(
-                      provider: custom
-                          ? accounts!.providerName(account!)
-                          : null,
-                      model: custom ? account!.profile.model : label,
-                      style: AppTextStyles.modelLabel.copyWith(
-                        color: raised
-                            ? colors.labelPrimary
-                            : colors.labelSecondary,
-                      ),
+            padding: widget.iconOnly
+                ? EdgeInsets.zero
+                : EdgeInsets.symmetric(horizontal: raised ? 12 : 8),
+            child: widget.iconOnly
+                ? Center(
+                    heightFactor: 1,
+                    child:
+                        glyph ??
+                        Icon(
+                          LucideIcons.plug,
+                          size: glyphSize,
+                          color: colors.labelSecondary,
+                        ),
+                  )
+                : Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (glyph != null) ...[glyph, const SizedBox(width: 5)],
+                        Flexible(
+                          child: ModelIdentityLabel(
+                            provider: custom
+                                ? accounts!.providerName(account!)
+                                : null,
+                            model: custom ? account!.profile.model : label,
+                            style: AppTextStyles.modelLabel.copyWith(
+                              color: raised
+                                  ? colors.labelPrimary
+                                  : colors.labelSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
           ),
         ),
       ),
