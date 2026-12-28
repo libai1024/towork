@@ -150,84 +150,86 @@ class _ChatHistoryViewportState extends ConsumerState<ChatHistoryViewport> {
     const listKey = ValueKey('chat-message-list');
     const center = ValueKey('chat-matched-rows');
     final padding = widget.padding;
-    return PageStorage(
-      bucket: _position.bucket,
-      child: KeyedSubtree(
-        key: const PageStorageKey('chat-scroll-position'),
-        child: ChatAutoScroll(
-          key: ObjectKey(_position),
-          bottomInset: padding.bottom,
-          controller: widget.controller,
-          sessionId: widget.sessionId,
-          latestUserId: widget.latestUserId,
-          initiallyFollow:
-              !_paused || (match == null && _position.origin != null),
-          onFollowingChanged: _remember,
-          onJumpToLatest: at == null ? null : () => setState(_goToLatest),
-          child: at == null
-              ? ListView.builder(
-                  key: listKey,
-                  controller: widget.controller,
-                  padding: padding,
-                  itemCount: widget.rows.length,
-                  findChildIndexCallback: indexFor,
-                  itemBuilder: item,
-                )
-              : LayoutBuilder(
-                  builder: (context, constraints) {
-                    final height = constraints.maxHeight;
-                    final anchor = match == null
-                        ? 1.0
-                        : height > 0
-                        ? ((padding.top + 12) / height).clamp(0.0, .5)
-                        : 0.0;
-                    return CustomScrollView(
-                      key: listKey,
-                      controller: widget.controller,
-                      center: center,
-                      anchor: anchor,
-                      semanticChildCount: widget.rows.length,
-                      slivers: [
-                        if (at > 0)
+    return SelectionArea(
+      key: ObjectKey(_position),
+      child: PageStorage(
+        bucket: _position.bucket,
+        child: KeyedSubtree(
+          key: const PageStorageKey('chat-scroll-position'),
+          child: ChatAutoScroll(
+            bottomInset: padding.bottom,
+            controller: widget.controller,
+            sessionId: widget.sessionId,
+            latestUserId: widget.latestUserId,
+            initiallyFollow:
+                !_paused || (match == null && _position.origin != null),
+            onFollowingChanged: _remember,
+            onJumpToLatest: at == null ? null : () => setState(_goToLatest),
+            child: at == null
+                ? ListView.builder(
+                    key: listKey,
+                    controller: widget.controller,
+                    padding: padding,
+                    itemCount: widget.rows.length,
+                    findChildIndexCallback: indexFor,
+                    itemBuilder: item,
+                  )
+                : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final height = constraints.maxHeight;
+                      final anchor = match == null
+                          ? 1.0
+                          : height > 0
+                          ? ((padding.top + 12) / height).clamp(0.0, .5)
+                          : 0.0;
+                      return CustomScrollView(
+                        key: listKey,
+                        controller: widget.controller,
+                        center: center,
+                        anchor: anchor,
+                        semanticChildCount: widget.rows.length,
+                        slivers: [
+                          if (at > 0)
+                            SliverPadding(
+                              padding: tail
+                                  ? padding
+                                  : padding.copyWith(bottom: 0),
+                              sliver: SliverList(
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, i) => item(context, at - 1 - i),
+                                  childCount: at,
+                                  semanticIndexCallback: (_, i) => at - 1 - i,
+                                  findChildIndexCallback: (key) {
+                                    final i = indexFor(key);
+                                    return i == null || i >= at
+                                        ? null
+                                        : at - 1 - i;
+                                  },
+                                ),
+                              ),
+                            ),
                           SliverPadding(
+                            key: center,
                             padding: tail
-                                ? padding
-                                : padding.copyWith(bottom: 0),
+                                ? EdgeInsets.zero
+                                : padding.copyWith(top: 0),
                             sliver: SliverList(
                               delegate: SliverChildBuilderDelegate(
-                                (context, i) => item(context, at - 1 - i),
-                                childCount: at,
-                                semanticIndexCallback: (_, i) => at - 1 - i,
+                                (context, i) => item(context, i + at),
+                                childCount: widget.rows.length - at,
+                                semanticIndexOffset: at,
                                 findChildIndexCallback: (key) {
                                   final i = indexFor(key);
-                                  return i == null || i >= at
-                                      ? null
-                                      : at - 1 - i;
+                                  return i == null || i < at ? null : i - at;
                                 },
                               ),
                             ),
                           ),
-                        SliverPadding(
-                          key: center,
-                          padding: tail
-                              ? EdgeInsets.zero
-                              : padding.copyWith(top: 0),
-                          sliver: SliverList(
-                            delegate: SliverChildBuilderDelegate(
-                              (context, i) => item(context, i + at),
-                              childCount: widget.rows.length - at,
-                              semanticIndexOffset: at,
-                              findChildIndexCallback: (key) {
-                                final i = indexFor(key);
-                                return i == null || i < at ? null : i - at;
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                        ],
+                      );
+                    },
+                  ),
+          ),
         ),
       ),
     );

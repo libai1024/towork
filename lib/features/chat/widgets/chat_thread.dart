@@ -249,17 +249,25 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       itemBuilder: (context, index) {
         final row = rows[index];
         final msg = row.message;
+        final body = _buildMessage(
+          msg,
+          streaming: msg.id == streamingId,
+          replyText: row.replyText,
+          hasResultCards: runsWithCards.contains(msg.runId),
+        );
         return Column(
           children: [
             if (row.showDate)
-              Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 4),
-                child: Text(
-                  _dateLabel(msg.createdAt),
-                  style: AppTextStyles.caption.copyWith(
-                    color: PlushEdgeScope.referenceHomeOf(context)
-                        ? WinterHomePalette.of(context).secondary
-                        : c.labelTertiary,
+              SelectionContainer.disabled(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
+                  child: Text(
+                    _dateLabel(msg.createdAt),
+                    style: AppTextStyles.caption.copyWith(
+                      color: PlushEdgeScope.referenceHomeOf(context)
+                          ? WinterHomePalette.of(context).secondary
+                          : c.labelTertiary,
+                    ),
                   ),
                 ),
               ),
@@ -271,27 +279,27 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildMessage(
-                    msg,
-                    streaming: msg.id == streamingId,
-                    replyText: row.replyText,
-                    hasResultCards: runsWithCards.contains(msg.runId),
-                  ),
+                  if (msg.type == ChatMessageType.text)
+                    body
+                  else
+                    SelectionContainer.disabled(child: body),
                   if (row.replyText != null &&
                       row.replyText!.isNotEmpty &&
                       msg.type != ChatMessageType.agentRun &&
                       msg.id != streamingId)
-                    Row(
-                      children: [
-                        ReplyCopyButton(text: row.replyText!),
-                        if (row.stopped)
-                          Text(
-                            context.strings.stopped,
-                            style: AppTextStyles.caption.copyWith(
-                              color: c.labelSecondary,
+                    SelectionContainer.disabled(
+                      child: Row(
+                        children: [
+                          ReplyCopyButton(text: row.replyText!),
+                          if (row.stopped)
+                            Text(
+                              context.strings.stopped,
+                              style: AppTextStyles.caption.copyWith(
+                                color: c.labelSecondary,
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                 ],
               ),

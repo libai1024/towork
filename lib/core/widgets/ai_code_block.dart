@@ -53,38 +53,40 @@ class AiCodeBlock extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 14, right: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    language.isEmpty ? context.strings.code : language,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.caption.copyWith(
+          SelectionContainer.disabled(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 14, right: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      language.isEmpty ? context.strings.code : language,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.caption.copyWith(
+                        color: c.labelSecondary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: context.strings.copyCode,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: () => copyTextWithFeedback(
+                      context,
+                      code,
+                      success: context.strings.codeCopied,
+                    ),
+                    icon: Icon(
+                      LucideIcons.copy,
+                      size: 16,
                       color: c.labelSecondary,
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: context.strings.copyCode,
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  onPressed: () => copyTextWithFeedback(
-                    context,
-                    code,
-                    success: context.strings.codeCopied,
-                  ),
-                  icon: Icon(
-                    LucideIcons.copy,
-                    size: 16,
-                    color: c.labelSecondary,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           Divider(height: .5, thickness: .5, color: c.separator),

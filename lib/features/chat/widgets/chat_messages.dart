@@ -166,7 +166,7 @@ class AiTextMessage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (message.content.isEmpty)
-            const _ThinkingIndicator()
+            const SelectionContainer.disabled(child: _ThinkingIndicator())
           else
             _StreamingText(
               text: message.content,
@@ -337,7 +337,9 @@ class _StreamingTextState extends State<_StreamingText>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        widget.streaming ? content : SelectionArea(child: content),
+        SelectionContainer.maybeOf(context) == null
+            ? SelectionArea(child: content)
+            : content,
         if (widget.streaming)
           AnimatedBuilder(
             animation: _cursor,
