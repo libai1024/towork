@@ -16,6 +16,10 @@
 
 ## 实施记录
 
+2026-12-28。**安卓试用包 1.3.2-preview（26）**　采用[紧凑轻提示](../lib/core/widgets/app_toast.dart)，常规文字 12、行高 16，短提示按内容收窄。主窗口和快问优先在输入框上方显示，撤销和关闭保留至少 44 的触控范围。默认浅色和「Claude 白」预览继续分开，切换外观后维持原有选择。录音中断的转写、未发送的附件和设置页未保存的更改均有专门的离开或恢复处理。
+
+**Agent 操作回归**　同名待办的[选择与重选](../test/agent/chat_record_components_test.dart)限定本轮目标。「都不是」只允许查询或澄清，已写入的操作不能重选覆盖。选中重复待办仍需确认，创建系列仅显示首条结果。表格审批支持保留已取消的勾选，刷新时标明已移除的记录，撤销后的结果在后续上下文中标记失效。Android 新增[可选联机验收](../tool/free_probes/README.md)，使用独立限额账户和空白模拟器。常规测试与 CI 不发起付费模型请求。
+
 2026-11-19。P0 的完整本地输入保存在 `refs/towork/architecture/input-20261119`（`845c2cb`）。在独立 worktree 校验离线语音资源并通过 1,187 项普通测试。工具链为 Flutter 3.47.5、Dart 3.13.4，pubspec.lock 的 SHA-256 为 `5e15b69ddabdd48e5b2575c6eef3165837a0669f36dad31f3db255f2657aa3a5`。原 Android 宿主 1.1.11+16 的 APK 摘要为 `9b84346466fab00025fe93b68fdbcaf85459309823649616fce685ba8b61d7cc`，编译基线为 `.flutter_patcher/baselines/release-default-16-arm64-v8a.tar.gz`。历史 APK 对应的源码提交尚待核实。公开仓库从经过筛选的源码快照开始。[GitHub 仓库](https://github.com/libai1024/towork)
 
 | 工作包 | 已实现与本地证据 |
