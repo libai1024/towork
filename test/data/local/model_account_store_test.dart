@@ -270,6 +270,85 @@ void main() {
     expect(await db.pendingCleanup(), isEmpty);
   });
 
+  for (final migrated in [false, true]) {
+    test(
+      'first usable custom account replaces an unkeyed selection migrated=$migrated',
+      () async {
+        if (migrated) {
+          final migration = File('${dir.path}/no-key.sqlite');
+          final raw = sqlite3.sqlite3.open(migration.path);
+          raw.execute(
+            File('test/fixtures/local/schema_v12.sql').readAsStringSync(),
+          );
+          raw.execute('PRAGMA user_version = 12');
+          raw.execute(
+            "INSERT INTO provider_configurations VALUES(1,'code','china',"
+            "'kimi-for-coding',1,7,NULL)",
+          );
+          raw.close();
+          await db.close();
+          db = AppDatabase.background(migration);
+          service = open();
+        } else {
+          final first = await service.save(profile: kimi, newKey: 'removed');
+          await service.settings.deleteKey(
+            expectedVersion: first.configuration.version,
+          );
+        }
+        final before = await service.load();
+        expect(before.active!.hasCredential, isFalse);
+        final saved = await service.save(
+          profile: ModelProfile(
+            product: ProviderKind.custom,
+            model: 'chat-lab',
+            baseUrl: 'https://lab.test/v1',
+          ),
+          newKey: 'local-test',
+        );
+        expect(saved.active?.profile.model, 'chat-lab');
+        expect(saved.configuration.version, before.configuration.version + 1);
+        expect(saved.accounts, hasLength(2));
+        expect(saved.byId(before.activeId!)?.hasCredential, isFalse);
+        final credential = await service.settings.runtimeCredential(
+          expectedVersion: saved.configuration.version,
+        );
+        expect(credential.secret, 'local-test');
+        final another = await service.save(profile: glm, newKey: 'backup');
+        expect(another.activeId, saved.activeId);
+      },
+    );
+  }
+
+  test('removal skips manual, paused and exhausted alternatives', () async {
+    final first = await service.save(profile: kimi, newKey: 'key-1');
+    final manual = await service.save(
+      profile: glm,
+      newKey: 'key-2',
+      autoRoute: false,
+    );
+    final paused = await service.save(profile: deepseek, newKey: 'key-3');
+    final spent = await service.save(profile: glm, newKey: 'key-4');
+    final available = await service.save(profile: deepseek, newKey: 'key-5');
+    final store = SqliteModelAccountStore(db);
+    await store.recordCooldown(
+      paused.accounts.last.id,
+      until: now.add(const Duration(hours: 1)),
+      reason: 'test',
+    );
+    await store.recordQuota(
+      spent.accounts.last.id,
+      QuotaSnapshot(fetchedAt: now, balance: 0, currency: 'USD'),
+    );
+    final next = await service.remove(first.activeId!, expected: available);
+    expect(next.activeId, available.accounts.last.id);
+    final none = await service.remove(next.activeId!);
+    expect(none.activeId, isNull);
+    expect(none.configuration.credentialRef, isNull);
+    expect(none.accounts, hasLength(3));
+    final explicit = await service.activate(manual.accounts.last.id);
+    expect(explicit.activeId, manual.accounts.last.id);
+  });
+
   test('removing the active account falls back to the next one', () async {
     final first = await service.save(profile: kimi, newKey: 'kimi-secret');
     await service.save(profile: glm, newKey: 'glm-secret');

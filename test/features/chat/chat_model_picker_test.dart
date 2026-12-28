@@ -459,6 +459,31 @@ void main() {
     },
   );
 
+  testWidgets('没填密钥的旧账户显示连接入口并允许补填', (tester) async {
+    await add(ProviderKind.deepseek);
+    await service.settings.deleteKey(
+      expectedVersion: store.configuration.version,
+    );
+    await mount(tester);
+    expect(find.text('连接模型'), findsOneWidget);
+    expect(menuText('添加模型账户'), findsOneWidget);
+    expect(menuText('自动换用'), findsNothing);
+    await provider(tester, 'deepseek');
+    expect(menuText('添加 Key').hitTestable(), findsOneWidget);
+    expect(
+      find.byKey(
+        ValueKey(
+          'model-${store.activeId}-${store.configuration.profile.model}',
+        ),
+      ),
+      findsNothing,
+    );
+    await tester.tap(menuText('添加 Key'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('model-picker')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('empty account list offers management in compact menu', (
     tester,
   ) async {

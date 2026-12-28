@@ -256,6 +256,7 @@ class SqliteModelAccountStore implements ModelAccountStore {
   Future<ModelAccountsSnapshot> removeAccount(
     String id, {
     required ModelAccountsSnapshot expected,
+    required DateTime now,
   }) => db.transaction(() async {
     final before = await _readAccounts();
     before.requireUnchanged(expected);
@@ -268,7 +269,7 @@ class SqliteModelAccountStore implements ModelAccountStore {
     await ModelDisplayStore(db).put(id, const ModelDisplay.empty());
     await _compact(rest);
     if (before.activeId == id) {
-      final fallback = rest.where((r) => r.hasCredential).firstOrNull;
+      final fallback = ModelRouter.candidates(rest, now: now).firstOrNull;
       await db.writeActiveConfiguration(
         before.configurationFor(fallback),
         accountId: fallback?.id,

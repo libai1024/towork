@@ -223,6 +223,7 @@ class FakeKimiConfigurationStore
   Future<ModelAccountsSnapshot> removeAccount(
     String id, {
     required ModelAccountsSnapshot expected,
+    required DateTime now,
   }) async {
     final before = _snapshot;
     before.requireUnchanged(expected);
@@ -233,7 +234,7 @@ class FakeKimiConfigurationStore
     final rest = _snapshot.accounts;
     _compact(rest);
     if (activeId == id) {
-      final fallback = rest.where((r) => r.hasCredential).firstOrNull;
+      final fallback = ModelRouter.candidates(rest, now: now).firstOrNull;
       configuration = before.configurationFor(fallback);
       activeId = fallback?.id;
     }

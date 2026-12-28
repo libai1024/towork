@@ -174,6 +174,15 @@ class ModelAccountsSnapshot {
     return null;
   }
 
+  /// A legacy row can outlive its key. Preserve it for editing, but do not
+  /// present it as a connected model.
+  ModelAccount? get connectedActive {
+    final row = active;
+    return row?.hasCredential == true ? row : null;
+  }
+
+  bool get hasCredentials => accounts.any((row) => row.hasCredential);
+
   /// 比较用户在菜单里看到的列表。后台刷新的冷却和额度不影响确认。
   void requireUnchanged(
     ModelAccountsSnapshot expected, {
@@ -264,10 +273,11 @@ abstract interface class ModelAccountStore {
     required ModelAccountsSnapshot expected,
   });
 
-  /// 同一事务内删除、重新编号，并在必要时切换到第一个有 Key 的账户。
+  /// 删除和重新编号时，按事务内最新状态挑选允许自动接替的账户。
   Future<ModelAccountsSnapshot> removeAccount(
     String id, {
     required ModelAccountsSnapshot expected,
+    required DateTime now,
   });
 
   /// 冷却与额度是观测数据，不改变配置版本。

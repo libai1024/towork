@@ -49,11 +49,11 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
     final raised = colors.whitePreview;
     final model = ref.watch(chatModelProvider);
     final accounts = ref.watch(liveModelAccountsProvider);
-    final account = accounts?.active;
+    final account = accounts?.connectedActive;
     final live = ref.watch(localChatRuntimeProvider) != null;
     final automatic =
         live &&
-        account != null &&
+        accounts?.hasCredentials == true &&
         ref.watch(
           appPreferencesSnapshotProvider.select((value) => value.autoRoute),
         );

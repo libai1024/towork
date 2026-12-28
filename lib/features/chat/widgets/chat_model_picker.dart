@@ -267,7 +267,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
     final groups = widget.demo
         ? {(ProviderKind.moonshot, null)}
         : snapshot!.accounts.map(_groupOf).toSet();
-    final active = snapshot?.active;
+    final active = snapshot?.connectedActive;
     String? iconValue((ProviderKind, String?) group) {
       if (group.$2 == null) return null;
       final custom = snapshot?.byId(group.$2!);
@@ -281,7 +281,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
     }
 
     return [
-      if (!widget.demo && groups.isNotEmpty)
+      if (!widget.demo && snapshot!.hasCredentials)
         ChatModelPickerRow(
           label: context.strings.automaticFallback,
           leading: Icon(LucideIcons.route, size: 16, color: c.labelPrimary),
@@ -317,7 +317,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
           onTap: _saving ? null : () => setState(() => _group = group),
         ),
       if (!widget.demo) ...[
-        if (groups.isEmpty)
+        if (!snapshot!.hasCredentials)
           ChatModelPickerRow(
             label: context.strings.addModelAccount,
             leading: Icon(LucideIcons.plus, size: 16, color: c.labelPrimary),
@@ -349,7 +349,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
     final accounts = snapshot.accounts
         .where((a) => _groupOf(a) == _group)
         .toList();
-    final active = snapshot.active;
+    final active = snapshot.connectedActive;
     final now = watchModelStatusTime(ref, accounts);
     return [
       for (final (index, account) in accounts.indexed) ...[
@@ -364,30 +364,47 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
               ),
             ),
           ),
-        // Include saved/custom/retired models so existing accounts stay usable.
-        for (final model in {
-          account.profile.model,
-          ...account.descriptor.models.map((preset) => preset.id),
-        })
+        if (!account.hasCredential)
           ChatModelPickerRow(
-            key: ValueKey('model-${account.id}-$model'),
-            label: account.descriptor.preset(model)?.label ?? model,
-            showFullLabel: account.profile.product == ProviderKind.custom,
-            leading: BrandLogo(brand: account.iconFor(model)),
-            semanticValue: account.profile.product == ProviderKind.custom
-                ? modelIconValue(context.strings, model, account.display.icons)
-                : null,
-            semanticLabel: account.profile.product == ProviderKind.custom
-                ? '${snapshot.providerName(account)}，$model'
-                : model,
-            selected:
-                !autoRoute &&
-                snapshot.activeId == account.id &&
-                account.profile.model == model,
-            onTap: _saving || !account.hasCredential
+            label: context.strings.addKey,
+            leading: Icon(
+              LucideIcons.keyRound,
+              size: 16,
+              color: c.labelPrimary,
+            ),
+            onTap: _saving
                 ? null
-                : () => _selectAccount(snapshot, account, model),
-          ),
+                : () => _openAccountPage(AppRoutes.modelAccount(account.id)),
+          )
+        // Include saved/custom/retired models so existing accounts stay usable.
+        else
+          for (final model in {
+            account.profile.model,
+            ...account.descriptor.models.map((preset) => preset.id),
+          })
+            ChatModelPickerRow(
+              key: ValueKey('model-${account.id}-$model'),
+              label: account.descriptor.preset(model)?.label ?? model,
+              showFullLabel: account.profile.product == ProviderKind.custom,
+              leading: BrandLogo(brand: account.iconFor(model)),
+              semanticValue: account.profile.product == ProviderKind.custom
+                  ? modelIconValue(
+                      context.strings,
+                      model,
+                      account.display.icons,
+                    )
+                  : null,
+              semanticLabel: account.profile.product == ProviderKind.custom
+                  ? '${snapshot.providerName(account)}，$model'
+                  : model,
+              selected:
+                  !autoRoute &&
+                  snapshot.activeId == account.id &&
+                  account.profile.model == model,
+              onTap: _saving
+                  ? null
+                  : () => _selectAccount(snapshot, account, model),
+            ),
       ],
       if (active != null &&
           _groupOf(active) == _group &&

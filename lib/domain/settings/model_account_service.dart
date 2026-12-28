@@ -91,9 +91,11 @@ class ModelAccountService {
           account,
           expectedAccount: existing,
           updateDisplay: display != null,
-          // 第一个账户自动成为当前账户。
+          // A migrated configuration without a key is not a usable account.
           activate:
-              activate || before.accounts.isEmpty || before.active == null,
+              activate ||
+              !before.hasCredentials ||
+              (existing == null && before.active == null),
           expectedVersion: before.configuration.version,
         );
       },
@@ -208,6 +210,7 @@ class ModelAccountService {
     final after = await store.removeAccount(
       id,
       expected: expected ?? await store.readAccounts(),
+      now: _clock(),
     );
     await settings.sweepCredentials();
     return after;
