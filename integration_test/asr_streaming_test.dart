@@ -198,6 +198,7 @@ Future<_Run> _stream(AsrEngineConfig engine, Uint8List pcm) async {
           done.completeError(SpeechFailure(event.error!));
         case SpeechEventKind.level:
           run.peak = math.max(run.peak, event.level);
+        case SpeechEventKind.interrupted:
         case SpeechEventKind.listening:
       }
     });

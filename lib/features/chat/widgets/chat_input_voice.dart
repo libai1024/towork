@@ -61,7 +61,7 @@ mixin _ChatInputVoice
       if (state != AppLifecycleState.inactive) _endPreparation(capture);
       return;
     }
-    _useKeyboard(focus: false);
+    capture.interrupt();
   }
 
   /// 已触发「开始录音」震动的相位，避免 recording 期间重复震动。
@@ -145,6 +145,11 @@ mixin _ChatInputVoice
     navigation?.addListener(onNavigate);
     final unsubscribe = capture.addListener((snapshot) {
       if (!mounted || !identical(_capture, capture)) return;
+      if (capture.interrupted) {
+        _editingVoice = false;
+        _holding = false;
+        _zone = VoiceZone.none;
+      }
       // 进入录音那一下给清晰的开始震动（每次新录音只震一次）。
       final phaseChanged = snapshot.phase != _lastPhase;
       if (phaseChanged) {
@@ -309,7 +314,7 @@ mixin _ChatInputVoice
     scheduleMicrotask(() => release(text));
   }
 
-  void _useKeyboard({bool focus = true}) {
+  void _useKeyboard() {
     // The local send may already have committed. A stale tap from the
     // preceding countdown frame cannot turn it into an unsent draft.
     final capture = _capture;
@@ -317,12 +322,11 @@ mixin _ChatInputVoice
     if (phase == SpeechPhase.submitting) return;
     if (capture != null &&
         (phase == SpeechPhase.recording || phase == SpeechPhase.finalizing)) {
-      // Stop the mic now and let the decoder flush its final segment. A
-      // background interruption must never send or reopen the keyboard.
+      // Explicit editing waits for the final segment before focusing.
       setState(() {
         _holding = false;
         _zone = VoiceZone.none;
-        _editingVoice = focus;
+        _editingVoice = true;
       });
       unawaited(capture.stop(forEditing: true));
       return;
@@ -331,7 +335,7 @@ mixin _ChatInputVoice
     _clearCapture();
     _retainDraft(text);
     setState(() => _mode = ChatInputMode.keyboard);
-    if (focus) widget.focusNode.requestFocus();
+    widget.focusNode.requestFocus();
   }
 
   void _accessibleVoice() {
@@ -357,9 +361,8 @@ mixin _ChatInputVoice
         zone != VoiceZone.cancel) {
       _endPreparation(capture);
     } else if (cancelled) {
-      // 系统打断（来电、下拉通知栏等）不是用户的取消意图：
-      // 已识别文本按草稿保留，与生命周期打断的行为一致。
-      capture.cancel(keepDraft: true);
+      // 系统打断时保留尾音，主动滑到取消区再松手仍然直接丢弃。
+      capture.interrupt();
     } else if (zone == VoiceZone.cancel) {
       _clearCapture();
     } else if (zone == VoiceZone.revise) {

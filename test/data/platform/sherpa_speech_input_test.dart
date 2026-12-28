@@ -18,7 +18,10 @@ class _Store extends OfflineAsrModelStore {
   bool get isReady => true;
 }
 
-class _Recorder implements AsrRecorder {
+class _Recorder implements InterruptibleAsrRecorder {
+  final pauses = StreamController<void>.broadcast();
+  @override
+  Stream<void> get interruptions => pauses.stream;
   final chunks = StreamController<Uint8List>.broadcast();
   final permissions = <bool>[];
   int starts = 0, stops = 0, disposals = 0;
@@ -122,6 +125,7 @@ void main() {
   tearDown(() async {
     await input.dispose();
     await recorder.chunks.close();
+    await recorder.pauses.close();
   });
   Future<void> record() async {
     await input.start('one', locale: 'zh-CN', onDevice: true);
@@ -330,6 +334,75 @@ void main() {
       expect(decoder.decodes, 0);
     },
   );
+  for (final streaming in [true, false]) {
+    test('音频焦点被系统拿走时停止一次并解完最后一段，流式=$streaming', () async {
+      decoder.streaming = streaming;
+      await record();
+      final ended = input.events.firstWhere(
+        (e) => e.kind == SpeechEventKind.ended,
+      );
+      recorder.pauses
+        ..add(null)
+        ..add(null);
+      await ended.timeout(const Duration(seconds: 2));
+      expect(events.map((event) => event.kind), [
+        SpeechEventKind.listening,
+        SpeechEventKind.interrupted,
+        SpeechEventKind.finalResult,
+        SpeechEventKind.ended,
+      ]);
+      expect(events[2].text, startsWith('明天开会'));
+      expect(recorder.stops, 1);
+      expect(recorder.disposals, 1);
+      expect(recorder.pauses.hasListener, isFalse);
+      expect(decoder.finishes, streaming ? 1 : 0);
+      expect(decoder.decodes, streaming ? 0 : 1);
+      await input.start('two', locale: 'zh-CN', onDevice: true);
+      expect(events.last.captureId, 'two');
+      expect(events.last.kind, SpeechEventKind.listening);
+      await input.cancel('two');
+      expect(recorder.stops, 2);
+      expect(recorder.pauses.hasListener, isFalse);
+    });
+  }
+
+  test('打开麦克风时被打断不进入录音，迟到的启动不能占用下一次录音', () async {
+    final gate = recorder.startGate = Completer<void>();
+    final pending = input.start('opening', locale: 'zh-CN', onDevice: true);
+    await Future<void>.delayed(Duration.zero);
+    expect(recorder.pauses.hasListener, isTrue);
+    recorder.pauses.add(null);
+    await Future<void>.delayed(Duration.zero);
+    expect(events.single.error, SpeechFailureCode.interrupted);
+    expect(recorder.stops, 1);
+    expect(recorder.disposals, 1);
+    recorder.startGate = null;
+    await input.start('next', locale: 'zh-CN', onDevice: true);
+    gate.complete();
+    await pending;
+    expect(events, hasLength(2));
+    expect(events.last.captureId, 'next');
+    expect(events.last.kind, SpeechEventKind.listening);
+  });
+
+  test('暂停和用户松手重叠时只收尾一次，取消后不写入迟到结果', () async {
+    final gate = decoder.gate = Completer<String>();
+    await record();
+    recorder.pauses.add(null);
+    await Future<void>.delayed(Duration.zero);
+    final stopping = input.stop('one');
+    await input.cancel('one');
+    gate.complete('不要写回');
+    await stopping;
+    expect(events.map((e) => e.kind), [
+      SpeechEventKind.listening,
+      SpeechEventKind.interrupted,
+    ]);
+    expect(recorder.stops, 1);
+    expect(recorder.disposals, 1);
+    expect(decoder.decodes, 1);
+  });
+
   test('empty audio ends as noResult without invoking the model', () async {
     await input.start('one', locale: 'zh-CN', onDevice: true);
     await input.stop('one');

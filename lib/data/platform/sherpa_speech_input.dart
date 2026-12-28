@@ -3,11 +3,13 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
-import 'package:record/record.dart' as record;
 
 import '../../domain/speech/speech_input.dart';
 import 'offline_asr_decoder.dart';
 import 'offline_asr_model_store.dart';
+import 'pcm_recorder.dart';
+
+export 'pcm_recorder.dart';
 
 /// Resolves the engine to load now; null means no recognizer is installed.
 typedef AsrEngineLoader = Future<AsrEngineConfig?> Function();
@@ -150,6 +152,12 @@ class SherpaSpeechInput implements SpeechInput {
         throw const SpeechFailure(SpeechFailureCode.permissionDenied);
       }
 
+      if (recorder is InterruptibleAsrRecorder) {
+        current.interruptions = recorder.interruptions.listen(
+          (_) => _interrupt(current),
+          onError: (Object _) => _interrupt(current),
+        );
+      }
       current.pcmRequested = true;
       final chunks = await recorder.startPcm();
       if (!_current(current)) return;
@@ -250,6 +258,19 @@ class SherpaSpeechInput implements SpeechInput {
     if (_current(capture)) {
       _events.add(SpeechEvent(capture.id, kind, text: text, error: error));
     }
+  }
+
+  void _interrupt(_ActiveCapture capture) {
+    if (!_current(capture) || capture.interrupted || capture.finishing) return;
+    capture.interrupted = true;
+    if (capture.subscription == null) {
+      // Audio focus was lost while the system was opening the microphone.
+      unawaited(_fail(capture, SpeechFailureCode.interrupted));
+      return;
+    }
+    _emit(capture, SpeechEventKind.interrupted);
+    // Also close the recorder when there is no UI subscriber.
+    unawaited(stop(capture.id));
   }
 
   Future<void> _fail(_ActiveCapture capture, SpeechFailureCode error) async {
@@ -355,7 +376,11 @@ class SherpaSpeechInput implements SpeechInput {
     final recorder = capture.recorder;
     if (recorder == null) return;
     try {
-      await capture.subscription?.cancel();
+      await Future.wait([
+        if (capture.interruptions case final events?) events.cancel(),
+        if (capture.subscription case final chunks?) chunks.cancel(),
+      ]);
+      capture.interruptions = null;
       capture.subscription = null;
     } finally {
       try {
@@ -386,37 +411,6 @@ class SherpaSpeechInput implements SpeechInput {
   }
 }
 
-abstract interface class AsrRecorder {
-  Future<bool> hasPermission({bool request = true});
-  Future<Stream<Uint8List>> startPcm();
-  Future<void> stopPcm();
-  Future<void> dispose();
-}
-
-typedef RecorderFactory = Future<AsrRecorder> Function();
-
-class RecordPcmRecorder implements AsrRecorder {
-  final _recorder = record.AudioRecorder();
-  @override
-  Future<bool> hasPermission({bool request = true}) =>
-      _recorder.hasPermission(request: request);
-  @override
-  Future<Stream<Uint8List>> startPcm() => _recorder.startStream(
-    const record.RecordConfig(
-      encoder: record.AudioEncoder.pcm16bits,
-      sampleRate: 16000,
-      numChannels: 1,
-    ),
-  );
-  @override
-  Future<void> stopPcm() async {
-    await _recorder.stop();
-  }
-
-  @override
-  Future<void> dispose() => _recorder.dispose();
-}
-
 class _ActiveCapture {
   _ActiveCapture(this.id);
   final String id;
@@ -434,6 +428,8 @@ class _ActiveCapture {
   bool streamed = false, streamFailed = false;
   String preview = '';
   StreamSubscription<Uint8List>? subscription;
+  StreamSubscription<void>? interruptions;
+  bool interrupted = false;
   Timer? limit;
   Future<void>? stopping, releasing;
   bool finishing = false;

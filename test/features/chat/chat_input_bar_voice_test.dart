@@ -798,9 +798,33 @@ void main() {
     expect(find.byType(TextField), findsOneWidget);
     noModal();
   });
-  testWidgets('system gesture interruption keeps partial transcript', (
-    tester,
-  ) async {
+  for (final preview in ['', '来电前']) {
+    testWidgets('手势被系统打断后收完尾音，只保留完整草稿，前缀「$preview」', (tester) async {
+      await mount(tester);
+      final gesture = await tester.startGesture(tester.getCenter(voice));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      final id = input.starts.single;
+      if (preview.isNotEmpty) {
+        input.emit(id, SpeechEventKind.partial, text: preview);
+      }
+      await tester.pump();
+      await gesture.cancel();
+      await tester.pump();
+      expect(input.stops, [id]);
+      expect(input.cancels, isEmpty);
+      input.emit(id, SpeechEventKind.finalResult, text: '来电前说完了最后一句');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
+      expect(text.text, '来电前说完了最后一句');
+      expect(focus.hasFocus, isFalse);
+      expect(sent, isEmpty);
+      expect(input.cancels, [id]);
+      noModal();
+    });
+  }
+
+  testWidgets('中断后无法获得尾音时尽快恢复已识别的草稿，过期结果不覆盖编辑', (tester) async {
     await mount(tester);
     final gesture = await tester.startGesture(tester.getCenter(voice));
     await tester.pump(const Duration(milliseconds: 600));
@@ -808,15 +832,21 @@ void main() {
     final id = input.starts.single;
     input.emit(id, SpeechEventKind.partial, text: '来电前已说的话');
     await tester.pump();
-    // 系统打断（来电、通知下拉）触发 onLongPressCancel：不是用户取消，
-    // 已识别的 partial 前缀应按草稿保留，而不是整体丢弃。
     await gesture.cancel();
-    await tester.pumpAndSettle();
+    await tester.pump();
+    expect(input.stops, [id]);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
     expect(text.text, '来电前已说的话');
+    expect(input.cancels, [id]);
+    text.text = '我自己改好了';
+    input.emit(id, SpeechEventKind.finalResult, text: '来电前的后半句');
+    await tester.pump(const Duration(seconds: 4));
+    expect(text.text, '我自己改好了');
     expect(sent, isEmpty);
-    expect(input.cancels, contains(id));
     noModal();
   });
+
   final denial = SpeechCapabilities(
     available: true,
     authorized: false,

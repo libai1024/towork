@@ -72,6 +72,54 @@ void main() {
     },
   );
 
+  for (final held in [false, true]) {
+    test('系统暂停与松手重叠只保留草稿，下一次录音可正常发送，长按=$held', () {
+      run((clock) {
+        start(clock);
+        input.emit('capture_1', SpeechEventKind.partial, text: '第一');
+        input.emit('capture_1', SpeechEventKind.interrupted);
+        input.emit('capture_1', SpeechEventKind.interrupted);
+        unawaited(vm.stop());
+        clock.flushMicrotasks();
+        expect(vm.snapshot.phase, SpeechPhase.finalizing);
+        expect(input.stops, ['capture_1']);
+        finalResult('capture_1', '第一次完整草稿');
+        clock.elapse(const Duration(seconds: 8));
+        expect(vm.snapshot.phase, SpeechPhase.draft);
+        expect(vm.snapshot.text, '第一次完整草稿');
+        expect(submissions, isEmpty);
+        start(clock);
+        input.emit('capture_1', SpeechEventKind.interrupted);
+        expect(vm.interrupted, isFalse);
+        unawaited(vm.stop());
+        finalResult('capture_2', '正常的新消息');
+        clock.elapse(const Duration(seconds: 3));
+        expect(submissions, [('正常的新消息', 'capture_2')]);
+      }, held: held);
+    });
+  }
+
+  test('系统打断待发倒计时后不发送，也不能取消已提交的请求', () {
+    run((clock) {
+      start(clock);
+      finalResult('capture_1');
+      input.emit('capture_1', SpeechEventKind.interrupted);
+      clock.elapse(const Duration(seconds: 3));
+      expect(vm.snapshot.phase, SpeechPhase.draft);
+      expect(submissions, isEmpty);
+      start(clock);
+      submitGate = Completer<bool>();
+      finalResult('capture_2');
+      clock.elapse(const Duration(seconds: 3));
+      expect(vm.snapshot.phase, SpeechPhase.submitting);
+      input.emit('capture_2', SpeechEventKind.interrupted);
+      submitGate!.complete(true);
+      clock.flushMicrotasks();
+      expect(cancelCount, 0);
+      expect(vm.snapshot.phase, SpeechPhase.sent);
+    });
+  });
+
   test('recording limit stops the mic without releasing a held command', () {
     run((clock) {
       start(clock);

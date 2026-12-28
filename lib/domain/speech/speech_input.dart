@@ -34,7 +34,18 @@ class SpeechCapabilities {
   final bool onDeviceSupported;
 }
 
-enum SpeechEventKind { listening, partial, finalResult, ended, error, level }
+enum SpeechEventKind {
+  listening,
+  partial,
+  finalResult,
+  ended,
+  error,
+  level,
+
+  /// The system paused acquisition. A final transcript may still follow,
+  /// but it can only be used as an editable draft.
+  interrupted,
+}
 
 class SpeechEvent {
   const SpeechEvent(

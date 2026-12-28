@@ -87,6 +87,8 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
   String? _active;
   bool _acceptedFinal = false;
   bool _finishAsDraft = false;
+  bool _interrupted = false;
+  bool get interrupted => _interrupted;
   final levels = SpeechMeter();
   bool _sendAllowed = false;
   Completer<void>? _ended;
@@ -175,6 +177,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
     _sendAllowed = !waitForRelease;
     _acceptedFinal = false;
     _finishAsDraft = false;
+    _interrupted = false;
     levels.reset();
     state = SpeechCaptureState(phase: SpeechPhase.requesting, captureId: id);
     await _whileActive(id, () async {
@@ -268,6 +271,8 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
           );
         }
         _publish(SpeechPhase.pending, text: event.text.trim());
+      case SpeechEventKind.interrupted:
+        interrupt();
       case SpeechEventKind.ended:
         if (_receiving) _waitForFinal();
       case SpeechEventKind.error:
@@ -290,6 +295,26 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
       if (_current(id)) _fail(strings.recognitionTimedOutTryAgain);
     });
     _publish(SpeechPhase.finalizing);
+  }
+
+  /// The OS took the gesture or the audio session. Flush the last words as
+  /// a draft. A lost recorder must not block editing for the full ASR timeout.
+  void interrupt() {
+    final id = _active;
+    if (id == null || _interrupted || state.phase == SpeechPhase.submitting) {
+      return;
+    }
+    _interrupted = true;
+    unawaited(stop(forEditing: true));
+    const grace = Duration(seconds: 5);
+    if (_current(id) &&
+        state.phase == SpeechPhase.finalizing &&
+        finalTimeout > grace) {
+      _timer?.cancel();
+      _timer = Timer(grace, () {
+        if (_current(id)) _fail(strings.recordingInterrupted);
+      });
+    }
   }
 
   Future<void> stop({bool released = true, bool forEditing = false}) async {

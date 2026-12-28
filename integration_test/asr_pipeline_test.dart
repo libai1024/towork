@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:record/record.dart' as record;
 import 'package:towork/app/speech_provider.dart';
 import 'package:towork/data/platform/sherpa_speech_input.dart';
 import 'package:towork/data/platform/speech_input_selector.dart';
@@ -26,9 +27,11 @@ void main() {
     testWidgets(
       'Android microphone delivers 16k mono PCM and releases cleanly',
       (tester) async {
-        final recorder = RecordPcmRecorder();
+        final native = record.AudioRecorder();
+        final recorder = RecordPcmRecorder(recorder: native);
         try {
           expect(await recorder.hasPermission(request: false), isTrue);
+          final paused = recorder.interruptions.first;
           final stream = await recorder.startPcm();
           var bytes = 0;
           final received = Completer<void>();
@@ -38,10 +41,12 @@ void main() {
           });
           try {
             await received.future.timeout(const Duration(seconds: 5));
+            await native.pause();
+            await paused.timeout(const Duration(seconds: 3));
             await recorder.stopPcm();
             expect(bytes, greaterThanOrEqualTo(8000));
             // ignore: avoid_print
-            print('Android AudioRecord PCM bytes: $bytes');
+            print('AudioRecord paused and stopped, PCM bytes: $bytes');
           } finally {
             await subscription.cancel();
           }
@@ -87,63 +92,96 @@ void main() {
     expect(text, contains('三个问题'));
     expect(text, contains('金融'));
   });
-  testWidgets(
-    'PCM capture through Android selector reaches final and submission once',
-    (tester) async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      final store = await container.read(offlineAsrStoreProvider.future);
-      final pcm = _pcm16FromWav(zhSampleWavBytes(), 'zh-sample.wav');
-      final native =
-          FakeSpeechInput(); // Available native must still be bypassed.
-      final offline = SherpaSpeechInput(
-        store: store,
-        recorderFactory: () async => _FixtureRecorder(pcm),
-      );
-      final selector = SpeechInputSelector(
-        native,
-        offline,
-        preferOffline: true,
-      );
-      final submitted = Completer<String>();
-      var submissions = 0;
-      final capture = SpeechCaptureController(
-        input: selector,
-        waitForRelease: true,
-        autoSendDelay: Duration.zero,
-        finalTimeout: const Duration(seconds: 30),
-        submit: (text, id) async {
-          submissions++;
-          submitted.complete(text);
-          return true;
-        },
-        cancelSubmission: () {},
-      );
-      try {
-        await capture.start();
-        expect(
-          capture.snapshot.phase,
-          SpeechPhase.recording,
-          reason: '同步 listening 事件必须抵达控制器',
+  for (final interrupted in [false, true]) {
+    testWidgets(
+      interrupted
+          ? 'Interrupted offline capture keeps its last sentence as an unsent draft'
+          : 'PCM capture through selector reaches final and submission once',
+      (tester) async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final store = await container.read(offlineAsrStoreProvider.future);
+        final pcm = _pcm16FromWav(zhSampleWavBytes(), 'zh-sample.wav');
+        final native =
+            FakeSpeechInput(); // Available native must still be bypassed.
+        late _FixtureRecorder current;
+        final offline = SherpaSpeechInput(
+          store: store,
+          recorderFactory: () async => current = _FixtureRecorder(pcm),
         );
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        await capture.stop();
-        final text = await submitted.future.timeout(
-          const Duration(seconds: 30),
+        final selector = SpeechInputSelector(
+          native,
+          offline,
+          preferOffline: true,
         );
-        expect(text, contains('三个问题'));
-        expect(submissions, 1);
-        expect(native.starts, isEmpty);
-        // ignore: avoid_print
-        print('Full capture transcript: "$text"');
-      } finally {
-        capture.dispose();
-        await selector.dispose();
-        await offline.dispose();
-        await native.bus.close();
-      }
-    },
-  );
+        final submitted = Completer<String>();
+        var submissions = 0;
+        final capture = SpeechCaptureController(
+          input: selector,
+          waitForRelease: true,
+          autoSendDelay: Duration.zero,
+          finalTimeout: const Duration(seconds: 30),
+          submit: (text, id) async {
+            submissions++;
+            submitted.complete(text);
+            return true;
+          },
+          cancelSubmission: () {},
+        );
+        try {
+          await capture.start();
+          expect(
+            capture.snapshot.phase,
+            SpeechPhase.recording,
+            reason: '同步 listening 事件必须抵达控制器',
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          if (interrupted) {
+            final draft = Completer<String>();
+            final remove = capture.addListener((snapshot) {
+              if (snapshot.phase == SpeechPhase.draft && !draft.isCompleted) {
+                draft.complete(snapshot.text);
+              }
+            });
+            try {
+              current.pauses.add(null);
+              await Future<void>.delayed(Duration.zero);
+              await capture.stop();
+              final text = await draft.future.timeout(
+                const Duration(seconds: 7),
+              );
+              expect(text, contains('三个问题'));
+              expect(capture.interrupted, isTrue);
+              expect(capture.snapshot.phase, SpeechPhase.draft);
+              expect(submissions, 0);
+              expect(native.starts, isEmpty);
+              // ignore: avoid_print
+              print(
+                'Interrupted capture retained ${text.length} characters, no submission',
+              );
+            } finally {
+              remove();
+            }
+            return;
+          }
+          await capture.stop();
+          final text = await submitted.future.timeout(
+            const Duration(seconds: 30),
+          );
+          expect(text, contains('三个问题'));
+          expect(submissions, 1);
+          expect(native.starts, isEmpty);
+          // ignore: avoid_print
+          print('Full capture transcript: "$text"');
+        } finally {
+          capture.dispose();
+          await selector.dispose();
+          await offline.dispose();
+          await native.bus.close();
+        }
+      },
+    );
+  }
 }
 
 /// 校验 RIFF/WAVE（PCM16 mono 16k）样本并抽出 PCM 字节。样本字节来自
@@ -178,7 +216,10 @@ Uint8List _pcm16FromWav(Uint8List wav, String name) {
   return data!;
 }
 
-class _FixtureRecorder implements AsrRecorder {
+class _FixtureRecorder implements InterruptibleAsrRecorder {
+  final pauses = StreamController<void>.broadcast();
+  @override
+  Stream<void> get interruptions => pauses.stream;
   _FixtureRecorder(this.pcm);
   final Uint8List pcm;
   final chunks = StreamController<Uint8List>();
@@ -199,6 +240,7 @@ class _FixtureRecorder implements AsrRecorder {
 
   @override
   Future<void> dispose() async {
+    await pauses.close();
     if (started) {
       await chunks.close();
     } else {
