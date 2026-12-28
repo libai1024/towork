@@ -4,7 +4,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/plush_edge.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/winter_home_palette.dart';
 
 /// 快捷面板的容器：一张浮在屏幕底部的卡片，默认占半屏。
 ///
@@ -187,9 +189,11 @@ class QuickAssistSheetState extends State<QuickAssistSheet>
     final c = AppColors.of(context);
     final media = MediaQuery.of(context);
     final reduceMotion = media.disableAnimations;
+    final felt = PlushEdgeScope.referenceHomeOf(context);
+    final palette = WinterHomePalette.of(context);
     final outline = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(32),
-      side: BorderSide(color: c.separator, width: .8),
+      side: BorderSide(color: felt ? palette.hairline : c.separator, width: .8),
     );
     return PopScope(
       canPop: false,
@@ -270,23 +274,31 @@ class QuickAssistSheetState extends State<QuickAssistSheet>
                           ],
                         ),
                         child: Material(
-                          color: c.bgGround,
+                          color: felt ? palette.center : c.bgGround,
                           shape: outline,
                           clipBehavior: Clip.antiAlias,
-                          child: Semantics(
-                            key: widget.contentKey,
-                            scopesRoute: true,
-                            namesRoute: true,
-                            explicitChildNodes: true,
-                            label: context.strings.quickAsk,
-                            child: LayoutBuilder(
-                              builder: (context, box) => Column(
-                                children: [
-                                  // A landscape IME may only leave room for
-                                  // the editor. Keep the same body mounted.
-                                  if (box.maxHeight >= 132) _header(c),
-                                  Expanded(child: widget.body),
-                                ],
+                          child: DecoratedBox(
+                            key: const ValueKey('quick-assist-surface'),
+                            decoration: BoxDecoration(
+                              gradient: felt
+                                  ? palette.recordingBackground
+                                  : null,
+                            ),
+                            child: Semantics(
+                              key: widget.contentKey,
+                              scopesRoute: true,
+                              namesRoute: true,
+                              explicitChildNodes: true,
+                              label: context.strings.quickAsk,
+                              child: LayoutBuilder(
+                                builder: (context, box) => Column(
+                                  children: [
+                                    // A landscape IME may only leave room for
+                                    // the editor. Keep the same body mounted.
+                                    if (box.maxHeight >= 132) _header(c),
+                                    Expanded(child: widget.body),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -302,4 +314,24 @@ class QuickAssistSheetState extends State<QuickAssistSheet>
       ),
     );
   }
+}
+
+/// Leave room for the composer's exterior fibers unless the IME reduces
+/// the sheet to a single row. Never use the space reserved for actions.
+class QuickAssistComposerPadding extends StatelessWidget {
+  const QuickAssistComposerPadding({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final felt = PlushEdgeScope.referenceHomeOf(context);
+      return Padding(
+        padding: felt && box.maxHeight >= 112
+            ? const EdgeInsets.fromLTRB(16, 24, 16, 14)
+            : const EdgeInsets.fromLTRB(8, 0, 8, 8),
+        child: child,
+      );
+    },
+  );
 }

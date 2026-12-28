@@ -1,5 +1,7 @@
 import 'dart:async';
-import 'dart:ui' show SemanticsAction;
+import 'dart:ui' show SemanticsAction, ImageByteFormat;
+
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,6 +14,7 @@ import 'package:towork/core/widgets/felt_face.dart';
 import 'package:towork/core/widgets/plush_edge.dart';
 import 'package:towork/domain/settings/appearance_skin.dart';
 import 'package:towork/features/chat/widgets/winter_recording.dart';
+import 'package:towork/features/chat/widgets/voice_input_surface.dart';
 import 'package:towork/theme/winter_home_palette.dart';
 import 'package:towork/app/navigation_requests.dart';
 import 'package:towork/app/routes.dart';
@@ -71,6 +74,7 @@ void main() {
     await speech.bus.close();
   });
 
+  const frame = ValueKey('quick-assist-test-frame');
   const card = ValueKey('quick-assist-card');
   const handle = ValueKey('quick-assist-handle');
   const input = ValueKey('chat-text-input');
@@ -100,7 +104,7 @@ void main() {
           speechInputProvider.overrideWithValue(speech),
           initialInputModeProvider.overrideWithValue(mode),
         ],
-        child: const QuickAssistApp(),
+        child: const RepaintBoundary(key: frame, child: QuickAssistApp()),
       ),
     );
     await tester.pumpAndSettle();
@@ -469,6 +473,61 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
+    testWidgets('软绒快问保留上沿纹理、透明语音槽和横屏可编辑区域 $brightness', (tester) async {
+      await tester.runAsync(() => ReferenceFelt.forBrightness(brightness));
+      await mount(
+        tester,
+        _Host(),
+        mode: ChatInputMode.voice,
+        skin: AppearanceSkin.winterPlush,
+        themeMode: brightness == Brightness.light
+            ? ThemeMode.light
+            : ThemeMode.dark,
+      );
+      final surface = find.byKey(const ValueKey('quick-assist-surface'));
+      final palette = WinterHomePalette.of(tester.element(surface));
+      final decoration =
+          tester.widget<DecoratedBox>(surface).decoration as BoxDecoration;
+      expect(decoration.gradient, palette.recordingBackground);
+      expect(PlushEdgeScope.referenceHomeOf(tester.element(greeting)), isTrue);
+      final inset = tester.widget<WinterVoiceInset>(
+        find.byType(WinterVoiceInset),
+      );
+      final plate = (inset.child as Container).decoration as BoxDecoration;
+      expect(plate.color, Colors.transparent);
+      final rect = tester.getRect(find.byKey(const ValueKey('chat-composer')));
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(frame),
+      );
+      final tones = await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 2);
+        try {
+          final data = (await image.toByteData(
+            format: ImageByteFormat.rawRgba,
+          ))!;
+          final y = ((rect.top - 3) * 2).round();
+          final x = (rect.center.dx * 2).round();
+          return {
+            for (int i = x - 108; i < x + 108; i++)
+              data.getUint32((y * image.width + i) * 4),
+          };
+        } finally {
+          image.dispose();
+        }
+      });
+      expect(tones!.length, greaterThan(5));
+      await tester.tap(find.byKey(const ValueKey('switch-to-keyboard')));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(844, 390);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 270);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(input), '保留草稿');
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('发送消息').hitTestable(), findsOneWidget);
+      expect(find.byKey(input).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('快速提问录音层和转写框使用与首页一致的绒面 $brightness', (tester) async {
       final felt = await tester.runAsync(
         () => ReferenceFelt.forBrightness(brightness),

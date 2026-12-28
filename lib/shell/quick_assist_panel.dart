@@ -271,25 +271,24 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
     final session = ref
         .read(sessionListProvider.notifier)
         .sessionById(sessionId);
-    return Material(
-      type: MaterialType.transparency,
-      child: QuickAssistSheet(
-        key: _sheet,
-        contentKey: _voiceBounds,
-        onDismiss: _close,
-        header: _header(c, hasSession: session != null),
-        body: ChatComposerColumn(
-          content: session == null
-              ? _empty(c)
-              : ChatThread(
-                  sessionId: session.id,
-                  controller: _scroll,
-                  horizontalPadding: 16,
-                ),
-          composer: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: PlushEdgeScope(
-              quietInwardEdges: true,
+    return PlushEdgeScope(
+      quietInwardEdges: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: QuickAssistSheet(
+          key: _sheet,
+          contentKey: _voiceBounds,
+          onDismiss: _close,
+          header: _header(c, hasSession: session != null),
+          body: ChatComposerColumn(
+            content: session == null
+                ? _empty(c)
+                : ChatThread(
+                    sessionId: session.id,
+                    controller: _scroll,
+                    horizontalPadding: 16,
+                  ),
+            composer: QuickAssistComposerPadding(
               child: ChatInputBar(
                 key: ValueKey(epoch),
                 voiceBounds: _voiceBounds,

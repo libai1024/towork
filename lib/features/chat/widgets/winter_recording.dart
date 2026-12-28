@@ -47,15 +47,7 @@ class WinterRecordingBackdrop extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                // Hide underlying messages while reading a partial transcript.
-                colors: [palette.left, palette.center, palette.left],
-                stops: const [0, .43, 1],
-              ),
-            ),
+            decoration: BoxDecoration(gradient: palette.recordingBackground),
           ),
           Positioned.fill(
             top: top,

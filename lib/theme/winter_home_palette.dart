@@ -28,6 +28,14 @@ class WinterHomePalette {
   final Color warmMarker, secondary, bubble, bubbleLine, selected, modelCard;
   final Color searchBar;
 
+  /// Keep the Quick Ask sheet and the recording overlay on the same cloth.
+  LinearGradient get recordingBackground => LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [left, center, left],
+    stops: const [0, .43, 1],
+  );
+
   static const light = WinterHomePalette(
     center: Color(0xFFFAF6F2),
     left: Color(0xFFF6F1EA),

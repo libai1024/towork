@@ -35,6 +35,7 @@ import '../../../app/workspace_state.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_inline_input.dart';
 import '../../../core/widgets/glass_surface.dart';
+import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import 'chat_composer_controls.dart';
@@ -348,7 +349,11 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       child: Container(
         constraints: BoxConstraints(minHeight: targetSize),
         decoration: BoxDecoration(
-          color: widget.voiceBounds != null && !active && !keyboardHold
+          color:
+              widget.voiceBounds != null &&
+                  !active &&
+                  !keyboardHold &&
+                  !PlushEdgeScope.referenceHomeOf(context)
               ? c.fill1.withValues(alpha: .65)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
