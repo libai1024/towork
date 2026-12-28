@@ -1980,6 +1980,7 @@
   "sendMessage": "Send message",
   "switchToKeyboard": "Switch to keyboard",
   "switchToVoice": "Switch to voice",
+  "attachmentsAndModels": "Attachments and models",
   "addAttachment": "Add attachment",
   "attachmentToSend": "Attachment to send: {v0}",
   "@attachmentToSend": {

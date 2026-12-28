@@ -796,6 +796,7 @@
   "sendMessage": "メッセージを送信",
   "switchToKeyboard": "キーボード入力に切り替え",
   "switchToVoice": "音声入力に切り替え",
+  "attachmentsAndModels": "添付ファイルとモデル",
   "addAttachment": "添付ファイルを追加",
   "attachmentToSend": "送信予定の添付ファイル：{v0}",
   "removeAttachment": "添付ファイルを削除",

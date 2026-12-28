@@ -63,12 +63,9 @@ void main() {
         );
         controller.value = value;
         await tester.pumpAndSettle();
-        final model = find.byType(ChatModelButton);
         final add = find.byKey(const ValueKey('add-attachment'));
         final send = find.byTooltip('发送消息');
-        final label = tester
-            .getSemantics(find.bySemanticsLabel(RegExp('^选择模型，')))
-            .label;
+        expect(find.byType(ChatModelButton), findsNothing);
         for (final (width, available) in [
           (390, 190),
           (320, 106),
@@ -82,18 +79,26 @@ void main() {
           expect(tester.takeException(), isNull);
           expect(tester.state<EditableTextState>(input), same(editor));
           expect(controller.value, value);
-          for (final control in [model, field, add, send]) {
+          for (final control in [field, add, send]) {
             expect(
               control.hitTestable(),
               findsOneWidget,
               reason: '$width x $available',
             );
           }
-          expect(find.bySemanticsLabel(label), findsOneWidget);
-          expect(tester.getSize(model).shortestSide, greaterThanOrEqualTo(48));
+          expect(find.bySemanticsLabel('附件和模型'), findsOneWidget);
+          expect(tester.getSize(add).shortestSide, greaterThanOrEqualTo(48));
+          expect(
+            tester.getCenter(add).dy,
+            closeTo(tester.getCenter(field).dy, .1),
+          );
+          expect(
+            tester.getCenter(send).dy,
+            closeTo(tester.getCenter(field).dy, .1),
+          );
           if (available == 106) {
-            expect(tester.getSize(model).width, 48);
-            await tester.tap(model);
+            expect(tester.getSize(add).width, 48);
+            await tester.longPress(add);
             await tester.pumpAndSettle();
             final picker = find.byKey(const ValueKey('model-picker'));
             expect(picker.hitTestable(), findsOneWidget);
@@ -282,7 +287,6 @@ void main() {
       );
       for (final target in [
         find.byTooltip('打开菜单'),
-        find.byTooltip('选择模型'),
         find.byKey(const ValueKey('add-attachment')),
         find.byKey(const ValueKey('switch-to-keyboard')),
         find.byKey(const ValueKey('voice-input')),
@@ -294,8 +298,10 @@ void main() {
       final composer = tester.getRect(
         find.byKey(const ValueKey('chat-composer')),
       );
-      final model = tester.getRect(find.byTooltip('选择模型'));
-      expect(composer.contains(model.center), isTrue);
+      expect(composer.height, closeTo(56, .1));
+      expect(find.byType(ChatModelButton), findsNothing);
+      final plus = tester.getRect(find.byKey(const ValueKey('add-attachment')));
+      expect(plus.center.dy, closeTo(composer.center.dy, .1));
       expect(find.text('工作'), findsNothing);
       expect(find.text('资料'), findsNothing);
       expect(composer.bottom, closeTo(834, .01));

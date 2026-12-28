@@ -84,7 +84,7 @@ void main() {
 
   testWidgets('首页按钮和侧栏入口只朗读一次名称', (tester) async {
     await mount(tester);
-    for (final label in ['打开菜单', '添加附件']) {
+    for (final label in ['打开菜单', '附件和模型']) {
       final target = find.byWidgetPredicate(
         (w) => w is AppPressable && w.semanticLabel == label,
       );

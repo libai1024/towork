@@ -13,7 +13,12 @@ void main() {
   }
 
   void expectAnchored(WidgetTester tester) {
-    final trigger = tester.getRect(find.byTooltip('选择模型'));
+    final model = find.byTooltip('选择模型');
+    final trigger = tester.getRect(
+      model.evaluate().isNotEmpty
+          ? model
+          : find.byKey(const ValueKey('add-attachment')),
+    );
     final panel = tester.getRect(find.byKey(const ValueKey('model-picker')));
     expect(panel.left, closeTo(trigger.left, .1));
     final below = (panel.top - trigger.bottom - 8).abs() < .1;

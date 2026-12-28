@@ -54,7 +54,12 @@ void main() {
           .id;
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.byTooltip('选择模型'), findsOneWidget);
+      expect(find.byTooltip('附件和模型').hitTestable(), findsOneWidget);
+      await tester.longPress(find.byKey(const ValueKey('add-attachment')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('model-picker')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('打开菜单'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

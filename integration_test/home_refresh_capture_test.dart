@@ -127,10 +127,27 @@ void main() {
       }
     }
 
+    Future<void> openModels() async {
+      final plus = find.byKey(const ValueKey('add-attachment'));
+      if (find.byTooltip('选择模型').evaluate().isEmpty) {
+        await tester.longPress(plus);
+      } else {
+        await tester.tap(find.byTooltip('选择模型'));
+      }
+    }
+
+    Future<void> closeModels() async {
+      // The system Back action in the submenu returns to the provider list.
+      // Dismiss the entire popover through its outside barrier instead.
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('model-picker')), findsNothing);
+    }
+
     for (final theme in [ThemeMode.light, ThemeMode.dark]) {
       container.read(themeModeProvider.notifier).state = theme;
       await capture('home-${theme.name}');
-      await tester.tap(find.byTooltip('选择模型'));
+      await openModels();
       await capture('providers-${theme.name}');
       await tester.tap(find.byKey(const ValueKey('provider-deepseek')));
       await capture('models-${theme.name}');
@@ -138,17 +155,17 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('provider-platform')));
       await capture('models-thinking-${theme.name}');
-      await tester.tap(find.byTooltip('选择模型'), warnIfMissed: false);
+      await closeModels();
       await tester.pumpAndSettle();
     }
     container.read(themeModeProvider.notifier).state = ThemeMode.light;
     container.read(fontScaleProvider.notifier).state = 1.6;
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('选择模型'));
+    await openModels();
     await capture('providers-large-type');
     await tester.tap(find.byKey(const ValueKey('provider-deepseek')));
     await capture('models-large-type');
-    await tester.tap(find.byTooltip('选择模型'), warnIfMissed: false);
+    await closeModels();
     container.read(fontScaleProvider.notifier).state = 1;
     await tester.pumpAndSettle();
     void previewLevels() {
@@ -195,11 +212,11 @@ void main() {
       '帮我理一下今天的工作顺序',
     );
     await capture('keyboard');
-    await tester.tap(find.byTooltip('选择模型'));
+    await openModels();
     await capture('providers-keyboard');
     await tester.tap(find.byKey(const ValueKey('provider-deepseek')));
     await capture('models-keyboard');
-    await tester.tap(find.byTooltip('选择模型'), warnIfMissed: false);
+    await closeModels();
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('发送消息'));
     await until(

@@ -4876,6 +4876,12 @@ abstract class AppLocalizations {
   /// **'Switch to voice'**
   String get switchToVoice;
 
+  /// No description provided for @attachmentsAndModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments and models'**
+  String get attachmentsAndModels;
+
   /// No description provided for @addAttachment.
   ///
   /// In en, this message translates to:

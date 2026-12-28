@@ -108,6 +108,8 @@ void main() {
     '空账户点击添加直接选模型，保存名称与手选图标后原草稿仍在',
     (tester) => withApp(tester, () async {
       await typeDraft(tester, '保留草稿');
+      await tap(tester, byKey('add-attachment'));
+      expect(find.text(strings.connectModel), findsOneWidget);
       await tap(tester, find.byTooltip('选择模型'));
       expect(byKey('model-picker'), findsOneWidget);
       final add = find.descendant(
@@ -140,11 +142,26 @@ void main() {
       expect(account.display.name, '团队网关');
       expect(account.profile.model, 'second-model');
       expect(account.display.icons, {'second-model': 'claude'});
+      await tap(tester, byKey('add-attachment'));
       final icon = find.descendant(
         of: find.byType(ChatModelButton),
         matching: find.byType(BrandLogo),
       );
       expect(tester.widget<BrandLogo>(icon).brand, AiBrand.claude);
+      final current = find.descendant(
+        of: find.byType(ChatModelButton),
+        matching: find.byType(Text),
+      );
+      final text = tester.widget<Text>(current);
+      expect(
+        text.semanticsLabel ?? text.data,
+        '团队网关 / second-model',
+        reason: text.data,
+      );
+      expect(find.bySemanticsLabel('选择模型，团队网关 / second-model'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(draft(tester), '保留草稿');
       expect(scope.read(appPreferencesSnapshotProvider).autoRoute, isFalse);
       expect(gateway.directoryCalls, 1);
       expect(gateway.calls, 0);

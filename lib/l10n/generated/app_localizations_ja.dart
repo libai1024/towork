@@ -2777,6 +2777,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get switchToVoice => '音声入力に切り替え';
 
   @override
+  String get attachmentsAndModels => '添付ファイルとモデル';
+
+  @override
   String get addAttachment => '添付ファイルを追加';
 
   @override

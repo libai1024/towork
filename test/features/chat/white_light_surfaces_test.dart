@@ -64,11 +64,7 @@ void main() {
       isTrue,
     );
     expect(blur(composer), findsNothing);
-    for (final control in [
-      key('add-attachment'),
-      key('switch-to-keyboard'),
-      find.byType(ChatModelButton),
-    ]) {
+    for (final control in [key('add-attachment'), key('switch-to-keyboard')]) {
       expect(tester.getSize(control).height, greaterThanOrEqualTo(48));
       expect(control.hitTestable(), findsOneWidget);
     }
@@ -76,11 +72,7 @@ void main() {
         const FakeAccessibilityFeatures(highContrast: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpAndSettle();
-    for (final control in [
-      key('add-attachment'),
-      key('switch-to-keyboard'),
-      find.byType(ChatModelButton),
-    ]) {
+    for (final control in [key('add-attachment'), key('switch-to-keyboard')]) {
       final boxes = tester.widgetList<DecoratedBox>(
         find.descendant(of: control, matching: find.byType(DecoratedBox)),
       );
@@ -136,6 +128,12 @@ void main() {
       if (!glass.elevated) expect(plate.first.shadows, isEmpty);
     }
 
+    await tester.tap(key('add-attachment'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSize(find.byType(ChatModelButton)).height,
+      greaterThanOrEqualTo(48),
+    );
     await tester.tap(find.byType(ChatModelButton));
     await tester.pumpAndSettle();
     checkSurface(key('model-picker'));
@@ -145,7 +143,7 @@ void main() {
     await tester.pumpAndSettle();
     checkSurface(
       find
-          .ancestor(of: find.text('添加到对话'), matching: find.byType(GlassSurface))
+          .ancestor(of: find.text('附件和模型'), matching: find.byType(GlassSurface))
           .first,
     );
     await tester.tapAt(const Offset(10, 12));

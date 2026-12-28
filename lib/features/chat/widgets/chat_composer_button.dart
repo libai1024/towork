@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/widgets/app_pressable.dart';
+import '../../../theme/app_colors.dart';
+
+/// The visible disc and its tap area are independent. In the single-row
+/// composer both end controls keep the same inset when the action changes.
+class ChatComposerButton extends StatelessWidget {
+  const ChatComposerButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    required this.target,
+    required this.singleRow,
+    this.filled = false,
+    this.onLongPress,
+    this.longPressHint,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap, onLongPress;
+  final String? longPressHint;
+  final double target;
+  final bool singleRow, filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final disc = singleRow || c.whitePreview && !filled;
+    final color = filled
+        ? c.labelPrimary
+        : c.whitePreview
+        ? c.bgTertiary
+        : singleRow
+        ? c.fill1
+        : Colors.transparent;
+    return Tooltip(
+      message: label,
+      excludeFromSemantics: true,
+      triggerMode: onLongPress == null ? null : TooltipTriggerMode.manual,
+      child: Semantics(
+        onLongPressHint: longPressHint,
+        child: AppPressable(
+          minSize: target,
+          semanticLabel: label,
+          onTap: onTap,
+          onLongPress: onLongPress,
+          borderRadius: BorderRadius.circular(30),
+          child: SizedBox.square(
+            dimension: target,
+            child: Padding(
+              padding: EdgeInsets.all(disc ? (target - 36) / 2 : 0),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: filled ? null : c.composerControlBorder(context),
+                  color: color,
+                ),
+                child: Icon(
+                  icon,
+                  size: disc ? 20 : 22,
+                  color: filled ? c.bgPrimary : c.labelPrimary,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

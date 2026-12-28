@@ -18,7 +18,9 @@ void main() {
     // 建议 chip
     expect(find.text('提醒我明天交报告'), findsNothing);
     expect(find.byKey(const ValueKey('voice-input')), findsOneWidget);
-    // 模型选择器
+    expect(find.byTooltip('附件和模型'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('add-attachment')));
+    await tester.pumpAndSettle();
     expect(find.byTooltip('选择模型'), findsOneWidget);
   });
 

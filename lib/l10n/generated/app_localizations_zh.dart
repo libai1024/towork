@@ -2714,6 +2714,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get switchToVoice => '切换语音输入';
 
   @override
+  String get attachmentsAndModels => '附件和模型';
+
+  @override
   String get addAttachment => '添加附件';
 
   @override

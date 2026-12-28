@@ -25,11 +25,16 @@ class ChatModelButton extends ConsumerStatefulWidget {
     this.mobile = false,
     this.iconOnly = false,
     this.anchorKey,
+    this.onMenuSelect,
   });
   final bool enabled;
   final bool mobile;
   final bool iconOnly;
   final GlobalKey? anchorKey;
+
+  /// In the phone menu, close the sheet first. The permanent plus button
+  /// anchors the popover while the temporary sheet is being dismissed.
+  final VoidCallback? onMenuSelect;
 
   @override
   ConsumerState<ChatModelButton> createState() => _ChatModelButtonState();
@@ -61,7 +66,8 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
         : model;
     final custom =
         !automatic && account?.profile.product == ProviderKind.custom;
-    final glyphSize = widget.iconOnly ? 19.0 : 15.0;
+    final menu = widget.onMenuSelect != null;
+    final glyphSize = widget.iconOnly || menu ? 19.0 : 15.0;
     final glyph = automatic
         ? Icon(LucideIcons.route, size: glyphSize, color: colors.labelSecondary)
         : account != null || !live
@@ -70,6 +76,58 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
             size: glyphSize,
           )
         : null;
+    Widget identity(TextStyle style) => ModelIdentityLabel(
+      provider: custom ? accounts!.providerName(account!) : null,
+      model: custom ? account!.profile.model : label,
+      style: style,
+    );
+    if (menu) {
+      return Tooltip(
+        message: context.strings.chooseModel,
+        excludeFromSemantics: true,
+        child: AppPressable(
+          key: const ValueKey('composer-model-menu'),
+          minSize: 48,
+          semanticLabel: context.strings.chooseModelBuild(label),
+          onTap: widget.onMenuSelect,
+          borderRadius: BorderRadius.circular(12),
+          child: ExcludeSemantics(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: colors.fill1,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  glyph ??
+                      Icon(
+                        LucideIcons.plug,
+                        size: glyphSize,
+                        color: colors.labelSecondary,
+                      ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: identity(
+                      AppTextStyles.menuLabel.copyWith(
+                        color: colors.labelPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    LucideIcons.chevronsUpDown,
+                    size: 16,
+                    color: colors.labelSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Tooltip(
       excludeFromSemantics: true,
       message: context.strings.chooseModel,
@@ -124,12 +182,8 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
                       children: [
                         if (glyph != null) ...[glyph, const SizedBox(width: 5)],
                         Flexible(
-                          child: ModelIdentityLabel(
-                            provider: custom
-                                ? accounts!.providerName(account!)
-                                : null,
-                            model: custom ? account!.profile.model : label,
-                            style: AppTextStyles.modelLabel.copyWith(
+                          child: identity(
+                            AppTextStyles.modelLabel.copyWith(
                               color: raised
                                   ? colors.labelPrimary
                                   : colors.labelSecondary,

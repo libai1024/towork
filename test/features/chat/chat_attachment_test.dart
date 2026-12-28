@@ -100,6 +100,7 @@ void main() {
     Completer<bool>? save,
     TextFileSelector? filePicker,
     bool mobile = false,
+    bool withModels = false,
     double scale = 1,
     Size size = const Size(390, 844),
   }) async {
@@ -139,6 +140,7 @@ void main() {
                 onSend: () {},
                 onStop: () {},
                 mobile: true,
+                showModelSelector: withModels,
                 onSendMessage: (content, inputId, attachmentId) async {
                   sent.add((content, inputId, attachmentId));
                   return save == null || await save.future;
@@ -175,6 +177,75 @@ void main() {
         matching: find.byType(AppPressable),
       )
       .first;
+
+  testWidgets('手机单行输入带附件时也能换模型，不丢待发文件或草稿', (tester) async {
+    await mount(
+      tester,
+      withModels: true,
+      mobile: true,
+      size: const Size(320, 560),
+      scale: 1.6,
+    );
+    final add = find.byKey(const ValueKey('add-attachment'));
+    final model = find.byKey(const ValueKey('composer-model-menu'));
+    final picker = find.byKey(const ValueKey('model-picker'));
+    final field = find.byKey(const ValueKey('chat-text-input'));
+    await tester.tap(find.byKey(const ValueKey('switch-to-keyboard')));
+    await tester.pumpAndSettle();
+    await tester.enterText(field, '保留这段');
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 316);
+    await tester.pumpAndSettle();
+    expect(model.hitTestable(), findsOneWidget);
+    for (final label in sources) {
+      final tile = sourceTile(label);
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      expect(tile.hitTestable(), findsOneWidget, reason: label);
+    }
+    await tester.tap(sourceTile('文本文件'));
+    await tester.pumpAndSettle();
+    expect(chip, findsOneWidget);
+    expect(text.text, '保留这段');
+    expect(add.hitTestable(), findsOneWidget);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(picker.hitTestable(), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(picker, findsNothing);
+    expect(chip, findsOneWidget);
+    expect(text.text, '保留这段');
+    expect(sent, isEmpty);
+    await tester.tap(find.byTooltip('发送消息'));
+    await tester.pumpAndSettle();
+    expect(sent.single.$1, allOf(contains('保留这段'), contains('读书笔记.txt')));
+    expect(chip, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('取消选择文件后加号可再次打开菜单', (tester) async {
+    final picker = _PendingTextSelector();
+    await mount(tester, withModels: true, filePicker: picker);
+    final add = find.byKey(const ValueKey('add-attachment'));
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    await tester.tap(sourceTile('文本文件'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(340, 600);
+    await tester.pumpAndSettle();
+    picker.selection.complete();
+    await tester.pumpAndSettle();
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('composer-model-menu')).hitTestable(),
+      findsOneWidget,
+    );
+    expect(chip, findsNothing);
+    expect(sent, isEmpty);
+  });
 
   testWidgets('手机附件面板贴合内容，三个等高按钮各朗读一次', (tester) async {
     await mount(tester, mobile: true, scale: 1.15);

@@ -131,7 +131,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('switch-to-voice')));
     await tester.pump();
-    await tester.tap(find.byTooltip('选择模型'));
+    if (find.byTooltip('选择模型').evaluate().isEmpty) {
+      await tester.longPress(find.byKey(const ValueKey('add-attachment')));
+    } else {
+      await tester.tap(find.byTooltip('选择模型'));
+    }
     await capture('model-picker');
     await tester.tap(find.text('K3').last);
     await tester.pump();

@@ -2908,6 +2908,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get switchToVoice => 'Switch to voice';
 
   @override
+  String get attachmentsAndModels => 'Attachments and models';
+
+  @override
   String get addAttachment => 'Add attachment';
 
   @override

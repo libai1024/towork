@@ -128,15 +128,19 @@ void main() {
       find.byKey(const ValueKey('chat-composer')),
     );
     expect(composer.bottom, closeTo(770, .01));
-    await tester.tap(find.byTooltip('选择模型'));
+    await tester.longPress(find.byKey(const ValueKey('add-attachment')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('provider-platform')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('快速'));
     await tester.pumpAndSettle();
     expect(container.read(chatModelProvider), '快速');
+    await tester.tap(find.byKey(const ValueKey('add-attachment')));
+    await tester.pumpAndSettle();
     expect(find.text('Kimi'), findsNothing);
     expect(find.text('快速'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('打开菜单'));
     await tester.pumpAndSettle();
     expect(find.text('分类'), findsOneWidget);
@@ -314,7 +318,11 @@ void main() {
       expect(find.text('按住转文字'), findsNothing);
       field.controller!.clear();
       await tester.pumpAndSettle();
-      expect(find.text('按住转文字'), findsOneWidget);
+      expect(find.text('尽管问…'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('输入消息')).hint,
+        '点按输入，长按转文字',
+      );
       await tester.tap(find.byKey(const ValueKey('voice-input')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('voice-input')), findsNothing);

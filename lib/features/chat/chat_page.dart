@@ -303,7 +303,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final generation = ref.watch(chatActivityProvider);
     final felt = PlushEdgeScope.referenceHomeOf(context);
     final winter = desktop && felt;
-    final side = desktop ? (winter ? 47.0 : 28.0) : (felt ? 18.0 : 16.0);
+    final side = desktop ? (winter ? 47.0 : 28.0) : (felt ? 18.0 : 12.0);
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: winter ? 860 : 760),

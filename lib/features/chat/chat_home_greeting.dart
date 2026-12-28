@@ -16,7 +16,7 @@ extension _ChatHomeGreeting on _ChatPageState {
           // expanded paint bounds would otherwise crop the entire top edge.
           padding: winter
               ? const EdgeInsets.fromLTRB(18, 24, 18, 14)
-              : const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              : const EdgeInsets.fromLTRB(12, 0, 12, 10),
           child: _composer(true),
         ),
       );

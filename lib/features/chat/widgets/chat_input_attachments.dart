@@ -1,6 +1,6 @@
 part of 'chat_input_bar.dart';
 
-enum _AttachmentSource { camera, gallery, text }
+enum _AttachmentSource { camera, gallery, text, model }
 
 mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
   late ChatAttachmentDraft _attachments;
@@ -9,6 +9,10 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
   bool get _submitting => _attachments.submitting;
   int _draftEpoch = 0;
   bool _picking = false;
+
+  final _localAnchor = GlobalKey();
+  GlobalKey get _modelAnchor => widget.modelAnchorKey ?? _localAnchor;
+  bool get _modelsInMenu => widget.mobile && widget.showModelSelector;
 
   bool get _recording;
   bool get _busy =>
@@ -108,10 +112,19 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
     }
   }
 
+  Future<void> _showModels() async {
+    if (!widget.showModelSelector || _busy) return;
+    await showChatModels(context, ref, anchorKey: _modelAnchor);
+  }
+
   Future<void> _openAttachments() async {
     if (_busy) return;
-    if (_hasAttachment) return;
-    if (ref.read(chatAttachmentsEnabledProvider) == false) {
+    final models = _modelsInMenu;
+    if (_hasAttachment) {
+      if (models) await _showModels();
+      return;
+    }
+    if (!models && !ref.read(chatAttachmentsEnabledProvider)) {
       AppToast.show(
         context,
         message: context.strings.connectAnAccountInModelsAndUsage,
@@ -121,18 +134,36 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
     final epoch = _draftEpoch;
     final source = await AppSheet.show<_AttachmentSource>(
       context,
-      title: context.strings.addToChat,
+      title: models
+          ? context.strings.attachmentsAndModels
+          : context.strings.addToChat,
       compactForKeyboard: true,
       child: _AttachmentSources(
+        includeModel: models,
         hasCamera: ref.read(mobileImagePickerProvider) != null,
       ),
     );
-    if (source == null || !_isCurrent(epoch) || _busy || _hasAttachment) return;
+    if (source == null ||
+        !mounted ||
+        epoch != _draftEpoch ||
+        _busy ||
+        _hasAttachment ||
+        ModalRoute.isCurrentOf(context) == false) {
+      return;
+    }
+    if (source == _AttachmentSource.model) return _showModels();
+    if (!ref.read(chatAttachmentsEnabledProvider)) {
+      AppToast.show(
+        context,
+        message: context.strings.connectAnAccountInModelsAndUsage,
+      );
+      return;
+    }
     await _pickAttachment(source, epoch);
   }
 
   Future<void> _pickAttachment(_AttachmentSource source, int epoch) async {
-    _picking = true;
+    setState(() => _picking = true);
     try {
       final ChatAttachment draft;
       if (source == _AttachmentSource.text) {
@@ -171,7 +202,7 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
         AppToast.show(context, message: _attachmentError(error));
       }
     } finally {
-      _picking = false;
+      if (mounted) setState(() => _picking = false);
     }
   }
 
@@ -185,9 +216,12 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
 }
 
 class _AttachmentSources extends StatelessWidget {
-  const _AttachmentSources({required this.hasCamera});
+  const _AttachmentSources({
+    required this.hasCamera,
+    required this.includeModel,
+  });
 
-  final bool hasCamera;
+  final bool hasCamera, includeModel;
 
   @override
   Widget build(BuildContext context) {
@@ -249,19 +283,27 @@ class _AttachmentSources extends StatelessWidget {
             );
             buttons.add(list ? button : Expanded(child: button));
           }
-          if (list) {
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: gap,
-              children: buttons,
-            );
-          }
-          return IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: gap,
-              children: buttons,
-            ),
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: gap,
+            children: [
+              if (includeModel)
+                ChatModelButton(
+                  mobile: true,
+                  onMenuSelect: () =>
+                      AppSheet.finish(context, _AttachmentSource.model),
+                ),
+              if (list)
+                ...buttons
+              else
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: gap,
+                    children: buttons,
+                  ),
+                ),
+            ],
           );
         },
       ),

@@ -2,8 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// Normally puts the editor above the actions. A landscape keyboard may
-/// leave only one row. Preserve the editable state when the two rows join.
+/// Phones keep both actions on the editor row. A wide workspace can show a
+/// separate model control until the keyboard leaves room for only one row.
 class ChatComposerControls extends StatefulWidget {
   const ChatComposerControls({
     super.key,
@@ -11,12 +11,14 @@ class ChatComposerControls extends StatefulWidget {
     required this.leading,
     required this.trailing,
     required this.actionSize,
+    this.singleRow = false,
     this.modelBuilder,
     this.attachment,
   });
 
   final Widget entry, leading, trailing;
   final double actionSize;
+  final bool singleRow;
   final Widget Function(bool iconOnly)? modelBuilder;
   final Widget? attachment;
 
@@ -44,6 +46,9 @@ class _ChatComposerControlsState extends State<ChatComposerControls> {
           child: widget.entry,
         );
         final row = Row(
+          crossAxisAlignment: widget.singleRow
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.center,
           children: [
             widget.leading,
             if (split)
@@ -60,7 +65,7 @@ class _ChatComposerControlsState extends State<ChatComposerControls> {
                 ),
               Expanded(child: entry),
             ],
-            const SizedBox(width: 8),
+            if (!widget.singleRow) const SizedBox(width: 8),
             widget.trailing,
           ],
         );

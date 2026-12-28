@@ -38,7 +38,9 @@ import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
+import 'chat_composer_button.dart';
 import 'chat_composer_controls.dart';
+import 'chat_model_picker.dart';
 import 'chat_model_button.dart';
 import 'chat_voice_feedback.dart';
 import 'chat_voice_control.dart';
@@ -247,7 +249,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
         if (mounted && identical(_capture, capture)) _interruptVoice();
       });
     }
-    final targetSize = widget.mobile && widget.showModelSelector ? 48.0 : 44.0;
+    final targetSize = _modelsInMenu ? 48.0 : 44.0;
     final inputStyle = AppTextStyles.chatInput.copyWith(color: c.labelPrimary);
     // Keep the IME attached while saving. The submit guard blocks duplicate
     // sends and the draft revision protects edits made during the write.
@@ -260,15 +262,19 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       style: inputStyle,
       cursorColor: c.labelPrimary,
       textInputAction: TextInputAction.send,
+      textAlignVertical: _modelsInMenu ? TextAlignVertical.center : null,
       onEditingComplete: widget.controller.clearComposing,
       onSubmitted: (_) => _submit(),
       decoration: appInlineInput(
-        hintText: keyboardHold
+        hintText: keyboardHold && !_modelsInMenu
             ? context.strings.holdToTranscribe
             : context.strings.askAnything,
         constraints: BoxConstraints(minHeight: targetSize),
         hintStyle: inputStyle.copyWith(color: c.labelSecondary),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        padding: EdgeInsets.symmetric(
+          horizontal: _modelsInMenu ? 2 : 8,
+          vertical: 12,
+        ),
       ),
     );
     Widget circle(
@@ -277,42 +283,17 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       VoidCallback? action, {
       bool filled = false,
       Key? key,
-    }) => Tooltip(
-      message: label,
-      excludeFromSemantics: true,
-      child: AppPressable(
-        key: key,
-        minSize: targetSize,
-        semanticLabel: label,
-        onTap: action,
-        borderRadius: BorderRadius.circular(30),
-        child: SizedBox(
-          width: targetSize,
-          height: targetSize,
-          child: Padding(
-            // Keep the original touch target around the smaller visible disc.
-            padding: EdgeInsets.all(
-              c.whitePreview && !filled ? (targetSize - 36) / 2 : 0,
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: filled ? null : c.composerControlBorder(context),
-                color: filled
-                    ? c.labelPrimary
-                    : c.whitePreview
-                    ? c.bgTertiary
-                    : Colors.transparent,
-              ),
-              child: Icon(
-                icon,
-                size: c.whitePreview && !filled ? 20 : 22,
-                color: filled ? c.bgPrimary : c.labelPrimary,
-              ),
-            ),
-          ),
-        ),
-      ),
+      VoidCallback? onLongPress,
+    }) => ChatComposerButton(
+      key: key,
+      icon: icon,
+      label: label,
+      target: targetSize,
+      singleRow: _modelsInMenu,
+      filled: filled,
+      onTap: action,
+      onLongPress: onLongPress,
+      longPressHint: onLongPress == null ? null : context.strings.chooseModel,
     );
 
     final voiceControl = ChatVoiceControl(
@@ -449,23 +430,34 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
             : GlassSurface(
                 key: const ValueKey('chat-composer'),
                 winterSurface: WinterSurface.composer,
-                radius: winterComposerRadius(context, widget.mobile),
+                radius: _modelsInMenu
+                    ? 28
+                    : winterComposerRadius(context, widget.mobile),
                 blur: 16,
                 opacity: Theme.of(context).brightness == Brightness.dark
                     ? .80
                     : .84,
-                padding: winterComposerPadding(context, widget.mobile),
+                padding: _modelsInMenu
+                    ? const EdgeInsets.all(4)
+                    : winterComposerPadding(context, widget.mobile),
                 child: ChatComposerControls(
                   attachment: _hasAttachment ? _attachmentChip(c) : null,
                   actionSize: targetSize,
+                  singleRow: _modelsInMenu,
                   entry: entry,
-                  leading: circle(
-                    LucideIcons.plus,
-                    context.strings.addAttachment,
-                    _openAttachments,
-                    key: const ValueKey('add-attachment'),
+                  leading: KeyedSubtree(
+                    key: _modelsInMenu ? _modelAnchor : null,
+                    child: circle(
+                      LucideIcons.plus,
+                      _modelsInMenu
+                          ? context.strings.attachmentsAndModels
+                          : context.strings.addAttachment,
+                      _busy ? null : _openAttachments,
+                      onLongPress: _modelsInMenu && !_busy ? _showModels : null,
+                      key: const ValueKey('add-attachment'),
+                    ),
                   ),
-                  modelBuilder: widget.showModelSelector
+                  modelBuilder: widget.showModelSelector && !widget.mobile
                       ? (iconOnly) => ChatModelButton(
                           iconOnly: iconOnly,
                           enabled: !active,

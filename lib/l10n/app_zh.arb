@@ -796,6 +796,7 @@
   "sendMessage": "发送消息",
   "switchToKeyboard": "切换键盘输入",
   "switchToVoice": "切换语音输入",
+  "attachmentsAndModels": "附件和模型",
   "addAttachment": "添加附件",
   "attachmentToSend": "待发送附件：{v0}",
   "removeAttachment": "移除附件",

@@ -46,6 +46,12 @@ Future<bool> sendChatMessage(
 /// 把生成状态变成用户能感知的反馈：失败和提示弹轻提示，顺利完成时
 /// 轻震一下。必须在 `build` 里调用。
 void listenChatFeedback(WidgetRef ref, BuildContext context) {
+  // The model picker may not have been opened when the first send fails.
+  final noAccounts = ref.watch(
+    liveModelAccountsProvider.select(
+      (snapshot) => snapshot?.accounts.isEmpty == true,
+    ),
+  );
   ref.listen(chatActivityProvider, (previous, next) {
     if (next.error != null && previous?.error != next.error) {
       final live = ref.read(localChatRuntimeProvider) != null;
@@ -55,9 +61,7 @@ void listenChatFeedback(WidgetRef ref, BuildContext context) {
             SettingsFailure(code: SettingsFailureCode.missingKey) => true,
             _ => false,
           };
-      final add =
-          missing &&
-          ref.read(liveModelAccountsProvider)?.accounts.isEmpty == true;
+      final add = missing && noAccounts;
       AppToast.show(
         context,
         message: live
