@@ -21,6 +21,7 @@ import '../../../domain/text_limits.dart';
 
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/app_toast.dart';
+import '../../../core/widgets/workspace_history.dart';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

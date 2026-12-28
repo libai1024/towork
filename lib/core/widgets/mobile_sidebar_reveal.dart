@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
 import '../../theme/app_colors.dart';
+import 'workspace_history.dart';
 
 /// A stationary sidebar revealed by sliding the full-width page to the right.
 /// Owns only presentation, gestures and a local back-stack entry.
@@ -52,13 +53,13 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
     }
     final route = ModalRoute.of(context);
     if (_history == null && route != null) {
-      _history = LocalHistoryEntry(
+      _history = addWorkspaceHistory(
+        route,
         onRemove: () {
           _history = null;
           if (!_disposing && mounted) _settle(0);
         },
       );
-      route.addLocalHistoryEntry(_history!);
     }
   }
 

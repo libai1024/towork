@@ -115,15 +115,16 @@ mixin _ChatInputVoice
     // The home page is the first route of a nested Navigator. A local entry
     // lets Android Back dismiss the recording before leaving the workspace.
     var listeningForBack = true;
-    final back = LocalHistoryEntry(
-      impliesAppBarDismissal: false,
-      onRemove: () {
-        if (listeningForBack && mounted && identical(_capture, capture)) {
-          _clearCapture();
-        }
-      },
-    );
-    route?.addLocalHistoryEntry(back);
+    final back = route == null
+        ? null
+        : addWorkspaceHistory(
+            route,
+            onRemove: () {
+              if (listeningForBack && mounted && identical(_capture, capture)) {
+                _clearCapture();
+              }
+            },
+          );
     navigation?.addListener(onNavigate);
     final unsubscribe = capture.addListener((snapshot) {
       if (!mounted || !identical(_capture, capture)) return;
@@ -171,7 +172,7 @@ mixin _ChatInputVoice
     }, fireImmediately: false);
     _removeListener = () {
       listeningForBack = false;
-      back.remove();
+      back?.remove();
       navigation?.removeListener(onNavigate);
       unsubscribe();
     };

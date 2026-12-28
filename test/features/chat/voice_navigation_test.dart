@@ -1,6 +1,7 @@
 import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/app_preferences_provider.dart';
@@ -67,6 +68,77 @@ void main() {
     expect(speech.starts, isNotEmpty);
     expect(find.byKey(const ValueKey('voice-live-panel')), findsOneWidget);
   }
+
+  Future<List<bool>> trackBack(WidgetTester tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final changes = <bool>[];
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+        changes.add(call.arguments as bool);
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await mount(tester, const Size(390, 844));
+    return changes;
+  }
+
+  for (final side in ['chat-header-menu', 'chat-header-glass']) {
+    testWidgets('安卓系统返回只在侧栏可见时由 Flutter 接管 $side', (tester) async {
+      final changes = await trackBack(tester);
+      final trigger = side == 'chat-header-menu'
+          ? find.byKey(ValueKey(side))
+          : find.byTooltip('打开今日总览');
+      expect(changes.lastOrNull, isNot(isTrue));
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      expect(changes.lastOrNull, isTrue);
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(changes.lastOrNull, isFalse);
+      expect(trigger.hitTestable(), findsOneWidget);
+      await tester.tap(trigger);
+      await tester.pumpAndSettle();
+      expect(changes.lastOrNull, isTrue);
+      await tester.tapAt(Offset(side == 'chat-header-menu' ? 380 : 10, 300));
+      await tester.pumpAndSettle();
+      expect(changes.lastOrNull, isFalse);
+      expect(trigger.hitTestable(), findsOneWidget);
+    });
+  }
+
+  testWidgets('安卓返回分发随录音层切换，取消后没有残留的返回拦截', (tester) async {
+    final changes = await trackBack(tester);
+    await dictate(tester);
+    expect(changes.lastOrNull, isTrue);
+    await tester.tap(find.byKey(const ValueKey('voice-target-cancel')));
+    await tester.pumpAndSettle();
+    expect(changes.lastOrNull, isFalse);
+    await dictate(tester);
+    expect(changes.lastOrNull, isTrue);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(changes.lastOrNull, isFalse);
+    expect(speech.cancels, speech.starts);
+    expect(voice.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('从侧栏进入待办之后 Android 返回仍由应用接管，直到回到首页', (tester) async {
+    final changes = await trackBack(tester);
+    await tester.tap(find.byTooltip('打开菜单'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('待办'));
+    await tester.pumpAndSettle();
+    expect(changes.lastOrNull, isTrue);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(changes.lastOrNull, isFalse);
+    expect(voice.hitTestable(), findsOneWidget);
+  });
 
   for (final phase in ['recording', 'finalizing', 'pending']) {
     testWidgets('系统返回优先取消录音，留在原会话 $phase', (tester) async {
