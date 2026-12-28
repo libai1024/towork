@@ -298,6 +298,53 @@ void main() {
     expect(find.text('项目组 (2)'), findsOneWidget);
   });
 
+  testWidgets('单行输入栏极窄时保留模型区别和完整读屏标签', (tester) async {
+    for (final suffix in ['a', 'b']) {
+      final name = '公司开发部门${suffix}号测试环境推理网关';
+      final model = 'project/preview-model-$suffix';
+      await service.save(
+        profile: ModelProfile(
+          product: ProviderKind.custom,
+          baseUrl: 'https://gateway-$suffix.test/v1',
+          model: model,
+        ),
+        activate: true,
+        display: ModelDisplay(name: name),
+        newKey: 'fixture',
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: Center(
+                child: MediaQuery(
+                  data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+                  child: const SizedBox(
+                    width: 132,
+                    child: ChatModelButton(mobile: true),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final label = tester.widget<Text>(
+        find.descendant(
+          of: find.byType(ChatModelButton),
+          matching: find.byType(Text),
+        ),
+      );
+      expect(label.data, endsWith(suffix));
+      expect(label.semanticsLabel, '$name / $model');
+      expect(find.bySemanticsLabel('选择模型，$name / $model'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('provider then model, browsing preserves configuration', (
     tester,
   ) async {

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/model_settings_provider.dart';
@@ -100,6 +101,35 @@ void main() {
       await tester.pumpAndSettle();
     });
   }
+
+  testWidgets('小屏大字的账户操作标题保留同名编号和模型后缀', (tester) async {
+    const name = '应用研发移动客户端与项目周报整理共用推理线路备份测试环境接入服务';
+    await mount(tester, name: name);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    tester.view.physicalSize = const Size(320, 680);
+    await tester.pumpAndSettle();
+    for (final (account, number) in [(first, 1), (second, 2)]) {
+      await tap(tester, menu(account));
+      final full = '$name ($number) same-id';
+      final title = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byWidgetPredicate(
+          (w) => w is Text && (w.semanticsLabel ?? w.data) == full,
+        ),
+      );
+      final text = tester.widget<Text>(title);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: title, matching: find.byType(RichText)),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(text.data, contains('($number)'));
+      expect(text.data, endsWith('id'));
+      expect(tester.takeException(), isNull);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+  });
 
   for (final language in ['zh', 'en', 'ja']) {
     testWidgets('大字体横屏删除 $language 可核对同名编号、取消和重试', (tester) async {

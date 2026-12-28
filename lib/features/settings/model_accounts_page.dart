@@ -203,6 +203,14 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
       context,
       titleLeading: BrandLogo(brand: account.iconFor()),
       title: '$providerName ${account.modelLabel}',
+      titleContent: ModelIdentityLabel(
+        provider: providerName,
+        model: account.modelLabel,
+        style: AppTextStyles.title3.copyWith(
+          color: AppColors.of(context).labelPrimary,
+        ),
+        heading: true,
+      ),
       child: Consumer(
         builder: (sheet, menuRef, _) {
           final current = menuRef

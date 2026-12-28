@@ -8,15 +8,19 @@ class ModelIdentityLabel extends StatelessWidget {
     this.provider,
     this.model,
     required this.style,
+    this.heading = false,
   }) : assert(provider != null || model != null);
 
   final String? provider;
   final String? model;
   final TextStyle style;
 
+  /// A sheet header can put each identity on its own line at large scales.
+  final bool heading;
+
   @override
   Widget build(BuildContext context) {
-    final full = [?provider, ?model].join(' / ');
+    final full = [?provider, ?model].join(heading ? ' ' : ' / ');
     return LayoutBuilder(
       builder: (context, bounds) {
         final resolved = DefaultTextStyle.of(context).style.merge(style);
@@ -37,7 +41,7 @@ class ModelIdentityLabel extends StatelessWidget {
         return Text(
           visible,
           style: style,
-          maxLines: 1,
+          maxLines: heading ? 2 : 1,
           overflow: TextOverflow.ellipsis,
           semanticsLabel: visible == full ? null : full,
         );
@@ -67,7 +71,7 @@ class ModelIdentityLabel extends StatelessWidget {
       String compose(int length) {
         var tail = length ~/ 2;
         // Prefer a complete variant (e.g. “chat” or “mini”) over a fragment.
-        if (identifier && length > 1) {
+        if (identifier && length > 0) {
           tail = (length + 1) ~/ 2;
           if (segment > tail && segment <= length - 2) tail = segment;
         }
@@ -93,10 +97,19 @@ class ModelIdentityLabel extends StatelessWidget {
     if (id == null) return shorten(name, width, number: number);
     final leaf = id.split('/').last;
     final route = leaf.isEmpty ? id : leaf;
+    if (heading) {
+      final title = shorten(name, width, number: number);
+      final subtitle = shorten(id, width, identifier: true);
+      return '$title\n$subtitle';
+    }
     final space = width - measure(' / ');
     final minName = measure('…$number');
     if (space < minName + measure('…${route.characters.take(2)}')) {
-      return shorten(name, width, number: number);
+      // A tiny one-row composer already has a brand glyph. Keep an
+      // account ordinal if present, otherwise show the model variant.
+      return number.isEmpty
+          ? shorten(route, width, identifier: true)
+          : shorten(name, width, number: number);
     }
     final half = (space / 2).floorToDouble();
     final wanted = space - measure(route);

@@ -34,6 +34,7 @@ class AppSheet {
     required Widget child,
     String? title,
     Widget? titleLeading,
+    Widget? titleContent,
     bool isScrollControlled = true,
     bool dismissible = true,
     bool compactForKeyboard = false,
@@ -72,6 +73,7 @@ class AppSheet {
             child: _SheetSurface(
               title: title,
               titleLeading: titleLeading,
+              titleContent: titleContent,
               child: child,
             ),
           ),
@@ -118,6 +120,7 @@ class AppSheet {
               child: _SheetSurface(
                 title: title,
                 titleLeading: titleLeading,
+                titleContent: titleContent,
                 mobile: true,
                 compact:
                     compactForKeyboard &&
@@ -187,12 +190,13 @@ class _SheetSurface extends StatelessWidget {
     required this.child,
     this.title,
     this.titleLeading,
+    this.titleContent,
     this.mobile = false,
     this.compact = false,
   });
   final Widget child;
   final String? title;
-  final Widget? titleLeading;
+  final Widget? titleLeading, titleContent;
   final bool mobile, compact;
 
   @override
@@ -271,14 +275,16 @@ class _SheetSurface extends StatelessWidget {
                         Expanded(
                           child: Semantics(
                             header: true,
-                            child: Text(
-                              title!,
-                              style: AppTextStyles.title3.copyWith(
-                                color: c.labelPrimary,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            child:
+                                titleContent ??
+                                Text(
+                                  title!,
+                                  style: AppTextStyles.title3.copyWith(
+                                    color: c.labelPrimary,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                           ),
                         ),
                         const SizedBox(width: 8),
