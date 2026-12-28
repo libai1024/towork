@@ -124,6 +124,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
   @override
   void dispose() {
     _disposing = true;
+    _resetPermissionHint();
     _resetAttachments();
     _restartGuards.remove(_canRestart);
     WidgetsBinding.instance.removeObserver(this);
@@ -139,6 +140,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
   void didUpdateWidget(ChatInputBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
+      _resetPermissionHint();
       _detachCapture(interrupted: true);
       oldWidget.controller.removeListener(_changed);
       widget.controller.addListener(_changed);
@@ -208,7 +210,10 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     });
     // 会话切换即放弃待发附件（未发送的图片同步清理暂存文件）。
     ref.listen(currentSessionIdProvider, (previous, next) {
-      if (previous != next) _interruptVoice();
+      if (previous != next) {
+        _resetPermissionHint();
+        _interruptVoice();
+      }
       final hadAttachment = _hasAttachment;
       _resetAttachments();
       if (hadAttachment) setState(() {});

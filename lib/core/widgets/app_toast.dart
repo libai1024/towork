@@ -27,7 +27,8 @@ class AppToast {
     return (message) => _show(overlay, colors, message: message);
   }
 
-  static void show(
+  /// The optional dismissal callback can only remove this particular toast.
+  static VoidCallback show(
     BuildContext context, {
     required String message,
     String? actionLabel,
@@ -35,7 +36,7 @@ class AppToast {
     Duration duration = const Duration(milliseconds: 2500),
     bool completion = false,
   }) {
-    _show(
+    return _show(
       Overlay.of(context),
       AppColors.of(context),
       message: message,

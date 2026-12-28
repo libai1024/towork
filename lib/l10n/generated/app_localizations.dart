@@ -4384,6 +4384,12 @@ abstract class AppLocalizations {
   /// **'Couldn’t send. Your text is saved.'**
   String get couldntSendYourTextIsSaved;
 
+  /// No description provided for @openDeviceSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get openDeviceSettings;
+
   /// No description provided for @allowMicrophoneAccessInSystemSettings.
   ///
   /// In en, this message translates to:

@@ -29,12 +29,14 @@ class SpeechCaptureState {
     this.text = '',
     this.problem,
     this.capabilities,
+    this.permissionDenied = false,
   });
   final SpeechPhase phase;
   final String? captureId;
   final String text;
   final String? problem;
   final SpeechCapabilities? capabilities;
+  final bool permissionDenied;
 }
 
 /// PCM updates only repaint the level meter, independently of transcription.
@@ -88,6 +90,23 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
   final levels = SpeechMeter();
   bool _sendAllowed = false;
   Completer<void>? _ended;
+  Future<SpeechCapabilities>? _preparing;
+
+  /// A system prompt can cancel the press before its reply arrives. Observe
+  /// only the existing request. This never reopens the recorder or the prompt.
+  Future<bool> permissionDeniedAfterRelease() async {
+    final pending = _preparing;
+    if (pending == null || state.phase != SpeechPhase.requesting) return false;
+    try {
+      final reply = await pending.timeout(prepareTimeout);
+      return reply.available && !reply.authorized;
+    } on SpeechFailure catch (error) {
+      return error.code == SpeechFailureCode.permissionDenied;
+    } catch (_) {
+      return false;
+    }
+  }
+
   SpeechCaptureState get snapshot => state;
   bool _current(String id) => mounted && _active == id;
   bool get _receiving => {
@@ -100,6 +119,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
     String? text,
     String? problem,
     SpeechCapabilities? capabilities,
+    bool permissionDenied = false,
   }) {
     if (!mounted) return;
     state = SpeechCaptureState(
@@ -107,6 +127,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
       captureId: state.captureId,
       text: text ?? state.text,
       problem: problem,
+      permissionDenied: permissionDenied,
       capabilities: capabilities ?? state.capabilities,
     );
   }
@@ -130,7 +151,14 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
         }),
       ]);
     } catch (error) {
-      if (_current(id)) _fail(speechErrorMessage(error));
+      if (_current(id)) {
+        _fail(
+          speechErrorMessage(error),
+          permissionDenied:
+              error is SpeechFailure &&
+              error.code == SpeechFailureCode.permissionDenied,
+        );
+      }
     }
   }
 
@@ -140,6 +168,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
     final id = _newId();
     _active = id;
     _ended = Completer<void>();
+    _preparing = null;
     _sendAllowed = !waitForRelease;
     _acceptedFinal = false;
     _finishAsDraft = false;
@@ -151,11 +180,13 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
           _fail(strings.voiceInputUnavailable);
         }
       });
-      final capabilities = await input.prepare(
+      final preparation = _preparing = input.prepare(
         recognitionLocale,
         isCurrent: () => _current(id),
       );
+      final capabilities = await preparation;
       if (!_current(id)) return;
+      _preparing = null;
       _timer?.cancel();
       _publish(SpeechPhase.requesting, capabilities: capabilities);
       if (!capabilities.available) {
@@ -242,6 +273,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
             speechErrorMessage(
               SpeechFailure(event.error ?? SpeechFailureCode.interrupted),
             ),
+            permissionDenied: event.error == SpeechFailureCode.permissionDenied,
           );
         }
     }
@@ -304,17 +336,22 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
   void _cleanup(String id) {
     _ended?.complete();
     _ended = null;
+    _preparing = null;
     Future<void>.sync(() => input.cancel(id)).ignore();
   }
 
-  void _fail(String problem) {
+  void _fail(String problem, {bool permissionDenied = false}) {
     if (!mounted) return;
     final id = _active;
     if (id == null) return;
     _active = null;
     _clearTimers();
     _cleanup(id);
-    _publish(SpeechPhase.draft, problem: problem);
+    _publish(
+      SpeechPhase.draft,
+      problem: problem,
+      permissionDenied: permissionDenied,
+    );
   }
 
   void cancel({bool keepDraft = false}) {

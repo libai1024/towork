@@ -6,7 +6,8 @@ class FakeSpeechInput implements SpeechInput {
   final bus = StreamController<SpeechEvent>.broadcast(sync: true);
   final starts = <String>[], stops = <String>[], cancels = <String>[];
   bool startListening = true;
-  int inspections = 0, preparations = 0;
+  int inspections = 0, preparations = 0, settingsOpenCount = 0;
+  Object? settingsFailure;
   Completer<SpeechCapabilities>? prepareGate, inspectGate;
   Completer<void>? startGate, stopGate, cancelGate;
   SpeechCapabilities capabilities = SpeechCapabilities(
@@ -62,5 +63,8 @@ class FakeSpeechInput implements SpeechInput {
   }
 
   @override
-  Future<void> openSettings() async {}
+  Future<void> openSettings() async {
+    settingsOpenCount++;
+    if (settingsFailure case final error?) throw error;
+  }
 }

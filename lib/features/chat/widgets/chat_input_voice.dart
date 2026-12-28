@@ -33,13 +33,18 @@ mixin _ChatInputVoice
   bool _editingVoice = false;
   bool _disposing = false;
   ChatInputMode? _mode;
+  int _voiceAttempt = 0;
+  VoidCallback? _dismissPermissionHint;
 
   void _receiveVoiceSignal() {
     if (widget.voiceSignal?._startRequested == true) {
       _startVoice();
-    } else if (_capture != null &&
-        _capture!.snapshot.phase != SpeechPhase.submitting) {
-      _clearCapture();
+    } else {
+      _resetPermissionHint();
+      if (_capture != null &&
+          _capture!.snapshot.phase != SpeechPhase.submitting) {
+        _clearCapture();
+      }
     }
   }
 
@@ -52,8 +57,8 @@ mixin _ChatInputVoice
     if (capture == null || state == AppLifecycleState.resumed) return;
     if (capture.snapshot.phase == SpeechPhase.submitting) return;
     // The system permission prompt temporarily makes the app inactive.
-    if (state == AppLifecycleState.inactive &&
-        capture.snapshot.phase == SpeechPhase.requesting) {
+    if (capture.snapshot.phase == SpeechPhase.requesting) {
+      if (state != AppLifecycleState.inactive) _endPermissionPrompt(capture);
       return;
     }
     _useKeyboard(focus: false);
@@ -64,6 +69,7 @@ mixin _ChatInputVoice
 
   void _startVoice({bool held = false}) {
     if (_busy || _hasAttachment) return;
+    _resetPermissionHint();
     widget.focusNode.unfocus();
     _voiceFeedback.composerHeight = context.size?.height;
     final originSession = ref.read(currentSessionIdProvider);
@@ -152,7 +158,9 @@ mixin _ChatInputVoice
               }
             });
           }
-          if (snapshot.problem != null) {
+          if (snapshot.permissionDenied) {
+            _showPermissionHint();
+          } else if (snapshot.problem != null) {
             // 上屏前经白名单映射：未知 problem 不透传。
             AppToast.show(
               context,
@@ -177,6 +185,56 @@ mixin _ChatInputVoice
       unsubscribe();
     };
     unawaited(capture.start());
+  }
+
+  void _resetPermissionHint() {
+    _voiceAttempt++;
+    _dismissPermissionHint?.call();
+    _dismissPermissionHint = null;
+  }
+
+  void _endPermissionPrompt(SpeechCaptureController capture) {
+    final denied = capture.permissionDeniedAfterRelease();
+    final attempt = _voiceAttempt;
+    final route = ModalRoute.of(context);
+    // Retire the recording immediately. Only a denial can outlive the press.
+    _clearCapture();
+    unawaited(
+      denied.then((show) {
+        if (!show ||
+            !mounted ||
+            attempt != _voiceAttempt ||
+            route?.isCurrent == false) {
+          return;
+        }
+        _showPermissionHint();
+      }),
+    );
+  }
+
+  void _showPermissionHint() {
+    final attempt = _voiceAttempt;
+    final route = ModalRoute.of(context);
+    bool current() =>
+        mounted && attempt == _voiceAttempt && route?.isCurrent != false;
+    _dismissPermissionHint = AppToast.show(
+      context,
+      message: context.strings.allowMicrophoneAccessInSystemSettings,
+      actionLabel: context.strings.openDeviceSettings,
+      duration: const Duration(seconds: 6),
+      onAction: () async {
+        if (!current()) return;
+        try {
+          await ref.read(speechInputProvider).openSettings();
+        } catch (_) {
+          if (!mounted || !current()) return;
+          _dismissPermissionHint = AppToast.show(
+            context,
+            message: context.strings.allowMicrophoneAccessInSystemSettings,
+          );
+        }
+      },
+    );
   }
 
   void _retainDraft(String text) {
@@ -275,7 +333,10 @@ mixin _ChatInputVoice
     });
     _voiceFeedback.refresh();
     if (capture == null) return;
-    if (cancelled) {
+    if (capture.snapshot.phase == SpeechPhase.requesting &&
+        zone != VoiceZone.cancel) {
+      _endPermissionPrompt(capture);
+    } else if (cancelled) {
       // 系统打断（来电、下拉通知栏等）不是用户的取消意图：
       // 已识别文本按草稿保留，与生命周期打断的行为一致。
       capture.cancel(keepDraft: true);

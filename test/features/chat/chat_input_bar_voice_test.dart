@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/speech_provider.dart';
+import 'package:towork/app/workspace_state.dart';
 import 'package:towork/core/widgets/app_toast.dart';
 import 'package:towork/core/widgets/felt_face.dart';
 import 'package:towork/core/widgets/plush_edge.dart';
@@ -562,6 +563,7 @@ void main() {
       input.prepareGate!.complete(input.capabilities);
       await tester.pumpAndSettle();
       expect(input.starts, isEmpty);
+      expect(find.text('请在系统设置中允许麦克风权限'), findsNothing);
       expect(sent, isEmpty);
       noModal();
     },
@@ -769,6 +771,164 @@ void main() {
     expect(input.cancels, contains(id));
     noModal();
   });
+  final denial = SpeechCapabilities(
+    available: true,
+    authorized: false,
+    locales: const [],
+    onDeviceSupported: true,
+  );
+  const deniedPrompt = '请在系统设置中允许麦克风权限';
+  final settingsAction = find.byKey(const ValueKey('toast-action'));
+
+  Future<Completer<SpeechCapabilities>> releaseDuringPrompt(
+    WidgetTester tester, {
+    bool cancelled = true,
+  }) async {
+    final response = input.prepareGate = Completer<SpeechCapabilities>();
+    final gesture = await tester.startGesture(tester.getCenter(voice));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(input.preparations, 1);
+    if (cancelled) {
+      await gesture.cancel();
+    } else {
+      await gesture.up();
+    }
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('voice-live-panel')), findsNothing);
+    return response;
+  }
+
+  for (final cancelled in [false, true]) {
+    testWidgets('授权弹窗中断按住后仍提示拒绝权限，设置入口不自动录音 cancel=$cancelled', (tester) async {
+      await mount(tester);
+      final response = await releaseDuringPrompt(tester, cancelled: cancelled);
+      response.complete(denial);
+      await tester.pumpAndSettle();
+      expect(find.text(deniedPrompt), findsOneWidget);
+      expect(input.starts, isEmpty);
+      expect(input.settingsOpenCount, 0);
+      expect(settingsAction.hitTestable(), findsOneWidget);
+      await tester.tap(settingsAction);
+      await tester.pumpAndSettle();
+      expect(input.settingsOpenCount, 1);
+      expect(input.preparations, 1);
+      expect(input.starts, isEmpty);
+      expect(find.text(deniedPrompt), findsNothing);
+      expect(sent, isEmpty);
+    });
+  }
+
+  testWidgets('第一次授权迟到时只保留当前的录音反馈', (tester) async {
+    await mount(tester);
+    final response = await releaseDuringPrompt(tester);
+    input.prepareGate = null;
+    await start(tester);
+    response.complete(denial);
+    await tester.pump();
+    expect(find.text(deniedPrompt), findsNothing);
+    expect(settingsAction, findsNothing);
+    expect(input.starts, hasLength(1));
+    await tester.tap(find.byKey(const ValueKey('voice-target-cancel')));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('未授权的旧录音不会跨会话提示，即使切回原会话', (tester) async {
+    await mount(tester);
+    final response = await releaseDuringPrompt(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatInputBar)),
+      listen: false,
+    );
+    container.read(currentSessionIdProvider.notifier).state = 'different';
+    container.read(currentSessionIdProvider.notifier).state = null;
+    response.complete(denial);
+    await tester.pumpAndSettle();
+    expect(find.text(deniedPrompt), findsNothing);
+    expect(settingsAction, findsNothing);
+    expect(input.starts, isEmpty);
+  });
+
+  testWidgets('再次录音时收起上一条权限设置入口', (tester) async {
+    await mount(tester);
+    final response = await releaseDuringPrompt(tester);
+    response.complete(denial);
+    await tester.pumpAndSettle();
+    expect(settingsAction, findsOneWidget);
+    input.prepareGate = null;
+    final gesture = await tester.startGesture(tester.getCenter(voice));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump();
+    expect(input.starts, hasLength(1));
+    expect(settingsAction, findsNothing);
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+  });
+
+  for (final error in [
+    SpeechFailureCode.interrupted,
+    SpeechFailureCode.permissionDenied,
+  ]) {
+    testWidgets('只在原生层明确拒绝时显示系统设置入口 $error', (tester) async {
+      await mount(tester);
+      final response = await releaseDuringPrompt(tester);
+      response.completeError(SpeechFailure(error));
+      await tester.pumpAndSettle();
+      expect(
+        settingsAction,
+        error == SpeechFailureCode.permissionDenied
+            ? findsOneWidget
+            : findsNothing,
+      );
+      expect(input.starts, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('平台不可用时不提示用户更改权限', (tester) async {
+    await mount(tester);
+    final response = await releaseDuringPrompt(tester);
+    response.complete(
+      SpeechCapabilities(
+        available: false,
+        authorized: false,
+        locales: const [],
+        onDeviceSupported: false,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(settingsAction, findsNothing);
+    expect(input.starts, isEmpty);
+  });
+
+  testWidgets('旧授权提示不能出现在已卸载的页面', (tester) async {
+    await mount(tester);
+    final response = await releaseDuringPrompt(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+    response.complete(denial);
+    await tester.pumpAndSettle();
+    expect(input.starts, isEmpty);
+    expect(input.settingsOpenCount, 0);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('系统设置无法打开时使用安全的麦克风权限说明', (tester) async {
+    input.capabilities = denial;
+    input.settingsFailure = StateError('platform-private-detail');
+    await mount(tester);
+    await start(tester);
+    expect(find.text(deniedPrompt), findsOneWidget);
+    await tester.tap(settingsAction);
+    await tester.pumpAndSettle();
+    expect(input.settingsOpenCount, 1);
+    expect(find.textContaining('platform-private-detail'), findsNothing);
+    expect(find.text(deniedPrompt), findsOneWidget);
+    expect(settingsAction, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'permission failure shows one toast and immediately restores input',
     (tester) async {

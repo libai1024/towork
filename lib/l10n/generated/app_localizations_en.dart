@@ -2621,6 +2621,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get couldntSendYourTextIsSaved => 'Couldn’t send. Your text is saved.';
 
   @override
+  String get openDeviceSettings => 'Settings';
+
+  @override
   String get allowMicrophoneAccessInSystemSettings =>
       'Allow microphone access in system settings';
 

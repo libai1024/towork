@@ -2436,6 +2436,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get couldntSendYourTextIsSaved => '发送失败，文字已保留';
 
   @override
+  String get openDeviceSettings => '去设置';
+
+  @override
   String get allowMicrophoneAccessInSystemSettings => '请在系统设置中允许麦克风权限';
 
   @override

@@ -2495,6 +2495,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get couldntSendYourTextIsSaved => '送信できませんでした。テキストは保持されています';
 
   @override
+  String get openDeviceSettings => '設定を開く';
+
+  @override
   String get allowMicrophoneAccessInSystemSettings =>
       'システム設定でマイクへのアクセスを許可してください';
 

@@ -50,6 +50,10 @@ void main() {
       expect(calls.first.arguments['onDevice'], isTrue);
     },
   );
+  test('opening system permissions does not request permission or start a recording', () async {
+    await speech.openSettings();
+    expect(calls.map((call) => call.method), ['openSettings']);
+  });
   test('platform failures never expose raw plugin messages', () async {
     messenger.setMockMethodCallHandler(
       channel,

@@ -714,6 +714,7 @@
   "couldntHearThatTryAgain": "聞き取れませんでした。もう一度お話しください",
   "recognitionTimedOutTryAgain": "認識がタイムアウトしました。もう一度お話しください",
   "couldntSendYourTextIsSaved": "送信できませんでした。テキストは保持されています",
+  "openDeviceSettings": "設定を開く",
   "allowMicrophoneAccessInSystemSettings": "システム設定でマイクへのアクセスを許可してください",
   "selectedLanguageIsUnavailable": "選択した言語に対応していません",
   "thisRecognizerDoesNotSupportOnDevice": "この認識エンジンは端末内での認識に対応していません。オンライン認識には切り替えません。",

@@ -714,6 +714,7 @@
   "couldntHearThatTryAgain": "没有听清，请再说一次",
   "recognitionTimedOutTryAgain": "识别超时，请再说一次",
   "couldntSendYourTextIsSaved": "发送失败，文字已保留",
+  "openDeviceSettings": "去设置",
   "allowMicrophoneAccessInSystemSettings": "请在系统设置中允许麦克风权限",
   "selectedLanguageIsUnavailable": "暂不支持所选语言",
   "thisRecognizerDoesNotSupportOnDevice": "当前识别器不支持设备端模式，不会自动切换到联网识别。",

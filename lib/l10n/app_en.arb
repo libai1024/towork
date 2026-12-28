@@ -1778,6 +1778,7 @@
   "couldntHearThatTryAgain": "Couldn’t hear that. Try again.",
   "recognitionTimedOutTryAgain": "Recognition timed out. Try again.",
   "couldntSendYourTextIsSaved": "Couldn’t send. Your text is saved.",
+  "openDeviceSettings": "Settings",
   "allowMicrophoneAccessInSystemSettings": "Allow microphone access in system settings",
   "selectedLanguageIsUnavailable": "Selected language is unavailable",
   "thisRecognizerDoesNotSupportOnDevice": "This recognizer does not support on-device mode. Network recognition is off.",

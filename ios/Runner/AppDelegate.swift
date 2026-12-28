@@ -20,6 +20,20 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkTodayWidgetEntry") {
       WidgetOpenTodayBridge.bind(to: registrar.messenger())
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkSpeechSettings") {
+      FlutterMethodChannel(name: "towork/speech", binaryMessenger: registrar.messenger())
+        .setMethodCallHandler { call, result in
+          guard call.method == "openSettings" else { result(FlutterMethodNotImplemented); return }
+          guard let url = URL(string: UIApplication.openSettingsURLString) else {
+            result(FlutterError(code: "unavailable", message: nil, details: nil))
+            return
+          }
+          UIApplication.shared.open(url) { opened in
+            if opened { result(nil) }
+            else { result(FlutterError(code: "unavailable", message: nil, details: nil)) }
+          }
+        }
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkUpdate") {
       FlutterMethodChannel(name: "towork/apple-distribution", binaryMessenger: registrar.messenger())
         .setMethodCallHandler(AppleDistribution.handle)
