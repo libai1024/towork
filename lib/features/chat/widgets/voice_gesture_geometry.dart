@@ -17,6 +17,11 @@ class VoiceGestureGeometry {
   double get labelY => crest - unit * .095;
   double get actionTop => labelY - actionHeight / 2;
 
+  // The drawn wings get flatter as a panel gets wider. Fit a single line
+  // inside their common inner band without changing the 44-pixel touch area.
+  double get labelHeight => math.min(actionHeight, unit * .128);
+  double get labelAngle => math.atan2(.2 * unit, size.width);
+
   /// Reserve the higher of the painted wings and their touch targets.
   double get transcriptLimit =>
       math.max(0, math.min(actionTop, crest - .2 * unit) - 8);

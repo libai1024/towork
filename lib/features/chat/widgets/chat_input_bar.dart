@@ -296,6 +296,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
+                border: filled ? null : c.composerControlBorder(context),
                 color: filled
                     ? c.labelPrimary
                     : c.whitePreview

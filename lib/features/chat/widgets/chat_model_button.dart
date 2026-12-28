@@ -97,6 +97,7 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
             decoration: raised
                 ? BoxDecoration(
                     color: colors.bgTertiary,
+                    border: colors.composerControlBorder(context),
                     borderRadius: BorderRadius.circular(20),
                   )
                 : null,

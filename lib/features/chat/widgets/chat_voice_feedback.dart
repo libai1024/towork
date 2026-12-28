@@ -63,6 +63,9 @@ class VoiceRecordingPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final cancelling = zone == VoiceZone.cancel;
+    final outline =
+        MediaQuery.highContrastOf(context) ||
+        MediaQuery.accessibleNavigationOf(context);
     final white = colors.whitePreview;
     final editing = white && zone == VoiceZone.revise;
     final cueInk = cancelling
@@ -161,6 +164,13 @@ class VoiceRecordingPanel extends StatelessWidget {
                     ColoredBox(color: white ? colors.bgGround : veil),
                     CustomPaint(painter: _VoiceArcPainter(zone, colors)),
                   ],
+                  if (outline)
+                    IgnorePointer(
+                      child: CustomPaint(
+                        key: const ValueKey('voice-action-outlines'),
+                        painter: _VoiceOutlinePainter(colors.labelSecondary),
+                      ),
+                    ),
                   CustomSingleChildLayout(
                     delegate: VoiceTranscriptPosition(limit),
                     child: Column(
@@ -209,6 +219,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                       width: size.width * .32,
                       height: VoiceGestureGeometry.actionHeight,
                       child: _WingLabel(
+                        geometry: geometry,
                         left: left,
                         submitting: submitting,
                         // Keep a usable action focused when Finish disappears.
@@ -295,12 +306,14 @@ class _FinishRecording extends StatelessWidget {
 
 class _WingLabel extends StatelessWidget {
   const _WingLabel({
+    required this.geometry,
     required this.left,
     required this.submitting,
     required this.autofocus,
     required this.selected,
     required this.action,
   });
+  final VoiceGestureGeometry geometry;
   final bool left, selected, submitting, autofocus;
   final VoidCallback? action;
 
@@ -314,18 +327,30 @@ class _WingLabel extends StatelessWidget {
         : context.strings.editTranscript;
     final content = Center(
       child: Transform.rotate(
-        angle: left ? -.14 : .14,
-        child: Text(
-          submitting
-              ? context.strings.stop
-              : left
-              ? context.strings.cancel
-              : context.strings.edit,
-          key: left ? null : const ValueKey('switch-to-keyboard'),
-          style: AppTextStyles.body.copyWith(
-            color: selected ? colors.onBrand : colors.labelSecondary,
-            fontSize: 15,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+        angle: left ? -geometry.labelAngle : geometry.labelAngle,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: geometry.labelHeight,
+            maxWidth: geometry.size.width * .3,
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              submitting
+                  ? context.strings.stop
+                  : left
+                  ? context.strings.cancel
+                  : context.strings.edit,
+              key: left ? null : const ValueKey('switch-to-keyboard'),
+              maxLines: 1,
+              softWrap: false,
+              style: AppTextStyles.body.copyWith(
+                height: 1.2,
+                color: selected ? colors.onBrand : colors.labelSecondary,
+                fontSize: 15,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
           ),
         ),
       ),
@@ -353,6 +378,27 @@ class _WingLabel extends StatelessWidget {
             ),
     );
   }
+}
+
+class _VoiceOutlinePainter extends CustomPainter {
+  const _VoiceOutlinePainter(this.ink);
+  final Color ink;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = VoiceGestureGeometry(size);
+    final pen = Paint()
+      ..color = ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas
+      ..drawPath(g.wing(true), pen)
+      ..drawPath(g.wing(false), pen)
+      ..drawPath(g.base, pen);
+  }
+
+  @override
+  bool shouldRepaint(_VoiceOutlinePainter old) => old.ink != ink;
 }
 
 class _VoiceArcPainter extends CustomPainter {

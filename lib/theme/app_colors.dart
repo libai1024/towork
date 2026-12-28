@@ -92,6 +92,14 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Foreground on the monochrome primary action in both themes.
   Color get onBrand => bgPrimary;
 
+  /// Contrast aid for the small, pale controls on the white composer.
+  Border? composerControlBorder(BuildContext context) =>
+      whitePreview &&
+          (MediaQuery.highContrastOf(context) ||
+              MediaQuery.accessibleNavigationOf(context))
+      ? Border.all(color: labelSecondary)
+      : null;
+
   /// 陶土橙上的图标色。
   Color get onAccent => const Color(0xFFFFFFFF);
   Color get overdueForeground => red;

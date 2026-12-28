@@ -7,7 +7,10 @@ import 'package:towork/core/widgets/glass_surface.dart';
 import 'package:towork/features/chat/view_models/speech_capture_controller.dart';
 import 'package:towork/features/chat/widgets/chat_model_button.dart';
 import 'package:towork/features/chat/widgets/chat_voice_feedback.dart';
+import 'package:towork/features/chat/widgets/voice_gesture_geometry.dart'
+    show VoiceGestureGeometry;
 import 'package:towork/features/chat/widgets/winter_recording.dart';
+import 'package:towork/l10n/strings.dart';
 import 'package:towork/main.dart';
 import 'package:towork/theme/app_colors.dart';
 import 'package:towork/theme/app_theme.dart';
@@ -73,6 +76,24 @@ void main() {
         const FakeAccessibilityFeatures(highContrast: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await tester.pumpAndSettle();
+    for (final control in [
+      key('add-attachment'),
+      key('switch-to-keyboard'),
+      find.byType(ChatModelButton),
+    ]) {
+      final boxes = tester.widgetList<DecoratedBox>(
+        find.descendant(of: control, matching: find.byType(DecoratedBox)),
+      );
+      expect(
+        boxes
+            .map((b) => b.decoration)
+            .whereType<BoxDecoration>()
+            .any(
+              (d) => d.border?.top.color == AppColors.whiteLight.labelSecondary,
+            ),
+        isTrue,
+      );
+    }
     for (final target in [...rails, composer]) {
       expect(blur(target), findsNothing);
       expect(
@@ -141,6 +162,9 @@ void main() {
     bool holding = true,
     Size size = const Size(390, 844),
     double scale = 1,
+    bool highContrast = false,
+    bool accessibleNavigation = false,
+    String language = 'zh',
   }) async {
     final levels = SpeechMeter();
     addTearDown(levels.dispose);
@@ -150,10 +174,15 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.whiteLight,
+        locale: Locale(language),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: appLocalizationDelegates,
         home: MediaQuery(
           data: MediaQueryData(
             size: size,
             textScaler: TextScaler.linear(scale),
+            highContrast: highContrast,
+            accessibleNavigation: accessibleNavigation,
           ),
           child: VoiceRecordingPanel(
             snapshot: SpeechCaptureState(
@@ -173,6 +202,61 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  for (final size in [
+    const Size(320, 620),
+    const Size(360, 780),
+    const Size(480, 200),
+    const Size(720, 320),
+  ]) {
+    testWidgets('大字号日文操作文字四角都在滑动区域内 $size', (tester) async {
+      for (final left in [true, false]) {
+        await recording(
+          tester,
+          size: size,
+          scale: 2.3,
+          language: 'ja',
+          zone: left ? VoiceZone.cancel : VoiceZone.revise,
+        );
+        final target = key(
+          left ? 'voice-target-cancel' : 'voice-target-revise',
+        );
+        final label = find.descendant(
+          of: target,
+          matching: find.text(left ? 'キャンセル' : '編集'),
+        );
+        final box = tester.renderObject<RenderBox>(label);
+        final bounds = Offset.zero & box.size;
+        final geometry = VoiceGestureGeometry(size);
+        for (final point in [
+          bounds.topLeft,
+          bounds.topRight,
+          bounds.bottomLeft,
+          bounds.bottomRight,
+        ]) {
+          final global = box.localToGlobal(point);
+          expect(
+            geometry.wing(left).contains(global),
+            isTrue,
+            reason: '$global in $size',
+          );
+        }
+        expect(tester.widget<Text>(label).maxLines, 1);
+        expect(tester.getSize(target).height, greaterThanOrEqualTo(44));
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
+  testWidgets('高对比和辅助导航模式为录音弧面补充边线', (tester) async {
+    final outlines = key('voice-action-outlines');
+    await recording(tester);
+    expect(outlines, findsNothing);
+    await recording(tester, highContrast: true);
+    expect(outlines, findsOneWidget);
+    await recording(tester, accessibleNavigation: true);
+    expect(outlines, findsOneWidget);
+  });
 
   for (final zone in VoiceZone.values) {
     testWidgets('浅色转写文字和提示随手势变化 $zone', (tester) async {
