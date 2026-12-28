@@ -172,10 +172,8 @@ class SqliteAgentRunStore implements AgentRunStore {
     }),
   );
 
-  /// 把失败的运行改绑到当前模型配置，使「换个模型重试」成为可能。
-  ///
-  /// 这是唯一允许改变运行所属模型的入口，且只对已失败的运行开放：
-  /// 进行中或等待确认的运行仍然绑定原配置，配置一变就按冲突处理。
+  /// AgentRun.rebound restricts changes to failed or explicitly resumed turns.
+  /// Validate deletion, undo and revision under this same write transaction.
   Future<AgentRun> rebind(
     String id, {
     required int expectedRevision,
@@ -184,8 +182,7 @@ class SqliteAgentRunStore implements AgentRunStore {
   }) => _guard(
     () => db.transaction(() async {
       final old = await read(id);
-      if (old.revision != expectedRevision ||
-          old.status != AgentRunStatus.failed) {
+      if (old.revision != expectedRevision) {
         throw const AgentFailure(AgentFailureCode.conflict);
       }
       await _checkRetry(old.id);

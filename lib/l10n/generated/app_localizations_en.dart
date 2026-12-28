@@ -579,6 +579,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refreshChanges => 'Refresh changes';
 
   @override
+  String get continueWithCurrentModel => 'Continue with current model';
+
+  @override
+  String get continueWithAutoModel => 'Continue with auto selection';
+
+  @override
   String get continueLabel => 'Continue';
 
   @override

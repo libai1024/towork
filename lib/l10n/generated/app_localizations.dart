@@ -1018,6 +1018,18 @@ abstract class AppLocalizations {
   /// **'Refresh changes'**
   String get refreshChanges;
 
+  /// No description provided for @continueWithCurrentModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with current model'**
+  String get continueWithCurrentModel;
+
+  /// No description provided for @continueWithAutoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with auto selection'**
+  String get continueWithAutoModel;
+
   /// No description provided for @continueLabel.
   ///
   /// In en, this message translates to:

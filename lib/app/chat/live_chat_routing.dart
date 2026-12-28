@@ -6,12 +6,70 @@ extension _LiveChatRouting on LiveChatViewModel {
   Future<ChatModelChoice> _acquire(
     ModelCancellation signal, {
     required FutureOr<bool> Function() requiresVision,
+    ResumeModelSelection? selection,
   }) => ChatModelChoice.acquire(
     runtime,
     signal,
     readAutomatic: autoRoute,
     requiresVision: requiresVision,
+    expectedVersion: selection?.modelVersion,
+    expectedAutomatic: selection?.automatic,
   );
+
+  Future<(LocalChatTurn, ChatModelChoice)> _chooseForResume(
+    LocalChatTurn turn,
+    ModelCancellation signal, {
+    required bool retry,
+    required AgentApproval? approval,
+    required ResumeModelSelection? selection,
+  }) async {
+    final original = turn.run;
+    if (selection == null && !retry) {
+      final automatic = await _auto;
+      final credential = await runtime.settings.runtimeCredential(
+        expectedVersion: original.profile.revision,
+      );
+      return (turn, ChatModelChoice(credential, automatic: automatic));
+    }
+    if (turn.undoneAt != null ||
+        approval != null ||
+        (retry && original.status != AgentRunStatus.failed) ||
+        (selection != null &&
+            (!original.canSelectOnResume ||
+                selection.runRevision != original.revision))) {
+      throw const AgentFailure(AgentFailureCode.conflict);
+    }
+    if (original.retryBudgetExhausted()) {
+      throw const AgentFailure(AgentFailureCode.budget);
+    }
+    final choice = await _acquire(
+      signal,
+      requiresVision: () => ContextWindow.hasImages(original.history),
+      selection: selection,
+    );
+    final config = choice.credential.configuration;
+    final changed =
+        original.profile.revision != config.version ||
+        original.automaticRouting != choice.automatic;
+    final confirmed = await choice.commit(runtime, signal, () async {
+      if (!changed) return original;
+      return runtime.rebind(
+        original,
+        config.profile,
+        automaticRouting: choice.automatic,
+      );
+    });
+    if (!changed) return (turn, choice);
+    await runtime.refresh();
+    final fresh = runtime.projection.turn(original.id);
+    if (fresh == null ||
+        fresh.run.revision != confirmed.revision ||
+        fresh.undoneAt != null ||
+        runtime.projection.sessionById(fresh.sessionId) == null) {
+      throw const AgentFailure(AgentFailureCode.conflict);
+    }
+    return (fresh, choice);
+  }
 
   /// 判断一次失败是否该换账户；该换则冷却失败账户、切到下一个并改绑运行。
   Future<_Failover?> _failover(

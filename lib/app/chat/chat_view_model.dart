@@ -152,6 +152,7 @@ class ChatViewModel extends StateNotifier<ChatGenerationState> {
     String id, {
     AgentApproval? approval,
     bool retry = false,
+    ResumeModelSelection? selection,
   }) async => throw UnsupportedError('Persistent Agent required');
   Future<void> cancelRun(String id) async =>
       throw UnsupportedError('Persistent Agent required');

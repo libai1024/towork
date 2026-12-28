@@ -517,6 +517,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get refreshChanges => '刷新差异';
 
   @override
+  String get continueWithCurrentModel => '用当前模型继续';
+
+  @override
+  String get continueWithAutoModel => '自动选模型继续';
+
+  @override
   String get continueLabel => '继续处理';
 
   @override

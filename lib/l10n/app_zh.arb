@@ -153,6 +153,8 @@
   "acceptSelected": "接受选中（{v0}）",
   "rejectSelected": "拒绝 {v0} 项",
   "refreshChanges": "刷新差异",
+  "continueWithCurrentModel": "用当前模型继续",
+  "continueWithAutoModel": "自动选模型继续",
   "continueLabel": "继续处理",
   "cancelRequest": "取消本次",
   "retry": "重试",

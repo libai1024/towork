@@ -298,6 +298,8 @@
     }
   },
   "refreshChanges": "Refresh changes",
+  "continueWithCurrentModel": "Continue with current model",
+  "continueWithAutoModel": "Continue with auto selection",
   "continueLabel": "Continue",
   "cancelRequest": "Cancel request",
   "retry": "Retry",

@@ -142,10 +142,14 @@ class AgentRun {
     automaticRouting: automaticRouting,
   );
 
-  /// 把一次失败的运行改绑到另一个模型配置。输入、历史、回执原样保留，
-  /// 只换「由谁回答」；之后必须经显式重试才会继续。
+  /// A paused turn can move to the explicitly chosen model only before it has
+  /// a proposal. Pending writes must stay bound to the configuration reviewed.
+  bool get canSelectOnResume =>
+      proposal == null &&
+      (status == AgentRunStatus.interrupted || status == AgentRunStatus.queued);
+
   AgentRun rebound(ModelProfile profile, {bool? automaticRouting}) {
-    if (status != AgentRunStatus.failed) {
+    if (status != AgentRunStatus.failed && !canSelectOnResume) {
       throw const AgentFailure(AgentFailureCode.conflict);
     }
     return AgentRun(

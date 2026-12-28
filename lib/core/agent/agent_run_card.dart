@@ -10,6 +10,7 @@ import '../widgets/app_toast.dart';
 import '../widgets/ai_component_card.dart';
 import 'agent_change_preview.dart';
 import 'agent_run_summary.dart';
+import 'agent_resume_button.dart';
 import 'approval_choice_summary.dart';
 import '../../domain/chat/local_chat.dart';
 import 'agent_approval_actions.dart';
@@ -406,19 +407,13 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                       child: Text(context.strings.refreshChanges),
                     ),
                   if (resumable)
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        textStyle: AppTextStyles.footnote,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
+                    AgentResumeButton(
+                      run: run,
                       onPressed: blocked
                           ? null
-                          : () => _perform((vm) => vm.resumeRun(run.id)),
-                      child: Text(context.strings.continueLabel),
+                          : (choice) => _perform(
+                              (vm) => vm.resumeRun(run.id, selection: choice),
+                            ),
                     ),
                   if (resumable)
                     TextButton(

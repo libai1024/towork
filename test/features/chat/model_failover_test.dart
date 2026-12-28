@@ -402,7 +402,119 @@ void main() {
     },
   );
 
-  test('only failed runs can be rebound to another model', () async {
+  Future<AgentRun> paused({bool queued = false}) async {
+    await setAutomatic(false);
+    final turn = await runtime.persistence.prepare(
+      inputId: 'input-reconnect',
+      content: '需要接着说',
+      profile: (await db.readConfiguration()).profile,
+      agentEnabled: false,
+    );
+    selected = turn.sessionId;
+    if (!queued) {
+      await runtime.runs.save(
+        turn.run.next(AgentRunStatus.generating, round: 1),
+        expectedRevision: turn.run.revision,
+      );
+      expect(await runtime.runs.interruptAbandonedGenerations(), 1);
+    }
+    await runtime.refresh();
+    return lastRun();
+  }
+
+  for (final queued in [false, true]) {
+    test(
+      'explicit continuation after provider removal keeps one input, queued=$queued',
+      () async {
+        final before = await paused(queued: queued);
+        await runtime.accounts.remove(kimiId);
+        final current = await runtime.accounts.activate(dsId);
+        await vm.resumeRun(before.id);
+        expect(vm.snapshot.error, isNotNull);
+        expect(model.calls, isEmpty);
+        await vm.resumeRun(
+          before.id,
+          selection: (
+            runRevision: before.revision,
+            modelVersion: current.configuration.version,
+            automatic: false,
+          ),
+        );
+        await _idle(vm);
+        expect(model.calls, ['ds-key:deepseek-flash']);
+        expect(lastRun().id, before.id);
+        expect(lastRun().inputId, before.inputId);
+        expect(lastRun().status, AgentRunStatus.succeeded);
+        expect(runtime.projection.data.turns, hasLength(1));
+      },
+    );
+  }
+
+  test(
+    'an outdated model decision cannot forward a paused conversation',
+    () async {
+      final before = await paused();
+      final next = await runtime.accounts.activate(dsId);
+      final back = await runtime.accounts.activate(kimiId);
+      for (final selection in [
+        (
+          runRevision: before.revision,
+          modelVersion: next.configuration.version,
+          automatic: false,
+        ),
+        (
+          runRevision: before.revision - 1,
+          modelVersion: back.configuration.version,
+          automatic: false,
+        ),
+        (
+          runRevision: before.revision,
+          modelVersion: back.configuration.version,
+          automatic: true,
+        ),
+      ]) {
+        await vm.resumeRun(before.id, selection: selection);
+        expect(vm.snapshot.error, isNotNull);
+        expect(model.calls, isEmpty);
+        expect(lastRun().status, AgentRunStatus.interrupted);
+        expect(lastRun().revision, before.revision);
+      }
+      await vm.resumeRun(
+        before.id,
+        selection: (
+          runRevision: before.revision,
+          modelVersion: back.configuration.version,
+          automatic: false,
+        ),
+      );
+      await _idle(vm);
+      expect(model.calls, ['kimi-key:kimi-for-coding']);
+      expect(lastRun().status, AgentRunStatus.succeeded);
+    },
+  );
+
+  test(
+    'neither pending approval nor an interrupted proposal can switch accounts',
+    () async {
+      final before = await paused();
+      final next = (await runtime.accounts.activate(dsId))
+          .configuration
+          .profile;
+      for (final status in [
+        AgentRunStatus.awaitingConfirmation,
+        AgentRunStatus.ready,
+        AgentRunStatus.interrupted,
+        AgentRunStatus.generating,
+      ]) {
+        final pending = before.next(status, proposal: {'id': 'pending'});
+        expect(pending.canSelectOnResume, isFalse);
+        expect(() => pending.rebound(next), throwsA(isA<AgentFailure>()));
+      }
+      expect(model.calls, isEmpty);
+    },
+  );
+
+  test('a successful reply cannot be rebound to another model', () async {
     expect(
       await vm.sendPersisted('你好', model: 'auto', agentEnabled: false),
       isTrue,

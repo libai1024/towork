@@ -1,5 +1,13 @@
 part of 'chat_view_model.dart';
 
+/// What the user saw when choosing to continue a paused request with the
+/// current model. A later settings change invalidates that decision.
+typedef ResumeModelSelection = ({
+  int runRevision,
+  int modelVersion,
+  bool automatic,
+});
+
 class ChatGenerationState {
   const ChatGenerationState({
     this.isGenerating = false,

@@ -297,6 +297,7 @@ class LiveChatViewModel extends ChatViewModel {
     String id, {
     AgentApproval? approval,
     bool retry = false,
+    ResumeModelSelection? selection,
   }) async {
     if (!mounted || state.isGenerating) return;
     final signal = ModelCancellation();
@@ -312,55 +313,18 @@ class LiveChatViewModel extends ChatViewModel {
     try {
       await runtime.refresh();
       signal.checkCancelled();
-      var turn = runtime.projection.turn(id);
-      if (turn == null ||
-          runtime.projection.sessionById(turn.sessionId) == null) {
+      final saved = runtime.projection.turn(id);
+      if (saved == null ||
+          runtime.projection.sessionById(saved.sessionId) == null) {
         throw const AgentFailure(AgentFailureCode.conflict);
       }
-      if (retry && turn.undoneAt != null) {
-        throw const AgentFailure(AgentFailureCode.conflict);
-      }
-      final ChatModelChoice choice;
-      if (retry && turn.run.status == AgentRunStatus.failed) {
-        if (turn.run.retryBudgetExhausted()) {
-          throw const AgentFailure(AgentFailureCode.budget);
-        }
-        // 重试用的是「现在选中的模型」：失败后换了模型或账户，把这次运行
-        // 改绑过去再继续，不必重新输入。
-        final original = turn.run;
-        choice = await _acquire(
-          signal,
-          requiresVision: () => ContextWindow.hasImages(original.history),
-        );
-        final credential = choice.credential;
-        final changed =
-            original.profile.revision != credential.configuration.version ||
-            original.automaticRouting != choice.automatic;
-        await choice.commit(runtime, signal, () async {
-          if (changed) {
-            await runtime.rebind(
-              original,
-              credential.configuration.profile,
-              automaticRouting: choice.automatic,
-            );
-          }
-        });
-        if (changed) {
-          await runtime.refresh();
-          turn = runtime.projection.turn(id);
-          if (turn == null ||
-              turn.undoneAt != null ||
-              runtime.projection.sessionById(turn.sessionId) == null) {
-            throw const AgentFailure(AgentFailureCode.conflict);
-          }
-        }
-      } else {
-        final automatic = await _auto;
-        final credential = await runtime.settings.runtimeCredential(
-          expectedVersion: turn.run.profile.revision,
-        );
-        choice = ChatModelChoice(credential, automatic: automatic);
-      }
+      final (turn, choice) = await _chooseForResume(
+        saved,
+        signal,
+        retry: retry,
+        selection: selection,
+        approval: approval,
+      );
       signal.checkCancelled();
       _activeVersion = choice.credential.configuration.version;
       _launch(turn, choice, signal, approval: approval, retry: retry);

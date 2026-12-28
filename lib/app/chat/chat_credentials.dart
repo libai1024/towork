@@ -22,10 +22,16 @@ class ChatModelChoice {
     ModelCancellation signal, {
     required FutureOr<bool> Function()? readAutomatic,
     required FutureOr<bool> Function() requiresVision,
+    int? expectedVersion,
+    bool? expectedAutomatic,
   }) async {
     final initial = await runtime.settings.store.readConfiguration();
     final automatic = await (readAutomatic?.call() ?? false);
     signal.checkCancelled();
+    if ((expectedVersion != null && initial.version != expectedVersion) ||
+        (expectedAutomatic != null && automatic != expectedAutomatic)) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
     if (!automatic) {
       final fixed = await runtime.settings.runtimeCredential(
         expectedVersion: initial.version,

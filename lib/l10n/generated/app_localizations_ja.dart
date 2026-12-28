@@ -543,6 +543,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get refreshChanges => '差分を更新';
 
   @override
+  String get continueWithCurrentModel => '現在のモデルで続ける';
+
+  @override
+  String get continueWithAutoModel => '自動選択で続ける';
+
+  @override
   String get continueLabel => '処理を続ける';
 
   @override

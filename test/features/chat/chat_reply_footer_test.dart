@@ -38,13 +38,19 @@ class _Generation extends ChatViewModel {
       );
   final undone = <String>[];
   final decisions = <AgentApproval>[];
+  final continuations = <ResumeModelSelection?>[];
   @override
   Future<void> resumeRun(
     String id, {
     AgentApproval? approval,
     bool retry = false,
+    ResumeModelSelection? selection,
   }) async {
-    decisions.add(approval!);
+    if (approval == null) {
+      continuations.add(selection);
+    } else {
+      decisions.add(approval);
+    }
   }
 
   void publish(ChatGenerationState value) => state = value;
@@ -647,6 +653,43 @@ void main() {
       await unmount(tester);
     },
   );
+
+  testWidgets('中断后模型已更换，按钮明确说明连接并校验用户看到的版本', (tester) async {
+    final current = run(status: AgentRunStatus.interrupted, writes: false);
+    project([turn(current)]);
+    final settings = runtime.settings;
+    final first = await settings.save(
+      profile: ModelProfile(
+        model: 'kimi-for-coding',
+        product: ProviderKind.kimiCode,
+      ),
+      expectedVersion: 0,
+      newKey: 'old-fixture',
+    );
+    final second = await settings.save(
+      profile: ModelProfile(
+        model: 'deepseek-flash',
+        product: ProviderKind.deepseek,
+      ),
+      expectedVersion: first.configuration.version,
+      newKey: 'new-fixture',
+    );
+    await container.read(liveChatConfigurationProvider.future);
+    await mount(tester, scale: 1.5);
+    final action = find.text('用当前模型继续');
+    expect(action, findsOneWidget);
+    expect(generation.continuations, isEmpty);
+    await tester.ensureVisible(action);
+    await tester.tap(action);
+    await tester.pumpAndSettle();
+    expect(generation.continuations.single, (
+      runRevision: current.revision,
+      modelVersion: second.configuration.version,
+      automatic: false,
+    ));
+    expect(tester.takeException(), isNull);
+    await unmount(tester);
+  });
 
   testWidgets('真正耗尽响应轮次时不会提示重试或显示失效按钮', (tester) async {
     final exhausted = run(status: AgentRunStatus.failed, writes: false).next(

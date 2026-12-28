@@ -153,6 +153,8 @@
   "acceptSelected": "選択項目を承認（{v0}）",
   "rejectSelected": "{v0}件を却下",
   "refreshChanges": "差分を更新",
+  "continueWithCurrentModel": "現在のモデルで続ける",
+  "continueWithAutoModel": "自動選択で続ける",
   "continueLabel": "処理を続ける",
   "cancelRequest": "今回の操作をキャンセル",
   "retry": "再試行",

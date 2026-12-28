@@ -246,7 +246,7 @@ class LocalChatRuntime {
     );
   }
 
-  /// 把失败的运行改绑到给定配置，供「换模型重试」与自动换用使用。
+  /// Apply a verified retry, explicit continuation or automatic fallback.
   Future<AgentRun> rebind(
     AgentRun run,
     ModelProfile profile, {
