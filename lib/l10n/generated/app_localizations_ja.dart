@@ -425,6 +425,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '処理中にモデル設定が変更されました。現在のモデルで再試行できます。';
 
   @override
+  String get modelProviderUnavailable =>
+      'モデルサービスが処理を完了できませんでした。しばらくしてから再試行するか、モデルを切り替えてください。';
+
+  @override
   String get modelOutputLimitReached =>
       'モデルの出力が上限に達しました。完了済みの変更は保存されています。再試行するか、モデルを切り替えてください。';
 

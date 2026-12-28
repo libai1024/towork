@@ -40,6 +40,8 @@ String chatFailureMessage(Object? error) => switch (error) {
   ModelFailure(
     code: ModelFailureCode.configuration,
   ) => strings.modelSettingsChangedSendANewRequest,
+  ModelFailure(code: ModelFailureCode.provider) =>
+    strings.modelProviderUnavailable,
   ModelFailure(code: ModelFailureCode.outputLimit) =>
     strings.modelOutputLimitReached,
   ModelFailure(code: ModelFailureCode.contextBudget) =>
@@ -66,6 +68,7 @@ String runFailureMessage(String? code) => switch (code) {
   'attachment_storage' => strings.couldntReadTheSourceImageTryAgain,
   'model_unavailableModel' => strings.modelOrEndpointNotFoundCheckYour,
   'model_configuration' => strings.modelSettingsChangedDuringTheRequestRetry,
+  'model_provider' => strings.modelProviderUnavailable,
   'model_outputLimit' => strings.modelOutputLimitReached,
   'model_contextBudget' => strings.inputOrToolResultsAreTooLong,
   'model_budget' ||

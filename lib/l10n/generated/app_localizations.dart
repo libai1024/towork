@@ -844,6 +844,12 @@ abstract class AppLocalizations {
   /// **'Model settings changed during the request. Retry with the current model.'**
   String get modelSettingsChangedDuringTheRequestRetry;
 
+  /// No description provided for @modelProviderUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The model service couldn’t complete the request. Try again later or switch models.'**
+  String get modelProviderUnavailable;
+
   /// No description provided for @modelOutputLimitReached.
   ///
   /// In en, this message translates to:

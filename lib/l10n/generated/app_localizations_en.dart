@@ -460,6 +460,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Model settings changed during the request. Retry with the current model.';
 
   @override
+  String get modelProviderUnavailable =>
+      'The model service couldn’t complete the request. Try again later or switch models.';
+
+  @override
   String get modelOutputLimitReached =>
       'The model reached its reply limit. Earlier changes are saved. Retry or switch models.';
 

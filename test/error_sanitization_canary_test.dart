@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/core/agent/agent_run_card.dart';
+import 'package:towork/core/ai/model_failure_text.dart';
+import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/settings/model_settings.dart';
 import 'package:towork/features/chat/widgets/chat_input_bar.dart';
 
@@ -37,6 +39,20 @@ void main() {
       expect(message, isNot(contains(leaked)));
     }
   });
+
+  test(
+    'provider failure gives consistent recovery guidance without raw details',
+    () {
+      const error = ModelFailure(ModelFailureCode.provider, statusCode: 503);
+      final message = runFailureMessage('model_provider');
+      expect(message, contains('稍后重试'));
+      expect(message, contains('切换模型'));
+      expect(message, isNot(contains('503')));
+      expect(message, isNot(runFailureMessage('model_network')));
+      expect(chatFailureMessage(error), message);
+      expect(describeModelSettingsError(error), message);
+    },
+  );
 
   test('output exhaustion has its own actionable message', () {
     final output = runFailureMessage('model_outputLimit');

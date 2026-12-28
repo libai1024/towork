@@ -124,6 +124,7 @@
   "theSourceImageIsUnavailableSelectIt": "元の画像を利用できません。スクリーンショットの読み込み画面で選び直してください。",
   "couldntReadTheSourceImageTryAgain": "元の画像を読み込めません。しばらくしてからお試しください。",
   "modelSettingsChangedDuringTheRequestRetry": "処理中にモデル設定が変更されました。現在のモデルで再試行できます。",
+  "modelProviderUnavailable": "モデルサービスが処理を完了できませんでした。しばらくしてから再試行するか、モデルを切り替えてください。",
   "modelOutputLimitReached": "モデルの出力が上限に達しました。完了済みの変更は保存されています。再試行するか、モデルを切り替えてください。",
   "inputOrToolResultsAreTooLong": "入力またはツールの結果が長すぎます。リクエストを分けてください。完了した操作は保持されます。",
   "actionLimitReachedSendAnotherRequestOr": "実行回数の上限です。新しいリクエストを送るか、新しいチャットを開始してください。",
