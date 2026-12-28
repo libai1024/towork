@@ -71,6 +71,7 @@ final engineSyncProvider = Provider<EngineSync?>((ref) {
     refresh: chat.refresh,
     refreshPreferences: ref.watch(appPreferencesControllerProvider).refresh,
     busy: () => workspace.automaticWorkHeld,
+    workChanges: workspace.events,
     onHandoff: ref.watch(assistHandoffProvider),
   );
   final lifecycle = _SyncLifecycle(sync, WidgetsBinding.instance);

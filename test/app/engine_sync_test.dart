@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -53,6 +54,7 @@ void main() {
   late _Peers peers;
   late int refreshed;
   late bool busy;
+  late StreamController<void> work;
   late List<AssistHandoff> handoffs;
   late EngineSync sync;
 
@@ -69,18 +71,21 @@ void main() {
     peers = _Peers();
     refreshed = 0;
     busy = false;
+    work = StreamController<void>.broadcast(sync: true);
     handoffs = [];
     sync = EngineSync(
       db: db,
       peers: peers,
       refresh: () async => refreshed++,
       busy: () => busy,
+      workChanges: work.stream,
       onHandoff: handoffs.add,
       interval: const Duration(milliseconds: 20),
     );
   });
   tearDown(() async {
     sync.dispose();
+    await work.close();
     await db.close();
     await other.close();
     await dir.delete(recursive: true);
@@ -335,6 +340,48 @@ void main() {
       (await SqliteAgentRunStore(db).read(run.id)).status,
       AgentRunStatus.generating,
     );
+  });
+
+  test('对端退出时本地正忙，释放最后一个占用后自动恢复遗留消息，闲时不轮询', () async {
+    final run = await generating(other, 'abandoned-busy');
+    busy = true;
+    sync.setActive(true);
+    await _until(() => peers.asked == 1);
+    work.add(null);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(peers.asked, 1);
+    expect(refreshed, 0);
+    busy = false;
+    work.add(null);
+    await _until(() => refreshed == 1);
+    expect(
+      (await SqliteAgentRunStore(db).read(run.id)).status,
+      AgentRunStatus.interrupted,
+    );
+    work.add(null);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(peers.asked, 2);
+  });
+
+  test('退到后台时释放占用要等到回前台，期间重新出现的对端仍然受保护', () async {
+    final run = await generating(other, 'peer-resumed');
+    busy = true;
+    sync.setActive(true);
+    await _until(() => peers.asked == 1);
+    sync.setActive(false);
+    busy = false;
+    work.add(null);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(peers.asked, 1);
+    peers.others = true;
+    sync.setActive(true);
+    await _until(() => peers.asked >= 2);
+    sync.setActive(false);
+    expect(
+      (await SqliteAgentRunStore(db).read(run.id)).status,
+      AgentRunStatus.generating,
+    );
+    expect(refreshed, 0);
   });
 
   test('没有别的引擎、自己也空闲时，遗留的「生成中」标为中断', () async {

@@ -20,9 +20,14 @@ class EngineSync {
     required this.refresh,
     this.refreshPreferences,
     required this.busy,
+    Stream<void>? workChanges,
     required this.onHandoff,
     this.interval = const Duration(seconds: 2),
-  });
+  }) {
+    _workChanges = workChanges?.listen((_) {
+      if (_active && _deferredRecovery && !busy()) unawaited(check());
+    });
+  }
 
   final AppDatabase db;
   final EnginePeers peers;
@@ -38,6 +43,8 @@ class EngineSync {
   final void Function(AssistHandoff handoff) onHandoff;
   final Duration interval;
 
+  StreamSubscription<void>? _workChanges;
+  bool _deferredRecovery = false;
   int? _seen;
   Timer? _timer;
   bool _active = false;
@@ -77,7 +84,10 @@ class EngineSync {
         final others = await peers.othersAlive();
         poll = others;
         var recovered = 0;
-        if (!others && !busy()) {
+        // A peer can disappear during a local write. Retry once the last
+        // foreground lease is released, without polling an idle application.
+        _deferredRecovery = !others && busy();
+        if (!others && !_deferredRecovery) {
           recovered = await SqliteAgentRunStore(db)
               .interruptAbandonedGenerations();
         }
@@ -118,6 +128,7 @@ class EngineSync {
 
   void dispose() {
     _disposed = true;
+    unawaited(_workChanges?.cancel());
     _timer?.cancel();
     _timer = null;
   }
