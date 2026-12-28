@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/attachment_provider.dart';
 import 'package:towork/app/workspace_state.dart';
+import 'package:towork/core/widgets/app_pressable.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/attachment_store.dart';
 import 'package:towork/data/platform/mobile_media_picker.dart';
@@ -91,9 +92,12 @@ void main() {
     WidgetTester tester, {
     Completer<bool>? save,
     TextFileSelector? filePicker,
+    bool mobile = false,
+    double scale = 1,
+    Size size = const Size(390, 844),
   }) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = size;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
@@ -102,7 +106,9 @@ void main() {
           imageSelectorProvider.overrideWith(
             (ref) => FixtureImageSelector(store.png),
           ),
-          mobileImagePickerProvider.overrideWithValue(null),
+          mobileImagePickerProvider.overrideWithValue(
+            mobile ? MobileImagePicker() : null,
+          ),
           textFileSelectorProvider.overrideWith(
             (ref) =>
                 filePicker ?? _FakeTextSelector('读书笔记.txt', '第一行：读书\n第二行：思考'),
@@ -111,6 +117,11 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.light,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
           home: Scaffold(
             body: Align(
               alignment: Alignment.bottomCenter,
@@ -149,6 +160,57 @@ void main() {
   }
 
   final chip = find.byKey(const ValueKey('pending-attachment-chip'));
+
+  const sources = ['拍照', '选择图片', '文本文件'];
+  Finder sourceTile(String label) => find
+      .ancestor(
+        of: find.byKey(ValueKey('attachment-source-$label')),
+        matching: find.byType(AppPressable),
+      )
+      .first;
+
+  testWidgets('手机附件面板贴合内容，三个等高按钮各朗读一次', (tester) async {
+    await mount(tester, mobile: true, scale: 1.15);
+    await tester.tap(find.byTooltip('添加附件'));
+    await tester.pumpAndSettle();
+    final first = tester.getRect(sourceTile(sources.first));
+    for (final label in sources) {
+      final tile = sourceTile(label);
+      final bounds = tester.getRect(tile);
+      expect(bounds.height, inInclusiveRange(48, 108));
+      expect(bounds.height, first.height);
+      expect(bounds.top, first.top);
+      expect(tester.getSemantics(tile).label, label);
+      expect(tile.hitTestable(), findsOneWidget);
+    }
+    expect(first.top, greaterThan(640));
+  });
+
+  testWidgets('大字号小窗键盘上方可滚动到每个附件入口并选取文本文件', (tester) async {
+    await mount(tester, mobile: true, scale: 2.2, size: const Size(320, 530));
+    await tester.tap(find.byTooltip('添加附件'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 318);
+    await tester.pumpAndSettle();
+    final first = tester.getRect(sourceTile(sources.first));
+    for (final label in sources) {
+      final tile = sourceTile(label);
+      await tester.ensureVisible(tile);
+      await tester.pumpAndSettle();
+      final bounds = tester.getRect(tile);
+      expect(bounds.left, first.left);
+      expect(bounds.width, greaterThan(180));
+      expect(bounds.height, greaterThanOrEqualTo(48));
+      expect(bounds.bottom, lessThanOrEqualTo(212));
+      expect(tile.hitTestable(), findsOneWidget);
+    }
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    await tester.tap(sourceTile(sources.last));
+    await tester.pumpAndSettle();
+    expect(chip, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   Future<void> type(WidgetTester tester, String draft) async {
     text.text = draft;

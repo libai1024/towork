@@ -125,87 +125,18 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
       );
       return;
     }
-    final c = AppColors.of(context);
-    final camera = ref.read(mobileImagePickerProvider);
     final epoch = _draftEpoch;
     final source = await AppSheet.show<_AttachmentSource>(
       context,
       title: context.strings.addToChat,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Row(
-            children: [
-              if (camera != null) ...[
-                Expanded(
-                  child: _sourceTile(
-                    c,
-                    icon: LucideIcons.camera,
-                    label: context.strings.takePhoto,
-                    onTap: () =>
-                        Navigator.of(context).pop(_AttachmentSource.camera),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: _sourceTile(
-                  c,
-                  icon: LucideIcons.image,
-                  label: context.strings.chooseImage,
-                  onTap: () =>
-                      Navigator.of(context).pop(_AttachmentSource.gallery),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _sourceTile(
-                  c,
-                  icon: LucideIcons.folderUp,
-                  label: context.strings.textFiles,
-                  onTap: () =>
-                      Navigator.of(context).pop(_AttachmentSource.text),
-                ),
-              ),
-            ],
-          ),
-        ),
+      compactForKeyboard: true,
+      child: _AttachmentSources(
+        hasCamera: ref.read(mobileImagePickerProvider) != null,
       ),
     );
     if (source == null || !_isCurrent(epoch) || _busy || _hasAttachment) return;
     await _pickAttachment(source, epoch);
   }
-
-  Widget _sourceTile(
-    AppColors c, {
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) => AppPressable(
-    semanticLabel: label,
-    onTap: onTap,
-    child: Container(
-      constraints: const BoxConstraints(minHeight: 64),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-      decoration: BoxDecoration(
-        color: c.fill1,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 20, color: c.labelPrimary),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            key: ValueKey('attachment-source-$label'),
-            textAlign: TextAlign.center,
-            style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
-          ),
-        ],
-      ),
-    ),
-  );
 
   Future<void> _pickAttachment(_AttachmentSource source, int epoch) async {
     _picking = true;
@@ -258,4 +189,88 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
       context.strings.couldntReadTheImageChooseAStatic,
     _ => context.strings.couldntReadTheFileTryAgain,
   };
+}
+
+class _AttachmentSources extends StatelessWidget {
+  const _AttachmentSources({required this.hasCamera});
+
+  final bool hasCamera;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final strings = context.strings;
+    final items = [
+      if (hasCamera)
+        (_AttachmentSource.camera, LucideIcons.camera, strings.takePhoto),
+      (_AttachmentSource.gallery, LucideIcons.image, strings.chooseImage),
+      (_AttachmentSource.text, LucideIcons.folderUp, strings.textFiles),
+    ];
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          const gap = 8.0;
+          final tileWidth =
+              (bounds.maxWidth - gap * (items.length - 1)) / items.length;
+          final list =
+              tileWidth < 88 || MediaQuery.textScalerOf(context).scale(13) > 18;
+          final buttons = <Widget>[];
+          for (final (source, glyph, label) in items) {
+            final icon = Icon(glyph, size: 20, color: c.labelPrimary);
+            final text = Text(
+              label,
+              key: ValueKey('attachment-source-$label'),
+              textAlign: list ? TextAlign.start : TextAlign.center,
+              style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
+            );
+            final corners = BorderRadius.circular(12);
+            final button = AppPressable(
+              borderRadius: corners,
+              onTap: () => AppSheet.finish(context, source),
+              child: Container(
+                constraints: BoxConstraints(minHeight: list ? 52 : 68),
+                padding: EdgeInsets.symmetric(
+                  horizontal: list ? 14 : 4,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: c.fill1,
+                  borderRadius: corners,
+                ),
+                child: list
+                    ? Row(
+                        spacing: 12,
+                        children: [
+                          icon,
+                          Expanded(child: text),
+                        ],
+                      )
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: 4,
+                        children: [icon, text],
+                      ),
+              ),
+            );
+            buttons.add(list ? button : Expanded(child: button));
+          }
+          if (list)
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: gap,
+              children: buttons,
+            );
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: gap,
+              children: buttons,
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
