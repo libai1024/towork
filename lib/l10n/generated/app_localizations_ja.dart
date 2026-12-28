@@ -6105,6 +6105,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String undoneChoice(Object choice) {
+    return '取り消し済み　$choice';
+  }
+
+  @override
+  String skippedMissingChoice(Object choice) {
+    return '対象が見つからないためスキップしました　$choice';
+  }
+
+  @override
   String confirmedChoice(String choice) {
     return '$choiceを承認しました';
   }

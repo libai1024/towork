@@ -5,12 +5,46 @@ extension _ChatPromptContext on ChatPersistence {
   static const _tableImage = '本次用户明确选择图片导入到业务表 ';
   static const _retrievedMemory = '已记忆的用户信息（关键词检索，';
 
+  static const _undoNotice =
+      '用户已在 App 中撤销标记为 undone 的业务操作。对应的旧回复和记录版本已失效，后续操作前应重新查询当前记录。';
+  static const _legacyUndoNotice = '用户随后在 App 中撤销了上一请求的业务修改，后续应查询当前记录。';
+
+  /// A later turn stores a snapshot of earlier results. A user can undo any
+  /// of those writes after that snapshot was saved. Correct only the outgoing
+  /// context, keeping tool-call pairing and the original audit trail intact.
+  String? _undoneOperation(String content, Set<String> undone) {
+    try {
+      final result = jsonDecode(content);
+      if (result case {'operation_id': final String id}) {
+        if (undone.contains(id)) return id;
+      }
+    } on FormatException {
+      // Older text-only tool responses have no operation IDs.
+    }
+    return null;
+  }
+
   /// Only the visible conversation and durable results carry over. A previous
   /// search may include forgotten memories. Its turn-specific instructions
   /// must not authorize or restrict the next request.
-  Iterable<JsonObject> _previousMessages(LocalChatTurn previous) sync* {
+  Iterable<JsonObject> _previousMessages(
+    LocalChatTurn previous,
+    Set<String> undone,
+  ) sync* {
+    var includeNotice = previous.undoneAt != null;
     for (final (index, message) in previous.continuationHistory.indexed) {
       final content = message['content'];
+      if (undone.isNotEmpty && message['role'] == 'tool' && content is String) {
+        final id = _undoneOperation(content, undone);
+        if (id != null) {
+          includeNotice = true;
+          yield {
+            ...message,
+            'content': jsonEncode({'operation_id': id, 'status': 'undone'}),
+          };
+          continue;
+        }
+      }
       if (message['role'] != 'system') {
         yield message;
         continue;
@@ -20,7 +54,10 @@ extension _ChatPromptContext on ChatPersistence {
         yield message;
         continue;
       }
-      if (content.startsWith(_retrievedMemory)) continue;
+      if (content.startsWith(_retrievedMemory) ||
+          content == _undoNotice ||
+          content == _legacyUndoNotice)
+        continue;
       yield {
         ...message,
         'content':
@@ -29,10 +66,12 @@ extension _ChatPromptContext on ChatPersistence {
             : AgentPrompt.compactTurn(content),
       };
     }
+    if (includeNotice) yield {'role': 'system', 'content': _undoNotice};
   }
 
   Future<(ContextSelection, int?)> _selectInputContext({
     required LocalChatTurn? previous,
+    required Set<String> undone,
     required LocalAttachment? image,
     required String? replyToInputId,
     required String text,
@@ -58,7 +97,7 @@ extension _ChatPromptContext on ChatPersistence {
           replyLanguage: replyLanguage?.call() ?? 'zh',
         ),
       },
-      if (previous != null) ..._previousMessages(previous),
+      if (previous != null) ..._previousMessages(previous, undone),
     ];
     history.add({
       'role': 'system',

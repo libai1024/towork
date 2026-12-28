@@ -140,7 +140,10 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              ApprovalChoiceSummary(choices: turn.run.approvalChoices),
+              ApprovalChoiceSummary(
+                choices: turn.run.approvalChoices,
+                undone: turn.undoneAt != null,
+              ),
               controls,
             ],
           );

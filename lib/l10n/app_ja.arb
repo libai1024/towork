@@ -1757,6 +1757,8 @@
   "windowMinutes": "{v0}分",
   "defaultNickname": "ローカルユーザー",
   "chooseNamedTask": "どの「{title}」ですか？",
+  "undoneChoice": "取り消し済み　{choice}",
+  "skippedMissingChoice": "対象が見つからないためスキップしました　{choice}",
   "confirmedChoice": "{choice}を承認しました",
   "rejectedChoice": "{choice}を却下しました",
   "reselectRecord": "選び直す",

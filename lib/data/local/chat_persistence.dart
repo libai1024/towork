@@ -162,9 +162,26 @@ class ChatPersistence {
     if (previous == null || !ContextWindow.hasImages(previous.run.history)) {
       return false;
     }
+    // Match prepare's effective receipts without loading every older turn.
+    final undone = await _guard(
+      () => db
+          .customSelect(
+            r'''
+      SELECT j.value AS operation_id
+      FROM chat_turns t JOIN agent_run_rows r ON t.run_id = r.id
+      JOIN json_each(CASE WHEN json_valid(r.payload) THEN r.payload END, '$.receipts') j
+      WHERE t.session_id = ? AND r.session_id = t.session_id
+        AND t.undone_at IS NOT NULL AND j.type = 'text'
+      ''',
+            variables: [Variable<String>(sessionId)],
+          )
+          .map((row) => row.read<String>('operation_id'))
+          .get(),
+    );
     final (selected, _) = await _guard(
       () => _selectInputContext(
         previous: previous,
+        undone: undone.toSet(),
         image: null,
         replyToInputId: replyToInputId,
         text: text.trim(),
@@ -273,6 +290,10 @@ class ChatPersistence {
       }
       final (selected, memoryWriteEpoch) = await _selectInputContext(
         previous: previous,
+        undone: {
+          for (final turn in turns)
+            if (turn.undoneAt != null) ...turn.run.receipts,
+        },
         image: image,
         replyToInputId: replyToInputId,
         text: text,

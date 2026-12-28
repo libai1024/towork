@@ -72,12 +72,6 @@ class LocalChatTurn {
             '上一次请求未完成。已有 ${run.receipts.length} 批操作提交；其余未执行。后续修改前应重新查询当前记录。',
       });
     }
-    if (undoneAt != null) {
-      history.add({
-        'role': 'system',
-        'content': '用户随后在 App 中撤销了上一请求的业务修改，后续应查询当前记录。',
-      });
-    }
     return history;
   }
 

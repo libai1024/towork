@@ -78,6 +78,7 @@ void main() {
     bool writes = true,
     String id = 'run',
     int panelCount = 0,
+    List<JsonObject> choices = const [],
   }) => AgentRun(
     id: id,
     sessionId: 'session',
@@ -120,6 +121,7 @@ void main() {
       {'role': 'assistant', 'content': '两件事都已记下。'},
     ],
     status: status,
+    approvalChoices: choices,
     receipts: writes ? ['op-1'] : [],
     failureCode: status == AgentRunStatus.failed ? 'model_network' : null,
   );
@@ -481,12 +483,27 @@ void main() {
   testWidgets('undo removes result cards and keeps one readable footer', (
     tester,
   ) async {
-    project([turn(run(), undoneAt: now)]);
+    project([
+      turn(
+        run(
+          choices: const [
+            {'rejected': false, 'operation': 'create', 'title': '机柜导轨'},
+            {'rejected': true, 'operation': 'create', 'title': '测试治具'},
+            {'skipped': true, 'operation': 'edit', 'title': '旧记录'},
+          ],
+        ),
+        undoneAt: now,
+      ),
+    ]);
     await mount(tester);
     expect(find.byType(AiTodoCard), findsNothing);
     expect(find.byTooltip('复制回复'), findsOneWidget);
     expect(find.byTooltip('撤销本次全部修改'), findsNothing);
     expect(find.text('已撤销本次修改'), findsOneWidget);
+    expect(find.text('已撤销 新增 机柜导轨'), findsOneWidget);
+    expect(find.text('已拒绝 新增 测试治具'), findsOneWidget);
+    expect(find.textContaining('已跳过'), findsOneWidget);
+    expect(find.textContaining('已确认'), findsNothing);
     await unmount(tester);
   });
 }

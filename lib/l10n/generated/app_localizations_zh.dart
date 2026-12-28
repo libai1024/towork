@@ -6013,6 +6013,16 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String undoneChoice(Object choice) {
+    return '已撤销 $choice';
+  }
+
+  @override
+  String skippedMissingChoice(Object choice) {
+    return '记录已不存在，已跳过 $choice';
+  }
+
+  @override
   String confirmedChoice(String choice) {
     return '已确认 $choice';
   }

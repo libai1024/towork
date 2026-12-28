@@ -668,6 +668,54 @@ void main() {
     expect((await SqliteAgentRunStore(db).read(run.id)).receipts, hasLength(1));
   });
 
+  test(
+    'a late undo supersedes old receipts in follow-ups after a reopen',
+    () async {
+      model.completeAfterCreate = true;
+      expect(await vm.sendPersisted('记下并完成', model: ''), isTrue);
+      await _idle(vm);
+      final written = runtime.projection.data.turns.single.run;
+      expect(written.receipts, hasLength(2));
+      model.plain = true;
+      expect(await vm.sendPersisted('先聊点别的', model: ''), isTrue);
+      await _idle(vm);
+      await vm.undoRun(written.id);
+      await reopen();
+      expect((await SqliteWorkspaceCommandStore(db).load()).todos, isEmpty);
+
+      for (final query in ['刚才完成了哪些事', '再确认一次']) {
+        expect(await vm.sendPersisted(query, model: ''), isTrue);
+        await _idle(vm);
+        final messages = model.requests.last.messages;
+        final results = messages
+            .where((m) => m['role'] == 'tool')
+            .map((m) => jsonDecode(m['content']! as String) as JsonObject)
+            .toList();
+        expect(results.map((r) => r['operation_id']), written.receipts);
+        expect(results.map((r) => r['status']), everyElement('undone'));
+        expect(results.any((r) => r.containsKey('entity')), isFalse);
+        final notes = messages.where(
+          (m) =>
+              m['role'] == 'system' &&
+              (m['content']! as String).contains('标记为 undone'),
+        );
+        expect(notes, hasLength(1));
+      }
+      expect(
+        (await runtime.runs.read(written.id)).history,
+        written.history,
+        reason: 'the original audit remains intact',
+      );
+      selected = null;
+      expect(await vm.sendPersisted('另一段对话', model: ''), isTrue);
+      await _idle(vm);
+      expect(
+        jsonEncode(model.requests.last.messages),
+        isNot(contains('标记为 undone')),
+      );
+    },
+  );
+
   test('undo cannot overwrite later manual edits', () async {
     await vm.sendPersisted('创建', model: '');
     await _idle(vm);

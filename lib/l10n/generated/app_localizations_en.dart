@@ -6352,6 +6352,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String undoneChoice(Object choice) {
+    return 'Undone — $choice';
+  }
+
+  @override
+  String skippedMissingChoice(Object choice) {
+    return 'Skipped $choice because the record no longer exists';
+  }
+
+  @override
   String confirmedChoice(String choice) {
     return 'Confirmed: $choice';
   }

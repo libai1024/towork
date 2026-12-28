@@ -1757,6 +1757,8 @@
   "windowMinutes": "{v0} 分钟",
   "defaultNickname": "本地用户",
   "chooseNamedTask": "要选哪条「{title}」？",
+  "undoneChoice": "已撤销 {choice}",
+  "skippedMissingChoice": "记录已不存在，已跳过 {choice}",
   "confirmedChoice": "已确认 {choice}",
   "rejectedChoice": "已拒绝 {choice}",
   "reselectRecord": "重选",

@@ -4501,6 +4501,22 @@
   "defaultNickname": "Local user",
   "chooseNamedTask": "Which “{title}” task?",
   "@chooseNamedTask": {"placeholders": {"title": {"type": "String"}}},
+  "undoneChoice": "Undone — {choice}",
+  "@undoneChoice": {
+    "placeholders": {
+      "choice": {
+        "type": "Object"
+      }
+    }
+  },
+  "skippedMissingChoice": "Skipped {choice} because the record no longer exists",
+  "@skippedMissingChoice": {
+    "placeholders": {
+      "choice": {
+        "type": "Object"
+      }
+    }
+  },
   "confirmedChoice": "Confirmed: {choice}",
   "@confirmedChoice": {"placeholders": {"choice": {"type": "String"}}},
   "rejectedChoice": "Declined: {choice}",

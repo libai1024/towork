@@ -6,7 +6,12 @@ import '../../l10n/strings.dart';
 import '../widgets/choice_answer_summary.dart';
 
 class ApprovalChoiceSummary extends StatelessWidget {
-  const ApprovalChoiceSummary({super.key, required this.choices});
+  const ApprovalChoiceSummary({
+    super.key,
+    required this.choices,
+    this.undone = false,
+  });
+  final bool undone;
   final List<JsonObject> choices;
 
   @override
@@ -32,13 +37,13 @@ class ApprovalChoiceSummary extends StatelessWidget {
         if (choice['scope'] case final String scope)
           scope == 'current' ? s.thisOccurrence : s.thisAndFutureOccurrences,
       ].join(' ');
-      final rejected = choice['rejected'] == true;
-      lines.add(
-        ChoiceAnswerSummary(
-          rejected ? s.rejectedChoice(label) : s.confirmedChoice(label),
-          icon: rejected ? LucideIcons.x : LucideIcons.check,
-        ),
-      );
+      final (text, icon) = switch (choice) {
+        {'skipped': true} => (s.skippedMissingChoice(label), LucideIcons.minus),
+        {'rejected': true} => (s.rejectedChoice(label), LucideIcons.x),
+        _ when undone => (s.undoneChoice(label), LucideIcons.undo2),
+        _ => (s.confirmedChoice(label), LucideIcons.check),
+      };
+      lines.add(ChoiceAnswerSummary(text, icon: icon));
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

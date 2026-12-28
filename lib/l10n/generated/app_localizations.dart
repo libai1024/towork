@@ -10653,6 +10653,18 @@ abstract class AppLocalizations {
   /// **'Which “{title}” task?'**
   String chooseNamedTask(String title);
 
+  /// No description provided for @undoneChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone — {choice}'**
+  String undoneChoice(Object choice);
+
+  /// No description provided for @skippedMissingChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped {choice} because the record no longer exists'**
+  String skippedMissingChoice(Object choice);
+
   /// No description provided for @confirmedChoice.
   ///
   /// In en, this message translates to:
