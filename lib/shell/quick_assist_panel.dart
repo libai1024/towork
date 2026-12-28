@@ -249,13 +249,13 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
   }
 
   Future<void> _openApp({String? location}) async {
-    // Wait for the first session ID, but let generation continue in the panel.
     final launch = _epoch;
     final pending = _pendingSend;
     if (pending != null) {
       final accepted = await pending;
-      if (!mounted || launch != _epoch || (!accepted && location == null))
+      if (!mounted || launch != _epoch || (!accepted && location == null)) {
         return;
+      }
     }
     final epoch = await _dismiss();
     if (epoch == null || !mounted || epoch != _epoch) return;
