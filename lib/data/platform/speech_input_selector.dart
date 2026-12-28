@@ -3,7 +3,7 @@ import 'dart:async';
 import '../../domain/speech/speech_input.dart';
 import 'native_speech_input.dart';
 
-/// Android 固定走本地模型；其他平台系统识别优先、离线回退。
+/// Android 和 iOS 使用本地模型，macOS 优先系统识别、离线回退。
 /// 每个 capture 在 start 时路由；事件按 captureId 的归属放行。
 class SpeechInputSelector implements SpeechInput {
   SpeechInputSelector(this.native, this.offline, {this.preferOffline = false}) {

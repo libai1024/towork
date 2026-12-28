@@ -14,51 +14,61 @@ import '../data/platform/sherpa_speech_input.dart';
 import '../data/platform/speech_input_selector.dart';
 import '../domain/speech/speech_input.dart';
 
-/// Android 上用原生 AssetManager 流式复制资产，内存占用恒定；
-/// 其他平台资产本就是磁盘文件、体量也只在开发机上使用，退回整体读取。
+/// Android streams from the APK. iOS can read verified files in place.
+/// Keep the large asset out of the Dart heap on both mobile platforms.
 const _assetChannel = MethodChannel('towork/assets');
-AssetFileCopier? get _assetCopier => Platform.isAndroid
-    ? (asset, target) => _assetChannel.invokeMethod<void>('copyAsset', {
-        'asset': asset,
-        'target': target,
-      })
-    : null;
+AssetFileCopier? get _assetCopier {
+  if (Platform.isAndroid) {
+    return (asset, target) => _assetChannel.invokeMethod<void>('copyAsset', {
+      'asset': asset,
+      'target': target,
+    });
+  }
+  if (Platform.isIOS) {
+    // The in-place asset failed verification. Adopt a verified older
+    // installation if available, never read unverified bytes into memory.
+    return (_, _) async => throw StateError('Invalid bundled speech asset');
+  }
+  return null;
+}
 
-/// 随包 SenseVoice。首启由 [prefetchOfflineSpeechProvider] 在后台复制到本地
-///（约 228MB）；若首次录音更早，等待同一次安装。
-final offlineAsrStoreProvider = FutureProvider<OfflineAsrModelStore>((
-  ref,
-) async {
+Future<String?> _resolveBundle(String asset, int bytes, String sha256) =>
+    _assetChannel.invokeMethod<String>('verifiedSpeechAsset', {
+      'asset': asset,
+      'bytes': bytes,
+      'sha256': sha256,
+    });
+
+Future<OfflineAsrModelStore> _prepareStore(AsrModelSpec spec) async {
   final support = await getApplicationSupportDirectory();
-  unawaited(OfflineAsrModelStore.removeRetired(support).catchError((_) {}));
-  final store = OfflineAsrModelStore(Dio(), root: support);
-  // Only publish a ready store. First capture awaits the same installation.
+  final store = OfflineAsrModelStore(Dio(), root: support, spec: spec);
+  if (spec.family == AsrModelFamily.senseVoice) {
+    await OfflineAsrModelStore.removeRetired(support).catchError((_) {});
+  }
+  if (Platform.isIOS && await store.useVerifiedBundle(_resolveBundle)) {
+    unawaited(store.removeRedundantCopy().catchError((_) {}));
+    return store;
+  }
   await store.installFromAssets(rootBundle.load, copy: _assetCopier);
   return store;
-});
+}
 
-/// UI 展示用模型总量（app 层转发，features 不直接依赖 data）。
+/// Publish only ready stores. First capture shares the ongoing preparation.
+final offlineAsrStoreProvider = FutureProvider<OfflineAsrModelStore>(
+  (_) => _prepareStore(AsrModelSpec.senseVoiceInt8),
+);
+
 int get offlineAsrModelTotalBytes => OfflineAsrModelStore.totalBytes;
 
-/// 随包 Silero VAD；安装失败只是失去实时预览，不影响最终识别。
-final offlineVadStoreProvider = FutureProvider<OfflineAsrModelStore>((
-  ref,
-) async {
-  final support = await getApplicationSupportDirectory();
-  final store = OfflineAsrModelStore(
-    Dio(),
-    root: support,
-    spec: AsrModelSpec.sileroVad,
-  );
-  await store.installFromAssets(rootBundle.load, copy: _assetCopier);
-  return store;
-});
+final offlineVadStoreProvider = FutureProvider<OfflineAsrModelStore>(
+  (_) => _prepareStore(AsrModelSpec.sileroVad),
+);
 
-/// Android 冷启动后台安装离线模型（只写磁盘，不装载进内存）。其他平台
-/// 离线识别只是系统识别的兜底，按需安装即可。失败留给首次录音时报告。
+bool get _preferOffline => Platform.isAndroid || Platform.isIOS;
+
 final prefetchOfflineSpeechProvider = Provider<void Function()>(
   (ref) => () {
-    if (!Platform.isAndroid) return;
+    if (!_preferOffline) return;
     ref.read(offlineAsrStoreProvider.future).ignore();
     ref.read(offlineVadStoreProvider.future).ignore();
   },
@@ -205,12 +215,12 @@ final _offlineSpeechProvider = Provider<SherpaSpeechInput>((ref) {
   return input;
 });
 
-/// Android always uses bundled offline ASR, independent of GMS availability.
+/// Mobile hosts use the bundled recognizer. macOS can also use system ASR.
 final speechInputProvider = Provider<SpeechInput>((ref) {
   final input = SpeechInputSelector(
     NativeSpeechInput(),
     ref.watch(_offlineSpeechProvider),
-    preferOffline: Platform.isAndroid,
+    preferOffline: _preferOffline,
   );
   ref.onDispose(() => unawaited(input.dispose()));
   return input;

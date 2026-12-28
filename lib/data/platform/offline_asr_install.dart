@@ -105,6 +105,17 @@ Future<bool> adoptAsrFile(File file, int size, String? hash) async {
   return true;
 }
 
+/// Only after a negative integrity check and while holding the model lock.
+/// A failed read throws in adoptAsrFile and therefore never enters here.
+Future<void> discardRejectedAsrFile(File file) async {
+  for (final rejected in [file, _receipt(file)]) {
+    if (await FileSystemEntity.type(rejected.path, followLinks: false) ==
+        FileSystemEntityType.file) {
+      await rejected.delete();
+    }
+  }
+}
+
 Future<void> publishAsrFile(
   File part,
   File target,

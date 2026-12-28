@@ -16,6 +16,14 @@ typedef AssetFileCopier = Future<void> Function(
   String targetPath,
 );
 
+/// Resolves a read-only file in the app bundle only after the platform has
+/// checked its size and SHA-256 against the pinned manifest.
+typedef VerifiedSpeechAsset = Future<String?> Function(
+  String asset,
+  int bytes,
+  String sha256,
+);
+
 enum AsrModelFamily { senseVoice, sileroVad }
 
 /// 一个离线模型的文件清单与来源。字节数取自官方 HF 元数据，不匹配即判损坏。
@@ -122,9 +130,53 @@ class OfflineAsrModelStore {
   Map<String, int> get _expectedBytes => spec.files;
 
   Directory get _dir => Directory('${root.path}/asr-model/${spec.id}');
-  String get modelPath => '${_dir.path}/${spec.modelFile}';
+  Map<String, String>? _bundle;
+  bool get usesBundledFiles => _bundle != null;
+
+  String _path(String name) => _bundle?[name] ?? _target(name).path;
+  String get modelPath => _path(spec.modelFile);
   String get tokensPath =>
-      spec.tokensFile == null ? '' : '${_dir.path}/${spec.tokensFile}';
+      spec.tokensFile == null ? '' : _path(spec.tokensFile!);
+
+  /// Publish all paths together. Never mix a stale vocabulary with a new
+  /// model, or use a bundle path as a staging or deletion target.
+  Future<bool> useVerifiedBundle(VerifiedSpeechAsset resolve) async {
+    final assets = spec.assetDir;
+    if (assets == null) return false;
+    final paths = <String, String>{};
+    for (final entry in _expectedBytes.entries) {
+      final hash = spec.sha256[entry.key];
+      if (hash == null) return false;
+      final path = await resolve('$assets/${entry.key}', entry.value, hash);
+      if (path == null || !_matchesLength(path, entry.value)) return false;
+      paths[entry.key] = path;
+    }
+    _bundle = paths;
+    return true;
+  }
+
+  bool _matchesLength(String path, int bytes) {
+    final stat = File(path).statSync();
+    return stat.type == FileSystemEntityType.file && stat.size == bytes;
+  }
+
+  /// Old iOS copies are app-managed caches. Remove known files only once all
+  /// immutable replacements have been verified. A cleanup failure is harmless.
+  Future<void> removeRedundantCopy() async {
+    if (!usesBundledFiles || !isReady || !await _dir.exists()) return;
+    await withAsrInstallLock(_dir, () async {
+      if (!isReady) return;
+      for (final name in _expectedBytes.keys) {
+        for (final suffix in ['', '.verified', '.part']) {
+          final local = _target('$name$suffix');
+          if (await local.exists() &&
+              !await FileSystemEntity.identical(local.path, _path(name))) {
+            await local.delete();
+          }
+        }
+      }
+    });
+  }
 
   bool get isReady => !kIsWeb && _expectedBytes.keys.every(_fileComplete);
 
@@ -148,6 +200,7 @@ class OfflineAsrModelStore {
       onProgress?.call(spec.totalBytes);
       return Future.value();
     }
+    _bundle = null;
     return _installing ??= _install(
       onProgress: onProgress,
       stage: (name, part, publish, _) async {
@@ -174,9 +227,14 @@ class OfflineAsrModelStore {
     void Function(int downloadedBytes)? onProgress,
     CancelToken? cancelToken,
   }) async {
+    if (usesBundledFiles && isReady) {
+      onProgress?.call(spec.totalBytes);
+      return;
+    }
     if (_mirrors.isEmpty) {
       throw StateError('${spec.id} has no download source');
     }
+    _bundle = null;
     await _install(
       cancelToken: cancelToken,
       onProgress: onProgress,
@@ -226,6 +284,8 @@ class OfflineAsrModelStore {
       if (await adoptAsrFile(_target(name), entry.value, spec.sha256[name])) {
         done += entry.value;
       } else {
+        if (cancelToken?.cancelError case final error?) throw error;
+        await discardRejectedAsrFile(_target(name));
         missing.add(name);
       }
     }
@@ -257,6 +317,7 @@ class OfflineAsrModelStore {
 
   File _target(String name) => File('${_dir.path}/$name');
 
-  bool _fileComplete(String name) =>
-      asrFileReady(_target(name), _expectedBytes[name]!, spec.sha256[name]);
+  bool _fileComplete(String name) => usesBundledFiles
+      ? _matchesLength(_path(name), _expectedBytes[name]!)
+      : asrFileReady(_target(name), _expectedBytes[name]!, spec.sha256[name]);
 }

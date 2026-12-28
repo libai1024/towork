@@ -1,13 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
-import 'package:flutter/services.dart' show MethodChannel, rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:towork/data/platform/offline_asr_model_store.dart';
+import 'package:towork/app/speech_provider.dart';
 import 'package:towork/data/platform/sherpa_speech_input.dart';
 import 'package:towork/data/platform/speech_input_selector.dart';
 import 'package:towork/features/chat/view_models/speech_capture_controller.dart';
@@ -15,9 +12,9 @@ import 'package:towork/features/chat/view_models/speech_capture_controller.dart'
 import '../test/support/free/fake_speech.dart';
 import 'fixtures/zh_sample_wav.dart';
 
-/// 真实识别管线验收：随包 SenseVoice 资产 → 原生流式安装到本地 → sherpa FFI 装载 →
+/// 真实识别管线验收：随包 SenseVoice 资产 → 平台模型准备 → sherpa FFI 装载 →
 /// 解码一段真实中文语音（模型仓库官方测试样本，16k/mono/PCM16，与
-/// record 采集格式一致）。跑在 Android / macOS；不涉及麦克风权限。
+/// record 采集格式一致）。跑在 Android / iOS / macOS；不涉及麦克风权限。
 /// 语音样本以 gzip+base64 常量内嵌在测试源码（fixtures/zh_sample_wav.dart），
 /// 只随测试构建编译；pubspec 不再声明它为资产，正式包不含测试样本。
 ///
@@ -58,9 +55,9 @@ void main() {
   testWidgets('bundled model installs and decodes real Chinese speech', (
     tester,
   ) async {
-    final support = await getApplicationSupportDirectory();
-    final store = OfflineAsrModelStore(Dio(), root: support);
-    await store.installFromAssets(rootBundle.load, copy: _copy);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final store = await container.read(offlineAsrStoreProvider.future);
     expect(store.isReady, isTrue, reason: '内置模型资产应安装成功');
 
     final pcm = _pcm16FromWav(zhSampleWavBytes(), 'zh-sample.wav');
@@ -93,9 +90,9 @@ void main() {
   testWidgets(
     'PCM capture through Android selector reaches final and submission once',
     (tester) async {
-      final support = await getApplicationSupportDirectory();
-      final store = OfflineAsrModelStore(Dio(), root: support);
-      await store.installFromAssets(rootBundle.load, copy: _copy);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final store = await container.read(offlineAsrStoreProvider.future);
       final pcm = _pcm16FromWav(zhSampleWavBytes(), 'zh-sample.wav');
       final native =
           FakeSpeechInput(); // Available native must still be bypassed.
@@ -148,12 +145,6 @@ void main() {
     },
   );
 }
-
-/// Production install path: the native bridge streams assets on Android.
-Future<void> Function(String, String)? get _copy => Platform.isAndroid
-    ? (asset, target) => const MethodChannel('towork/assets')
-          .invokeMethod<void>('copyAsset', {'asset': asset, 'target': target})
-    : null;
 
 /// 校验 RIFF/WAVE（PCM16 mono 16k）样本并抽出 PCM 字节。样本字节来自
 /// 内嵌常量：桌面/移动实机的测试进程被沙盒限制在 app 容器内，文件系统

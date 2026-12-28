@@ -195,6 +195,113 @@ void main() {
     },
   );
 
+  test('use verified iOS files in place and remove only redundant app-owned copies', () async {
+    final bundle = await dir.createTemp('bundle-');
+    final store = OfflineAsrModelStore(Dio(), root: dir, spec: _pinned);
+    final old = File(store.modelPath);
+    await old.parent.create(recursive: true);
+    await old.writeAsBytes(_bytes(128));
+    await File('${old.path}.verified').writeAsString('legacy');
+    final other = File('${old.parent.path}/other.bin');
+    await other.writeAsBytes([42]);
+    final signed = File('${bundle.path}/tiny.onnx');
+    await signed.writeAsBytes(_bytes(128));
+    expect(
+      await store.useVerifiedBundle((asset, size, sha) async {
+        expect(asset, 'assets/asr/pinned/tiny.onnx');
+        expect(size, 128);
+        expect(sha, _pinned.sha256.values.single);
+        return signed.path;
+      }),
+      isTrue,
+    );
+    expect(store.usesBundledFiles, isTrue);
+    expect(store.modelPath, signed.path);
+    expect(store.isReady, isTrue);
+    await store.installFromAssets((_) => throw StateError('no heap load'));
+    await store.download();
+    await store.removeRedundantCopy();
+    expect(await other.readAsBytes(), [42]);
+    expect(await old.exists(), isFalse);
+    expect(await File('${old.path}.verified').exists(), isFalse);
+    expect(bundle.listSync(), hasLength(1));
+    expect(store.isReady, isTrue);
+    await store.delete();
+    expect(await signed.readAsBytes(), _bytes(128));
+  });
+
+  test(
+    'an incomplete signed bundle never displaces a usable cached model',
+    () async {
+      final spec = AsrModelSpec(
+        id: 'twofiles',
+        family: AsrModelFamily.senseVoice,
+        assetDir: 'assets/asr/fixtures',
+        modelFile: 'model',
+        tokensFile: 'tokens',
+        files: const {'model': 4, 'tokens': 3},
+        sha256: {
+          'model': sha256.convert(_bytes(4)).toString(),
+          'tokens': sha256.convert(_bytes(3)).toString(),
+        },
+      );
+      final store = OfflineAsrModelStore(Dio(), root: dir, spec: spec);
+      await store.installFromAssets(
+        (asset) async =>
+            ByteData.sublistView(_bytes(asset.endsWith('model') ? 4 : 3)),
+      );
+      final before = store.modelPath;
+      final signed = await File('${dir.path}/signed').writeAsBytes(_bytes(4));
+      for (final response in [null, signed.path]) {
+        expect(
+          await store.useVerifiedBundle(
+            (asset, size, sha) async =>
+                asset.endsWith('model') ? signed.path : response,
+          ),
+          isFalse,
+        );
+        await store.removeRedundantCopy();
+        expect(store.usesBundledFiles, isFalse);
+        expect(store.modelPath, before);
+        expect(store.isReady, isTrue);
+        expect(await File(before).exists(), isTrue);
+      }
+    },
+  );
+
+  test(
+    'release space occupied by a damaged model before staging its replacement',
+    () async {
+      final store = OfflineAsrModelStore(Dio(), root: dir, spec: _pinned);
+      final model = File(store.modelPath);
+      final receipt = File('${model.path}.verified');
+      await model.parent.create(recursive: true);
+      await model.writeAsBytes(Uint8List(128));
+      await receipt.writeAsString('broken');
+      var writes = 0;
+      await expectLater(
+        store.installFromAssets(
+          (_) => throw StateError('unexpected heap load'),
+          copy: (asset, target) async {
+            expect(await model.exists(), isFalse);
+            expect(await receipt.exists(), isFalse);
+            await File(target).writeAsBytes([7]);
+            writes++;
+            throw const FileSystemException('out of disk space');
+          },
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(writes, 1);
+      expect(store.isReady, isFalse);
+      expect(model.parent.listSync(), isEmpty);
+      await store.installFromAssets(
+        (_) async => ByteData.sublistView(_bytes(128)),
+      );
+      expect(store.isReady, isTrue);
+    },
+  );
+
   test('a wrong mirror payload of the right size is never published', () async {
     final adapter = _FakeAdapter({
       'huggingface.co': Uint8List(128),

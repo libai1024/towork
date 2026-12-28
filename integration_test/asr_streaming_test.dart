@@ -3,11 +3,11 @@ import 'dart:math' as math;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
-import 'package:flutter/services.dart' show MethodChannel, rootBundle;
+import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:towork/app/speech_provider.dart';
 import 'package:towork/data/platform/offline_asr_decoder.dart';
 import 'package:towork/data/platform/offline_asr_model_store.dart';
 import 'package:towork/data/platform/sherpa_speech_input.dart';
@@ -19,8 +19,8 @@ import 'fixtures/zh_sample_wav.dart';
 
 /// Real-FFI acceptance of the bundled SenseVoice + VAD streaming recognizer.
 ///
-/// Models are installed exactly as in production: streamed from the APK by
-/// the native `towork/assets` bridge. Audio is replayed through the capture
+/// Use production providers, including Android streaming and direct iOS
+/// bundle access. Audio is replayed through the capture
 /// path in 100 ms chunks at real-time pace, as the microphone delivers it,
 /// so partial timings mean what they would on a phone (emulator CPU, not a
 /// device benchmark).
@@ -31,20 +31,44 @@ void main() {
 
   late OfflineAsrModelStore senseVoice, vad;
   setUpAll(() async {
-    final support = await getApplicationSupportDirectory();
-    senseVoice = OfflineAsrModelStore(Dio(), root: support);
-    vad = OfflineAsrModelStore(
-      Dio(),
-      root: support,
-      spec: AsrModelSpec.sileroVad,
-    );
-    final copy = Platform.isAndroid ? _nativeCopy : null;
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
     final clock = Stopwatch()..start();
-    await senseVoice.installFromAssets(rootBundle.load, copy: copy);
-    await vad.installFromAssets(rootBundle.load, copy: copy);
+    container.read(prefetchOfflineSpeechProvider)();
+    senseVoice = await container.read(offlineAsrStoreProvider.future);
+    vad = await container.read(offlineVadStoreProvider.future);
+    if (Platform.isIOS) {
+      for (final path in [
+        senseVoice.modelPath,
+        senseVoice.tokensPath,
+        vad.modelPath,
+      ]) {
+        expect(path, contains('.app/'));
+        expect(path, contains('flutter_assets/'));
+        expect(await File(path).exists(), isTrue);
+      }
+      expect(senseVoice.usesBundledFiles && vad.usesBundledFiles, isTrue);
+    }
     // ignore: avoid_print
     print('Bundled model install: ${clock.elapsedMilliseconds} ms');
   });
+
+  if (Platform.isIOS) {
+    testWidgets(
+      'reject a vocabulary with the right size but an invalid digest',
+      (_) async {
+        final spec = senseVoice.spec;
+        final name = spec.tokensFile!;
+        final path = await const MethodChannel('towork/assets')
+            .invokeMethod<String>('verifiedSpeechAsset', {
+              'asset': '${spec.assetDir}/$name',
+              'bytes': spec.files[name],
+              'sha256': '0' * 64,
+            });
+        expect(path, isNull);
+      },
+    );
+  }
 
   testWidgets('bundled SenseVoice + VAD previews Chinese with punctuation', (
     tester,
@@ -103,10 +127,6 @@ void main() {
     expect(second, first, reason: '同一输入、同一音频，结果应一致');
   });
 }
-
-const _assets = MethodChannel('towork/assets');
-Future<void> _nativeCopy(String asset, String target) =>
-    _assets.invokeMethod<void>('copyAsset', {'asset': asset, 'target': target});
 
 class _Run {
   double peak = 0;
