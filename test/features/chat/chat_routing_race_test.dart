@@ -59,6 +59,7 @@ void main() {
   late LiveChatViewModel vm;
   late TodoRepository todos;
   late String first, second;
+  String? selected;
   Future<void> Function()? afterRead;
   Future<bool> automatic() async {
     final enabled = (await prefs.loadOrCreate()).autoRoute;
@@ -122,7 +123,7 @@ void main() {
       await db.readConfiguration(),
     );
     todos = TodoRepository(initial: []);
-    String? selected;
+    selected = null;
     vm = LiveChatViewModel(
       runtime: runtime,
       autoRoute: automatic,
@@ -146,6 +147,91 @@ void main() {
     expect((await runtime.persistence.load()).turns, isEmpty);
     expect((await peer.load()).activeId, account);
   }
+
+  for (final duringKeyRead in [false, true]) {
+    test('快问仍在生成时主窗口不会切走它的账户，读取凭据时开始生成 $duringKeyRead', () async {
+      await peer.activate(second);
+      final original = await db.readConfiguration();
+      final turn = await runtime.persistence.prepare(
+        inputId: 'active-test',
+        content: '之前的消息',
+        profile: original.profile,
+        agentEnabled: false,
+        automaticRouting: true,
+      );
+      selected = turn.sessionId;
+      Future<void> start() async {
+        await runtime.runs.save(
+          turn.run.next(AgentRunStatus.generating, round: 1),
+          expectedRevision: turn.run.revision,
+        );
+      }
+
+      if (duringKeyRead) {
+        vault.onRead = start;
+      } else {
+        await start();
+        vault.onRead = () async => fail('会话已在生成，不能再次读取密钥');
+      }
+      expect(await send(), isFalse);
+      expect(
+        vm.snapshot.error,
+        isA<AgentFailure>().having(
+          (e) => e.code,
+          'code',
+          AgentFailureCode.conflict,
+        ),
+      );
+      expect(gateway.calls, isEmpty);
+      expect((await db.readConfiguration()).version, original.version);
+      expect((await peer.load()).activeId, second);
+      final saved = (await runtime.persistence.load()).turns.single;
+      expect(saved.run.status, AgentRunStatus.generating);
+      expect(saved.inputId, turn.inputId);
+    });
+  }
+
+  test('读取凭据时对端已取消待续请求，旧按钮不能再改动账户', () async {
+    await peer.activate(second);
+    final original = await db.readConfiguration();
+    final turn = await runtime.persistence.prepare(
+      inputId: 'cancelled-by-peer',
+      content: '搁置的消息',
+      profile: original.profile,
+      agentEnabled: false,
+      automaticRouting: true,
+    );
+    selected = turn.sessionId;
+    vault.onRead = () async {
+      await runtime.runs.save(
+        turn.run.next(AgentRunStatus.cancelled),
+        expectedRevision: turn.run.revision,
+      );
+    };
+    await vm.resumeRun(
+      turn.run.id,
+      selection: (
+        runRevision: turn.run.revision,
+        modelVersion: original.version,
+        automatic: true,
+      ),
+    );
+    expect(
+      vm.snapshot.error,
+      isA<AgentFailure>().having(
+        (e) => e.code,
+        'code',
+        AgentFailureCode.conflict,
+      ),
+    );
+    expect(gateway.calls, isEmpty);
+    expect((await db.readConfiguration()).version, original.version);
+    expect((await peer.load()).activeId, second);
+    expect(
+      (await runtime.runs.read(turn.run.id)).status,
+      AgentRunStatus.cancelled,
+    );
+  });
 
   test('自动选择排队时手动换账户，停止旧操作，原稿可按用户新选择重发一次', () async {
     afterRead = () => choose(second);

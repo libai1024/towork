@@ -137,6 +137,37 @@ class ChatPersistence {
     return controller.stream;
   }
 
+  /// Other windows can start work while this engine reads the key vault.
+  /// Check only indexed turn metadata, including inside the routing transaction.
+  Future<bool> canStart(String sessionId, {AgentRun? resuming}) =>
+      _guard(() async {
+        final row = await db
+            .customSelect(
+              '''
+      SELECT 1 FROM chat_conversations c
+      WHERE c.id = ? AND c.deleted_at IS NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM agent_run_rows r
+          WHERE r.session_id = c.id AND r.status = ?
+        )
+        AND (? IS NULL OR EXISTS (
+          SELECT 1 FROM chat_turns t JOIN agent_run_rows r ON t.run_id = r.id
+          WHERE t.session_id = c.id AND t.run_id = ?
+            AND t.undone_at IS NULL AND r.revision = ?
+        ))
+      ''',
+              variables: [
+                Variable<String>(sessionId),
+                Variable<String>(AgentRunStatus.generating.name),
+                Variable<String>(resuming?.id),
+                Variable<String>(resuming?.id),
+                Variable<int>(resuming?.revision),
+              ],
+            )
+            .getSingleOrNull();
+        return row != null;
+      });
+
   /// Preview only mixed-media follow-ups. Use the same compaction, prompt
   /// budget and turn boundaries as prepare without shelving a pending proposal.
   Future<bool> retainsImages({

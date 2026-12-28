@@ -87,6 +87,7 @@ class LiveChatViewModel extends ChatViewModel {
     try {
       final choice = await _acquire(
         signal,
+        sessionId: originalSession,
         requiresVision: () {
           if (attachmentId != null) return true;
           return runtime.persistence.retainsImages(

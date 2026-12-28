@@ -395,6 +395,7 @@ class ModelAccountService {
     int? expectedVersion,
     bool requireAutomatic = false,
     ModelCancellation? cancellation,
+    Future<bool> Function()? canActivate,
   }) => settings.exclusive(() async {
     final skipped = {...exclude};
     final secrets = <String, String>{};
@@ -427,6 +428,9 @@ class ModelAccountService {
           needsKey = winner;
           return null;
         }
+        // Run the caller's local guard in the same transaction as activation.
+        if (canActivate != null && !await canActivate()) return null;
+        if (cancellation?.isCancelled == true) return null;
         final after = await _activate(winner.id, checked: current);
         return RouteSwitch(
           after.byId(winner.id)!,

@@ -7,10 +7,14 @@ extension _LiveChatRouting on LiveChatViewModel {
     ModelCancellation signal, {
     required FutureOr<bool> Function() requiresVision,
     ResumeModelSelection? selection,
+    required String? sessionId,
+    AgentRun? resuming,
   }) => ChatModelChoice.acquire(
     runtime,
     signal,
     readAutomatic: autoRoute,
+    sessionId: sessionId,
+    resuming: resuming,
     requiresVision: requiresVision,
     expectedVersion: selection?.modelVersion,
     expectedAutomatic: selection?.automatic,
@@ -44,6 +48,8 @@ extension _LiveChatRouting on LiveChatViewModel {
     }
     final choice = await _acquire(
       signal,
+      sessionId: turn.sessionId,
+      resuming: original,
       requiresVision: () => ContextWindow.hasImages(original.history),
       selection: selection,
     );
@@ -104,6 +110,8 @@ extension _LiveChatRouting on LiveChatViewModel {
       expectedVersion: before.configuration.version,
       requireAutomatic: true,
       cancellation: signal,
+      canActivate: () =>
+          runtime.persistence.canStart(ended.sessionId, resuming: ended),
     );
     if (routed == null || signal.isCancelled) return null;
     final choice = ChatModelChoice(routed.credential, automatic: true);

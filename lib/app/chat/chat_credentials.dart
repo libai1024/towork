@@ -22,9 +22,19 @@ class ChatModelChoice {
     ModelCancellation signal, {
     required FutureOr<bool> Function()? readAutomatic,
     required FutureOr<bool> Function() requiresVision,
+    String? sessionId,
+    AgentRun? resuming,
     int? expectedVersion,
     bool? expectedAutomatic,
   }) async {
+    var available = true;
+    Future<bool> canActivate() async => available =
+        sessionId == null ||
+        await runtime.persistence.canStart(sessionId, resuming: resuming);
+    if (!await canActivate()) {
+      throw const AgentFailure(AgentFailureCode.conflict);
+    }
+    signal.checkCancelled();
     final initial = await runtime.settings.store.readConfiguration();
     final automatic = await (readAutomatic?.call() ?? false);
     signal.checkCancelled();
@@ -52,8 +62,10 @@ class ChatModelChoice {
       expectedVersion: initial.version,
       requireAutomatic: true,
       cancellation: signal,
+      canActivate: sessionId == null ? null : canActivate,
     );
     signal.checkCancelled();
+    if (!available) throw const AgentFailure(AgentFailureCode.conflict);
     if (routed != null) {
       return ChatModelChoice(routed.credential, automatic: true);
     }
