@@ -16,3 +16,8 @@ AuthorizeModelTransmission get platformModelAuthorization =>
 
 OpenAiCompatibleGateway createPlatformModelGateway() =>
     OpenAiCompatibleGateway(authorize: platformModelAuthorization);
+
+/// Ask before committing a new draft. Keep the transport's own check for
+/// revocations, model failover and previously saved turns.
+AuthorizeModelTransmission? get chatInputAuthorization =>
+    AppleDistribution.usesStoreDistribution ? platformModelAuthorization : null;

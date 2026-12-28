@@ -323,17 +323,16 @@ class AgentRunner {
               AttachmentFailure failure => 'attachment_${failure.code.name}',
               _ => 'internal',
             };
+      // A denied transmission can be retried, unlike an explicit stop.
       final cancelled =
           !signal.configurationChanged &&
-          (signal.isCancelled ||
-              (error is ModelFailure &&
-                  error.code == ModelFailureCode.cancelled) ||
-              (error is AgentFailure &&
-                  error.code == AgentFailureCode.cancelled));
+          (signal.isCancelled || code == 'agent_cancelled');
       // Until the user's decision commits, stopping or switching the
       // connection must not discard a durable confirmation card.
       if (run.status == AgentRunStatus.awaitingConfirmation &&
-          (cancelled || code == 'model_configuration')) {
+          (cancelled ||
+              code == 'model_cancelled' ||
+              code == 'model_configuration')) {
         signal.checkCancelled();
         rethrow;
       }

@@ -27,6 +27,7 @@ import '../../support/free/fake_model_gateway.dart';
 class _ChatModel implements ModelGateway {
   final requests = <ModelRequest>[];
   bool failOnce = false;
+  bool denyOnce = false;
   bool failAfterToolOnce = false;
   bool plain = false;
   String reply = '回复完成';
@@ -41,6 +42,10 @@ class _ChatModel implements ModelGateway {
     expect(apiKey, startsWith('synthetic-'));
     requests.add(request);
     await responseGate?.future;
+    if (denyOnce) {
+      denyOnce = false;
+      throw const ModelFailure(ModelFailureCode.cancelled);
+    }
     if (failAfterToolOnce && request.messages.last['role'] == 'tool') {
       failAfterToolOnce = false;
       throw const ModelFailure(ModelFailureCode.network);
@@ -631,6 +636,25 @@ void main() {
     expect(runtime.projection.data.turns.single.run.isTerminal, isTrue);
     expect(runtime.projection.data.turns.single.run.receipts, isEmpty);
     expect(model.requests, hasLength(1));
+  });
+
+  test('传输前撤回授权时已保存的消息保留重试入口，重启后只发一次', () async {
+    model
+      ..plain = true
+      ..denyOnce = true;
+    expect(await vm.sendPersisted('请先确认', model: ''), isTrue);
+    await _idle(vm);
+    final failed = runtime.projection.data.turns.single.run;
+    expect(failed.status, AgentRunStatus.failed);
+    expect(failed.failureCode, 'model_cancelled');
+    await reopen();
+    expect(model.requests, hasLength(1));
+    await vm.resumeRun(failed.id, retry: true);
+    await _idle(vm);
+    final result = runtime.projection.data.turns.single.run;
+    expect(result.id, failed.id);
+    expect(result.status, AgentRunStatus.succeeded);
+    expect(model.requests, hasLength(2));
   });
 
   test(

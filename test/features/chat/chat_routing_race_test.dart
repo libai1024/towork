@@ -12,6 +12,7 @@ import 'package:towork/data/repositories/todo_repository.dart';
 import 'package:towork/domain/ai/agent_run.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/settings/model_account_service.dart';
+import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/domain/settings/model_settings.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
 
@@ -61,6 +62,7 @@ void main() {
   late String first, second;
   String? selected;
   Future<void> Function()? afterRead;
+  Future<void> Function(String, String)? authorize;
   Future<bool> automatic() async {
     final enabled = (await prefs.loadOrCreate()).autoRoute;
     final callback = afterRead;
@@ -99,6 +101,7 @@ void main() {
   );
   setUp(() async {
     afterRead = null;
+    authorize = null;
     db = AppDatabase(NativeDatabase.memory());
     prefs = SqliteAppPreferencesStore(db);
     await enable();
@@ -121,6 +124,9 @@ void main() {
       settings(),
       await ChatPersistence(db).load(),
       await db.readConfiguration(),
+      authorizeInput: (origin, provider) async {
+        await authorize?.call(origin, provider);
+      },
     );
     todos = TodoRepository(initial: []);
     selected = null;
@@ -147,6 +153,61 @@ void main() {
     expect((await runtime.persistence.load()).turns, isEmpty);
     expect((await peer.load()).activeId, account);
   }
+
+  test('自定义服务使用真实地址和显示名称申请授权，拒绝后草稿可原样重发', () async {
+    final saved = await peer.save(
+      profile: ModelProfile(
+        product: ProviderKind.custom,
+        model: 'fixture',
+        baseUrl: 'https://fixture.example:8443/api/v1',
+      ),
+      newKey: 'local-fixture',
+      display: ModelDisplay(name: '自选模型'),
+    );
+    await choose(saved.accounts.last.id);
+    final prompts = <(String, String)>[];
+    authorize = (origin, provider) async {
+      prompts.add((origin, provider));
+      if (prompts.length == 1) {
+        throw const ModelFailure(ModelFailureCode.cancelled);
+      }
+    };
+    expect(await send(), isFalse);
+    expect(prompts.single, ('https://fixture.example:8443', '自选模型'));
+    expect(selected, isNull);
+    expect(gateway.calls, isEmpty);
+    expect((await runtime.persistence.load()).turns, isEmpty);
+    expect(await send(), isTrue);
+    await idle();
+    expect(prompts.last, prompts.first);
+    expect(gateway.calls, ['fixture']);
+    expect(
+      (await runtime.persistence.load()).turns.single.run.status,
+      AgentRunStatus.succeeded,
+    );
+  });
+
+  test('系统授权期间切换账户会保留草稿，旧授权不会送到新账户', () async {
+    await choose(first);
+    authorize = (_, _) => choose(second);
+    await expectDraftRetained(second);
+  });
+
+  test('停止等待系统授权后，迟到的允许结果不能再提交输入', () async {
+    final started = Completer<void>();
+    final permission = Completer<void>();
+    authorize = (_, _) {
+      started.complete();
+      return permission.future;
+    };
+    final sending = send();
+    await started.future.timeout(const Duration(seconds: 3));
+    vm.cancel();
+    expect(await sending.timeout(const Duration(seconds: 3)), isFalse);
+    permission.complete();
+    expect((await runtime.persistence.load()).turns, isEmpty);
+    expect(gateway.calls, isEmpty);
+  });
 
   for (final duringKeyRead in [false, true]) {
     test('快问仍在生成时主窗口不会切走它的账户，读取凭据时开始生成 $duringKeyRead', () async {

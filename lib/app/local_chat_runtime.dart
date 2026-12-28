@@ -170,6 +170,7 @@ class LocalChatRuntime {
     LocalChatSnapshot initial,
     this.initialConfiguration, {
     this.attachments,
+    this.authorizeInput,
     ModelAccountService? accounts,
   }) : persistence = ChatPersistence(
          db,
@@ -198,6 +199,7 @@ class LocalChatRuntime {
   final ModelAccountService accounts;
   final ModelConfiguration initialConfiguration;
   final Future<AttachmentStore> Function()? attachments;
+  final AuthorizeModelTransmission? authorizeInput;
   final ChatPersistence persistence;
   final SqliteAgentRunStore runs;
   final projection = LocalChatProjection();
