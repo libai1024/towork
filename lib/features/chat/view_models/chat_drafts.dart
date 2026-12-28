@@ -6,9 +6,10 @@ import '../../../app/chat/chat_view_model.dart';
 import '../../../app/providers.dart';
 import '../../../app/update/restart_readiness.dart';
 import '../../../app/workspace_state.dart';
+import 'chat_attachment_draft.dart';
 
-/// Unsent text belongs to this workspace window. Neither attachments nor
-/// dictated audio are copied into the draft collection or written to disk.
+/// Unsent text belongs to this workspace window. A staged attachment stays
+/// with the active editor while a route is away. Never retain recorded audio.
 final chatDraftsProvider = Provider<ChatDrafts>((ref) {
   final sessions = ref.watch(sessionListProvider.notifier);
   final drafts = ChatDrafts();
@@ -57,6 +58,7 @@ class ChatDrafts {
 
   void switchSession(String? previous, String? next) {
     _editors[previous]?.clearComposing();
+    _editors[previous]?.attachments.clear();
     // Also release inactive editors cleared by a late receipt.
     for (final id in _editors.keys.toList()) {
       if (id != next && _editors[id]!._empty) _remove(id);
@@ -87,10 +89,11 @@ class ChatDraft extends TextEditingController {
   int _revision = 0;
   bool _disposed = false;
   final _recording = ValueNotifier(false);
+  final attachments = ChatAttachmentDraft();
   Object? _owner;
 
   ValueListenable<bool> get recording => _recording;
-  bool get _empty => text.isEmpty && !_recording.value;
+  bool get _empty => text.isEmpty && !_recording.value && attachments.isEmpty;
 
   /// Keep the origin editor alive across a session change. Hold no audio or
   /// intermediate transcripts. Only an interruption supplies text on release.
@@ -104,7 +107,7 @@ class ChatDraft extends TextEditingController {
       if (transcript != null &&
           transcript.trim().isNotEmpty &&
           _revision == revision &&
-          text.isEmpty) {
+          text.trim().isEmpty) {
         value = TextEditingValue(
           text: transcript,
           selection: TextSelection.collapsed(offset: transcript.length),
@@ -135,6 +138,7 @@ class ChatDraft extends TextEditingController {
   void dispose() {
     _disposed = true;
     _recording.dispose();
+    attachments.dispose();
     super.dispose();
   }
 }

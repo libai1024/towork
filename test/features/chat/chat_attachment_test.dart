@@ -13,6 +13,7 @@ import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/attachment_store.dart';
 import 'package:towork/data/platform/mobile_media_picker.dart';
 import 'package:towork/domain/attachments/local_image.dart';
+import 'package:towork/features/chat/view_models/chat_drafts.dart';
 import 'package:towork/features/chat/widgets/chat_input_bar.dart';
 import 'package:towork/theme/app_theme.dart';
 
@@ -72,6 +73,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late _FakeStore store;
+  ChatDrafts? workspace;
   late TextEditingController text;
   late FocusNode focus;
   late List<(String, String?, String?)> sent;
@@ -83,7 +85,12 @@ void main() {
     sent = [];
   });
   tearDown(() async {
-    text.dispose();
+    if (workspace == null) {
+      text.dispose();
+    } else {
+      workspace!.dispose();
+      workspace = null;
+    }
     focus.dispose();
     await store.db.close();
   });
@@ -345,6 +352,85 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.removals, 1);
     expect(chip, findsNothing);
+  });
+
+  ChatDrafts useWorkspace() {
+    final drafts = ChatDrafts();
+    text.dispose();
+    text = drafts.forSession(null);
+    workspace = drafts;
+    return drafts;
+  }
+
+  for (final label in ['选择图片', '文本文件']) {
+    testWidgets('同一草稿重新挂载后仍能查看和发送待发附件 $label', (tester) async {
+      final drafts = useWorkspace();
+      await mount(tester);
+      await choose(tester, label);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(store.removals, 0);
+      expect(drafts.isEmpty(), isFalse);
+      await mount(tester);
+      expect(chip, findsOneWidget);
+      text.text = '请归纳';
+      await tester.pump();
+      await tester.tap(find.byTooltip('发送消息'));
+      await tester.pumpAndSettle();
+      expect(sent.single.$1, contains('请归纳'));
+      if (label == '选择图片') {
+        expect(sent.single.$3, 'image_chat_1');
+      } else {
+        expect(sent.single.$1, contains('第二行：思考'));
+      }
+      expect(chip, findsNothing);
+      expect(store.removals, 0);
+      expect(drafts.isEmpty(), isTrue);
+    });
+  }
+
+  for (final accepted in [true, false]) {
+    testWidgets('暂离页面再回来时等待原图保存结果，防止重复发送 $accepted', (tester) async {
+      final drafts = useWorkspace();
+      final save = Completer<bool>();
+      await mount(tester, save: save);
+      await choose(tester);
+      await tester.tap(find.byTooltip('发送消息'));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      await mount(tester);
+      expect(chip, findsOneWidget);
+      expect(drafts.isEmpty(), isFalse);
+      await tester.tap(find.byTooltip('发送消息'));
+      await tester.pump();
+      expect(sent, hasLength(1));
+      save.complete(accepted);
+      await tester.pumpAndSettle();
+      expect(store.removals, 0);
+      expect(chip, accepted ? findsNothing : findsOneWidget);
+      expect(drafts.isEmpty(), accepted);
+      if (!accepted) {
+        await tester.tap(find.byKey(const ValueKey('remove-attachment')));
+        await tester.pumpAndSettle();
+        expect(store.removals, 1);
+      }
+    });
+  }
+
+  testWidgets('输入栏离开后才切会话，原图片只清理一次', (tester) async {
+    final drafts = useWorkspace();
+    await mount(tester);
+    await choose(tester);
+    await tester.pumpWidget(const SizedBox());
+    expect(store.removals, 0);
+    text.text = '原来的问题';
+    drafts.switchSession(null, 'next');
+    await tester.pump();
+    expect(store.removals, 1);
+    expect(text.text, '原来的问题');
+    await mount(tester);
+    expect(chip, findsNothing);
+    expect(drafts.forSession('next').text, isEmpty);
   });
 
   testWidgets('直接关闭输入栏只清理未发送的暂存图片', (tester) async {

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../view_models/chat_drafts.dart';
+import '../view_models/chat_attachment_draft.dart';
 import '../view_models/speech_capture_controller.dart';
 import '../../../app/attachment_provider.dart';
 import '../../../app/chat/chat_view_model.dart';
@@ -111,9 +112,12 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
   @override
   void initState() {
     super.initState();
+    _bindAttachments();
     _restartGuards = ref.read(updateRestartGuardsProvider)..add(_canRestart);
     WidgetsBinding.instance.addObserver(this);
-    if (widget.controller.text.isNotEmpty) _mode = ChatInputMode.keyboard;
+    if (widget.controller.text.trim().isNotEmpty) {
+      _mode = ChatInputMode.keyboard;
+    }
     widget.controller.addListener(_changed);
     widget.focusNode.addListener(_changed);
     widget.voiceSignal?.addListener(_receiveVoiceSignal);
@@ -127,7 +131,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
   void dispose() {
     _disposing = true;
     _resetPermissionHint();
-    _resetAttachments();
+    _unbindAttachments();
     _restartGuards.remove(_canRestart);
     WidgetsBinding.instance.removeObserver(this);
     _detachCapture(interrupted: true);
@@ -146,7 +150,8 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
       _detachCapture(interrupted: true);
       oldWidget.controller.removeListener(_changed);
       widget.controller.addListener(_changed);
-      _resetAttachments();
+      _unbindAttachments();
+      _bindAttachments();
     }
     if (oldWidget.focusNode != widget.focusNode) {
       oldWidget.focusNode.removeListener(_changed);
@@ -162,7 +167,8 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
     if (!mounted || _disposing) return;
     setState(() {
       if (_capture == null &&
-          (widget.controller.text.isNotEmpty || widget.focusNode.hasFocus)) {
+          (widget.controller.text.trim().isNotEmpty ||
+              widget.focusNode.hasFocus)) {
         _mode = ChatInputMode.keyboard;
       }
     });
@@ -205,20 +211,23 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final preferred = ref.watch(defaultInputModeProvider);
-    ref.listen(defaultInputModeProvider, (_, next) {
-      if (_capture != null) _useKeyboard();
+    ref.listen(defaultInputModeProvider, (_, _) {
+      // A peer window can publish this preference while we are editing.
+      // Apply it to an idle composer without ending dictation or the IME.
+      if (_capture != null ||
+          widget.focusNode.hasFocus ||
+          widget.controller.text.trim().isNotEmpty ||
+          _hasAttachment) {
+        return;
+      }
       setState(() => _mode = null);
-      widget.focusNode.unfocus();
     });
     // 会话切换即放弃待发附件（未发送的图片同步清理暂存文件）。
     ref.listen(currentSessionIdProvider, (previous, next) {
-      if (previous != next) {
-        _resetPermissionHint();
-        _interruptVoice();
-      }
-      final hadAttachment = _hasAttachment;
+      if (previous == next) return;
+      _resetPermissionHint();
+      _interruptVoice();
       _resetAttachments();
-      if (hadAttachment) setState(() {});
     });
     final voice = (_mode ?? preferred) == ChatInputMode.voice;
     final canSend = widget.controller.text.trim().isNotEmpty || _hasAttachment;

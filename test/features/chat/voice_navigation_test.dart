@@ -33,6 +33,7 @@ void main() {
             (_) => const AppPreferences(language: 'zh'),
           ),
           initialInputModeProvider.overrideWithValue(ChatInputMode.voice),
+          inputPreferenceStoreProvider.overrideWithValue(null),
           prefetchOfflineSpeechProvider.overrideWithValue(() {}),
           speechInputProvider.overrideWithValue(speech),
         ],
@@ -199,6 +200,83 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('键盘只剩空白时一次切换即可录音，离开再回来仍有转写', (tester) async {
+    final scope = await mount(tester, const Size(390, 844));
+    final nav = scope.read(appNavigationRequestsProvider);
+    await tester.tap(find.byKey(const ValueKey('switch-to-keyboard')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('chat-text-input')),
+      ' \n　',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('switch-to-voice')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('switch-to-keyboard')), findsOneWidget);
+    await dictate(tester);
+    final id = speech.starts.single;
+    speech.emit(id, SpeechEventKind.partial, text: '继续整理周报');
+    await tester.pump();
+    nav.go(AppRoutes.todos);
+    await tester.pumpAndSettle();
+    nav.go(AppRoutes.home);
+    await tester.pumpAndSettle();
+    expect(scope.read(chatDraftsProvider).forSession(null).text, '继续整理周报');
+    expect(speech.cancels, [id]);
+    expect(find.text('继续整理周报'), findsOneWidget);
+  });
+
+  test('语音开始时的空白可以替换，录音之后的手动编辑优先', () {
+    final draft = ChatDraft()..text = ' \n　';
+    addTearDown(draft.dispose);
+    draft.beginVoice()('周会纪要');
+    expect(draft.text, '周会纪要');
+    draft.text = ' ';
+    final release = draft.beginVoice();
+    draft.text = '  ';
+    release('迟到的转写');
+    expect(draft.text, '  ');
+  });
+
+  testWidgets('另一窗口更新默认输入方式时不中断正在进行的录音', (tester) async {
+    final scope = await mount(tester, const Size(390, 844));
+    await dictate(tester);
+    final id = speech.starts.single;
+    speech.emit(id, SpeechEventKind.partial, text: '先继续听');
+    await tester.pump();
+    await scope
+        .read(defaultInputModeProvider.notifier)
+        .select(ChatInputMode.keyboard);
+    await tester.pump();
+    expect(speech.stops, isEmpty);
+    expect(speech.cancels, isEmpty);
+    expect(find.byKey(const ValueKey('voice-live-panel')), findsOneWidget);
+    speech.emit(id, SpeechEventKind.partial, text: '先继续听下一句话');
+    await tester.pump();
+    expect(find.text('先继续听下一句话'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(speech.cancels, [id]);
+  });
+
+  testWidgets('另一窗口同步输入方式时已聚焦的键盘和光标保持原位', (tester) async {
+    final scope = await mount(tester, const Size(390, 844));
+    await tester.tap(find.byKey(const ValueKey('switch-to-keyboard')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('chat-text-input'));
+    await tester.enterText(field, '保留输入');
+    final editor = tester.widget<TextField>(field);
+    editor.controller!.selection = const TextSelection.collapsed(offset: 2);
+    final mode = scope.read(defaultInputModeProvider.notifier);
+    await mode.select(ChatInputMode.keyboard);
+    await tester.pumpAndSettle();
+    await mode.select(ChatInputMode.voice);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    expect(editor.controller!.text, '保留输入');
+    expect(editor.controller!.selection.baseOffset, 2);
+  });
 
   testWidgets('待办通知跳转后保留新对话的未发转写，返回不触发发送', (tester) async {
     final scope = await mount(tester, const Size(390, 844));

@@ -2,32 +2,13 @@ part of 'chat_input_bar.dart';
 
 enum _AttachmentSource { camera, gallery, text }
 
-/// Keep the original store's removal callback, even after the input loses
-/// its provider scope. A stored file belongs to either the draft or the turn.
-class _ComposerAttachment {
-  _ComposerAttachment.picture(this.image, this.preview, this.removeDraft)
-    : text = null;
-  _ComposerAttachment.file(this.text)
-    : image = null,
-      preview = null,
-      removeDraft = null;
-
-  final ImageAttachment? image;
-  final Uint8List? preview;
-  final SelectedTextFile? text;
-  final Future<void> Function()? removeDraft;
-
-  void discard() {
-    final remove = removeDraft;
-    if (remove != null) unawaited(remove().catchError((Object _) {}));
-  }
-}
-
 mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
-  _ComposerAttachment? _attachment;
+  late ChatAttachmentDraft _attachments;
+  late bool _ownsAttachments;
+  ChatAttachment? get _attachment => _attachments.current;
+  bool get _submitting => _attachments.submitting;
   int _draftEpoch = 0;
   bool _picking = false;
-  bool _submitting = false;
 
   bool get _recording;
   bool get _busy =>
@@ -39,15 +20,30 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
   bool get _hasAttachment => _attachment != null;
   bool _isCurrent(int epoch) => mounted && epoch == _draftEpoch;
 
+  void _bindAttachments() {
+    final controller = widget.controller;
+    _ownsAttachments = controller is! ChatDraft;
+    _attachments = controller is ChatDraft
+        ? controller.attachments
+        : ChatAttachmentDraft();
+    _attachments.addListener(_attachmentsChanged);
+  }
+
+  void _unbindAttachments() {
+    _draftEpoch++;
+    _attachments.removeListener(_attachmentsChanged);
+    if (_ownsAttachments) _attachments.dispose();
+  }
+
+  void _attachmentsChanged() => setState(() {});
+
   void _resetAttachments() {
     _draftEpoch++;
-    // The pending save owns cleanup until we know if it committed.
-    if (!_submitting) _attachment?.discard();
-    _attachment = null;
+    _attachments.clear();
   }
 
   void _removeAttachment() {
-    if (!_submitting) setState(_resetAttachments);
+    if (!_submitting) _resetAttachments();
   }
 
   void _submit() {
@@ -89,7 +85,8 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
     }
 
     controller.addListener(trackEdits);
-    setState(() => _submitting = true);
+    final owner = _attachments;
+    owner.beginSubmit();
     try {
       if (handler != null) {
         sent = await handler(content, image?.inputId, image?.id);
@@ -99,12 +96,8 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
       }
     } finally {
       controller.removeListener(trackEdits);
-      if (!sent && !identical(attachment, _attachment)) attachment?.discard();
+      owner.finishSubmit(attachment, sent: sent);
       if (mounted) {
-        setState(() {
-          _submitting = false;
-          if (sent && identical(attachment, _attachment)) _attachment = null;
-        });
         if (sent &&
             !edited &&
             identical(controller, widget.controller) &&
@@ -141,11 +134,11 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
   Future<void> _pickAttachment(_AttachmentSource source, int epoch) async {
     _picking = true;
     try {
-      final _ComposerAttachment draft;
+      final ChatAttachment draft;
       if (source == _AttachmentSource.text) {
         final file = await ref.read(textFileSelectorProvider).select();
         if (!_isCurrent(epoch) || file == null) return;
-        draft = _ComposerAttachment.file(file);
+        draft = ChatAttachment.file(file);
       } else {
         final mobile = ref.read(mobileImagePickerProvider);
         final choice = mobile == null
@@ -165,13 +158,13 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
           if (!_isCurrent(epoch)) return;
           final preview = await store.bytes(row.id);
           if (!_isCurrent(epoch)) return;
-          draft = _ComposerAttachment.picture(row, preview, remove);
+          draft = ChatAttachment.picture(row, preview, remove);
           retained = true;
         } finally {
           if (!retained) unawaited(remove().catchError((Object _) {}));
         }
       }
-      setState(() => _attachment = draft);
+      _attachments.select(draft);
       widget.focusNode.requestFocus();
     } catch (error) {
       if (mounted && epoch == _draftEpoch) {
