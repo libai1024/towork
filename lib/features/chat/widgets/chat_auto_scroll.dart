@@ -16,6 +16,8 @@ class ChatAutoScroll extends StatefulWidget {
     required this.child,
     this.bottomInset = 8,
     this.initiallyFollow = true,
+    this.onFollowingChanged,
+    this.onJumpToLatest,
   });
   final ScrollController controller;
   final String sessionId;
@@ -23,6 +25,8 @@ class ChatAutoScroll extends StatefulWidget {
   final Widget child;
   final double bottomInset;
   final bool initiallyFollow;
+  final ValueChanged<bool>? onFollowingChanged;
+  final VoidCallback? onJumpToLatest;
 
   @override
   State<ChatAutoScroll> createState() => _ChatAutoScrollState();
@@ -41,7 +45,7 @@ class _ChatAutoScrollState extends State<ChatAutoScroll> {
         if (!mounted || !widget.controller.hasClients) return;
         final position = widget.controller.position;
         if (position.hasContentDimensions && position.extentAfter < _atEnd) {
-          setState(() => _following = true);
+          _setFollowing(true);
         }
       });
     }
@@ -56,6 +60,12 @@ class _ChatAutoScrollState extends State<ChatAutoScroll> {
       _following = true;
     }
     _schedule();
+  }
+
+  void _setFollowing(bool value) {
+    if (_following == value) return;
+    setState(() => _following = value);
+    widget.onFollowingChanged?.call(value);
   }
 
   void _schedule() {
@@ -88,8 +98,9 @@ class _ChatAutoScrollState extends State<ChatAutoScroll> {
             notification.dragDetails != null)) {
       return false;
     }
-    final following = idle && notification.metrics.extentAfter < _atEnd;
-    if (_following != following) setState(() => _following = following);
+    // Extent after is zero throughout a bottom overscroll. Reattach as soon
+    // as the finger reaches the end, before a stream can advance it again.
+    _setFollowing(notification.metrics.extentAfter < _atEnd);
     _schedule();
     return false;
   }
@@ -119,10 +130,12 @@ class _ChatAutoScrollState extends State<ChatAutoScroll> {
                 icon: LucideIcons.arrowDown,
                 iconSize: 18,
                 label: context.strings.scrollToLatest,
-                onTap: () {
-                  setState(() => _following = true);
-                  _schedule();
-                },
+                onTap:
+                    widget.onJumpToLatest ??
+                    () {
+                      _setFollowing(true);
+                      _schedule();
+                    },
               ),
             ),
           ),
