@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:towork/domain/reports/report_documents.dart';
 
 import '../support/free/fake_model_gateway.dart';
 
+import 'package:towork/domain/settings/model_settings.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
 
 class _SummaryGateway implements ModelGateway {
@@ -39,6 +41,27 @@ class _SummaryGateway implements ModelGateway {
       assistantMessage: {'role': 'assistant', 'content': text},
       finishReason: 'stop',
     );
+  }
+}
+
+class _AwaitingConsent extends _SummaryGateway implements DeferredModelGateway {
+  _AwaitingConsent() : super('已核准');
+  final waiting = Completer<void>();
+  final consent = Completer<void>();
+  ModelCancellation? signal;
+  @override
+  Stream<ModelEvent> stream(
+    ModelRequest request, {
+    required String apiKey,
+    ModelCancellation? cancellation,
+    Future<void> Function()? beforeSend,
+  }) async* {
+    signal = cancellation;
+    waiting.complete();
+    await consent.future;
+    cancellation?.checkCancelled();
+    await beforeSend?.call();
+    yield* super.stream(request, apiKey: apiKey, cancellation: cancellation);
   }
 }
 
@@ -162,6 +185,135 @@ void main() {
 
   Future<ReportDocument> weekly(ReportGenerationService service) => service
       .generate(kind: ReportPeriodKind.weekly, timezone: 'Asia/Shanghai');
+
+  test(
+    'stopping during authorization preserves the snapshot and submits nothing',
+    () async {
+      final gateway = _AwaitingConsent();
+      final service = await withGateway(gateway);
+      final doc = await weekly(service);
+      final pending = service.summarize(doc);
+      await gateway.waiting.future;
+      final finished = expectLater(
+        pending,
+        throwsA(
+          isA<ModelFailure>().having(
+            (e) => e.code,
+            'code',
+            ModelFailureCode.cancelled,
+          ),
+        ),
+      );
+      expect(service.cancelSummary(doc.id), isTrue);
+      expect(gateway.signal?.isCancelled, isTrue);
+      expect(service.cancelSummary(doc.id), isFalse);
+      await finished;
+      gateway.consent.complete();
+      final stored = await SqliteReportStore(db).read(doc.id);
+      expect(stored!.status, ReportDocumentStatus.snapshotReady);
+      expect(stored.updatedAt, doc.updatedAt);
+      expect(gateway.calls, 0);
+    },
+  );
+
+  test(
+    'declining external transmission keeps the original report status',
+    () async {
+      final gateway = _AwaitingConsent();
+      final service = await withGateway(gateway);
+      final doc = await weekly(service);
+      final result = service.summarize(doc);
+      await gateway.waiting.future;
+      gateway.consent.completeError(
+        const ModelFailure(ModelFailureCode.cancelled),
+      );
+      await expectLater(
+        result,
+        throwsA(
+          isA<ModelFailure>().having(
+            (error) => error.code,
+            'code',
+            ModelFailureCode.cancelled,
+          ),
+        ),
+      );
+      expect(gateway.calls, 0);
+      final current = await SqliteReportStore(db).read(doc.id);
+      expect(current!.status, doc.status);
+      expect(current.updatedAt, doc.updatedAt);
+      expect(service.cancelSummary(doc.id), isFalse);
+    },
+  );
+
+  test('revoking a key during consent keeps the message local', () async {
+    final gateway = _AwaitingConsent();
+    final vault = FakeKeyVault();
+    final settings = ModelSettingsService(db, vault, gateway);
+    final service = ReportGenerationService(db, settings);
+    await settings.save(
+      profile: ModelProfile(model: 'local-sample'),
+      expectedVersion: 0,
+      newKey: 'fixture',
+    );
+    final doc = await weekly(service);
+    final result = service.summarize(doc);
+    await gateway.waiting.future;
+    vault.values.clear();
+    gateway.consent.complete();
+    await expectLater(
+      result,
+      throwsA(
+        isA<SettingsFailure>().having(
+          (e) => e.code,
+          'code',
+          SettingsFailureCode.missingKey,
+        ),
+      ),
+    );
+    expect(gateway.calls, 0);
+    expect(
+      (await SqliteReportStore(db).read(doc.id))!.updatedAt,
+      doc.updatedAt,
+    );
+  });
+
+  test('authorization cannot send a summary after another window switched connections', () async {
+    final gateway = _AwaitingConsent();
+    final settings = ModelSettingsService(db, FakeKeyVault(), gateway);
+    final service = ReportGenerationService(db, settings);
+    final first = await settings.save(
+      profile: ModelProfile(model: 'first', product: ProviderKind.kimiCode),
+      expectedVersion: 0,
+      newKey: 'fixture',
+    );
+    final doc = await weekly(service);
+    final pending = service.summarize(
+      doc,
+      expectedVersion: first.configuration.version,
+    );
+    await gateway.waiting.future;
+    await settings.save(
+      profile: ModelProfile(model: 'next', product: ProviderKind.deepseek),
+      expectedVersion: first.configuration.version,
+      newKey: 'fixture-2',
+    );
+    gateway.consent.complete();
+    await expectLater(
+      pending,
+      throwsA(
+        isA<SettingsFailure>().having(
+          (e) => e.code,
+          'code',
+          SettingsFailureCode.conflict,
+        ),
+      ),
+    );
+    expect(gateway.calls, 0);
+    expect(
+      (await SqliteReportStore(db).read(doc.id))!.updatedAt,
+      doc.updatedAt,
+    );
+  });
 
   test(
     'parallel and stale summary requests use one billed completion',

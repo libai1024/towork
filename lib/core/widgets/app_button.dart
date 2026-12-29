@@ -63,6 +63,7 @@ class AppButton extends StatelessWidget {
     final radius = BorderRadius.circular(999);
     final shape = RoundedSuperellipseBorder(borderRadius: radius);
     return Semantics(
+      container: true,
       liveRegion: loading,
       value: loading ? context.strings.processing : null,
       child: AppPressable(
@@ -91,15 +92,18 @@ class AppButton extends StatelessWidget {
                 const SizedBox(width: 7),
               ],
               Flexible(
-                child: Text(
-                  label,
-                  style: (compact ? AppTextStyles.footnote : AppTextStyles.body)
-                      .copyWith(color: fg, fontWeight: FontWeight.w600),
-                  textAlign: TextAlign.center,
-                  overflow: maxLabelLines == null
-                      ? TextOverflow.visible
-                      : TextOverflow.ellipsis,
-                  maxLines: maxLabelLines,
+                child: ExcludeSemantics(
+                  child: Text(
+                    label,
+                    style:
+                        (compact ? AppTextStyles.footnote : AppTextStyles.body)
+                            .copyWith(color: fg, fontWeight: FontWeight.w600),
+                    textAlign: TextAlign.center,
+                    overflow: maxLabelLines == null
+                        ? TextOverflow.visible
+                        : TextOverflow.ellipsis,
+                    maxLines: maxLabelLines,
+                  ),
                 ),
               ),
             ],

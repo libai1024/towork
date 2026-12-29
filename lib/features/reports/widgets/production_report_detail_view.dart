@@ -18,6 +18,7 @@ import '../../../theme/app_radii.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../report_production.dart';
+import '../report_summary_activity.dart';
 import 'report_layout.dart';
 import 'report_poster.dart';
 import 'production_report_summary.dart';
@@ -38,17 +39,20 @@ class ProductionReportDetailView extends ConsumerStatefulWidget {
 
 class _ProductionReportDetailViewState
     extends ConsumerState<ProductionReportDetailView> {
-  ReportModelTarget? _summarizing;
+  ReportModelTarget? _preparing;
 
   Future<void> _summarize(
     ReportDocument report,
     ReportModelTarget target,
   ) async {
-    if (_summarizing != null) return;
+    if (_preparing != null ||
+        ref.read(reportSummaryActivities).containsKey(report.id)) {
+      return;
+    }
     final route = ModalRoute.of(context);
     final strings = context.strings;
     bool current() => widget.reportId == report.id && route?.isCurrent != false;
-    setState(() => _summarizing = target);
+    setState(() => _preparing = target);
     ReportGenerationService? service;
     try {
       final state = ref.read(reportGenerationProvider);
@@ -61,7 +65,10 @@ class _ProductionReportDetailViewState
         AppToast.show(context, message: strings.reportServiceUnavailable);
         return;
       }
-      await service.summarize(report, expectedVersion: target.version);
+      setState(() => _preparing = null);
+      await ref
+          .read(reportSummaryActivities.notifier)
+          .start(service, report, target);
     } on SettingsFailure catch (error) {
       if (!mounted || !current()) return;
       if (error.code == SettingsFailureCode.conflict) {
@@ -86,7 +93,7 @@ class _ProductionReportDetailViewState
         );
       }
     } finally {
-      if (mounted) setState(() => _summarizing = null);
+      if (mounted && _preparing != null) setState(() => _preparing = null);
     }
   }
 
@@ -143,6 +150,9 @@ class _ProductionReportDetailViewState
 
   Widget _buildContent(AppColors c, ReportDocument report) {
     final m = report.metrics;
+    final activity = ref.watch(
+      reportSummaryActivities.select((runs) => runs[report.id]),
+    );
     return Column(
       children: [
         WorkspaceNavBar(title: productionNavTitle(report), onBack: _back),
@@ -213,7 +223,17 @@ class _ProductionReportDetailViewState
               const SizedBox(height: AppSpacing.sm),
               ProductionReportSummary(
                 report: report,
-                pending: _summarizing,
+                pending: activity?.target ?? _preparing,
+                onStop: activity == null
+                    ? null
+                    : () {
+                        if (activity.stop()) {
+                          AppToast.show(
+                            context,
+                            message: context.strings.stopped,
+                          );
+                        }
+                      },
                 onGenerate: (target) => _summarize(report, target),
               ),
               const SizedBox(height: AppSpacing.sm),

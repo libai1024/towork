@@ -340,7 +340,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(harness.gateway.calls, 1);
     await _goBackToList(tester);
-    expect(find.text('待总结'), findsOneWidget);
+    expect(find.text('生成中'), findsOneWidget);
     pending.complete();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -349,6 +349,49 @@ void main() {
       container.read(productionReportListProvider).value!.single.summary,
       harness.gateway.text,
     );
+  });
+
+  _reportTest('跨页返回仍能停止总结，取消保留快照，迟到结果不覆盖后续重试', (tester, harness) async {
+    final late = harness.gateway.waitForReply = Completer<void>();
+    final scope = await _openSummary(tester, harness);
+    final original = scope.read(productionReportListProvider).value!.single;
+    await tester.tap(find.text('生成总结').last);
+    await tester.pumpAndSettle();
+    await _goBackToList(tester);
+    final spoken = tester
+        .getSemantics(find.bySemanticsLabel(RegExp('生成中')).first)
+        .label;
+    expect('生成中'.allMatches(spoken), hasLength(1));
+    expect(spoken, contains('逾期'));
+    await tester.tap(find.text('生成中'));
+    await tester.pumpAndSettle();
+    final stop = find.byKey(const ValueKey('report-summary-stop'));
+    await _scrollDetailTo(tester, stop);
+    await tester.ensureVisible(stop);
+    expect(harness.gateway.calls, 1);
+    expect(tester.getSemantics(stop).label, '停止生成');
+    await tester.tap(stop);
+    await tester.pumpAndSettle();
+    expect(find.text('生成总结'), findsOneWidget);
+    expect(find.text('总结生成失败，可重试'), findsNothing);
+    final retained = scope.read(productionReportListProvider).value!.single;
+    expect(retained.snapshotId, original.snapshotId);
+    expect(retained.status, ReportDocumentStatus.snapshotReady);
+    expect(retained.updatedAt, original.updatedAt);
+    harness.gateway.waitForReply = null;
+    await tester.tap(find.text('生成总结'));
+    await tester.pumpAndSettle();
+    final saved = scope.read(productionReportListProvider).value!.single;
+    expect(saved.summary, harness.gateway.text);
+    expect(harness.gateway.calls, 2);
+    // A transport is allowed to finish after cancellation, even with an error.
+    harness.gateway.failNext = true;
+    late.complete();
+    await tester.pumpAndSettle();
+    final current = scope.read(productionReportListProvider).value!.single;
+    expect(current.updatedAt, saved.updatedAt);
+    expect(current.status, ReportDocumentStatus.summaryReady);
+    expect(tester.takeException(), isNull);
   });
 
   _reportTest('等待服务时立即显示忙碌，退出后不会再请求模型', (tester, harness) async {
@@ -436,7 +479,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('设计组 / reasoner-01'), findsOneWidget);
-    expect(tester.getCenter(button).dy, closeTo(before, 1));
+    expect(tester.getCenter(find.text('停止生成')).dy, closeTo(before, 1));
     pending.complete();
     await tester.pumpAndSettle();
     final request = harness.gateway.lastRequest!;

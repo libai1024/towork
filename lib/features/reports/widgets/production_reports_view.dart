@@ -17,6 +17,7 @@ import '../../../theme/app_radii.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../report_production.dart';
+import '../report_summary_activity.dart';
 import 'report_layout.dart';
 
 /// 报告页的生产分支：SQLite 归档列表 + 本周/本月生成入口。
@@ -239,64 +240,80 @@ class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
 }
 
 /// 单份报告卡：周期标签 + 状态 chip + 完成率与三项大数字。
-class _ProductionReportCard extends StatelessWidget {
+class _ProductionReportCard extends ConsumerWidget {
   const _ProductionReportCard({required this.report, required this.onTap});
 
   final ReportDocument report;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = AppColors.of(context);
     final m = report.metrics;
+    final running = ref.watch(
+      reportSummaryActivities.select((runs) => runs.containsKey(report.id)),
+    );
+    final status = running
+        ? context.strings.generating
+        : productionStatusChip(report);
     return AppPressable(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       semanticLabel:
-          '${productionNavTitle(report)}，'
-          '${productionStatusChip(report)}，'
-          '${context.strings.completionRateBuild(productionCompletionLabel(report))}',
+          '${productionNavTitle(report)}，${productionRangeLabel(report)}，'
+          '$status，'
+          '${context.strings.completionRateBuild(productionCompletionLabel(report))}'
+          '${context.strings.complete} ${m.completed}，'
+          '${context.strings.add} ${m.created}，'
+          '${context.strings.overdueBuild} ${m.overdueAtEnd}',
       borderRadius: AppRadii.brLg,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        decoration: BoxDecoration(
-          color: c.bgPrimary,
-          borderRadius: AppRadii.brLg,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ReportPair(
-              label: Text(
-                productionPeriodLabel(report),
-                style: AppTextStyles.body.copyWith(
-                  color: c.labelPrimary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              value: _StatusChip(report: report),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            ReportMetricsLayout(
-              wideFirst: true,
-              children: [
-                _metric(
-                  context,
-                  productionCompletionLabel(report),
-                  context.strings.completionRateCompletioncard(
-                    productionCompletionFraction(report),
+      child: ExcludeSemantics(
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: c.bgPrimary,
+            borderRadius: AppRadii.brLg,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ReportPair(
+                label: Text(
+                  productionPeriodLabel(report),
+                  style: AppTextStyles.body.copyWith(
+                    color: c.labelPrimary,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                _metric(context, '${m.completed}', context.strings.complete),
-                _metric(context, '${m.created}', context.strings.add),
-                _metric(
-                  context,
-                  '${m.overdueAtEnd}',
-                  context.strings.overdueBuild,
+                value: _StatusChip(
+                  label: status,
+                  status: running
+                      ? ReportDocumentStatus.snapshotReady
+                      : report.status,
                 ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              ReportMetricsLayout(
+                wideFirst: true,
+                children: [
+                  _metric(
+                    context,
+                    productionCompletionLabel(report),
+                    context.strings.completionRateCompletioncard(
+                      productionCompletionFraction(report),
+                    ),
+                  ),
+                  _metric(context, '${m.completed}', context.strings.complete),
+                  _metric(context, '${m.created}', context.strings.add),
+                  _metric(
+                    context,
+                    '${m.overdueAtEnd}',
+                    context.strings.overdueBuild,
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -326,14 +343,14 @@ class _ProductionReportCard extends StatelessWidget {
 
 /// 状态 chip：待总结 / 已总结 / 失败。
 class _StatusChip extends StatelessWidget {
-  const _StatusChip({required this.report});
-
-  final ReportDocument report;
+  const _StatusChip({required this.label, required this.status});
+  final String label;
+  final ReportDocumentStatus status;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final (Color bg, Color fg) = switch (report.status) {
+    final (Color bg, Color fg) = switch (status) {
       ReportDocumentStatus.snapshotReady => (
         c.brand.withValues(alpha: .1),
         c.brand,
@@ -349,7 +366,7 @@ class _StatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: AppRadii.brXs),
       child: Text(
-        productionStatusChip(report),
+        label,
         style: AppTextStyles.caption.copyWith(
           color: fg,
           fontWeight: FontWeight.w500,

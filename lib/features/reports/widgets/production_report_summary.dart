@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/model_settings_provider.dart';
+import '../../../app/routes.dart';
 import '../../../core/ai/brand_logos.dart';
 import '../../../core/ai/model_identity.dart';
 import '../../../core/widgets/app_button.dart';
@@ -13,9 +15,8 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import '../report_summary_activity.dart';
 import 'report_common.dart';
-
-typedef ReportModelTarget = ({int version, String? label, AiBrand brand});
 
 ReportModelTarget _target(ModelAccountsSnapshot snapshot) {
   final config = snapshot.configuration;
@@ -42,11 +43,13 @@ class ProductionReportSummary extends ConsumerWidget {
     super.key,
     required this.report,
     required this.pending,
+    required this.onStop,
     required this.onGenerate,
   });
 
   final ReportDocument report;
   final ReportModelTarget? pending;
+  final VoidCallback? onStop;
   final ValueChanged<ReportModelTarget> onGenerate;
 
   @override
@@ -64,12 +67,13 @@ class ProductionReportSummary extends ConsumerWidget {
           );
     final unavailable = models != null && models.hasError && !models.isLoading;
     final target = pending ?? models?.asData?.value;
+    final missingKey = target != null && target.label == null && !unavailable;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const AiBadge(),
+            const ExcludeSemantics(child: AiBadge()),
             const SizedBox(width: AppSpacing.xs),
             Expanded(
               child: Text(
@@ -99,7 +103,7 @@ class ProductionReportSummary extends ConsumerWidget {
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (failed) ...[
+                    if (failed && pending == null) ...[
                       Row(
                         children: [
                           Icon(
@@ -144,26 +148,60 @@ class ProductionReportSummary extends ConsumerWidget {
                     Text(
                       unavailable
                           ? strings.couldntLoadModelSettings
+                          : missingKey
+                          ? strings.modelApiKeyRequired
                           : strings.reportSummaryDisclosure,
                       style: AppTextStyles.footnote.copyWith(
                         color: c.labelSecondary,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    AppButton(
-                      label: unavailable
-                          ? strings.retry
-                          : failed
-                          ? strings.retrySummary
-                          : strings.generateSummary,
-                      type: AppButtonType.secondary,
-                      onPressed: unavailable
-                          ? () => ref.invalidate(modelAccountsProvider)
-                          : target == null
-                          ? null
-                          : () => onGenerate(target),
-                      loading: pending != null || models?.isLoading == true,
-                    ),
+                    if (onStop != null)
+                      Wrap(
+                        spacing: 12,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          AppButton(
+                            key: const ValueKey('report-summary-stop'),
+                            label: strings.stopGenerating,
+                            icon: LucideIcons.square,
+                            type: AppButtonType.secondary,
+                            maxLabelLines: null,
+                            onPressed: onStop,
+                          ),
+                          Semantics(
+                            container: true,
+                            liveRegion: true,
+                            child: Text(
+                              strings.generating,
+                              style: AppTextStyles.footnote.copyWith(
+                                color: c.labelSecondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    else if (missingKey)
+                      AppButton(
+                        label: strings.modelsAndUsageBuild,
+                        type: AppButtonType.secondary,
+                        onPressed: () => context.push(AppRoutes.modelAccounts),
+                      )
+                    else
+                      AppButton(
+                        label: unavailable
+                            ? strings.retry
+                            : failed
+                            ? strings.retrySummary
+                            : strings.generateSummary,
+                        type: AppButtonType.secondary,
+                        onPressed: unavailable
+                            ? () => ref.invalidate(modelAccountsProvider)
+                            : target == null
+                            ? null
+                            : () => onGenerate(target),
+                        loading: pending != null || models?.isLoading == true,
+                      ),
                   ],
                 ),
         ),
