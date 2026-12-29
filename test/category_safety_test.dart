@@ -258,7 +258,7 @@ void main() {
     // 拖拽手柄对读屏暴露 上移/下移 自定义操作，无需完成拖拽手势。
     // 炒股是首个根分类：越界方向（上移）不提供。
     final semantics = tester.ensureSemantics();
-    final handle = find.bySemanticsLabel('拖动排序炒股');
+    final handle = find.bySemanticsLabel('移动「炒股」');
     expect(handle, findsOneWidget);
     var node = tester.getSemantics(handle);
     var data = node.getSemanticsData();

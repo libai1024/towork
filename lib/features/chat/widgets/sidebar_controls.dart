@@ -60,6 +60,7 @@ class SidebarHeader extends StatelessWidget {
     required this.onTier,
     required this.onNew,
     this.onCollapse,
+    this.collapseFocus,
   });
 
   final UserProfile user;
@@ -67,6 +68,7 @@ class SidebarHeader extends StatelessWidget {
   final double height;
   final VoidCallback onProfile, onTier, onNew;
   final VoidCallback? onCollapse;
+  final FocusNode? collapseFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -95,6 +97,7 @@ class SidebarHeader extends StatelessWidget {
             ),
           ),
           IconButton(
+            focusNode: collapseFocus,
             tooltip: context.strings.collapseSidebar,
             onPressed: onCollapse,
             icon: Icon(
@@ -217,12 +220,14 @@ class SidebarCategoryHeader extends StatelessWidget {
     required this.sorting,
     required this.toggle,
     required this.onSort,
+    this.sortFocus,
     required this.onCreate,
   });
 
   final bool open, sorting;
   final VoidCallback toggle, onCreate;
   final ValueChanged<bool> onSort;
+  final FocusNode? sortFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -265,6 +270,7 @@ class SidebarCategoryHeader extends StatelessWidget {
         ),
         if (!sorting)
           IconButton(
+            focusNode: sortFocus,
             tooltip: labels.reorderCategoriesBuild,
             onPressed: open ? () => onSort(true) : null,
             icon: Icon(
@@ -276,6 +282,7 @@ class SidebarCategoryHeader extends StatelessWidget {
         else if (large)
           IconButton(
             key: done,
+            focusNode: sortFocus,
             tooltip: labels.complete,
             onPressed: () => onSort(false),
             icon: Icon(LucideIcons.check, size: 20, color: c.accentText),
@@ -283,6 +290,7 @@ class SidebarCategoryHeader extends StatelessWidget {
         else
           TextButton(
             key: done,
+            focusNode: sortFocus,
             onPressed: () => onSort(false),
             child: Text(labels.complete),
           ),

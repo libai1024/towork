@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,6 +14,7 @@ import '../../../app/workspace_clock.dart';
 import '../../../core/categories/category_catalog.dart';
 import '../../../core/categories/widgets/category_action_sheets.dart';
 import '../../../core/categories/widgets/category_edit_sheet.dart';
+import '../../../core/categories/widgets/category_reordering.dart';
 import '../../../core/membership/membership_badge.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_pressable.dart';
@@ -52,6 +52,7 @@ class ChatDrawer extends ConsumerStatefulWidget {
     required this.onNewSession,
     this.desktop = false,
     this.onCollapse,
+    this.collapseFocus,
     this.onDismiss,
   });
   final String? currentSessionId;
@@ -59,28 +60,35 @@ class ChatDrawer extends ConsumerStatefulWidget {
   final VoidCallback onNewSession;
   final bool desktop;
   final VoidCallback? onCollapse;
+  final FocusNode? collapseFocus;
   final VoidCallback? onDismiss;
 
   @override
   ConsumerState<ChatDrawer> createState() => _ChatDrawerState();
 }
 
-class _ChatDrawerState extends ConsumerState<ChatDrawer> {
+class _ChatDrawerState extends ConsumerState<ChatDrawer>
+    with CategoryReordering<ChatDrawer> {
   bool _categoriesOpen = true;
   bool _sorting = false;
-  final Set<String> _expanded = {};
+  final _sortControl = FocusNode(debugLabel: 'sidebar-category-sort');
+
+  @override
+  bool get sortingCategories => _sorting;
+
+  @override
+  void dispose() {
+    _sortControl.dispose();
+    super.dispose();
+  }
+
+  void _setSorting(bool value) {
+    setState(() => _sorting = value);
+    if (!value) _sortControl.requestFocus();
+  }
 
   void _close() {
     if (!widget.desktop) widget.onDismiss?.call();
-  }
-
-  /// 分类排序的无障碍等价操作：读屏自定义「上移/下移」落到
-  /// [WorkspaceUiCommands.moveWithin]，与拖拽重排同一持久化链路。
-  void _moveWithin(String categoryId, int delta) {
-    workspaceUi(
-      context,
-      () => ref.read(workspaceUiCommandsProvider).moveWithin(categoryId, delta),
-    );
   }
 
   void _go(String route) {
@@ -112,6 +120,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
         widget.onNewSession();
       },
       onCollapse: widget.onCollapse,
+      collapseFocus: widget.collapseFocus,
     );
     final content = _sidebarList(
       c,
@@ -130,8 +139,12 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
         SidebarCategoryHeader(
           open: _categoriesOpen,
           sorting: _sorting,
-          toggle: () => setState(() => _categoriesOpen = !_categoriesOpen),
-          onSort: (value) => setState(() => _sorting = value),
+          sortFocus: _sortControl,
+          toggle: () => setState(() {
+            _categoriesOpen = !_categoriesOpen;
+            if (!_categoriesOpen) _sorting = false;
+          }),
+          onSort: _setSorting,
           onCreate: () => CategoryEditSheet.showCreate(context),
         ),
         if (_categoriesOpen) ...[
@@ -154,97 +167,106 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
         ),
       ],
     );
-    return Material(
-      color: c.bgSecondary,
-      child: SafeArea(
-        child: Column(
-          children: [
-            if (widget.desktop)
-              Padding(
-                padding: EdgeInsets.fromLTRB(winter ? 19 : 14, 8, 14, 6),
-                child: header,
-              ),
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  content,
-                  IgnorePointer(
-                    child: CustomPaint(
-                      painter: SidebarEdgeFade(
-                        color: c.bgSecondary,
-                        extent: controlHeight + 8,
-                        showTop: !widget.desktop,
-                      ),
-                    ),
-                  ),
-                  if (!widget.desktop)
-                    Positioned(top: 6, left: 14, right: 14, child: header),
-                  Positioned(
-                    bottom: 8,
-                    left: 14,
-                    right: 14,
-                    child: SidebarSearchBar(
-                      desktop: widget.desktop,
-                      height: controlHeight,
-                      onToggleTheme: _toggleTheme,
-                      onSearch: () {
-                        _close();
-                        showWorkspaceSearch(context);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (widget.desktop)
-              Padding(
-                padding: EdgeInsets.fromLTRB(16, 2, 12, winter ? 38 : 12),
-                child: Row(
+    return CallbackShortcuts(
+      bindings: {
+        if (_sorting)
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              _setSorting(false),
+      },
+      child: Material(
+        color: c.bgSecondary,
+        child: SafeArea(
+          child: Column(
+            children: [
+              if (widget.desktop)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(winter ? 19 : 14, 8, 14, 6),
+                  child: header,
+                ),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    AppAvatar(
-                      nickname: user.displayName(
-                        context.strings.defaultNickname,
-                      ),
-                      size: 32,
-                      onTap: () => _go(AppRoutes.settings),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: AppPressable(
-                        onTap: () => _go(AppRoutes.settings),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user.displayName(context.strings.defaultNickname),
-                              style: AppTextStyles.footnote,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            MembershipBadge(
-                              tier: user.tier,
-                              onTap: () => _go(AppRoutes.membership),
-                            ),
-                          ],
+                    content,
+                    IgnorePointer(
+                      child: CustomPaint(
+                        painter: SidebarEdgeFade(
+                          color: c.bgSecondary,
+                          extent: controlHeight + 8,
+                          showTop: !widget.desktop,
                         ),
                       ),
                     ),
-                    IconButton(
-                      tooltip: context.strings.toggleLightOrDarkTheme,
-                      onPressed: _toggleTheme,
-                      icon: Icon(
-                        Theme.of(context).brightness == Brightness.dark
-                            ? LucideIcons.sun
-                            : LucideIcons.moon,
-                        size: 18,
-                        color: c.labelSecondary,
+                    if (!widget.desktop)
+                      Positioned(top: 6, left: 14, right: 14, child: header),
+                    Positioned(
+                      bottom: 8,
+                      left: 14,
+                      right: 14,
+                      child: SidebarSearchBar(
+                        desktop: widget.desktop,
+                        height: controlHeight,
+                        onToggleTheme: _toggleTheme,
+                        onSearch: () {
+                          _close();
+                          showWorkspaceSearch(context);
+                        },
                       ),
                     ),
                   ],
                 ),
               ),
-          ],
+              if (widget.desktop)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16, 2, 12, winter ? 38 : 12),
+                  child: Row(
+                    children: [
+                      AppAvatar(
+                        nickname: user.displayName(
+                          context.strings.defaultNickname,
+                        ),
+                        size: 32,
+                        onTap: () => _go(AppRoutes.settings),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: AppPressable(
+                          onTap: () => _go(AppRoutes.settings),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.displayName(
+                                  context.strings.defaultNickname,
+                                ),
+                                style: AppTextStyles.footnote,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              MembershipBadge(
+                                tier: user.tier,
+                                onTap: () => _go(AppRoutes.membership),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: context.strings.toggleLightOrDarkTheme,
+                        onPressed: _toggleTheme,
+                        icon: Icon(
+                          Theme.of(context).brightness == Brightness.dark
+                              ? LucideIcons.sun
+                              : LucideIcons.moon,
+                          size: 18,
+                          color: c.labelSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -355,56 +377,42 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
                         color: c.labelSecondary,
                       ),
                     ),
-                    ReorderableDragStartListener(
-                      key: ValueKey('category-drag-${cat.id}'),
-                      index: index,
-                      child: Semantics(
-                        label: context.strings.dragToReorder(cat.name),
-                        // 拖拽手势读屏无法完成：提供 上移/下移 自定义
-                        // 操作（走 moveWithin，与拖拽同一落库链路）。
-                        customSemanticsActions: {
-                          if (index > 0)
-                            CustomSemanticsAction(
-                              label: context.strings.moveUp,
-                            ): () =>
-                                _moveWithin(cat.id, -1),
-                          if (index < siblings.length - 1)
-                            CustomSemanticsAction(
-                              label: context.strings.moveDown,
-                            ): () =>
-                                _moveWithin(cat.id, 1),
-                        },
-                        child: SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: Icon(
-                            LucideIcons.gripHorizontal,
-                            size: 18,
-                            color: c.labelTertiary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ] else if (hasChildren)
+                  ],
+                  if (hasChildren)
                     IconButton(
-                      tooltip: context.strings.expandSubcategoriesOf(cat.name),
+                      tooltip: expandedCategories.contains(cat.id)
+                          ? context.strings.collapseSubcategoriesOf(cat.name)
+                          : context.strings.expandSubcategoriesOf(cat.name),
                       onPressed: () => setState(
-                        () => _expanded.contains(cat.id)
-                            ? _expanded.remove(cat.id)
-                            : _expanded.add(cat.id),
+                        () => expandedCategories.contains(cat.id)
+                            ? expandedCategories.remove(cat.id)
+                            : expandedCategories.add(cat.id),
                       ),
                       icon: Icon(
-                        _expanded.contains(cat.id)
+                        expandedCategories.contains(cat.id)
                             ? LucideIcons.chevronDown
                             : LucideIcons.chevronRight,
                         size: 14,
                         color: c.labelTertiary,
                       ),
                     ),
+                  if (_sorting)
+                    ReorderableDragStartListener(
+                      key: ValueKey('category-drag-${cat.id}'),
+                      index: index,
+                      child: categoryMoveHandle(
+                        cat,
+                        Icon(
+                          LucideIcons.gripHorizontal,
+                          size: 18,
+                          color: c.labelSecondary,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
-            if (_expanded.contains(cat.id))
+            if (expandedCategories.contains(cat.id))
               Padding(
                 padding: const EdgeInsets.only(left: 20),
                 child: _categoryList(c, all, route, cat.id),

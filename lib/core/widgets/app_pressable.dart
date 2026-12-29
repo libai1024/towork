@@ -14,6 +14,7 @@ class AppPressable extends StatefulWidget {
     this.minSize = 44,
     this.compact = false,
     this.autofocus = false,
+    this.focusNode,
     this.behavior = HitTestBehavior.opaque,
     this.borderRadius,
     this.edgeOutline,
@@ -28,6 +29,7 @@ class AppPressable extends StatefulWidget {
   /// Dense menu rows opt into their own minimum, with content-led height.
   final bool compact;
   final bool autofocus;
+  final FocusNode? focusNode;
   final HitTestBehavior behavior;
   final BorderRadius? borderRadius;
   final ShapeBorder? edgeOutline;
@@ -54,6 +56,7 @@ class _AppPressableState extends State<AppPressable> {
       label: widget.semanticLabel,
       child: FocusableActionDetector(
         autofocus: widget.autofocus,
+        focusNode: widget.focusNode,
         enabled: enabled,
         mouseCursor: enabled
             ? SystemMouseCursors.click

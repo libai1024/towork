@@ -35,6 +35,7 @@ class CategoryRow extends StatelessWidget {
     this.onLongPress,
     this.onToggleExpand,
     this.onMore,
+    this.moveHandle,
     this.onDragStarted,
     this.onDragEnded,
   });
@@ -46,7 +47,7 @@ class CategoryRow extends StatelessWidget {
   final bool hasChildren;
   final bool expanded;
 
-  /// 排序模式：行尾显示拖拽手柄，点击/长按失效（04 §3.3）。
+  /// 排序时点按行或手柄可直接选择移动位置。
   final bool sortMode;
 
   /// 拖拽悬停 350ms 降级高亮（inset 1px brand 描边 + brand25 底）。
@@ -58,6 +59,7 @@ class CategoryRow extends StatelessWidget {
   final VoidCallback? onLongPress;
   final VoidCallback? onToggleExpand;
   final VoidCallback? onMore;
+  final Widget? moveHandle;
   final VoidCallback? onDragStarted;
   final VoidCallback? onDragEnded;
 
@@ -69,6 +71,17 @@ class CategoryRow extends StatelessWidget {
     final blockColor = archived ? c.fill2 : c.categorySurface(category.color);
     final nameColor = archived ? c.labelTertiary : c.labelPrimary;
 
+    final stacked =
+        !sortMode &&
+        (MediaQuery.sizeOf(context).width < 355 ||
+            MediaQuery.textScalerOf(context).scale(16) > 20 ||
+            stats.open > 999);
+    final name = Text(
+      category.name,
+      style: AppTextStyles.body.copyWith(color: nameColor),
+      maxLines: stacked || sortMode ? 2 : 1,
+      overflow: TextOverflow.ellipsis,
+    );
     final row = AnimatedContainer(
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
@@ -92,38 +105,46 @@ class CategoryRow extends StatelessWidget {
           _colorBlock(c, iconColor, blockColor),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              category.name,
-              style: AppTextStyles.body.copyWith(color: nameColor),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: ExcludeSemantics(
+              child: stacked
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [name, _stats(c)],
+                      ),
+                    )
+                  : name,
             ),
           ),
           const SizedBox(width: 8),
-          _stats(c),
+          if (!sortMode && !stacked) ExcludeSemantics(child: _stats(c)),
           if (!archived) ...[
             const SizedBox(width: 4),
-            sortMode ? _dragHandle(c) : _moreButton(c),
+            sortMode ? _dragHandle() : _moreButton(c),
           ] else
             const SizedBox(width: 12),
         ],
       ),
     );
 
+    if (sortMode) {
+      return GestureDetector(
+        onTap: onTap,
+        excludeFromSemantics: true,
+        behavior: HitTestBehavior.opaque,
+        child: Opacity(opacity: dragging ? .35 : 1, child: row),
+      );
+    }
     return Semantics(
       container: true,
       child: AppPressable(
-        onTap: sortMode ? null : onTap,
-        onLongPress: (sortMode || archived) ? null : onLongPress,
+        onTap: onTap,
+        onLongPress: archived ? null : onLongPress,
         behavior: HitTestBehavior.opaque,
         semanticLabel: _semanticsLabel,
-        child: AnimatedOpacity(
-          opacity: dragging ? 0.35 : 1,
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : AppMotion.tabSwitch,
-          child: row,
-        ),
+        child: row,
       ),
     );
   }
@@ -151,7 +172,7 @@ class CategoryRow extends StatelessWidget {
   Widget _expandArrow(BuildContext context, AppColors c) {
     if (!hasChildren) return const SizedBox(width: 44);
     return AppPressable(
-      onTap: sortMode ? null : onToggleExpand,
+      onTap: onToggleExpand,
       behavior: HitTestBehavior.opaque,
       semanticLabel: expanded
           ? strings.collapseSubcategories
@@ -223,21 +244,17 @@ class CategoryRow extends StatelessWidget {
   }
 
   /// 排序模式拖拽手柄（04 §3.3）：按住手柄拖拽。
-  Widget _dragHandle(AppColors c) {
-    final grip = SizedBox(
-      width: 44,
-      height: 44,
-      child: Center(
-        child: Icon(LucideIcons.gripVertical, size: 16, color: c.labelTertiary),
-      ),
-    );
+  Widget _dragHandle() {
     return Draggable<Category>(
       data: category,
-      feedback: CategoryRowFeedback(category: category, stats: stats),
-      childWhenDragging: Opacity(opacity: 0.3, child: grip),
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: FractionalTranslation(
+        translation: const Offset(-.93, -.5),
+        child: CategoryRowFeedback(category: category, stats: stats),
+      ),
       onDragStarted: onDragStarted,
       onDragEnd: (_) => onDragEnded?.call(),
-      child: grip,
+      child: moveHandle!,
     );
   }
 }

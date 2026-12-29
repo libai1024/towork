@@ -346,7 +346,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byIcon(LucideIcons.gripVertical), findsWidgets);
-      expect(find.text('拖到一级行之间 = 同级排序 / 提升为一级'), findsOneWidget);
+      expect(find.text('点按手柄选择移动位置，也可以直接拖动'), findsOneWidget);
       expect(find.text('完成'), findsOneWidget);
 
       await tester.tap(find.text('完成'));

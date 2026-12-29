@@ -2307,10 +2307,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get dropBetweenTopLevelRowsToReorder => '拖到一级行之间 = 同级排序 / 提升为一级';
+  String get categoryMoveHint => '点按手柄选择移动位置，也可以直接拖动';
 
   @override
-  String get dropOntoATopLevelRowTo => '拖到一级行上 = 设为其子分类';
+  String get dropOntoATopLevelRowTo => '拖到一级分类上可设为子分类';
 
   @override
   String get upToTwoCategoryLevels => '最多支持两级分类';
@@ -2360,7 +2360,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subcategoriesCollapsed => '，含子分类，已收起';
 
   @override
-  String get doubleTapToEditHoldAndDrag => '。双击编辑，长按拖拽排序。';
+  String get doubleTapToEditHoldAndDrag => '。双击编辑，长按进入排序模式。';
 
   @override
   String get collapseSubcategories => '收起子分类';
@@ -2618,8 +2618,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String dragToReorder(Object v0) {
-    return '拖动排序$v0';
+  String get promoteCategory => '提升为一级分类';
+
+  @override
+  String categoryOrderPosition(int index, int count) {
+    return '第 $index 项，共 $count 项';
+  }
+
+  @override
+  String collapseSubcategoriesOf(Object v0) {
+    return '收起$v0子分类';
+  }
+
+  @override
+  String moveCategoryNamed(Object v0) {
+    return '移动「$v0」';
   }
 
   @override

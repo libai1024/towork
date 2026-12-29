@@ -1631,8 +1631,8 @@
       }
     }
   },
-  "dropBetweenTopLevelRowsToReorder": "Drop between top-level rows to reorder or promote",
-  "dropOntoATopLevelRowTo": "Drop onto a top-level row to make a subcategory",
+  "categoryMoveHint": "Tap a handle to choose a new position, or drag it.",
+  "dropOntoATopLevelRowTo": "Drop onto a top-level category to create a subcategory.",
   "upToTwoCategoryLevels": "Up to two category levels",
   "restoredOpenarchivedactions": "“{v0}” restored",
   "@restoredOpenarchivedactions": {
@@ -1708,7 +1708,7 @@
   },
   "subcategoriesExpanded": ", subcategories expanded",
   "subcategoriesCollapsed": ", subcategories collapsed",
-  "doubleTapToEditHoldAndDrag": ". Double-tap to edit. Hold and drag to reorder.",
+  "doubleTapToEditHoldAndDrag": ". Double-tap to edit. Touch and hold to enter reorder mode.",
   "collapseSubcategories": "Collapse subcategories",
   "expandSubcategories": "Expand subcategories",
   "itemsStats": "{v0} items —",
@@ -1901,8 +1901,22 @@
       }
     }
   },
-  "dragToReorder": "Drag to reorder {v0}",
-  "@dragToReorder": {
+  "promoteCategory": "Move to top level",
+  "categoryOrderPosition": "{index} of {count}",
+  "@categoryOrderPosition": {
+    "placeholders": {
+      "index": { "type": "int" },
+      "count": { "type": "int" }
+    }
+  },
+  "collapseSubcategoriesOf": "Collapse subcategories of {v0}",
+  "@collapseSubcategoriesOf": {
+    "placeholders": {
+      "v0": { "type": "Object" }
+    }
+  },
+  "moveCategoryNamed": "Move “{v0}”",
+  "@moveCategoryNamed": {
     "placeholders": {
       "v0": {
         "type": "Object"

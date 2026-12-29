@@ -2481,12 +2481,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dropBetweenTopLevelRowsToReorder =>
-      'Drop between top-level rows to reorder or promote';
+  String get categoryMoveHint =>
+      'Tap a handle to choose a new position, or drag it.';
 
   @override
   String get dropOntoATopLevelRowTo =>
-      'Drop onto a top-level row to make a subcategory';
+      'Drop onto a top-level category to create a subcategory.';
 
   @override
   String get upToTwoCategoryLevels => 'Up to two category levels';
@@ -2537,7 +2537,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get doubleTapToEditHoldAndDrag =>
-      '. Double-tap to edit. Hold and drag to reorder.';
+      '. Double-tap to edit. Touch and hold to enter reorder mode.';
 
   @override
   String get collapseSubcategories => 'Collapse subcategories';
@@ -2808,8 +2808,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String dragToReorder(Object v0) {
-    return 'Drag to reorder $v0';
+  String get promoteCategory => 'Move to top level';
+
+  @override
+  String categoryOrderPosition(int index, int count) {
+    return '$index of $count';
+  }
+
+  @override
+  String collapseSubcategoriesOf(Object v0) {
+    return 'Collapse subcategories of $v0';
+  }
+
+  @override
+  String moveCategoryNamed(Object v0) {
+    return 'Move “$v0”';
   }
 
   @override

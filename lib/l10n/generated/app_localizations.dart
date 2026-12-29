@@ -4180,16 +4180,16 @@ abstract class AppLocalizations {
   /// **'Archived: {v0}'**
   String archived(Object v0);
 
-  /// No description provided for @dropBetweenTopLevelRowsToReorder.
+  /// No description provided for @categoryMoveHint.
   ///
   /// In en, this message translates to:
-  /// **'Drop between top-level rows to reorder or promote'**
-  String get dropBetweenTopLevelRowsToReorder;
+  /// **'Tap a handle to choose a new position, or drag it.'**
+  String get categoryMoveHint;
 
   /// No description provided for @dropOntoATopLevelRowTo.
   ///
   /// In en, this message translates to:
-  /// **'Drop onto a top-level row to make a subcategory'**
+  /// **'Drop onto a top-level category to create a subcategory.'**
   String get dropOntoATopLevelRowTo;
 
   /// No description provided for @upToTwoCategoryLevels.
@@ -4261,7 +4261,7 @@ abstract class AppLocalizations {
   /// No description provided for @doubleTapToEditHoldAndDrag.
   ///
   /// In en, this message translates to:
-  /// **'. Double-tap to edit. Hold and drag to reorder.'**
+  /// **'. Double-tap to edit. Touch and hold to enter reorder mode.'**
   String get doubleTapToEditHoldAndDrag;
 
   /// No description provided for @collapseSubcategories.
@@ -4708,11 +4708,29 @@ abstract class AppLocalizations {
   /// **'Edit {v0}'**
   String editCategorylist(Object v0);
 
-  /// No description provided for @dragToReorder.
+  /// No description provided for @promoteCategory.
   ///
   /// In en, this message translates to:
-  /// **'Drag to reorder {v0}'**
-  String dragToReorder(Object v0);
+  /// **'Move to top level'**
+  String get promoteCategory;
+
+  /// No description provided for @categoryOrderPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'{index} of {count}'**
+  String categoryOrderPosition(int index, int count);
+
+  /// No description provided for @collapseSubcategoriesOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse subcategories of {v0}'**
+  String collapseSubcategoriesOf(Object v0);
+
+  /// No description provided for @moveCategoryNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Move “{v0}”'**
+  String moveCategoryNamed(Object v0);
 
   /// No description provided for @expandSubcategoriesOf.
   ///

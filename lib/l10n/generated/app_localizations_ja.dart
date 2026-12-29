@@ -2365,11 +2365,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get dropBetweenTopLevelRowsToReorder =>
-      '最上位カテゴリの間にドラッグして並べ替え、または最上位に移動';
+  String get categoryMoveHint => 'ハンドルをタップして移動先を選ぶか、ドラッグします。';
 
   @override
-  String get dropOntoATopLevelRowTo => '最上位カテゴリに重ねてサブカテゴリにする';
+  String get dropOntoATopLevelRowTo => '最上位カテゴリに重ねるとサブカテゴリになります。';
 
   @override
   String get upToTwoCategoryLevels => 'カテゴリは2階層までです';
@@ -2419,7 +2418,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get subcategoriesCollapsed => '、サブカテゴリを折りたたみ中';
 
   @override
-  String get doubleTapToEditHoldAndDrag => '。ダブルタップで編集、長押ししてドラッグで並べ替え。';
+  String get doubleTapToEditHoldAndDrag => '。ダブルタップで編集、長押しで並べ替えモードに切り替えます。';
 
   @override
   String get collapseSubcategories => 'サブカテゴリを閉じる';
@@ -2679,8 +2678,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String dragToReorder(Object v0) {
-    return 'ドラッグで$v0を並べ替え';
+  String get promoteCategory => '最上位に移動';
+
+  @override
+  String categoryOrderPosition(int index, int count) {
+    return '$count 件中 $index 件目';
+  }
+
+  @override
+  String collapseSubcategoriesOf(Object v0) {
+    return '$v0のサブカテゴリを折りたたむ';
+  }
+
+  @override
+  String moveCategoryNamed(Object v0) {
+    return '「$v0」を移動';
   }
 
   @override
