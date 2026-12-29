@@ -33,29 +33,32 @@ void _expectReadable(
 }
 
 void main() {
-  test('浅色对比保留暖白纸面，降低列表、消息、录音区和选中行的黄色分量', () {
-    final white = AppColors.whiteLight;
-    final paper = AppColors.light;
+  test('默认暖白的纸面、浮层、列表和选中行层次分明', () {
+    const white = AppColors.light;
     expect(white.bgGround, const Color(0xFFFAF9F5));
     expect(white.bgPrimary, Colors.white);
-    expect(white.bgGround, isNot(white.bgPrimary));
-    for (final (now, before) in [
-      (white.bgSecondary, paper.bgSecondary),
-      (white.bgTertiary, paper.bgTertiary),
-      (white.fill1, paper.fill1),
-      (white.fill2, paper.fill2),
-    ]) {
-      expect(now.r - now.b, lessThan(before.r - before.b));
+    expect(white.bgSecondary, const Color(0xFFF7F6F3));
+    expect(white.bgTertiary, const Color(0xFFF3F3F0));
+    expect(white.fill1, const Color(0xFFF0F0EC));
+    expect(white.fill2, const Color(0xFFE8E7E2));
+    final layers = [
+      white.bgPrimary,
+      white.bgGround,
+      white.bgSecondary,
+      white.bgTertiary,
+      white.fill1,
+      white.fill2,
+    ];
+    for (var i = 1; i < layers.length; i++) {
       expect(
-        now.computeLuminance(),
-        lessThan(white.bgGround.computeLuminance()),
+        layers[i].computeLuminance(),
+        lessThan(layers[i - 1].computeLuminance()),
       );
     }
   });
 
   for (final (name, colors) in [
     ('light', AppColors.light),
-    ('white light preview', AppColors.whiteLight),
     ('dark', AppColors.dark),
   ]) {
     group('C quiet $name', () {

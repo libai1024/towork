@@ -30,7 +30,6 @@ void main() {
             (_) => const AppPreferences(language: 'zh', theme: 'light'),
           ),
           currentAppearanceSkinProvider.overrideWithValue(skin),
-          whiteLightEnabledProvider.overrideWithValue(true),
         ],
       );
       final key = GlobalKey();

@@ -5,21 +5,17 @@ part of 'chat_voice_feedback.dart';
 class _VoiceTranscript extends StatelessWidget {
   const _VoiceTranscript({
     required this.snapshot,
-    required this.levels,
     required this.zone,
-    required this.holding,
     required this.size,
   });
   final SpeechCaptureState snapshot;
-  final SpeechMeter levels;
   final VoiceZone zone;
-  final bool holding;
   final Size size;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final white = colors.whitePreview;
+    final white = AppSkinTheme.warmWhiteOf(context);
     final cancelling = zone == VoiceZone.cancel;
     final listening = snapshot.phase == SpeechPhase.recording;
     final small = size.height < 550;
@@ -42,10 +38,9 @@ class _VoiceTranscript extends StatelessWidget {
       ),
       (_, false, _) => (colors.brand, colors.onBrand),
       (_, true, Brightness.dark) => (palette.rail, colors.labelPrimary),
-      // Shade the same oatmeal as the composer and use its voice prompt ink.
       (_, true, Brightness.light) => (
-        Color.lerp(palette.composer, palette.warmMarker, .25)!,
-        Color.lerp(colors.labelPrimary, palette.secondary, .4)!,
+        palette.composer,
+        Color.lerp(colors.labelPrimary, palette.secondary, .32)!,
       ),
     };
     final font = small ? 17.0 : 20.0;
@@ -61,7 +56,7 @@ class _VoiceTranscript extends StatelessWidget {
       child: RecordingSurface(
         radius: bubbleRadius,
         color: bubble,
-        interaction: PlushInteraction(pressed: holding),
+        interaction: const PlushInteraction(),
         child: Container(
           constraints: BoxConstraints(
             maxWidth: math.min(size.width * .78, 460),
@@ -97,29 +92,18 @@ class _VoiceTranscript extends StatelessWidget {
             child: SingleChildScrollView(
               reverse: true,
               physics: const NeverScrollableScrollPhysics(),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!felt && !white && text.isEmpty && listening) ...[
-                    _Wave(color: ink, levels: levels),
-                    const SizedBox(width: 7),
-                  ],
-                  Flexible(
-                    child: Text(
-                      text.isEmpty
-                          ? (listening
-                                ? context.strings.listening
-                                : context.strings.voiceInput)
-                          : text,
-                      key: const ValueKey('voice-live-text'),
-                      style: AppTextStyles.chatInput.copyWith(
-                        color: ink,
-                        fontSize: font,
-                        height: 1.38,
-                      ),
-                    ),
-                  ),
-                ],
+              child: Text(
+                text.isEmpty
+                    ? (listening
+                          ? context.strings.listening
+                          : context.strings.voiceInput)
+                    : text,
+                key: const ValueKey('voice-live-text'),
+                style: AppTextStyles.chatInput.copyWith(
+                  color: ink,
+                  fontSize: font,
+                  height: 1.38,
+                ),
               ),
             ),
           ),

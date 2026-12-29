@@ -1,17 +1,27 @@
+import 'dart:typed_data';
+import 'dart:ui' show ImageByteFormat;
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/appearance_skin_provider.dart';
 import 'package:towork/app/speech_provider.dart';
 import 'package:towork/core/widgets/app_toast.dart';
+import 'package:towork/core/widgets/felt_face.dart';
+import 'package:towork/domain/settings/appearance_skin.dart';
+import 'package:towork/domain/speech/speech_input.dart';
+import 'package:towork/features/chat/widgets/voice_waveform.dart';
 import 'package:towork/main.dart';
+import 'package:towork/theme/app_theme.dart';
 
 import '../../support/free/fake_speech.dart';
 
 void main() {
   final voice = find.byKey(const ValueKey('voice-input'));
   final composer = find.byKey(const ValueKey('chat-composer'));
-  final cue = find.byKey(const ValueKey('voice-press-shade'));
+  const frame = ValueKey('voice-paint');
   final prompt = find.text('按住说话');
   final help = find.text('按住开始录音，松开发送');
   late FakeSpeechInput input;
@@ -24,10 +34,16 @@ void main() {
 
   Future<void> show(
     WidgetTester tester, {
-    bool white = false,
+    AppearanceSkin skin = AppearanceSkin.standard,
+    Brightness brightness = Brightness.light,
     bool reduce = false,
     double scale = 1,
   }) async {
+    if (skin == AppearanceSkin.winterPlush) {
+      await tester.runAsync(() => ReferenceFelt.forBrightness(brightness));
+    }
+    tester.platformDispatcher.platformBrightnessTestValue = brightness;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -39,44 +55,87 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          whiteLightEnabledProvider.overrideWithValue(white),
+          currentAppearanceSkinProvider.overrideWithValue(skin),
           prefetchOfflineSpeechProvider.overrideWithValue(() {}),
           speechInputProvider.overrideWithValue(input),
         ],
-        child: const ToWorkApp(),
+        child: const RepaintBoundary(key: frame, child: ToWorkApp()),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  double pressure(WidgetTester tester) {
-    final decoration =
-        tester.widget<DecoratedBox>(cue).decoration as BoxDecoration;
-    return decoration.color!.a;
+  Future<Uint8List> raster(WidgetTester tester) async {
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(frame),
+    );
+    final bytes = await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      try {
+        final data = await image.toByteData(format: ImageByteFormat.rawRgba);
+        return data!.buffer.asUint8List();
+      } finally {
+        image.dispose();
+      }
+    });
+    return bytes!;
   }
 
-  for (final reduce in [false, true]) {
-    for (final white in [true, false]) {
-      testWidgets('短按有反馈且没有录音，提起还原命中区域 white=$white reduce=$reduce', (
-        tester,
-      ) async {
-        await show(tester, white: white, reduce: reduce);
+  for (final reduce in [true, false]) {
+    testWidgets('只在进入语音模式时扫过一次，空闲时没有动画 reduce=$reduce', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: reduce);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: const Center(
+            child: RepaintBoundary(
+              key: frame,
+              child: SizedBox(
+                width: 220,
+                child: VoicePromptWave(
+                  color: Colors.black,
+                  label: Text('按住说话', style: TextStyle(fontSize: 14)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final original = await raster(tester);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(listEquals(original, await raster(tester)), reduce);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(listEquals(original, await raster(tester)), isTrue);
+      expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+  }
+
+  for (final skin in AppearanceSkin.values) {
+    for (final brightness in Brightness.values) {
+      testWidgets('触摸和取消不改变语音框像素或布局 $skin $brightness', (tester) async {
+        await show(tester, skin: skin, brightness: brightness);
         final original = tester.getRect(voice);
-        final start = original.center;
         final rect = tester.getRect(composer);
         final word = tester.getRect(prompt);
-        expect(pressure(tester), 0);
-        final gesture = await tester.startGesture(start);
+        final before = await raster(tester);
+        final gesture = await tester.startGesture(original.center);
         await tester.pump();
-        if (!reduce) await tester.pump(const Duration(milliseconds: 130));
-        expect(pressure(tester), greaterThan(0));
-        expect(tester.getRect(voice), original);
-        expect(tester.getRect(composer), rect);
-        if (reduce) expect(tester.getRect(prompt), word);
+        for (final delay in [150, 270]) {
+          await tester.pump(Duration(milliseconds: delay));
+          expect(tester.getRect(voice), original);
+          expect(tester.getRect(composer), rect);
+          expect(tester.getRect(prompt), word);
+          expect(listEquals(before, await raster(tester)), isTrue);
+        }
         expect(input.preparations, 0);
         await gesture.cancel();
-        await tester.pumpAndSettle();
-        expect(pressure(tester), 0);
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(listEquals(before, await raster(tester)), isTrue);
         expect(help, findsNothing);
         expect(input.starts, isEmpty);
         expect(tester.takeException(), isNull);
@@ -84,8 +143,40 @@ void main() {
     }
   }
 
+  for (final reduce in [false, true]) {
+    testWidgets('音量驱动波形，出字后仍然保留，减少动态效果时静止 reduce=$reduce', (tester) async {
+      await show(tester, reduce: reduce);
+      final hold = await tester.startGesture(tester.getCenter(voice));
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      final id = input.starts.single;
+      input.emit(id, SpeechEventKind.partial, text: '今天下午');
+      input.bus.add(SpeechEvent(id, SpeechEventKind.level, level: .1));
+      await tester.pumpAndSettle();
+      expect(find.byType(VoiceLevelWave), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('voice-level-wave')),
+        reduce ? findsNothing : findsOneWidget,
+      );
+      final before = await raster(tester);
+      input.bus.add(SpeechEvent(id, SpeechEventKind.level, level: .95));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      final between = await raster(tester);
+      await tester.pumpAndSettle();
+      final after = await raster(tester);
+      expect(listEquals(before, between), reduce);
+      expect(listEquals(between, after), reduce);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(listEquals(after, await raster(tester)), isTrue);
+      await hold.cancel();
+      await tester.pumpAndSettle();
+      expect(find.byType(VoiceLevelWave), findsNothing);
+    });
+  }
+
   testWidgets('轻点在原位解释，重复轻点续时，不盖住录音层', (tester) async {
-    await show(tester, white: true);
+    await show(tester);
     final before = tester.getRect(composer);
     await tester.tap(voice);
     await tester.pumpAndSettle();

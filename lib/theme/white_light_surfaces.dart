@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Materials for the comparison build's light palette. Navigation controls
+/// Materials for the default warm white palette. Navigation controls
 /// let the page show through. The editor and transcript are opaque paper.
 abstract final class WhiteLightSurfaces {
   static const rail = LinearGradient(

@@ -4905,27 +4905,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get newData => 'New data';
 
   @override
-  String get warmWhiteLight => 'Warm white';
-
-  @override
-  String get warmWhiteLightHint =>
-      'In light mode, give chats and the message field a softer white background with Paper and Ink.';
-
-  @override
-  String get whiteLightPreview => 'Claude White preview';
-
-  @override
-  String get whiteLightPreviewHint =>
-      'Use Light mode with Paper and Ink. Turn off the preview to compare with the original.';
-
-  @override
   String get appearanceSkin => 'Skin';
 
   @override
-  String get appearanceSkinStandard => 'Paper and Ink (default)';
+  String get appearanceSkinStandard => 'Warm white (default)';
 
   @override
-  String get appearanceSkinWinterPlush => 'Winter Plush';
+  String get appearanceSkinWinterPlush => 'Winter Fleece';
 
   @override
   String get appearance => 'Appearance';

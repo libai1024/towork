@@ -39,7 +39,6 @@ mkdir "$out"
 bash tool/fetch_asr_models.sh >"$out/offline.log" 2>&1 ||
   fail 'Offline model verification failed.'
 flutter test --no-pub --reporter expanded -d "$device" \
-  --dart-define=TOWORK_LIGHT_PREVIEW=true \
   --dart-define=TOWORK_ANDROID_RELAY_TEST=true \
   --dart-define="TOWORK_RELAY_SCENARIO=$scenario" \
   --dart-define="TOWORK_RELAY_BASE_URL=$endpoint" \

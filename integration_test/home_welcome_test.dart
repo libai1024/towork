@@ -16,7 +16,7 @@ import 'package:towork/app/workspace_clock.dart';
 import 'package:towork/domain/models/settings.dart';
 import 'package:towork/domain/settings/app_preferences.dart';
 import 'package:towork/domain/settings/appearance_skin.dart';
-import 'package:towork/features/chat/widgets/home_work_mark.dart';
+import 'package:towork/core/widgets/home_work_mark.dart';
 import 'package:towork/main.dart';
 
 import '../test/support/free/fake_speech.dart';
@@ -43,7 +43,6 @@ void main() {
       String locale = 'zh',
       int hour = 9,
       bool dark = false,
-      bool white = true,
       bool plush = false,
       double scale = 1,
     }) async {
@@ -73,7 +72,6 @@ void main() {
               currentAppearanceSkinProvider.overrideWithValue(
                 plush ? AppearanceSkin.winterPlush : AppearanceSkin.standard,
               ),
-              whiteLightEnabledProvider.overrideWithValue(white),
               speechInputProvider.overrideWithValue(speech),
               prefetchOfflineSpeechProvider.overrideWithValue(() {}),
             ],
@@ -134,7 +132,6 @@ void main() {
     }
 
     await scene('white', '早上好，小林');
-    await scene('paper', '早上好，小林', white: false);
     await scene('default', '想先做哪件事？', name: null);
     await scene('dark', '晚上好，小林', hour: 19, dark: true);
     await scene('plush', '下午好，小林', hour: 15, plush: true);

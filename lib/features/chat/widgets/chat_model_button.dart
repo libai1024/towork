@@ -13,6 +13,7 @@ import '../../../core/ai/model_identity.dart';
 import '../../../core/ai/model_identity_label.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_skin_theme.dart';
 import '../../../theme/app_text_styles.dart';
 import 'chat_model_picker.dart';
 
@@ -45,7 +46,7 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final raised = colors.whitePreview;
+    final raised = AppSkinTheme.warmWhiteOf(context);
     final model = ref.watch(chatModelProvider);
     final accounts = ref.watch(liveModelAccountsProvider);
     final account = accounts?.connectedActive;

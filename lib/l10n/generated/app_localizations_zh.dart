@@ -4633,25 +4633,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get newData => '新增数据';
 
   @override
-  String get warmWhiteLight => '暖白底色';
-
-  @override
-  String get warmWhiteLightHint => '在浅色模式下，淡化「暖纸墨迹」的对话和输入框底色。';
-
-  @override
-  String get whiteLightPreview => 'Claude 白预览';
-
-  @override
-  String get whiteLightPreviewHint => '在浅色模式下选择「暖纸墨迹」即可预览。关闭开关可对比原版。';
-
-  @override
   String get appearanceSkin => '皮肤';
 
   @override
-  String get appearanceSkinStandard => '暖纸墨迹（默认）';
+  String get appearanceSkinStandard => '暖白底色（默认）';
 
   @override
-  String get appearanceSkinWinterPlush => '冬日软绒';
+  String get appearanceSkinWinterPlush => '冬日暖绒';
 
   @override
   String get appearance => '外观';

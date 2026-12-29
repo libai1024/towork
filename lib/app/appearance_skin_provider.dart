@@ -12,8 +12,8 @@ final appearanceSkinStoreProvider = Provider<AppearanceSkinStore>(
 );
 
 final appearanceSkinProvider =
-    AsyncNotifierProvider<AppearanceController<AppearanceSkin>, AppearanceSkin>(
-      () => AppearanceController(appearanceSkinStoreProvider),
+    AsyncNotifierProvider<AppearanceController, AppearanceSkin>(
+      AppearanceController.new,
     );
 
 final currentAppearanceSkinProvider = Provider<AppearanceSkin>(
@@ -21,60 +21,21 @@ final currentAppearanceSkinProvider = Provider<AppearanceSkin>(
       ref.watch(appearanceSkinProvider).valueOrNull ?? AppearanceSkin.standard,
 );
 
-/// The comparison package has an independent, default-on preference.
-final lightPreviewBuildProvider = Provider<bool>(
-  (ref) => const bool.fromEnvironment('TOWORK_LIGHT_PREVIEW'),
-);
-
-final whitePreviewStoreProvider = Provider<AppearanceSettingStore<bool>>(
-  (ref) => SharedLightToneStore(trial: true),
-);
-
-final warmWhiteStoreProvider = Provider<AppearanceSettingStore<bool>>(
-  (ref) => SharedLightToneStore(trial: false),
-);
-
-final _lightToneStoreProvider = Provider<AppearanceSettingStore<bool>>(
-  (ref) => ref.watch(lightPreviewBuildProvider)
-      ? ref.watch(whitePreviewStoreProvider)
-      : ref.watch(warmWhiteStoreProvider),
-);
-
-final lightToneProvider =
-    AsyncNotifierProvider<AppearanceController<bool>, bool>(
-      () => AppearanceController(_lightToneStoreProvider),
-    );
-
-final whiteLightEnabledProvider = Provider<bool>(
-  (ref) =>
-      ref.watch(lightToneProvider).valueOrNull ??
-      ref.watch(lightPreviewBuildProvider),
-);
-
-/// Read the same providers the main window and Quick Ask will watch.
-/// Cosmetic storage can be unavailable independently of the workspace.
+/// A slow or unavailable preference store must not delay the workspace.
 Future<void> prepareAppearance(WidgetRef ref) async {
-  Future<void> load(Future<void> Function() read) async {
-    try {
-      await read();
-    } catch (_) {
-      // The UI providers supply their own fallbacks for failed reads.
-    }
+  Future<void> load() async {
+    final skin = await ref.read(appearanceSkinProvider.future);
+    if (skin == AppearanceSkin.winterPlush) await ReferenceFelt.prepare();
   }
 
-  await Future.wait<void>([
-    load(() async {
-      final skin = await ref.read(appearanceSkinProvider.future);
-      if (skin == AppearanceSkin.winterPlush) await ReferenceFelt.prepare();
-    }),
-    load(() async {
-      await ref.read(lightToneProvider.future);
-    }),
-  ]).timeout(const Duration(seconds: 1), onTimeout: () => const []);
+  try {
+    await load().timeout(const Duration(seconds: 1));
+  } catch (_) {
+    // The default skin remains usable while the provider recovers.
+  }
 }
 
-/// A retained Quick Ask engine cannot observe another engine's preferences
-/// via SQLite. Refresh both cosmetic settings when its window returns.
+/// Refresh a retained Quick Ask window after a skin change in another engine.
 final appearanceLifecycleProvider = Provider<void>((ref) {
   final listener = AppLifecycleListener(
     onStateChange: (state) {
@@ -85,29 +46,24 @@ final appearanceLifecycleProvider = Provider<void>((ref) {
       if (ref.exists(appearanceSkinProvider)) {
         unawaited(ref.read(appearanceSkinProvider.notifier).refresh());
       }
-      if (ref.exists(lightToneProvider)) {
-        unawaited(ref.read(lightToneProvider.notifier).refresh());
-      }
     },
   );
   ref.onDispose(listener.dispose);
 });
 
-class AppearanceController<T> extends AsyncNotifier<T> {
-  AppearanceController(this._source);
-  final Provider<AppearanceSettingStore<T>> _source;
+class AppearanceController extends AsyncNotifier<AppearanceSkin> {
   Future<void> _pending = Future.value();
   int _epoch = 0;
 
   @override
-  Future<T> build() {
+  Future<AppearanceSkin> build() {
     ref.onDispose(() => _epoch++);
-    final initial = ref.watch(_source).load();
+    final initial = ref.watch(appearanceSkinStoreProvider).load();
     _pending = initial.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return initial;
   }
 
-  Future<void> select(T choice) => _ordered((store) async {
+  Future<void> select(AppearanceSkin choice) => _ordered((store) async {
     await store.save(choice);
     return choice;
   });
@@ -120,8 +76,10 @@ class AppearanceController<T> extends AsyncNotifier<T> {
     }
   }
 
-  Future<void> _ordered(Future<T> Function(AppearanceSettingStore<T>) work) {
-    final store = ref.read(_source);
+  Future<void> _ordered(
+    Future<AppearanceSkin> Function(AppearanceSkinStore) work,
+  ) {
+    final store = ref.read(appearanceSkinStoreProvider);
     final epoch = _epoch;
     final result = _pending.then((_) async {
       final value = await work(store);

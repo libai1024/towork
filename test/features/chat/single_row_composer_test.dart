@@ -32,7 +32,6 @@ void main() {
           currentAppearanceSkinProvider.overrideWithValue(
             winter ? AppearanceSkin.winterPlush : AppearanceSkin.standard,
           ),
-          whiteLightEnabledProvider.overrideWithValue(!winter),
           appPreferencesSnapshotProvider.overrideWith(
             (ref) => AppPreferences(
               language: locale,

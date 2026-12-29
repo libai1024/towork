@@ -7,7 +7,7 @@ import 'app_skin_theme.dart';
 import 'app_text_styles.dart';
 import 'app_system_ui.dart';
 
-/// 亮（月之亮面）/暗（月之暗面）双主题。
+/// 浅色使用暖白纸面，深色使用炭灰。
 /// 压制 Material 默认蓝色与默认阴影：ColorScheme 全量改映射到 token，
 /// 卡片/弹层不升 elevation。
 class AppTheme {
@@ -175,7 +175,6 @@ class AppTheme {
   }
 
   static final light = _build(AppColors.light, Brightness.light);
-  static final whiteLight = _build(AppColors.whiteLight, Brightness.light);
   static final dark = _build(AppColors.dark, Brightness.dark);
   static final _winterLight = _build(
     AppColors.light,
@@ -188,10 +187,8 @@ class AppTheme {
     skin: AppSkinTheme.winter,
   );
 
-  static ThemeData lightFor(AppearanceSkin skin, {bool whitePreview = false}) {
-    if (skin == AppearanceSkin.winterPlush) return _winterLight;
-    return whitePreview ? whiteLight : light;
-  }
+  static ThemeData lightFor(AppearanceSkin skin) =>
+      skin == AppearanceSkin.winterPlush ? _winterLight : light;
 
   static ThemeData darkFor(AppearanceSkin skin) =>
       skin == AppearanceSkin.winterPlush ? _winterDark : dark;

@@ -4711,26 +4711,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get newData => '追加されたデータ';
 
   @override
-  String get warmWhiteLight => 'ウォームホワイト';
-
-  @override
-  String get warmWhiteLightHint => 'ライトモードの「紙とインク」で、会話と入力欄の背景を白に近づけます。';
-
-  @override
-  String get whiteLightPreview => 'Claude ホワイトのプレビュー';
-
-  @override
-  String get whiteLightPreviewHint =>
-      'ライトモードで「紙とインク」を選ぶと表示されます。オフにすると元の配色に戻ります。';
-
-  @override
   String get appearanceSkin => 'スキン';
 
   @override
-  String get appearanceSkinStandard => '紙とインク（標準）';
+  String get appearanceSkinStandard => 'ウォームホワイト（標準）';
 
   @override
-  String get appearanceSkinWinterPlush => '冬のふわふわ';
+  String get appearanceSkinWinterPlush => '冬のフリース';
 
   @override
   String get appearance => '外観';

@@ -92,7 +92,7 @@ class FeltFacePainter extends CustomPainter {
     final contour = outline.getOuterPath(face);
 
     // 1. Seamless high-pass curly wool/felt texture from the approved concept.
-    final grainScale = composer ? .92 : .86;
+    final grainScale = composer ? .82 : .76;
     final shader = ui.ImageShader(
       texture,
       TileMode.repeated,
@@ -111,7 +111,7 @@ class FeltFacePainter extends CustomPainter {
         1, 0, 0, 0, 0, // Red
         0, 1, 0, 0, 0, // Green
         0, 0, 1, 0, 0, // Blue
-        0, 0, 0, 1.6, 0, // Alpha
+        0, 0, 0, 1.85, 0, // Alpha
       ]);
     }
     canvas.drawRect(face, grainPaint);
@@ -162,8 +162,8 @@ class FeltFacePainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            const Color(0xFFFFFDF9).withValues(alpha: composer ? .34 : .24),
-            const Color(0x00FFFDF9),
+            const Color(0xFFFFFFFF).withValues(alpha: composer ? .34 : .24),
+            const Color(0x00FFFFFF),
           ],
           stops: const [0, .48],
         ).createShader(face);
@@ -177,9 +177,9 @@ class FeltFacePainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            (composer ? const Color(0xFFF6EEE5) : const Color(0xFFFAF6F2))
+            (composer ? const Color(0xFFFDFCF9) : const Color(0xFFFFFEFC))
                 .withValues(alpha: .42),
-            (composer ? const Color(0xFFEDE2D6) : const Color(0xFFF6F0E9))
+            (composer ? const Color(0xFFEBE9E2) : const Color(0xFFF3F2ED))
                 .withValues(alpha: composer ? .34 : .22),
           ],
         ).createShader(face);

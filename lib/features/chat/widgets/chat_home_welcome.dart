@@ -6,7 +6,7 @@ import '../../../app/workspace_clock.dart';
 import '../../../l10n/strings.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
-import 'home_work_mark.dart';
+import '../../../core/widgets/home_work_mark.dart';
 
 enum _DayPart {
   morning,

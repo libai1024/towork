@@ -41,10 +41,7 @@ class QuickAssistApp extends ConsumerWidget {
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: appLocalizationDelegates,
     localeListResolutionCallback: resolveAppLocale,
-    theme: AppTheme.lightFor(
-      ref.watch(currentAppearanceSkinProvider),
-      whitePreview: ref.watch(whiteLightEnabledProvider),
-    ),
+    theme: AppTheme.lightFor(ref.watch(currentAppearanceSkinProvider)),
     darkTheme: AppTheme.darkFor(ref.watch(currentAppearanceSkinProvider)),
     themeMode: ref.watch(themeModeProvider),
     themeAnimationDuration: AppFrame.themeDuration(

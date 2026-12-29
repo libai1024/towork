@@ -4,13 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/app_preferences_provider.dart';
-import '../../app/appearance_skin_provider.dart';
 import '../../app/providers.dart';
 import '../../app/routes.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_spacing.dart';
-import '../../theme/app_text_styles.dart';
 import 'widgets/appearance_skin_picker.dart';
 import 'widgets/settings_shared.dart';
 
@@ -20,7 +17,6 @@ class AppearancePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
-    final trial = ref.watch(lightPreviewBuildProvider);
     final fontScale = ref.watch(fontScaleProvider);
     return Scaffold(
       backgroundColor: AppColors.of(context).bgGround,
@@ -101,51 +97,8 @@ class AppearancePage extends ConsumerWidget {
                                 message: _moonPhaseLine(),
                               ),
                             ),
-                          SettingsSwitchRow(
-                            key: ValueKey(
-                              trial ? 'white-light-preview' : 'warm-white',
-                            ),
-                            icon: LucideIcons.layers,
-                            title: trial
-                                ? context.strings.whiteLightPreview
-                                : context.strings.warmWhiteLight,
-                            value: ref.watch(whiteLightEnabledProvider),
-                            onChanged: (enabled) async {
-                              try {
-                                await ref
-                                    .read(lightToneProvider.notifier)
-                                    .select(enabled);
-                              } catch (_) {
-                                if (context.mounted) {
-                                  AppToast.show(
-                                    context,
-                                    message: context
-                                        .strings
-                                        .couldntSaveSettingsTryAgain,
-                                  );
-                                }
-                              }
-                            },
-                          ),
                         ],
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.pageHorizontal,
-                          6,
-                          AppSpacing.pageHorizontal,
-                          0,
-                        ),
-                        child: Text(
-                          trial
-                              ? context.strings.whiteLightPreviewHint
-                              : context.strings.warmWhiteLightHint,
-                          style: AppTextStyles.footnote.copyWith(
-                            color: AppColors.of(context).labelSecondary,
-                          ),
-                        ),
-                      ),
-                      const AppearanceSkinPicker(),
                       SettingsSectionTitle(label: context.strings.textSize),
                       SettingsGroupCard(
                         dividerIndent: 12,
@@ -164,6 +117,7 @@ class AppearancePage extends ConsumerWidget {
                             ),
                         ],
                       ),
+                      const AppearanceSkinPicker(),
                     ],
                   ),
                 ),

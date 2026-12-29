@@ -9,6 +9,11 @@ class AppSkinTheme extends ThemeExtension<AppSkinTheme> {
 
   static const winter = AppSkinTheme(edgeOpacity: .24);
 
+  static bool warmWhiteOf(BuildContext context) {
+    final theme = Theme.of(context);
+    return theme.brightness == Brightness.light && edgeOf(context) == null;
+  }
+
   static AppSkinTheme? edgeOf(BuildContext context) {
     final media = MediaQuery.maybeOf(context);
     if ((media?.highContrast ?? false) ||

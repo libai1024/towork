@@ -102,7 +102,7 @@ void main() {
 
         final menu = find.byKey(const ValueKey('chat-header-menu'));
         final voice = find.byKey(const ValueKey('voice-input'));
-        final voiceFace = find.byType(WinterVoiceInset);
+        final voiceFace = find.byType(VoicePrompt);
         final header = find.byKey(const ValueKey('chat-header-glass'));
         final composer = find.byKey(const ValueKey('chat-composer'));
         final bubble = find.byType(UserBubble);
@@ -143,7 +143,7 @@ void main() {
         for (final surface in surfaces) {
           expect(fabricOn(surface), isFalse);
         }
-        expect(voiceFace, findsNothing);
+        expect(voiceFace, findsOneWidget);
         final standardVoice = tester.getSize(voice);
         for (final dark in [false, true]) {
           await mount(AppearanceSkin.winterPlush, dark: dark);
@@ -179,7 +179,7 @@ void main() {
         );
         expect(generic, findsNothing);
         await mount(AppearanceSkin.winterPlush, contrast: true);
-        expect(voiceFace, findsNothing);
+        expect(voiceFace, findsOneWidget);
         expect(fabricOn(menu), isFalse);
         await mount(AppearanceSkin.winterPlush);
         expect(
@@ -201,6 +201,13 @@ void main() {
           findsNothing,
         );
 
+        final serial = fringe(composer).interaction!.pressSerial;
+        final touch = await tester.startGesture(tester.getCenter(voice));
+        await tester.pump(const Duration(milliseconds: 200));
+        expect(fringe(composer).interaction!.pressed, isFalse);
+        await touch.cancel();
+        await tester.pumpAndSettle();
+        expect(fringe(composer).interaction!.pressSerial, serial);
         final button = find
             .descendant(of: header, matching: find.byType(IconButton))
             .first;

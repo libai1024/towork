@@ -349,11 +349,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
           borderRadius: BorderRadius.circular(14),
         ),
         child: snapshot == null && !keyboardHold
-            ? VoicePrompt(
-                key: _voicePrompt,
-                mobile: widget.mobile,
-                quick: widget.voiceBounds != null,
-              )
+            ? VoicePrompt(key: _voicePrompt, mobile: widget.mobile)
             : const SizedBox.shrink(),
       ),
     );
@@ -446,6 +442,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
             : GlassSurface(
                 key: const ValueKey('chat-composer'),
                 winterSurface: WinterSurface.composer,
+                fringeExclusion: _voiceGesture,
                 radius: _modelsInMenu
                     ? 28
                     : winterComposerRadius(context, widget.mobile),

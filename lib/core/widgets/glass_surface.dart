@@ -44,7 +44,8 @@ TextStyle winterVoicePrompt(BuildContext context, bool mobile) {
     return AppTextStyles.body.copyWith(color: ink, fontWeight: FontWeight.w500);
   }
   return (mobile ? AppTextStyles.body : AppTextStyles.controlTitle).copyWith(
-    color: Color.lerp(ink, WinterHomePalette.of(context).secondary, .4),
+    color: Color.lerp(ink, WinterHomePalette.of(context).secondary, .32),
+    fontWeight: FontWeight.w600,
   );
 }
 
@@ -63,6 +64,7 @@ class GlassSurface extends StatelessWidget {
     this.elevated = true,
     this.floatingRail = false,
     this.winterSurface,
+    this.fringeExclusion,
   });
 
   final Widget child;
@@ -77,6 +79,9 @@ class GlassSurface extends StatelessWidget {
 
   /// Only the opted-in home controls and the Quick Ask composer use felt.
   final WinterSurface? winterSurface;
+
+  /// The voice gesture shares the composer, but must leave its fabric still.
+  final GlobalKey? fringeExclusion;
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +108,7 @@ class GlassSurface extends StatelessWidget {
         !opaque &&
         AppSkinTheme.edgeOf(context) != null;
     final full = winterSurface == WinterSurface.composer;
-    final white = c.whitePreview && !opaque && !dark && !homeMaterial;
+    final white = AppSkinTheme.warmWhiteOf(context) && !opaque;
     final rail = white && floatingRail && !full;
     final palette = WinterHomePalette.of(context);
     final matte = homeMaterial
@@ -223,6 +228,7 @@ class GlassSurface extends StatelessWidget {
     if (winterSurface == null) return clipped;
     return _GlassMaterialFringe(
       visible: fringe,
+      exclusion: fringeExclusion,
       tone: homeMaterial
           ? palette.pile
           : Color.lerp(matte, c.labelPrimary, full ? .30 : .24)!,
@@ -260,23 +266,23 @@ LinearGradient _winterFaceGradient({
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
-        Color.lerp(palette.rail, Colors.white, .45)!,
+        Color.lerp(palette.rail, Colors.white, .72)!,
         palette.rail,
-        Color.lerp(palette.rail, palette.bubbleLine, .55)!,
+        Color.lerp(palette.rail, palette.hairline, .2)!,
       ],
       stops: const [0, .58, 1],
     );
   }
-  // Calm matte warm cream-oatmeal cashmere composer.
+  // A white nap catches light over the slightly warmer underside.
   return LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [
-      Color.lerp(palette.composer, palette.pile, .42)!,
-      palette.composer,
-      Color.lerp(palette.composer, palette.warmMarker, .14)!,
+      Color.lerp(palette.composer, palette.pile, .70)!,
+      Color.lerp(palette.composer, palette.pile, .37)!,
+      Color.lerp(palette.composer, palette.hairline, .28)!,
     ],
-    stops: const [0, .38, 1],
+    stops: const [0, .42, 1],
   );
 }
 
@@ -304,7 +310,7 @@ List<BoxShadow> _winterShadows({
   if (!full) {
     return [
       BoxShadow(
-        color: palette.warmMarker.withValues(alpha: .27),
+        color: palette.warmMarker.withValues(alpha: .23),
         blurRadius: 12,
         spreadRadius: -1,
         offset: const Offset(0, 3),
@@ -337,6 +343,7 @@ List<BoxShadow> _winterShadows({
 class _GlassMaterialFringe extends StatefulWidget {
   const _GlassMaterialFringe({
     required this.visible,
+    required this.exclusion,
     required this.tone,
     required this.loft,
     required this.texture,
@@ -346,6 +353,7 @@ class _GlassMaterialFringe extends StatefulWidget {
   });
 
   final bool visible;
+  final GlobalKey? exclusion;
   final Color tone;
   final double loft;
   final ui.Image? texture;
@@ -382,6 +390,13 @@ class _GlassMaterialFringeState extends State<_GlassMaterialFringe> {
           ? null
           : (event) {
               if (_pointer != null) return;
+              final region = widget.exclusion?.currentContext
+                  ?.findRenderObject();
+              if (region is RenderBox &&
+                  region.hasSize &&
+                  region.size.contains(region.globalToLocal(event.position))) {
+                return;
+              }
               setState(() {
                 _pointer = event.pointer;
                 _contact = event.localPosition;

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/widgets/app_pressable.dart';
+import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_skin_theme.dart';
 
 /// The visible disc and its tap area are independent. In the single-row
 /// composer both end controls keep the same inset when the action changes.
@@ -28,10 +30,14 @@ class ChatComposerButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final disc = singleRow || c.whitePreview && !filled;
+    final felt = PlushEdgeScope.referenceHomeOf(context);
+    final white = AppSkinTheme.warmWhiteOf(context);
+    final disc = singleRow && (!felt || filled) || white && !filled;
     final color = filled
         ? c.labelPrimary
-        : c.whitePreview
+        : felt
+        ? Colors.transparent
+        : white
         ? c.bgTertiary
         : singleRow
         ? c.fill1

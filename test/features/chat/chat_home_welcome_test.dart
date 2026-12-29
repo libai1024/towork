@@ -5,7 +5,7 @@ import 'package:towork/app/providers.dart';
 import 'package:towork/app/workspace_clock.dart';
 import 'package:towork/domain/models/settings.dart';
 import 'package:towork/features/chat/widgets/chat_home_welcome.dart';
-import 'package:towork/features/chat/widgets/home_work_mark.dart';
+import 'package:towork/core/widgets/home_work_mark.dart';
 import 'package:towork/l10n/strings.dart';
 import 'package:towork/theme/app_theme.dart';
 

@@ -2,11 +2,8 @@ import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_skin_theme.dart';
 import '../view_models/speech_capture_controller.dart';
-import 'voice_input_surface.dart';
 
 String voiceControlLabel(
   AppLocalizations copy,
@@ -51,9 +48,7 @@ class ChatVoiceControl extends StatefulWidget {
 class _ChatVoiceControlState extends State<ChatVoiceControl> {
   Offset _pressOrigin = Offset.zero;
   Size? _pressViewport;
-  bool _keyHeld = false, _touchHeld = false;
-  Offset? _contact;
-  int _pressSerial = 0;
+  bool _keyHeld = false;
   bool _focused = false;
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
@@ -61,14 +56,10 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
       return KeyEventResult.ignored;
     }
     if (event is KeyDownEvent && !_keyHeld) {
-      setState(() {
-        _keyHeld = true;
-        _contact = null;
-        _pressSerial++;
-      });
+      _keyHeld = true;
       widget.onStart();
     } else if (event is KeyUpEvent && _keyHeld) {
-      setState(() => _keyHeld = false);
+      _keyHeld = false;
       widget.onEnd();
     }
     return KeyEventResult.handled;
@@ -114,13 +105,6 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.enabled ? widget.onTap : null,
-        onLongPressDown: widget.enabled
-            ? (details) => setState(() {
-                _touchHeld = true;
-                _contact = details.localPosition;
-                _pressSerial++;
-              })
-            : null,
         onLongPressStart: widget.enabled
             ? (details) {
                 _pressOrigin = details.globalPosition;
@@ -143,63 +127,19 @@ class _ChatVoiceControlState extends State<ChatVoiceControl> {
                 );
               }
             : null,
-        onLongPressEnd: widget.enabled
-            ? (_) {
-                setState(() => _touchHeld = false);
-                widget.onEnd();
-              }
-            : null,
-        onLongPressCancel: widget.enabled
-            ? () {
-                if (_touchHeld) setState(() => _touchHeld = false);
-                widget.onCancel();
-              }
-            : null,
-        child: _surface(context),
+        onLongPressEnd: widget.enabled ? (_) => widget.onEnd() : null,
+        onLongPressCancel: widget.enabled ? widget.onCancel : null,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: _focused
+                ? Border.all(color: AppColors.of(context).labelPrimary)
+                : null,
+          ),
+          child: widget.child,
+        ),
       ),
     ),
   );
-
-  Widget _surface(BuildContext context) {
-    final inset =
-        !widget.keyboardEntry &&
-        widget.phase == null &&
-        PlushEdgeScope.referenceHomeOf(context);
-    final radius = BorderRadius.circular(inset ? 20 : 14);
-    final interaction = PlushInteraction(
-      pressed: widget.enabled && (_keyHeld || _touchHeld),
-      contact: _contact,
-      pressSerial: _pressSerial,
-      highlighted: _focused,
-    );
-    return DecoratedBox(
-      position: DecorationPosition.foreground,
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        border: _focused
-            ? Border.all(color: AppColors.of(context).labelPrimary)
-            : null,
-      ),
-      child: inset
-          ? WinterVoiceInset(
-              radius: radius,
-              interaction: interaction,
-              child: widget.child,
-            )
-          : PlushEdge.around(
-              context,
-              radius: radius,
-              interaction: widget.enabled ? interaction : null,
-              child:
-                  widget.keyboardEntry ||
-                      widget.phase != null ||
-                      AppSkinTheme.edgeOf(context) != null
-                  ? widget.child
-                  : VoicePressFeedback(
-                      pressed: interaction.pressed,
-                      child: widget.child,
-                    ),
-            ),
-    );
-  }
 }

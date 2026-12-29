@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Make a local comparison APK. No release feed, website or patch is published.
+# Make a local QA APK with a preview version suffix. No release feed, website or patch is published.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version="$(python3 tool/check_release_version.py)"

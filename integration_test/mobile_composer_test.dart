@@ -36,7 +36,7 @@ void main() {
     final bar = byKey('chat-composer');
     final add = byKey('add-attachment');
     final field = byKey('chat-text-input');
-    for (final style in ['white', 'classic', 'winter', 'dark']) {
+    for (final style in ['white', 'winter', 'dark']) {
       final key = GlobalKey();
       await tester.pumpWidget(
         RepaintBoundary(
@@ -55,7 +55,6 @@ void main() {
                     ? AppearanceSkin.winterPlush
                     : AppearanceSkin.standard,
               ),
-              whiteLightEnabledProvider.overrideWithValue(style == 'white'),
               userProfileProvider.overrideWithValue(
                 const UserProfile(nickname: 'Nova', tier: '免费版'),
               ),

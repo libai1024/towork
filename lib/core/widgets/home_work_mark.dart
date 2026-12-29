@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../theme/app_colors.dart';
+import '../../theme/app_colors.dart';
 
 /// The rising W from the ToWork mark, drawn as one ink stroke. This is
 /// decorative next to the greeting and has no launcher tile or tap target.

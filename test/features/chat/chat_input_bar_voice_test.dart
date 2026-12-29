@@ -20,6 +20,7 @@ import 'package:towork/features/settings/widgets/speech_diagnostics_sheet.dart';
 import 'package:towork/l10n/strings.dart';
 import 'package:towork/theme/app_theme.dart';
 import 'package:towork/theme/app_colors.dart';
+import 'package:towork/theme/winter_home_palette.dart';
 
 import '../../support/free/fake_speech.dart';
 
@@ -131,21 +132,17 @@ void main() {
             ? (_, child) => PlushEdgeScope(quietInwardEdges: true, child: child)
             : null,
       );
-      final face = find.byType(WinterVoiceInset);
-      expect(face, home ? findsOneWidget : findsNothing);
-      PlushEdge edge() => tester.widget<PlushEdge>(
-        find.descendant(of: voice, matching: find.byType(PlushEdge)).first,
+      final face = find.byType(VoicePrompt);
+      expect(face, findsOneWidget);
+      expect(
+        find.descendant(of: voice, matching: find.byType(PlushEdge)),
+        findsNothing,
       );
-      if (!home) expect(edge().ink, isNotNull);
-      PlushInteraction touch() => home
-          ? tester.widget<WinterVoiceInset>(face).interaction
-          : edge().interaction!;
-      expect(touch().pressed, isFalse);
+      final rect = tester.getRect(voice);
       final hold = await tester.startGesture(tester.getCenter(voice));
       await tester.pump(const Duration(milliseconds: 90));
       expect(input.starts, isEmpty);
-      expect(touch().pressed, isTrue);
-      expect(touch().contact, isNotNull);
+      expect(tester.getRect(voice), rect);
       await tester.pump(const Duration(milliseconds: 510));
       await tester.pumpAndSettle();
       expect(input.starts, hasLength(1));
@@ -169,7 +166,7 @@ void main() {
           same(ReferenceFelt.readyFor(Brightness.light)!.rail),
         );
       }
-      expect(bubble().interaction?.pressed, isTrue);
+      expect(bubble().interaction?.pressed, isFalse);
       final recording = tester.element(voice).strings.recording;
       expect(find.bySemanticsLabel(recording), findsOneWidget);
       final id = input.starts.single;
@@ -179,7 +176,14 @@ void main() {
       await tester.pump();
       if (home) {
         final live = find.byKey(const ValueKey('voice-live-text'));
-        expect(tester.widget<Text>(live).style!.color!.toARGB32(), 0xff37332f);
+        expect(
+          tester.widget<Text>(live).style!.color,
+          Color.lerp(
+            AppColors.light.labelPrimary,
+            WinterHomePalette.light.secondary,
+            .32,
+          ),
+        );
         expect(
           bubble().materialTexture,
           same(ReferenceFelt.readyFor(Brightness.light)!.rail),
@@ -187,13 +191,13 @@ void main() {
       }
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(touch().pressed, isFalse);
+      expect(tester.getRect(voice), rect);
       expect(sent, [('演示语音', id)]);
 
       final second = await tester.startGesture(tester.getCenter(voice));
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle();
-      expect(bubble().interaction?.pressed, isTrue);
+      expect(bubble().interaction?.pressed, isFalse);
       await second.moveTo(
         tester.getCenter(find.byKey(const ValueKey('voice-target-cancel'))),
       );
@@ -219,9 +223,9 @@ void main() {
       }
       await second.up();
       await tester.pumpAndSettle();
-      expect(touch().pressed, isFalse);
+      expect(tester.getRect(voice), rect);
       expect(sent, hasLength(1));
-      expect(face, home ? findsOneWidget : findsNothing);
+      expect(face, findsOneWidget);
     });
   }
 
@@ -490,8 +494,14 @@ void main() {
       Color bubbleColor() =>
           (tester.widget<Container>(container).decoration! as BoxDecoration)
               .color!;
-      expect(bubbleColor(), colors.brand);
-      expect(tester.widget<Text>(transcript).style!.color, colors.onBrand);
+      expect(
+        bubbleColor(),
+        mode == ThemeMode.light ? colors.bgPrimary : colors.brand,
+      );
+      expect(
+        tester.widget<Text>(transcript).style!.color,
+        mode == ThemeMode.light ? colors.labelSecondary : colors.onBrand,
+      );
       await gesture.moveTo(
         tester.getCenter(find.byKey(const ValueKey('voice-target-cancel'))),
       );
@@ -505,7 +515,10 @@ void main() {
         tester.getCenter(find.byKey(const ValueKey('voice-target-revise'))),
       );
       await tester.pump();
-      expect(bubbleColor(), colors.brand);
+      expect(
+        bubbleColor(),
+        mode == ThemeMode.light ? colors.bgPrimary : colors.brand,
+      );
       expect(tester.widget<Text>(find.text('编辑')).style!.color, colors.onBrand);
       await gesture.cancel();
       await tester.pumpAndSettle();

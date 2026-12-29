@@ -21,15 +21,6 @@ import 'package:towork/theme/app_colors.dart';
 
 import '../test/support/free/fake_speech.dart';
 
-class _Preview implements AppearanceSettingStore<bool> {
-  bool enabled = false;
-  @override
-  Future<bool> load() async => enabled;
-  @override
-  Future<void> save(bool value) async => enabled = value;
-}
-
-/// Compare the same Flutter widgets, text, gesture and device in both modes.
 /// All input and settings stay in memory. No microphone, network or credentials.
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -51,8 +42,6 @@ void main() {
           currentAppearanceSkinProvider.overrideWithValue(
             AppearanceSkin.standard,
           ),
-          lightPreviewBuildProvider.overrideWithValue(true),
-          whitePreviewStoreProvider.overrideWithValue(_Preview()),
           speechInputProvider.overrideWithValue(speech),
           prefetchOfflineSpeechProvider.overrideWithValue(() {}),
         ],
@@ -99,16 +88,15 @@ void main() {
         }
       }
 
-      Future<void> compare(String name) async {
-        for (final white in [false, true]) {
-          await scope.read(lightToneProvider.notifier).select(white);
-          await tester.pumpAndSettle();
-          final colors = AppColors.of(tester.element(keyed('home-greeting')));
-          expect(colors.whitePreview, white);
-          await capture('${white ? 'white' : 'paper'}-$name');
-        }
+      Future<void> record(String name) async {
+        await tester.pumpAndSettle();
+        await capture('white-$name');
       }
 
+      expect(
+        AppColors.of(tester.element(keyed('home-greeting'))),
+        same(AppColors.light),
+      );
       final targets = [
         'chat-header-menu',
         'chat-header-glass',
@@ -117,7 +105,7 @@ void main() {
       final frames = {
         for (final key in targets) key: tester.getRect(keyed(key)),
       };
-      await compare('home');
+      await record('home');
       for (final key in targets) {
         expect(tester.getRect(keyed(key)), frames[key]);
       }
@@ -132,25 +120,18 @@ void main() {
 
       final voice = keyed('voice-input');
       for (final scene in ['press', 'hint']) {
-        for (final white in [false, true]) {
-          await scope.read(lightToneProvider.notifier).select(white);
-          await tester.pumpAndSettle();
-          final name = '${white ? 'white' : 'paper'}-$scene';
-          if (scene == 'press') {
-            final contact = await tester.startGesture(tester.getCenter(voice));
-            await capture(name, contact: contact);
-          } else {
-            await tester.tap(voice);
-            await capture(name);
-            expect(find.text('按住开始录音，松开发送'), findsOneWidget);
-          }
-          await tester.pumpAndSettle();
-          expect(speech.preparations, 0);
-          expect(
-            tester.getRect(keyed('chat-composer')),
-            frames['chat-composer'],
-          );
+        final name = 'white-$scene';
+        if (scene == 'press') {
+          final contact = await tester.startGesture(tester.getCenter(voice));
+          await capture(name, contact: contact);
+        } else {
+          await tester.tap(voice);
+          await capture(name);
+          expect(find.text('按住开始录音，松开发送'), findsOneWidget);
         }
+        await tester.pumpAndSettle();
+        expect(speech.preparations, 0);
+        expect(tester.getRect(keyed('chat-composer')), frames['chat-composer']);
       }
       final hold = await tester.startGesture(
         tester.getCenter(keyed('voice-input')),
@@ -162,22 +143,22 @@ void main() {
       for (final level in [.12, .23, .59, .76, .47, .35, .56, .24, .1]) {
         speech.bus.add(SpeechEvent(id, SpeechEventKind.level, level: level));
       }
-      await compare('listening');
+      await record('listening');
       const short = '明天下午三点提醒我开会';
       speech.emit(id, SpeechEventKind.partial, text: short);
-      await compare('transcript');
+      await record('transcript');
       expect(find.text(short), findsOneWidget);
       for (final zone in ['cancel', 'revise']) {
         final target = keyed('voice-target-$zone');
         await hold.moveTo(tester.getCenter(target));
-        await compare(zone);
+        await record(zone);
         expect(find.text(zone == 'cancel' ? '松开取消' : '松开编辑'), findsOneWidget);
       }
       const long =
           '明天下午三点提醒我开会。把今天讨论的三个方案整理好，写明成本、需要的人手和预计完成时间。'
           '会前半小时再检查一遍演示文件，记得带上上周大家给的反馈。';
       speech.emit(id, SpeechEventKind.partial, text: long);
-      await compare('long');
+      await record('long');
       await hold.up();
       await tester.pump();
       speech.emit(id, SpeechEventKind.finalResult, text: long);
@@ -186,7 +167,7 @@ void main() {
       expect(tester.widget<TextField>(field).controller!.text, long);
       expect(keyed('voice-live-panel'), findsNothing);
       await tester.enterText(field, short);
-      await compare('keyboard');
+      await record('keyboard');
       expect(tester.widget<TextField>(field).controller!.text, short);
       expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
       expect(speech.starts, [id]);

@@ -533,7 +533,7 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('软绒快问保留上沿纹理、透明语音槽和横屏可编辑区域 $brightness', (tester) async {
+    testWidgets('软绒快问保留上沿纹理、透明语音区和横屏可编辑区域 $brightness', (tester) async {
       await tester.runAsync(() => ReferenceFelt.forBrightness(brightness));
       await mount(
         tester,
@@ -550,10 +550,13 @@ void main() {
           tester.widget<DecoratedBox>(surface).decoration as BoxDecoration;
       expect(decoration.gradient, palette.recordingBackground);
       expect(PlushEdgeScope.referenceHomeOf(tester.element(greeting)), isTrue);
-      final inset = tester.widget<WinterVoiceInset>(
-        find.byType(WinterVoiceInset),
-      );
-      final plate = (inset.child as Container).decoration as BoxDecoration;
+      final host = find
+          .ancestor(
+            of: find.byType(VoicePrompt),
+            matching: find.byType(Container),
+          )
+          .first;
+      final plate = tester.widget<Container>(host).decoration as BoxDecoration;
       expect(plate.color, Colors.transparent);
       final rect = tester.getRect(find.byKey(const ValueKey('chat-composer')));
       final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -611,9 +614,7 @@ void main() {
       final palette = WinterHomePalette.of(tester.element(live));
       expect(
         bubble.color,
-        brightness == Brightness.light
-            ? Color.lerp(palette.composer, palette.warmMarker, .25)
-            : palette.rail,
+        brightness == Brightness.light ? palette.composer : palette.rail,
       );
       final edge = tester.widget<PlushEdge>(
         find.ancestor(of: live, matching: find.byType(PlushEdge)).first,

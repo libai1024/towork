@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:towork/app/appearance_skin_provider.dart';
 import 'package:towork/app/attachment_provider.dart';
 import 'package:towork/core/widgets/glass_surface.dart';
 import 'package:towork/features/chat/view_models/speech_capture_controller.dart';
@@ -30,12 +29,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 844);
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [whiteLightEnabledProvider.overrideWithValue(true)],
-        child: const ToWorkApp(),
-      ),
-    );
+    await tester.pumpWidget(ProviderScope(child: const ToWorkApp()));
     await tester.pumpAndSettle();
     final rails = [key('chat-header-menu'), key('chat-header-glass')];
     final composer = key('chat-composer');
@@ -80,9 +74,7 @@ void main() {
         boxes
             .map((b) => b.decoration)
             .whereType<BoxDecoration>()
-            .any(
-              (d) => d.border?.top.color == AppColors.whiteLight.labelSecondary,
-            ),
+            .any((d) => d.border?.top.color == AppColors.light.labelSecondary),
         isTrue,
       );
     }
@@ -104,10 +96,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [
-          whiteLightEnabledProvider.overrideWithValue(true),
-          chatAttachmentsEnabledProvider.overrideWithValue(true),
-        ],
+        overrides: [chatAttachmentsEnabledProvider.overrideWithValue(true)],
         child: const ToWorkApp(),
       ),
     );
@@ -121,7 +110,7 @@ void main() {
         plate.any((s) => s.shadows == WhiteLightSurfaces.railShadows),
         isFalse,
       );
-      final tint = AppColors.whiteLight.bgPrimary.withValues(
+      final tint = AppColors.light.bgPrimary.withValues(
         alpha: glass.opacity ?? .92,
       );
       expect(plate.any((s) => s.color == tint), isTrue);
@@ -171,7 +160,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
-        theme: AppTheme.whiteLight,
+        theme: AppTheme.light,
         locale: Locale(language),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: appLocalizationDelegates,
@@ -266,7 +255,7 @@ void main() {
             find.ancestor(of: phrase, matching: find.byType(RecordingSurface)),
           )
           .color;
-      final c = AppColors.whiteLight;
+      final c = AppColors.light;
       final cancel = zone == VoiceZone.cancel;
       expect(background, cancel ? c.overdueSurface : c.bgPrimary);
       expect(ink, cancel ? c.overdueForeground : c.labelPrimary);

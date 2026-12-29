@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:towork/features/chat/widgets/voice_waveform.dart';
 import 'package:towork/app/appearance_skin_provider.dart';
 import 'package:towork/app/model_settings_provider.dart';
 import 'package:towork/app/providers.dart';
@@ -27,12 +27,7 @@ void main() {
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
           ProviderScope(
-            overrides: [
-              currentAppearanceSkinProvider.overrideWithValue(skin),
-              whiteLightEnabledProvider.overrideWithValue(
-                skin == AppearanceSkin.standard,
-              ),
-            ],
+            overrides: [currentAppearanceSkinProvider.overrideWithValue(skin)],
             child: const ToWorkApp(),
           ),
         );
@@ -267,10 +262,7 @@ void main() {
       await tester.pumpAndSettle();
       final voice = find.byKey(const ValueKey('voice-input'));
       expect(
-        find.descendant(
-          of: voice,
-          matching: find.byIcon(LucideIcons.audioLines),
-        ),
+        find.descendant(of: voice, matching: find.byType(VoicePromptWave)),
         findsOneWidget,
       );
       expect(

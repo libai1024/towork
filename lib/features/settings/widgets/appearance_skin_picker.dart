@@ -9,6 +9,7 @@ import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/felt_face.dart';
 import '../../../domain/settings/appearance_skin.dart';
 import 'settings_shared.dart';
+import 'skin_preview.dart';
 
 class AppearanceSkinPicker extends ConsumerStatefulWidget {
   const AppearanceSkinPicker({super.key});
@@ -38,6 +39,8 @@ class _AppearanceSkinPickerState extends ConsumerState<AppearanceSkinPicker> {
           children: [
             for (final skin in AppearanceSkin.values)
               SheetOptionRow(
+                key: ValueKey(skin),
+                leading: SkinPreview(skin: skin),
                 title: switch (skin) {
                   AppearanceSkin.standard =>
                     context.strings.appearanceSkinStandard,

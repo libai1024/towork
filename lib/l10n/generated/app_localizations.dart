@@ -8199,30 +8199,6 @@ abstract class AppLocalizations {
   /// **'New data'**
   String get newData;
 
-  /// No description provided for @warmWhiteLight.
-  ///
-  /// In en, this message translates to:
-  /// **'Warm white'**
-  String get warmWhiteLight;
-
-  /// No description provided for @warmWhiteLightHint.
-  ///
-  /// In en, this message translates to:
-  /// **'In light mode, give chats and the message field a softer white background with Paper and Ink.'**
-  String get warmWhiteLightHint;
-
-  /// No description provided for @whiteLightPreview.
-  ///
-  /// In en, this message translates to:
-  /// **'Claude White preview'**
-  String get whiteLightPreview;
-
-  /// No description provided for @whiteLightPreviewHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Use Light mode with Paper and Ink. Turn off the preview to compare with the original.'**
-  String get whiteLightPreviewHint;
-
   /// No description provided for @appearanceSkin.
   ///
   /// In en, this message translates to:
@@ -8232,13 +8208,13 @@ abstract class AppLocalizations {
   /// No description provided for @appearanceSkinStandard.
   ///
   /// In en, this message translates to:
-  /// **'Paper and Ink (default)'**
+  /// **'Warm white (default)'**
   String get appearanceSkinStandard;
 
   /// No description provided for @appearanceSkinWinterPlush.
   ///
   /// In en, this message translates to:
-  /// **'Winter Plush'**
+  /// **'Winter Fleece'**
   String get appearanceSkinWinterPlush;
 
   /// No description provided for @appearance.

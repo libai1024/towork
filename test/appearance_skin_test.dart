@@ -69,8 +69,9 @@ void main() {
     ThemeData theme() => Theme.of(tester.element(picker));
     expect(theme().brightness, Brightness.dark);
     expect(theme().extension<AppSkinTheme>(), isNull);
-    final winter = find.text('冬日软绒');
+    final winter = find.text('冬日暖绒');
     await tester.ensureVisible(winter);
+    await tester.pumpAndSettle();
     await tester.tap(winter);
     await tester.pumpAndSettle();
     expect(storage.skin, AppearanceSkin.winterPlush);
@@ -80,9 +81,10 @@ void main() {
 
     await open();
     expect(theme().extension<AppSkinTheme>(), AppSkinTheme.winter);
-    final classic = find.text('暖纸墨迹（默认）');
-    await tester.ensureVisible(classic);
-    await tester.tap(classic);
+    final standard = find.text('暖白底色（默认）');
+    await tester.ensureVisible(standard);
+    await tester.pumpAndSettle();
+    await tester.tap(standard);
     await tester.pumpAndSettle();
     expect(storage.skin, AppearanceSkin.standard);
     expect(theme().extension<AppSkinTheme>(), isNull);

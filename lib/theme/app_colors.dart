@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_skin_theme.dart';
+
 /// 暖纸 墨色 一点陶土橙（DESIGN.md §色彩）。
 ///
 /// 界面九成以上是暖白纸面与墨色文字；陶土橙 [accent] 只留给「此刻最重要的
@@ -8,7 +10,6 @@ import 'package:flutter/material.dart';
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
-    this.whitePreview = false,
     required this.brand,
     required this.brandHover,
     required this.brandActive,
@@ -39,8 +40,6 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.toastBackground,
     required this.onToast,
   });
-
-  final bool whitePreview;
 
   // 品牌与语义色
   final Color brand;
@@ -94,7 +93,7 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Contrast aid for the small, pale controls on the white composer.
   Border? composerControlBorder(BuildContext context) =>
-      whitePreview &&
+      AppSkinTheme.warmWhiteOf(context) &&
           (MediaQuery.highContrastOf(context) ||
               MediaQuery.accessibleNavigationOf(context))
       ? Border.all(color: labelSecondary)
@@ -161,13 +160,13 @@ class AppColors extends ThemeExtension<AppColors> {
     Color(0xFF6A625C),
   ];
 
-  /// 月之亮面
+  /// 暖白底色
   static const light = AppColors(
     brand: Color(0xFF141413),
     brandHover: Color(0xFF30302E),
     brandActive: Color(0xFF000000),
     accent: Color(0xFFC15F3C),
-    accentText: Color(0xFFA84E2C),
+    accentText: Color(0xFFA44C2A),
     accentSoft: Color(0xFFF5E6DE),
     red: Color(0xFF7C4B45),
     green: Color(0xFF4E6E56),
@@ -178,35 +177,20 @@ class AppColors extends ThemeExtension<AppColors> {
     pink: Color(0xFF83505C),
     bgGround: Color(0xFFFAF9F5),
     bgPrimary: Color(0xFFFFFFFF),
-    bgSecondary: Color(0xFFF5F4EE),
-    bgTertiary: Color(0xFFF0EEE6),
+    bgSecondary: Color(0xFFF7F6F3),
+    bgTertiary: Color(0xFFF3F3F0),
     labelPrimary: Color(0xFF141413),
-    labelSecondary: Color(0xFF5E5D59),
-    labelTertiary: Color(0xFF64635E),
-    labelQuaternary: Color(0xFF64635E),
-    fill1: Color(0xFFF0EEE6),
-    fill2: Color(0xFFE8E6DC),
+    labelSecondary: Color(0xFF585853),
+    labelTertiary: Color(0xFF65655E),
+    labelQuaternary: Color(0xFF65655E),
+    fill1: Color(0xFFF0F0EC),
+    fill2: Color(0xFFE8E7E2),
     fill3: Color(0x2A000000),
     fill4: Color(0x40000000),
-    separator: Color(0xFFE8E6DC),
+    separator: Color(0xFFE2E1DC),
     scrim: Color(0x99000000),
     toastBackground: Color(0xFF141413),
     onToast: Color(0xFFFAF9F5),
-  );
-
-  /// Comparison build only. Use the existing paper and ink, with more
-  /// neutral supporting surfaces and a distinct white foreground layer.
-  static final whiteLight = light.copyWith(
-    whitePreview: true,
-    bgSecondary: const Color(0xFFF7F6F3),
-    bgTertiary: const Color(0xFFF3F3F0),
-    fill1: const Color(0xFFF0F0EC),
-    fill2: const Color(0xFFE8E7E2),
-    separator: const Color(0xFFE2E1DC),
-    labelSecondary: const Color(0xFF585853),
-    labelTertiary: const Color(0xFF65655E),
-    labelQuaternary: const Color(0xFF65655E),
-    accentText: const Color(0xFFA44C2A),
   );
 
   /// 月之暗面
@@ -247,7 +231,6 @@ class AppColors extends ThemeExtension<AppColors> {
 
   @override
   AppColors copyWith({
-    bool? whitePreview,
     Color? brand,
     Color? brandHover,
     Color? brandActive,
@@ -279,7 +262,6 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? onToast,
   }) {
     return AppColors(
-      whitePreview: whitePreview ?? this.whitePreview,
       brand: brand ?? this.brand,
       brandHover: brandHover ?? this.brandHover,
       brandActive: brandActive ?? this.brandActive,
@@ -317,7 +299,6 @@ class AppColors extends ThemeExtension<AppColors> {
     if (other is! AppColors) return this;
     Color l(Color a, Color b) => Color.lerp(a, b, t)!;
     return AppColors(
-      whitePreview: t < .5 ? whitePreview : other.whitePreview,
       brand: l(brand, other.brand),
       brandHover: l(brandHover, other.brandHover),
       brandActive: l(brandActive, other.brandActive),

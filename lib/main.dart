@@ -90,10 +90,7 @@ class ToWorkApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: appLocalizationDelegates,
       localeListResolutionCallback: resolveAppLocale,
-      theme: AppTheme.lightFor(
-        skin,
-        whitePreview: ref.watch(whiteLightEnabledProvider),
-      ),
+      theme: AppTheme.lightFor(skin),
       darkTheme: AppTheme.darkFor(skin),
       themeMode: themeMode,
       themeAnimationDuration: AppFrame.themeDuration(context, skin),

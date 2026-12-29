@@ -94,6 +94,32 @@ void _paintFeltExterior(
       Matrix4.identity().storage,
     );
 
+  if (!dark) {
+    // Lift the oatmeal tint in the original strands without erasing gaps.
+    undercoat.colorFilter = const ColorFilter.matrix([
+      .65,
+      0,
+      0,
+      0,
+      89,
+      0,
+      .65,
+      0,
+      0,
+      93,
+      0,
+      0,
+      .65,
+      0,
+      98,
+      0,
+      0,
+      0,
+      1,
+      0,
+    ]);
+  }
+
   // Batch crisp individual tapered angora/cashmere strands into 3 lighting tiers.
   final roots = List.generate(3, (_) => Path());
   final tips = List.generate(3, (_) => Path());
@@ -163,14 +189,14 @@ void _paintFeltExterior(
   } else {
     final gain = isComposer ? 1.0 : .95;
     rootColors = [
-      const Color(0xFFCDB9A5).withValues(alpha: .46 * gain),
-      const Color(0xFFDCC9B4).withValues(alpha: .54 * gain),
-      const Color(0xFFE6D8C8).withValues(alpha: .60 * gain),
+      const Color(0xFFCDC9BF).withValues(alpha: .46 * gain),
+      const Color(0xFFE7E4DC).withValues(alpha: .54 * gain),
+      const Color(0xFFFFFEFA).withValues(alpha: .60 * gain),
     ];
     tipColors = [
-      const Color(0xFFE8DDD0).withValues(alpha: .26 * gain),
-      const Color(0xFFF0E6DC).withValues(alpha: .30 * gain),
-      const Color(0xFFF6EFE6).withValues(alpha: .34 * gain),
+      const Color(0xFFE8E6DE).withValues(alpha: .26 * gain),
+      const Color(0xFFF9F8F4).withValues(alpha: .30 * gain),
+      const Color(0xFFFFFFFF).withValues(alpha: .34 * gain),
     ];
     rootWidths = isComposer ? const [.86, .68, .54] : const [.76, .62, .48];
     tipWidths = isComposer ? const [.38, .30, .23] : const [.33, .27, .20];
