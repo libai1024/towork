@@ -101,11 +101,18 @@ void main() {
         final option = find.byKey(ValueKey(skin));
         await tester.ensureVisible(option);
         await tester.pumpAndSettle();
-        await tester.tap(option);
+        if (skin == AppearanceSkin.winterPlush) {
+          await tester.drag(
+            find.byKey(const ValueKey('skin-gallery')),
+            const Offset(-88, 0),
+          );
+        } else {
+          await tester.tap(option);
+        }
         await tester.pumpAndSettle();
         expect(store.selected, skin);
         expect(scope.read(currentAppearanceSkinProvider), skin);
-        if (skin == AppearanceSkin.values.last) await capture('picker');
+        await capture('picker');
         router.go(AppRoutes.home);
         await tester.pumpAndSettle();
         expect(voice.hitTestable(), findsOneWidget);

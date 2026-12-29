@@ -14,6 +14,7 @@ import '../../../core/ai/model_identity_label.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_skin_theme.dart';
+import '../../../theme/summer_surf_palette.dart';
 import '../../../theme/app_text_styles.dart';
 import 'chat_model_picker.dart';
 
@@ -46,7 +47,8 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final raised = AppSkinTheme.warmWhiteOf(context);
+    final surf = SummerSurfPalette.maybeOf(context);
+    final raised = surf != null || AppSkinTheme.warmWhiteOf(context);
     final model = ref.watch(chatModelProvider);
     final accounts = ref.watch(liveModelAccountsProvider);
     final account = accounts?.connectedActive;
@@ -97,7 +99,10 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
               constraints: const BoxConstraints(minHeight: 52),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
-                color: colors.fill1,
+                color: surf?.model ?? colors.fill1,
+                border: surf == null
+                    ? null
+                    : Border.all(color: surf.rim, width: .8),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -155,8 +160,14 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
             constraints: BoxConstraints(minHeight: raised ? 36 : 44),
             decoration: raised
                 ? BoxDecoration(
-                    color: colors.bgTertiary,
-                    border: colors.composerControlBorder(context),
+                    color: surf?.model ?? colors.bgTertiary,
+                    border: surf == null
+                        ? colors.composerControlBorder(context)
+                        : Border.all(
+                            color: surf.rim,
+                            width: .8,
+                            strokeAlign: BorderSide.strokeAlignOutside,
+                          ),
                     borderRadius: BorderRadius.circular(20),
                   )
                 : null,

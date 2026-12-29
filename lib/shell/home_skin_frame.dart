@@ -6,19 +6,20 @@ import 'package:flutter/services.dart';
 
 import '../core/widgets/plush_edge.dart';
 import '../theme/app_colors.dart';
+import '../theme/summer_surf_palette.dart';
 import '../theme/winter_home_palette.dart';
 
 /// Installs the approved canvas tones only on the isolated home presentation.
-class WinterHomeFrame extends StatefulWidget {
-  const WinterHomeFrame({super.key, required this.child});
+class HomeSkinFrame extends StatefulWidget {
+  const HomeSkinFrame({super.key, required this.child});
 
   final Widget child;
 
   @override
-  State<WinterHomeFrame> createState() => _WinterHomeFrameState();
+  State<HomeSkinFrame> createState() => _HomeSkinFrameState();
 }
 
-class _WinterHomeFrameState extends State<WinterHomeFrame> {
+class _HomeSkinFrameState extends State<HomeSkinFrame> {
   static const _chrome = MethodChannel('towork/window-appearance');
   Brightness? _styled;
 
@@ -55,22 +56,26 @@ class _WinterHomeFrameState extends State<WinterHomeFrame> {
     final theme = Theme.of(context);
     final colors = AppColors.of(context);
     final palette = WinterHomePalette.of(context);
+    final surf = PlushEdgeScope.isHomeOf(context)
+        ? SummerSurfPalette.maybeOf(context)
+        : null;
     final nativeInset =
         _styled != null &&
         !kIsWeb &&
         defaultTargetPlatform == TargetPlatform.macOS;
     return Theme(
-      data: _styled == null
+      data: _styled == null && surf == null
           ? theme
           : theme.copyWith(
               extensions: [
                 for (final value in theme.extensions.values)
                   if (value is! AppColors) value,
-                colors.copyWith(
-                  bgGround: palette.center,
-                  bgSecondary: palette.left,
-                  separator: palette.hairline,
-                ),
+                surf?.homeColors(colors) ??
+                    colors.copyWith(
+                      bgGround: palette.center,
+                      bgSecondary: palette.left,
+                      separator: palette.hairline,
+                    ),
               ],
             ),
       child: Column(

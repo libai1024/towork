@@ -36,7 +36,7 @@ void main() {
     final bar = byKey('chat-composer');
     final add = byKey('add-attachment');
     final field = byKey('chat-text-input');
-    for (final style in ['white', 'winter', 'dark']) {
+    for (final style in ['white', 'winter', 'summer', 'dark']) {
       final key = GlobalKey();
       await tester.pumpWidget(
         RepaintBoundary(
@@ -50,11 +50,11 @@ void main() {
                   inputMode: 'keyboard',
                 ),
               ),
-              currentAppearanceSkinProvider.overrideWithValue(
-                style == 'winter'
-                    ? AppearanceSkin.winterPlush
-                    : AppearanceSkin.standard,
-              ),
+              currentAppearanceSkinProvider.overrideWithValue(switch (style) {
+                'winter' => AppearanceSkin.winterPlush,
+                'summer' => AppearanceSkin.summerSurf,
+                _ => AppearanceSkin.standard,
+              }),
               userProfileProvider.overrideWithValue(
                 const UserProfile(nickname: 'Nova', tier: '免费版'),
               ),
@@ -130,7 +130,7 @@ void main() {
       final original = controller.value;
       expect(find.byTooltip('发送消息').hitTestable(), findsOneWidget);
       await capture('draft');
-      if (style == 'white' || style == 'winter') {
+      if (style != 'dark') {
         await tester.tap(add);
         await capture('menu');
         await tester.tap(byKey('composer-model-menu'));

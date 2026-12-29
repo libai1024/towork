@@ -38,7 +38,8 @@ class VoiceGestureGeometry {
       ..close();
   }
 
-  Path get base {
+  /// The open waterline avoids stroking the bottom and sides of the viewport.
+  Path get crestLine {
     final w = size.width;
     return Path()
       ..moveTo(0, crest + .096 * unit)
@@ -49,11 +50,13 @@ class VoiceGestureGeometry {
         crest - .032 * unit,
         w,
         crest + .096 * unit,
-      )
-      ..lineTo(w, size.height)
-      ..lineTo(0, size.height)
-      ..close();
+      );
   }
+
+  Path get base => crestLine
+    ..lineTo(size.width, size.height)
+    ..lineTo(0, size.height)
+    ..close();
 
   VoiceZone hit(Offset point) {
     if (wing(true).contains(point)) return VoiceZone.cancel;

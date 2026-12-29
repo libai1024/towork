@@ -248,6 +248,9 @@ void main() {
     skin.fail = false;
     await resume();
     expect(AppSkinTheme.warmWhiteOf(panel()), isTrue);
+    skin.choice = AppearanceSkin.summerSurf;
+    await resume();
+    expect(AppSkinTheme.summerOf(panel()), isTrue);
     expect(skin.writes, isEmpty);
   });
 
@@ -261,14 +264,20 @@ void main() {
     const caret = TextSelection.collapsed(offset: 3);
     editor.controller!.selection = caret;
     final oldState = tester.state<EditableTextState>(find.byType(EditableText));
-    await scope
-        .read(appearanceSkinProvider.notifier)
-        .select(AppearanceSkin.winterPlush);
-    await tester.pumpAndSettle();
-    expect(
-      tester.state<EditableTextState>(find.byType(EditableText)),
-      same(oldState),
-    );
+    for (final skin in [
+      AppearanceSkin.winterPlush,
+      AppearanceSkin.summerSurf,
+      AppearanceSkin.standard,
+    ]) {
+      await scope.read(appearanceSkinProvider.notifier).select(skin);
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<EditableTextState>(find.byType(EditableText)),
+        same(oldState),
+      );
+      expect(editor.focusNode!.hasFocus, isTrue);
+      expect(editor.controller!.value.selection, caret);
+    }
     expect(editor.controller!.text, '正在输入的文字');
     expect(editor.controller!.selection, caret);
     expect(editor.focusNode!.hasFocus, isTrue);

@@ -25,6 +25,7 @@ import '../../../core/ai/model_identity.dart';
 import '../../../core/widgets/app_anchored_popover.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/glass_surface.dart';
+import '../../../theme/app_skin_theme.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import 'chat_model_picker_row.dart';
@@ -167,6 +168,9 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
           constraints: const BoxConstraints(maxHeight: 300),
           child: GlassSurface(
             key: const ValueKey('model-picker'),
+            homeSurface: AppSkinTheme.summerOf(context)
+                ? HomeSurface.rail
+                : null,
             radius: 14,
             padding: const EdgeInsets.all(4),
             child: !ready

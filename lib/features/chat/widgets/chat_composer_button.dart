@@ -4,6 +4,7 @@ import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_skin_theme.dart';
+import '../../../theme/summer_surf_palette.dart';
 
 /// The visible disc and its tap area are independent. In the single-row
 /// composer both end controls keep the same inset when the action changes.
@@ -32,16 +33,17 @@ class ChatComposerButton extends StatelessWidget {
     final c = AppColors.of(context);
     final felt = PlushEdgeScope.referenceHomeOf(context);
     final white = AppSkinTheme.warmWhiteOf(context);
-    final disc = singleRow && (!felt || filled) || white && !filled;
-    final color = filled
-        ? c.labelPrimary
-        : felt
-        ? Colors.transparent
-        : white
-        ? c.bgTertiary
-        : singleRow
-        ? c.fill1
-        : Colors.transparent;
+    final surf = SummerSurfPalette.maybeOf(context);
+    final disc =
+        (singleRow && (!felt || filled)) ||
+        ((white || surf != null) && !filled);
+    final color = switch ((filled, surf)) {
+      (true, _) => surf?.action ?? c.labelPrimary,
+      (false, final palette?) => palette.disc,
+      _ when felt => Colors.transparent,
+      _ when white => c.bgTertiary,
+      _ => singleRow ? c.fill1 : Colors.transparent,
+    };
     return Tooltip(
       message: label,
       excludeFromSemantics: true,
@@ -61,13 +63,19 @@ class ChatComposerButton extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: filled ? null : c.composerControlBorder(context),
+                  border: filled
+                      ? null
+                      : surf == null
+                      ? c.composerControlBorder(context)
+                      : Border.all(color: surf.discEdge, width: .7),
                   color: color,
                 ),
                 child: Icon(
                   icon,
                   size: disc ? 20 : 22,
-                  color: filled ? c.bgPrimary : c.labelPrimary,
+                  color: filled
+                      ? surf?.onAction ?? c.bgPrimary
+                      : surf?.ink ?? c.labelPrimary,
                 ),
               ),
             ),

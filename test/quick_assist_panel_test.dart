@@ -17,6 +17,8 @@ import 'package:towork/core/widgets/felt_face.dart';
 import 'package:towork/core/widgets/plush_edge.dart';
 import 'package:towork/domain/settings/appearance_skin.dart';
 import 'package:towork/features/chat/widgets/winter_recording.dart';
+import 'package:towork/features/chat/widgets/summer_recording.dart';
+import 'package:towork/theme/summer_surf_palette.dart';
 import 'package:towork/features/chat/widgets/voice_input_surface.dart';
 import 'package:towork/theme/winter_home_palette.dart';
 import 'package:towork/app/navigation_requests.dart';
@@ -533,6 +535,37 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
+    testWidgets('夏日快问的录音、转写和主窗口共用水色 $brightness', (tester) async {
+      await mount(
+        tester,
+        _Host(const AssistLaunch(voice: true)),
+        skin: AppearanceSkin.summerSurf,
+        themeMode: brightness == Brightness.light
+            ? ThemeMode.light
+            : ThemeMode.dark,
+      );
+      final id = speech.starts.single;
+      speech.emit(id, SpeechEventKind.partial, text: '记下一个想法');
+      await tester.pumpAndSettle();
+      final back = find.byType(SummerRecordingBackdrop);
+      expect(back, findsOneWidget);
+      final panel = find.byKey(const ValueKey('quick-assist-surface'));
+      final palette = SummerSurfPalette.maybeOf(tester.element(panel))!;
+      expect(tester.widget<SummerRecordingBackdrop>(back).surf, same(palette));
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('voice-live-text')))
+            .style!
+            .color,
+        palette.ink,
+      );
+      expect(
+        tester.getRect(panel).intersect(tester.getRect(back)),
+        tester.getRect(back),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('软绒快问保留上沿纹理、透明语音区和横屏可编辑区域 $brightness', (tester) async {
       await tester.runAsync(() => ReferenceFelt.forBrightness(brightness));
       await mount(

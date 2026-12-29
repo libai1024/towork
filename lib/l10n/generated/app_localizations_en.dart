@@ -4914,6 +4914,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceSkinWinterPlush => 'Winter Fleece';
 
   @override
+  String get appearanceSkinSummerSurf => 'Summer Surf';
+
+  @override
   String get appearance => 'Appearance';
 
   @override

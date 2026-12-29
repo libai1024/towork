@@ -10,6 +10,7 @@ import 'package:towork/app/appearance_skin_provider.dart';
 import 'package:towork/app/speech_provider.dart';
 import 'package:towork/core/widgets/app_toast.dart';
 import 'package:towork/core/widgets/felt_face.dart';
+import 'package:towork/core/widgets/voice_prompt_wave.dart';
 import 'package:towork/domain/settings/appearance_skin.dart';
 import 'package:towork/domain/speech/speech_input.dart';
 import 'package:towork/features/chat/widgets/voice_waveform.dart';

@@ -8217,6 +8217,12 @@ abstract class AppLocalizations {
   /// **'Winter Fleece'**
   String get appearanceSkinWinterPlush;
 
+  /// No description provided for @appearanceSkinSummerSurf.
+  ///
+  /// In en, this message translates to:
+  /// **'Summer Surf'**
+  String get appearanceSkinSummerSurf;
+
   /// No description provided for @appearance.
   ///
   /// In en, this message translates to:

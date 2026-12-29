@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:towork/features/chat/widgets/voice_waveform.dart';
+import 'package:towork/core/widgets/voice_prompt_wave.dart';
 import 'package:towork/app/appearance_skin_provider.dart';
 import 'package:towork/app/model_settings_provider.dart';
 import 'package:towork/app/providers.dart';

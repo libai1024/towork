@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'app_skin_theme.dart';
-
 /// 暖纸 墨色 一点陶土橙（DESIGN.md §色彩）。
 ///
 /// 界面九成以上是暖白纸面与墨色文字；陶土橙 [accent] 只留给「此刻最重要的
@@ -91,11 +89,10 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Foreground on the monochrome primary action in both themes.
   Color get onBrand => bgPrimary;
 
-  /// Contrast aid for the small, pale controls on the white composer.
+  /// Keep secondary controls distinct on solid accessibility surfaces.
   Border? composerControlBorder(BuildContext context) =>
-      AppSkinTheme.warmWhiteOf(context) &&
-          (MediaQuery.highContrastOf(context) ||
-              MediaQuery.accessibleNavigationOf(context))
+      MediaQuery.highContrastOf(context) ||
+          MediaQuery.accessibleNavigationOf(context)
       ? Border.all(color: labelSecondary)
       : null;
 

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_skin_theme.dart';
+import '../../theme/summer_surf_palette.dart';
 import '../../theme/app_text_styles.dart';
 import '../../theme/white_light_surfaces.dart';
 import '../../theme/winter_home_palette.dart';
@@ -13,8 +14,11 @@ import 'app_pressable.dart';
 import 'felt_face.dart';
 import 'plush_edge.dart';
 import 'quick_assist_felt_face.dart';
+import 'surf_foam_painter.dart';
 
-enum WinterSurface { rail, composer }
+part 'winter_glass.dart';
+
+enum HomeSurface { rail, composer }
 
 EdgeInsets winterComposerPadding(BuildContext context, bool mobile) {
   if (!PlushEdgeScope.referenceHomeOf(context)) {
@@ -28,8 +32,10 @@ EdgeInsets winterComposerPadding(BuildContext context, bool mobile) {
 double winterComposerRadius(BuildContext context, bool mobile) =>
     PlushEdgeScope.referenceHomeOf(context) ? (mobile ? 30 : 43) : 24;
 
-Color winterVoiceInk(BuildContext context) {
+Color voicePromptInk(BuildContext context) {
   final c = AppColors.of(context);
+  final surf = SummerSurfPalette.maybeOf(context);
+  if (surf != null) return surf.secondary;
   if (!PlushEdgeScope.referenceHomeOf(context)) return c.labelSecondary;
   return Color.lerp(
     c.labelPrimary,
@@ -38,8 +44,10 @@ Color winterVoiceInk(BuildContext context) {
   )!;
 }
 
-TextStyle winterVoicePrompt(BuildContext context, bool mobile) {
-  final ink = AppColors.of(context).labelPrimary;
+TextStyle voicePromptStyle(BuildContext context, bool mobile) {
+  final ink =
+      SummerSurfPalette.maybeOf(context)?.ink ??
+      AppColors.of(context).labelPrimary;
   if (!PlushEdgeScope.referenceHomeOf(context)) {
     return AppTextStyles.body.copyWith(color: ink, fontWeight: FontWeight.w500);
   }
@@ -63,7 +71,7 @@ class GlassSurface extends StatelessWidget {
     this.opacity,
     this.elevated = true,
     this.floatingRail = false,
-    this.winterSurface,
+    this.homeSurface,
     this.fringeExclusion,
   });
 
@@ -77,15 +85,15 @@ class GlassSurface extends StatelessWidget {
   /// Only the two home navigation controls float above the conversation.
   final bool floatingRail;
 
-  /// Only the opted-in home controls and the Quick Ask composer use felt.
-  final WinterSurface? winterSurface;
+  /// Opt in to seasonal rail or composer materials.
+  final HomeSurface? homeSurface;
 
   /// The voice gesture shares the composer, but must leave its fabric still.
   final GlobalKey? fringeExclusion;
 
   @override
   Widget build(BuildContext context) {
-    if (winterSurface == null) return _surface(context, null);
+    if (homeSurface == null) return _surface(context, null);
     return ReferenceFelt.buildWith(
       context,
       enabled: PlushEdgeScope.referenceHomeOf(context),
@@ -103,11 +111,15 @@ class GlassSurface extends StatelessWidget {
     final tint = dark ? c.bgTertiary : c.bgPrimary;
     final homeMaterial = PlushEdgeScope.referenceHomeOf(context);
     final fringe =
-        winterSurface != null &&
+        homeSurface != null &&
         (homeMaterial || dark) &&
         !opaque &&
         AppSkinTheme.edgeOf(context) != null;
-    final full = winterSurface == WinterSurface.composer;
+    final full = homeSurface == HomeSurface.composer;
+    final surf =
+        homeSurface != null || floatingRail || PlushEdgeScope.isHomeOf(context)
+        ? SummerSurfPalette.maybeOf(context)
+        : null;
     final white = AppSkinTheme.warmWhiteOf(context) && !opaque;
     final rail = white && floatingRail && !full;
     final palette = WinterHomePalette.of(context);
@@ -116,14 +128,16 @@ class GlassSurface extends StatelessWidget {
         : Color.lerp(c.bgGround, tint, full ? .83 : .58)!;
     final surface = DecoratedBox(
       decoration: ShapeDecoration(
-        color: fringe || rail
+        color: fringe || rail || surf != null
             ? null
             : tint.withValues(
                 alpha: opaque || (white && full)
                     ? 1
                     : opacity ?? (dark ? .88 : .92),
               ),
-        gradient: rail
+        gradient: surf != null
+            ? surf.film(composer: full)
+            : rail
             ? WhiteLightSurfaces.rail
             : !fringe
             ? null
@@ -145,7 +159,7 @@ class GlassSurface extends StatelessWidget {
         position: DecorationPosition.foreground,
         decoration: ShapeDecoration(
           shape: outline.copyWith(
-            side: fringe
+            side: fringe || surf != null
                 ? BorderSide.none
                 : white
                 ? (rail
@@ -160,7 +174,9 @@ class GlassSurface extends StatelessWidget {
           ),
         ),
         child: CustomPaint(
-          painter: !fringe
+          painter: surf != null
+              ? SurfFoamPainter(dark: dark, outline: outline, composer: full)
+              : !fringe
               ? null
               : !homeMaterial
               ? QuickAssistFeltFacePainter(
@@ -186,7 +202,9 @@ class GlassSurface extends StatelessWidget {
     final clipped = DecoratedBox(
       decoration: ShapeDecoration(
         shape: outline,
-        shadows: fringe && homeMaterial
+        shadows: surf != null
+            ? surf.shadows
+            : fringe && homeMaterial
             ? _winterShadows(dark: dark, full: full, palette: palette)
             : rail
             ? WhiteLightSurfaces.railShadows
@@ -225,7 +243,7 @@ class GlassSurface extends StatelessWidget {
         ),
       ),
     );
-    if (winterSurface == null) return clipped;
+    if (homeSurface == null) return clipped;
     return _GlassMaterialFringe(
       visible: fringe,
       exclusion: fringeExclusion,
@@ -241,101 +259,6 @@ class GlassSurface extends StatelessWidget {
       child: clipped,
     );
   }
-}
-
-LinearGradient _winterFaceGradient({
-  required bool dark,
-  required bool full,
-  required WinterHomePalette palette,
-}) {
-  if (dark) {
-    final body = full ? palette.composer : palette.rail;
-    final top = Color.lerp(body, palette.pile, full ? .44 : .46)!;
-    final shoulder = Color.lerp(body, palette.pile, full ? .19 : .21)!;
-    final deep = Color.lerp(body, palette.center, full ? .38 : .40)!;
-    return LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [top, shoulder, body, deep, Color.lerp(deep, body, .55)!],
-      stops: full ? const [0, .07, .26, .90, 1] : const [0, .11, .36, .84, 1],
-    );
-  }
-  if (!full) {
-    // Airy warm alabaster/cloud-cream pill matching the light concept top rail.
-    return LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        Color.lerp(palette.rail, Colors.white, .72)!,
-        palette.rail,
-        Color.lerp(palette.rail, palette.hairline, .2)!,
-      ],
-      stops: const [0, .58, 1],
-    );
-  }
-  // A white nap catches light over the slightly warmer underside.
-  return LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [
-      Color.lerp(palette.composer, palette.pile, .70)!,
-      Color.lerp(palette.composer, palette.pile, .37)!,
-      Color.lerp(palette.composer, palette.hairline, .28)!,
-    ],
-    stops: const [0, .42, 1],
-  );
-}
-
-List<BoxShadow> _winterShadows({
-  required bool dark,
-  required bool full,
-  required WinterHomePalette palette,
-}) {
-  if (dark) {
-    return [
-      BoxShadow(
-        color: Colors.black.withValues(alpha: full ? .56 : .48),
-        blurRadius: full ? 20 : 12,
-        spreadRadius: -1,
-        offset: Offset(0, full ? 7 : 4),
-      ),
-      BoxShadow(
-        color: Colors.black.withValues(alpha: full ? .36 : .34),
-        blurRadius: full ? 6 : 4,
-        spreadRadius: -1,
-        offset: const Offset(0, 2),
-      ),
-    ];
-  }
-  if (!full) {
-    return [
-      BoxShadow(
-        color: palette.warmMarker.withValues(alpha: .23),
-        blurRadius: 12,
-        spreadRadius: -1,
-        offset: const Offset(0, 3),
-      ),
-      BoxShadow(
-        color: palette.warmMarker.withValues(alpha: .22),
-        blurRadius: 3,
-        offset: const Offset(0, 1),
-      ),
-    ];
-  }
-  return [
-    BoxShadow(
-      color: palette.warmMarker.withValues(alpha: .22),
-      blurRadius: 16,
-      spreadRadius: -1,
-      offset: const Offset(0, 5),
-    ),
-    BoxShadow(
-      color: palette.warmMarker.withValues(alpha: .15),
-      blurRadius: 4,
-      spreadRadius: -1,
-      offset: const Offset(0, 1.5),
-    ),
-  ];
 }
 
 /// Observes the existing toolbar/composer pointer path. It neither registers
@@ -439,7 +362,7 @@ class GlassIconButton extends StatelessWidget {
     this.opacity,
     this.blur = 12,
     this.floatingRail = false,
-    this.winterSurface,
+    this.homeSurface,
   });
 
   final IconData icon;
@@ -452,7 +375,7 @@ class GlassIconButton extends StatelessWidget {
   final bool floatingRail;
   final double? opacity;
   final double blur;
-  final WinterSurface? winterSurface;
+  final HomeSurface? homeSurface;
 
   @override
   Widget build(BuildContext context) => Tooltip(
@@ -461,7 +384,7 @@ class GlassIconButton extends StatelessWidget {
     child: GlassSurface(
       radius: 999,
       floatingRail: floatingRail,
-      winterSurface: winterSurface,
+      homeSurface: homeSurface,
       elevated: elevated,
       opacity: opacity,
       blur: blur,

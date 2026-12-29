@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/glass_surface.dart';
 import '../../../l10n/strings.dart';
-import 'voice_waveform.dart';
+import '../../../core/widgets/voice_prompt_wave.dart';
 
 /// A short tap explains the gesture in place. Do not move the composer or
 /// reduce the preferred font size to fit a longer translation.
@@ -22,7 +22,7 @@ class VoicePromptState extends State<VoicePrompt> {
   VoidCallback? _dismiss;
 
   TextStyle get _hintStyle =>
-      winterVoicePrompt(context, widget.mobile).copyWith(fontSize: 13.5);
+      voicePromptStyle(context, widget.mobile).copyWith(fontSize: 13.5);
 
   void explain() {
     final hint = context.strings.holdToRecordReleaseToSend;
@@ -68,13 +68,13 @@ class VoicePromptState extends State<VoicePrompt> {
           maintainAnimation: true,
           maintainSize: true,
           child: VoicePromptWave(
-            color: winterVoiceInk(context),
+            color: voicePromptInk(context),
             label: Text(
               context.strings.holdToTalk,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: winterVoicePrompt(context, widget.mobile),
+              style: voicePromptStyle(context, widget.mobile),
             ),
           ),
         ),

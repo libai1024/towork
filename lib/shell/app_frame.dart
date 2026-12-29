@@ -15,10 +15,10 @@ import '../theme/app_system_ui.dart';
 class AppFrame extends ConsumerWidget {
   const AppFrame({super.key, required this.child, this.systemUi});
 
-  // Winter surfaces and their textures are discrete light/dark palettes.
+  // Seasonal surfaces and their textures are discrete light/dark palettes.
   // Switch their text and backgrounds together, including in Quick Ask.
   static Duration themeDuration(BuildContext context, AppearanceSkin skin) =>
-      skin == AppearanceSkin.winterPlush ||
+      skin != AppearanceSkin.standard ||
           (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
       ? Duration.zero
       : AppMotion.tabSwitch;

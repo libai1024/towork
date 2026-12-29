@@ -37,6 +37,7 @@ import '../../../core/widgets/app_inline_input.dart';
 import '../../../core/widgets/glass_surface.dart';
 import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/summer_surf_palette.dart';
 import '../../../theme/app_text_styles.dart';
 import 'chat_composer_button.dart';
 import 'chat_composer_controls.dart';
@@ -344,7 +345,9 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                   !active &&
                   !keyboardHold &&
                   !PlushEdgeScope.referenceHomeOf(context)
-              ? c.fill1.withValues(alpha: .65)
+              ? SummerSurfPalette.maybeOf(context)?.disc
+                        .withValues(alpha: .32) ??
+                    c.fill1.withValues(alpha: .65)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
         ),
@@ -441,7 +444,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
               )
             : GlassSurface(
                 key: const ValueKey('chat-composer'),
-                winterSurface: WinterSurface.composer,
+                homeSurface: HomeSurface.composer,
                 fringeExclusion: _voiceGesture,
                 radius: _modelsInMenu
                     ? 28

@@ -187,9 +187,26 @@ class AppTheme {
     skin: AppSkinTheme.winter,
   );
 
-  static ThemeData lightFor(AppearanceSkin skin) =>
-      skin == AppearanceSkin.winterPlush ? _winterLight : light;
+  static final _summerLight = _build(
+    AppColors.light,
+    Brightness.light,
+    skin: AppSkinTheme.summer,
+  );
+  static final _summerDark = _build(
+    AppColors.dark,
+    Brightness.dark,
+    skin: AppSkinTheme.summer,
+  );
 
-  static ThemeData darkFor(AppearanceSkin skin) =>
-      skin == AppearanceSkin.winterPlush ? _winterDark : dark;
+  static ThemeData lightFor(AppearanceSkin skin) => switch (skin) {
+    AppearanceSkin.standard => light,
+    AppearanceSkin.winterPlush => _winterLight,
+    AppearanceSkin.summerSurf => _summerLight,
+  };
+
+  static ThemeData darkFor(AppearanceSkin skin) => switch (skin) {
+    AppearanceSkin.standard => dark,
+    AppearanceSkin.winterPlush => _winterDark,
+    AppearanceSkin.summerSurf => _summerDark,
+  };
 }

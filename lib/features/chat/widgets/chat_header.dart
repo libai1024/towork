@@ -47,7 +47,7 @@ class ChatHeader extends StatelessWidget {
           if (!desktop)
             GlassIconButton(
               key: const ValueKey('chat-header-menu'),
-              winterSurface: reference ? WinterSurface.rail : null,
+              homeSurface: reference ? HomeSurface.rail : null,
               size: 48,
               icon: LucideIcons.menu,
               iconSize: 20,
@@ -61,7 +61,7 @@ class ChatHeader extends StatelessWidget {
           const Spacer(),
           GlassSurface(
             key: const ValueKey('chat-header-glass'),
-            winterSurface: WinterSurface.rail,
+            homeSurface: HomeSurface.rail,
             padding: winter
                 ? const EdgeInsets.symmetric(horizontal: 10, vertical: 3)
                 : reference

@@ -16,6 +16,7 @@ class _VoiceTranscript extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final white = AppSkinTheme.warmWhiteOf(context);
+    final surf = SummerSurfPalette.maybeOf(context);
     final cancelling = zone == VoiceZone.cancel;
     final listening = snapshot.phase == SpeechPhase.recording;
     final small = size.height < 550;
@@ -32,6 +33,10 @@ class _VoiceTranscript extends StatelessWidget {
       Theme.of(context).brightness,
     )) {
       (true, _, _) => (colors.overdueSurface, colors.overdueForeground),
+      (_, false, _) when surf != null => (
+        surf.transcript.colors.first,
+        text.isEmpty ? surf.secondary : surf.ink,
+      ),
       (_, false, _) when white => (
         colors.bgPrimary,
         text.isEmpty ? colors.labelSecondary : colors.labelPrimary,
@@ -48,9 +53,12 @@ class _VoiceTranscript extends StatelessWidget {
     final lineHeight = MediaQuery.textScalerOf(context).scale(font) * 1.38;
 
     final rim = switch (zone) {
-      VoiceZone.cancel => WhiteLightSurfaces.cancelBorder,
-      VoiceZone.revise => WhiteLightSurfaces.editBorder,
-      VoiceZone.none => colors.separator,
+      VoiceZone.cancel =>
+        surf == null
+            ? WhiteLightSurfaces.cancelBorder
+            : colors.overdueForeground,
+      VoiceZone.revise => surf?.wave ?? WhiteLightSurfaces.editBorder,
+      VoiceZone.none => surf?.rim ?? colors.separator,
     };
     return IgnorePointer(
       child: RecordingSurface(
@@ -70,15 +78,19 @@ class _VoiceTranscript extends StatelessWidget {
                 : 14,
           ),
           decoration: BoxDecoration(
-            color: felt ? null : bubble,
+            color: felt || (surf != null && !cancelling) ? null : bubble,
+            gradient: cancelling ? null : surf?.transcript,
             borderRadius: bubbleRadius,
-            border: white
+            border: white || surf != null || strongEdge
                 ? Border.all(
                     color: strongEdge ? ink : rim,
+                    width: surf != null && zone == VoiceZone.revise ? 1.3 : 1,
                     strokeAlign: BorderSide.strokeAlignOutside,
                   )
                 : null,
-            boxShadow: white && !strongEdge
+            boxShadow: surf != null
+                ? surf.shadows
+                : white && !strongEdge
                 ? WhiteLightSurfaces.transcriptShadows
                 : null,
           ),

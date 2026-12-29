@@ -9,12 +9,14 @@ import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_skin_theme.dart';
+import '../../../theme/summer_surf_palette.dart';
 import '../../../theme/white_light_surfaces.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../theme/winter_home_palette.dart';
 import '../view_models/speech_capture_controller.dart';
 import 'chat_voice_control.dart';
 import 'voice_gesture_geometry.dart';
+import 'summer_recording.dart';
 import 'voice_waveform.dart';
 import 'winter_recording.dart';
 
@@ -68,12 +70,13 @@ class VoiceRecordingPanel extends StatelessWidget {
         MediaQuery.highContrastOf(context) ||
         MediaQuery.accessibleNavigationOf(context);
     final white = AppSkinTheme.warmWhiteOf(context);
-    final editing = white && zone == VoiceZone.revise;
+    final surf = SummerSurfPalette.maybeOf(context);
+    final editing = (white || surf != null) && zone == VoiceZone.revise;
     final cueInk = cancelling
         ? colors.overdueForeground
         : editing
-        ? colors.accentText
-        : colors.labelSecondary;
+        ? surf?.wave ?? colors.accentText
+        : surf?.secondary ?? colors.labelSecondary;
     final felt = PlushEdgeScope.referenceHomeOf(context);
     final palette = WinterHomePalette.of(context);
     final veil = Color.lerp(
@@ -110,7 +113,10 @@ class VoiceRecordingPanel extends StatelessWidget {
         ? Align(
             alignment: const Alignment(0, -.26),
             child: VoiceLevelWave(
-              color: cancelling || editing ? cueInk : colors.labelPrimary,
+              color: cancelling || editing
+                  ? cueInk
+                  : surf?.ink ?? colors.labelPrimary,
+              crest: cancelling || editing ? null : surf?.wave,
               levels: levels,
             ),
           )
@@ -159,7 +165,13 @@ class VoiceRecordingPanel extends StatelessWidget {
                 key: targets,
                 fit: StackFit.expand,
                 children: [
-                  if (felt)
+                  if (surf != null)
+                    SummerRecordingBackdrop(
+                      surf: surf,
+                      zone: zone,
+                      cancel: colors.overdueForeground,
+                    )
+                  else if (felt)
                     WinterRecordingBackdrop(geometry: geometry, zone: zone)
                   else ...[
                     ColoredBox(color: white ? colors.bgGround : veil),
@@ -193,7 +205,8 @@ class VoiceRecordingPanel extends StatelessWidget {
                                     onTap: onActivate,
                                     surface: felt
                                         ? palette.composer
-                                        : colors.bgPrimary,
+                                        : surf?.transcript.colors.first ??
+                                              colors.bgPrimary,
                                   ),
                                 )
                               : Text(
@@ -345,7 +358,10 @@ class _WingLabel extends StatelessWidget {
               softWrap: false,
               style: AppTextStyles.body.copyWith(
                 height: 1.2,
-                color: selected ? colors.onBrand : colors.labelSecondary,
+                color: selected
+                    ? colors.onBrand
+                    : SummerSurfPalette.maybeOf(context)?.secondary ??
+                          colors.labelSecondary,
                 fontSize: 15,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
               ),

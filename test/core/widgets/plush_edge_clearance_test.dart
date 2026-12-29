@@ -28,7 +28,10 @@ void main() {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  for (final skin in AppearanceSkin.values)
+                  for (final skin in [
+                    AppearanceSkin.standard,
+                    AppearanceSkin.winterPlush,
+                  ])
                     Theme(
                       data: AppTheme.lightFor(skin),
                       child: ColoredBox(

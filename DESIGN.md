@@ -284,7 +284,7 @@ components:
 
 ## Layout
 
-- 手机首页把[手写 W](lib/features/chat/widgets/home_work_mark.dart) 与[简短问候](lib/features/chat/widgets/chat_home_welcome.dart)居中排在同一行，间距 12 逻辑像素。W 用陶土色，高对比度下跟随文字颜色。空间不足时标志移至文字上方，行间距 10 逻辑像素。昵称和问候在语义边界换行，读屏只读一次完整标题。启动图标仍使用带底板的 WorkMark。
+- 手机首页把[手写 W](lib/core/widgets/home_work_mark.dart) 与[简短问候](lib/features/chat/widgets/chat_home_welcome.dart)居中排在同一行，间距 12 逻辑像素。W 用陶土色，高对比度下跟随文字颜色。空间不足时标志移至文字上方，行间距 10 逻辑像素。昵称和问候在语义边界换行，读屏只读一次完整标题。启动图标仍使用带底板的 WorkMark。
 - 用户未设置称呼时，首页显示「想先做哪件事？」。已设置称呼时，按设备本地时间在 5 时、12 时、18 时切换早上、下午、晚上问候，午夜至 5 时使用中性问候。切回应用后重新核对时段。
 - 输入区水平留白使用 `page-inset`，贴近底部安全区并保留 10 逻辑像素间距。待办、资料和设置从侧栏进入。
 - 对话阅读栏最大宽度为 760 逻辑像素，手机与桌面内边距分别使用 `reading-inset` 与 `desktop-reading-inset`。顶部操作覆盖在同一个 Stack 中，消息初始上留白为 76 逻辑像素。输入区高度由 `ChatComposerLayout` 测量，列表底部留白等于实际输入区高度加 16，末条内容可滚至完整可见。
@@ -302,6 +302,8 @@ components:
 顶部栏背景保持透明，菜单按钮与右侧操作组分别保留局部玻璃材质。控件亮色 tint 透明度为 0.62，深色为 0.45，模糊 sigma 为 18，关闭投影。消息真实地从操作组下方滚过，初始留白由阅读栏提供。
 
 输入区 tint 透明度为亮色 0.84、深色 0.80，模糊 sigma 为 16。默认暖白给首页左右两组导航使用[渐变和悬浮阴影](lib/theme/white_light_surfaces.dart)，输入框与普通转写结果使用实白底深色字。附件面板保留 0.97 的底色不透明度。模型菜单沿用共享玻璃默认值，亮色 0.92、深色 0.88，模糊 sigma 为 12。共享悬浮投影分为环境层与近接层，具体值记录于 `.impeccable/design.json`。连续曲率由 `RoundedSuperellipseBorder` 与 `ClipRSuperellipse` 提供。[玻璃组件](lib/core/widgets/glass_surface.dart)
+
+[夏日浪花](docs/design/EDGE-SKINS.md#夏日浪花)在左右角和输入框边缘绘制浅海青水线。仅在录音层的弧顶和控件圆角露出泡沫，正文区域保持干净。夏日和冬日材质都沿用原有的触控区域与手势。
 
 高对比度或 `accessibleNavigation` 生效时，玻璃使用实色、清晰边线并关闭模糊与投影。降低动态效果由支持该设置的共享控件关闭过渡。Flutter 当前通过自身材质与模糊实现层级。
 

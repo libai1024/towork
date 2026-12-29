@@ -4720,6 +4720,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appearanceSkinWinterPlush => '冬のフリース';
 
   @override
+  String get appearanceSkinSummerSurf => '夏の波しぶき';
+
+  @override
   String get appearance => '外観';
 
   @override

@@ -5,6 +5,7 @@ import '../../../core/widgets/reply_copy_button.dart';
 import '../../../core/widgets/plush_edge.dart';
 import '../../../app/workspace_state.dart' show usesDesktopWorkspace;
 import '../../../theme/winter_home_palette.dart';
+import '../../../theme/summer_surf_palette.dart';
 
 import 'package:intl/intl.dart';
 
@@ -63,6 +64,7 @@ class UserBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final winter = PlushEdgeScope.referenceHomeOf(context);
+    final surf = SummerSurfPalette.maybeOf(context);
     final wide = winter && usesDesktopWorkspace(MediaQuery.sizeOf(context));
     final palette = WinterHomePalette.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
@@ -84,8 +86,10 @@ class UserBubble extends StatelessWidget {
             decoration: BoxDecoration(
               color: winter && dark
                   ? palette.bubble
-                  : (!winter ? c.fill1 : null),
-              gradient: winter && !dark
+                  : (!winter && surf == null ? c.fill1 : null),
+              gradient: surf != null
+                  ? surf.bubble
+                  : winter && !dark
                   ? LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
@@ -96,7 +100,13 @@ class UserBubble extends StatelessWidget {
                       ],
                     )
                   : null,
-              border: winter && dark
+              border: surf != null
+                  ? Border.all(
+                      color: surf.rim,
+                      width: .8,
+                      strokeAlign: BorderSide.strokeAlignOutside,
+                    )
+                  : winter && dark
                   ? Border.all(color: outline, width: .9)
                   : null,
               boxShadow: winter

@@ -15,6 +15,7 @@ import '../../../domain/models/settings.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../theme/winter_home_palette.dart';
+import '../../../theme/app_skin_theme.dart';
 
 /// The sidebar uses the same local glass as the conversation header.
 double _tint(BuildContext context) =>
@@ -33,10 +34,13 @@ class SidebarHomeToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!PlushEdgeScope.referenceHomeOf(context)) return child;
+    if (!PlushEdgeScope.referenceHomeOf(context) &&
+        !AppSkinTheme.summerOf(context)) {
+      return child;
+    }
     return GlassSurface(
       key: const ValueKey('sidebar-home-toolbar'),
-      winterSurface: WinterSurface.rail,
+      homeSurface: HomeSurface.rail,
       radius: 24,
       padding: expanded
           ? const EdgeInsets.symmetric(horizontal: 6)
@@ -106,7 +110,7 @@ class SidebarHeader extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: GlassSurface(
                   key: const ValueKey('sidebar-profile'),
-                  winterSurface: felt ? WinterSurface.rail : null,
+                  homeSurface: felt ? HomeSurface.rail : null,
                   radius: height / 2,
                   opacity: tint,
                   blur: 18,
@@ -188,7 +192,7 @@ class SidebarHeader extends StatelessWidget {
         else
           GlassIconButton(
             key: const ValueKey('sidebar-new-conversation'),
-            winterSurface: felt ? WinterSurface.rail : null,
+            homeSurface: felt ? HomeSurface.rail : null,
             icon: LucideIcons.messageCirclePlus,
             label: context.strings.newChatBuild,
             size: 44,

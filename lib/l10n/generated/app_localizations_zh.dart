@@ -4642,6 +4642,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appearanceSkinWinterPlush => '冬日暖绒';
 
   @override
+  String get appearanceSkinSummerSurf => '夏日浪花';
+
+  @override
   String get appearance => '外观';
 
   @override

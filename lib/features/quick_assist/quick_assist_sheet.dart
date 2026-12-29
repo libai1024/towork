@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../core/widgets/plush_edge.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/winter_home_palette.dart';
+import '../../theme/summer_surf_palette.dart';
 
 /// 快捷面板的容器：一张浮在屏幕底部的卡片，默认占半屏。
 ///
@@ -191,9 +192,13 @@ class QuickAssistSheetState extends State<QuickAssistSheet>
     final reduceMotion = media.disableAnimations;
     final felt = PlushEdgeScope.referenceHomeOf(context);
     final palette = WinterHomePalette.of(context);
+    final surf = SummerSurfPalette.maybeOf(context);
     final outline = RoundedSuperellipseBorder(
       borderRadius: BorderRadius.circular(32),
-      side: BorderSide(color: felt ? palette.hairline : c.separator, width: .8),
+      side: BorderSide(
+        color: felt ? palette.hairline : surf?.hairline ?? c.separator,
+        width: .8,
+      ),
     );
     return PopScope(
       canPop: false,
@@ -274,7 +279,9 @@ class QuickAssistSheetState extends State<QuickAssistSheet>
                           ],
                         ),
                         child: Material(
-                          color: felt ? palette.center : c.bgGround,
+                          color: felt
+                              ? palette.center
+                              : surf?.ground ?? c.bgGround,
                           shape: outline,
                           clipBehavior: Clip.antiAlias,
                           child: DecoratedBox(
@@ -282,7 +289,7 @@ class QuickAssistSheetState extends State<QuickAssistSheet>
                             decoration: BoxDecoration(
                               gradient: felt
                                   ? palette.recordingBackground
-                                  : null,
+                                  : surf?.veil,
                             ),
                             child: Semantics(
                               key: widget.contentKey,
