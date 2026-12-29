@@ -19,9 +19,9 @@
 
 | 路由 | 本次确认的问题与处理 | 复查重点 |
 | --- | --- | --- |
-| `home` · 首页、会话 | 深色转写后方透出问候，改用不透明底幕。右侧总览与左侧栏分别播报收起目标。模型菜单在 iOS 大字号下利用横向空间。 | 三套皮肤明暗录音、滑动取消、两侧遮罩、键盘上方模型选择。真机核对 VoiceOver 打开面板后的首焦点。 |
+| `home` · 首页、会话 | 深色转写后方透出问候，改用不透明底幕。侧栏和今日总览打开后接收键盘焦点，Esc 关闭后焦点回到原入口，避免重新弹出软键盘。两边遮罩分别播报收起目标。模型菜单在 iOS 大字号下利用横向空间。 | 三套皮肤明暗录音、滑动取消、两侧遮罩、键盘上方模型选择。真机核对 VoiceOver 打开面板后的首焦点。 |
 | `todos` · 待办和分类视图 | 分组改为可换行的标题，补展开语义。详情下拉关闭走草稿保存路径。时间滚轮跟随 iOS 时制，月重复不再把日期读成星期日。 | 默认列表和分类两种入口分别取景。检查长名称、折叠、保存失败和「减弱动态效果」。 |
-| `categories` · 分类管理 | 子分类原有动作被布局隐藏。开放菜单和排序手柄，展开与排序尊重减弱动态效果。 | 归档项仍走恢复流程。纯读屏重新排序的替代操作待补。 |
+| `categories` · 分类管理 | 分类页和侧栏在排序时都可展开子级。手柄支持拖动、点按和回车，菜单可上移、下移、变更归属和提升为一级。读屏操作和 Option 加上下方向键按当前同级顺序移动。 | 复查首尾边界、跨组后焦点和拖动落点。含归档子项的分类也不能降为子级。 |
 | `visualization` · 日程和图表 | 月周切换在窄屏、大字或长译文时独占一行。日历和热力图的待办明细改用固定标题和关闭键。 | 核对选日、周月切换、列表滚动及从明细退出。 |
 | `memory` · 记忆库 | 清空原来只能持续长按。键盘和辅助功能激活时显示含数量的二次确认，普通轻点无效。减弱动态效果保留原确认时长。 | 取消不删记录。触摸长按与语义激活分别测试，单条删除仍可撤销。 |
 
@@ -30,10 +30,10 @@
 | 路由 | 本次确认的问题与处理 | 复查重点 |
 | --- | --- | --- |
 | `data-tables` · 核心数据 | 归档后原列表找不到表。增加可搜索的「已归档」及恢复操作，日常数量排除归档，空列表提供新建。 | 归档后重新打开数据库再恢复，保持原表和记录。参考[撤销与恢复反馈](https://developer.apple.com/design/human-interface-guidelines/undo-and-redo)。 |
-| `data-table-detail` · 表详情 | 筛选结果恢复长按历史、复制和删除，按 ID 找到当前记录。导入要求支持点外部和拖动收键盘。 | 复查失效分页、删除确认、历史关闭和键盘。新增字段的类型化默认值编辑器留待后续。 |
+| `data-table-detail` · 表详情 | 筛选结果恢复长按历史、复制和删除，按 ID 找到当前记录。导入要求支持点外部和拖动收键盘。 | 新增必填列时可选日期、时刻、单选项和明确的是或否。超过 499 行直接提示上限。验证切换类型、选项改名、整列撤销和重新打开数据库。 |
 | `data-row-detail` · 记录 | 日期快捷项会改变保存值却留下旧滚轮。现在更新选择器，必填日期隐藏清除。无来源图时隐藏入口，单图直开，多图可选。 | [选择器](https://developer.apple.com/design/human-interface-guidelines/pickers)的显示值与保存值应一致。检查筛选日期及编辑日期。 |
-| `reports` · 报告 | 同一周期再生成会打开已保存的快照。列表已加载且匹配时提示保留了生成时的数据。 | 不自动覆盖历史报表，也不触发额外付费请求。 |
-| `report-detail` · 报告详情 | 修正英文空闲按钮误写成进行中的状态，保留摘要外发说明。 | 对照本地周报和生成入口。跨页面持续显示、取消运行中的 AI 摘要仍待完善。 |
+| `reports` · 报告 | 同一周期再生成会打开已保存的快照。用户启动总结后，列表和详情共享该份报告的生成状态。 | 打开或返回页面不会发起请求。生成过程中回到列表可见「生成中」，可点按重新进入详情。 |
+| `report-detail` · 报告详情 | 保留外发说明和启动时选择的模型。生成按钮原位提供停止操作，等待授权时也可取消。缺少密钥时可打开模型设置。 | 拒绝授权、切换连接或主动停止时保留原快照。新请求成功后，旧响应或错误均不能改写结果。 |
 
 ## 设置和分发
 
@@ -54,7 +54,7 @@
 
 1. 从[路由表](../../lib/app/routes.dart)核对新增页面和弹层。主审与 Gemini 分别标记入口、首屏层级、核心动作、退出路径和异常状态。明确区分规范建议、产品偏好、平台不适用和可复现缺陷。
 2. 按[页面与浮层清单](UI-SURFACE-INVENTORY.md)复现优先问题，使用同一组数据比较修改前后。对可造成误操作、丢稿或内容不可达的情况优先补测试。保留真实的平台差异。
-3. 先校验离线模型，再运行 `bash tool/check.sh`。同一 checkout 串行运行 Flutter。可用下面的两个场景在指定模拟器复查。取景输出保存在本机，避免提交私有数据和构建产物。
+3. 先校验离线模型，再运行 `bash tool/check.sh`。同一 checkout 串行运行 Flutter。可用下面的三个场景在指定模拟器复查。取景输出保存在本机，避免提交私有数据和构建产物。
 
 ```sh
 bash tool/fetch_asr_models.sh
@@ -65,8 +65,15 @@ TOWORK_SCREENSHOT_DIR="$PWD/build/ios-review/pages" flutter drive --no-pub \
 TOWORK_SCREENSHOT_DIR="$PWD/build/ios-review/skins" flutter drive --no-pub \
   -d "$IOS_SIMULATOR_ID" --driver=test_driver/capture.dart \
   --target=integration_test/skin_switch_test.dart
+TOWORK_SCREENSHOT_DIR="$PWD/build/ios-review/actions" flutter drive --no-pub \
+  -d "$IOS_SIMULATOR_ID" --driver=test_driver/capture.dart \
+  --target=integration_test/workspace_interactions_test.dart
 ```
 
 [导航与字号](../../test/ios_interface_test.dart) · [语音按压](../../test/features/chat/voice_press_feedback_test.dart) · [模型选择](../../test/features/chat/chat_model_picker_test.dart) · [记忆清空](../../test/memory_smoke_test.dart) · [助手偏好](../../test/assistant_preferences_page_test.dart) · [归档恢复](../../test/app/business_ui_commands_test.dart) · [筛选后操作](../../test/features/data_tables/filtered_records_test.dart) · [日期编辑](../../test/features/data_tables/cell_input_test.dart)
+
+[分类排序](../../test/category_reorder_accessibility_test.dart) · [侧栏焦点](../../test/mobile_sidebar_reveal_test.dart) · [必填字段与补值](../../test/features/data_tables/field_management_sheet_test.dart) · [跨页停止](../../test/features/reports/report_page_production_test.dart) · [模型授权和连接复核](../../test/app/report_generation_test.dart)
+
+交互回归使用临时 SQLite 工作区、合成分类和两条记录。测试网关将回复延后至用户停止后，用于检查旧响应不会写回。测试没有调用在线模型，也不能据此推断已发出的请求是否会产生服务商费用。
 
 真机验收仍需覆盖 VoiceOver 连续朗读与焦点返回、真实麦克风和蓝牙切换、触觉反馈、横屏及 iPad 分屏。模拟器的中文明暗截图和控件回归只代表已运行的场景。
