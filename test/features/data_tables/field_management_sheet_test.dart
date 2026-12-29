@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoDatePicker;
 import 'package:flutter/material.dart' hide DataRow;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:towork/domain/models/models.dart';
 import 'package:towork/features/data_tables/data_table_detail_page.dart';
 import 'package:towork/features/data_tables/widgets/field_management_sheet.dart';
 import 'package:towork/theme/app_theme.dart';
+import 'package:towork/features/data_tables/widgets/table_field_form.dart';
 
 final _now = DateTime(2026, 9, 24);
 
@@ -84,14 +86,145 @@ Future<void> _addField(WidgetTester tester, DataTableRepository repo) async {
 }
 
 void main() {
+  Future<void> requiredField(
+    WidgetTester tester,
+    DataTableRepository repo,
+    String type,
+  ) async {
+    await _addField(tester, repo);
+    await tester.enterText(find.byType(TextField), '新增列');
+    await tester.tap(find.text(type));
+    await tester.pumpAndSettle();
+    final toggle = find.byKey(const ValueKey('field-required'));
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+  }
+
+  for (final type in ['日期', '日期时间']) {
+    testWidgets('必填$type 用滚轮选择，提交时写入日历值或 UTC 时刻', (tester) async {
+      final repo = _seededRepo();
+      await requiredField(tester, repo, type);
+      expect(find.byType(TextField), findsOneWidget);
+      final picker = find.byKey(const ValueKey('field-default-picker'));
+      await tester.ensureVisible(picker);
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      expect(find.text('清除'), findsNothing);
+      final wheel = tester.widget<CupertinoDatePicker>(
+        find.byType(CupertinoDatePicker),
+      );
+      expect(wheel.initialDateTime.second, 0);
+      final chosen = DateTime(2028, 2, 29, 16, 40);
+      wheel.onDateTimeChanged(chosen);
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(type == '日期' ? '2028-02-29' : '2028-02-29 16:40'),
+        findsOneWidget,
+      );
+      expect(repo.tableById('table')!.columns, hasLength(2));
+      await tester.tap(find.text('添加'));
+      await tester.pumpAndSettle();
+      final raw = type == '日期'
+          ? '2028-02-29'
+          : chosen.toUtc().toIso8601String();
+      expect(rowValues(repo, '新增列'), [raw, raw]);
+    });
+  }
+
+  testWidgets('批量布尔值必须明确选择，切换类型不带入其他类型的草稿', (tester) async {
+    final repo = _seededRepo();
+    await requiredField(tester, repo, '布尔');
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    expect(find.text('必填字段需要为现有记录补一个值'), findsOneWidget);
+    expect(repo.tableById('table')!.columns, hasLength(2));
+    expect(find.bySemanticsLabel('否'), findsOneWidget);
+    await tester.tap(find.text('否'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('文本'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+      isEmpty,
+    );
+    await tester.enterText(find.byType(TextField).last, '无关草稿');
+    await tester.tap(find.text('布尔'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    expect(rowValues(repo, '新增列'), ['false', 'false']);
+  });
+
+  testWidgets('单选回填的选项被改名后须重选，长列表选中最后一项', (tester) async {
+    final repo = _seededRepo();
+    await requiredField(tester, repo, '单选');
+    final options = find.byType(TextField).last;
+    await tester.enterText(options, '甲，甲');
+    await tester.pumpAndSettle();
+    expect(find.text('「新增列」的选项不能重复'), findsOneWidget);
+    expect(find.byKey(const ValueKey('field-default-picker')), findsNothing);
+    await tester.enterText(options, '甲，乙');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('乙'));
+    await tester.pumpAndSettle();
+    await tester.enterText(options, '甲，丙，丁，戊，己，庚');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    expect(repo.tableById('table')!.columns, hasLength(2));
+    final picker = find.byKey(const ValueKey('field-default-picker'));
+    await tester.ensureVisible(picker);
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('庚'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    expect(rowValues(repo, '新增列'), ['庚', '庚']);
+  });
+
+  testWidgets('超过原子写入上限时直接提示，取消必填后可以继续添加', (tester) async {
+    var submitted = false;
+    await _mount(
+      tester,
+      _seededRepo(),
+      Scaffold(
+        body: TableFieldForm(
+          columns: const [],
+          rowCount: 500,
+          onCancel: () {},
+          onSubmit: (field, value) async {
+            expect(value, isNull);
+            submitted = true;
+          },
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), '备注');
+    await tester.tap(find.text('必填'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('499 行'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    expect(submitted, isFalse);
+    await tester.tap(find.text('必填'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('添加'));
+    await tester.pumpAndSettle();
+    expect(submitted, isTrue);
+  });
+
   testWidgets('取消必填时不会把已隐藏的默认值写入旧记录', (tester) async {
     final repo = _seededRepo();
     await _addField(tester, repo);
     await tester.enterText(find.byType(TextField), '新列');
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byKey(const ValueKey('field-required')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '不应写入');
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byKey(const ValueKey('field-required')));
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsOneWidget);
     await tester.tap(find.text('添加'));
@@ -128,8 +261,8 @@ void main() {
     await tester.enterText(find.byType(TextField), '补充金额');
     await tester.tap(find.text('金额'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byType(Switch));
-    await tester.tap(find.byType(Switch));
+    await tester.ensureVisible(find.byKey(const ValueKey('field-required')));
+    await tester.tap(find.byKey(const ValueKey('field-required')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, '12.345');
     await tester.tap(find.text('添加'));
@@ -257,7 +390,7 @@ void main() {
     await tester.tap(find.text('单选'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(1), '待办，完成');
-    await tester.tap(find.byType(Switch));
+    await tester.tap(find.byKey(const ValueKey('field-required')));
     await tester.pumpAndSettle();
     expect(find.text('将写入全部 2 行现有记录'), findsOneWidget);
 
@@ -268,7 +401,9 @@ void main() {
     expect(repo.tableById('table')!.columns, hasLength(2));
 
     // 补值后提交成功，全部行拿到同一个默认值。
-    await tester.enterText(find.byType(TextField).at(2), '待办');
+    expect(find.byType(TextField), findsNWidgets(2));
+    await tester.tap(find.text('待办'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('添加'));
     await tester.pumpAndSettle();
 

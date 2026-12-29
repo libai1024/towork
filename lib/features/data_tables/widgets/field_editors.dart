@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_chip.dart';
+import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../domain/data_tables/business_validation.dart';
 import '../../../domain/models/models.dart';
@@ -219,7 +220,13 @@ class _DateEditorSheet extends StatefulWidget {
 }
 
 class _DateEditorSheetState extends State<_DateEditorSheet> {
-  late final DateTime _initial = _parse(widget.current) ?? DateTime.now();
+  late final DateTime _initial = _parse(widget.current) ?? _currentMinute();
+
+  static DateTime _currentMinute() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day, now.hour, now.minute);
+  }
+
   late DateTime _selected = _initial;
   int _preset = 0;
   void _select(DateTime value) {
@@ -326,8 +333,20 @@ class _DateEditorSheetState extends State<_DateEditorSheet> {
 }
 
 // ---------------------------------------------------------------------------
-// enum：≤5 个选项用胶囊流，更多用单选列表（选中 brand 对勾）
+// 单选项较少且能完整显示时使用胶囊，否则用可换行的列表。
 // ---------------------------------------------------------------------------
+
+bool showInlineChoices(BuildContext context, List<String> options) =>
+    options.isNotEmpty &&
+    options.length <= 5 &&
+    options.every(
+      (s) =>
+          s.runes.length <= 12 &&
+          s.runes.length *
+                  MediaQuery.textScalerOf(context)
+                      .scale(AppTextStyles.footnote.fontSize!) <=
+              MediaQuery.sizeOf(context).width - 96,
+    );
 
 class _EnumEditorSheet extends StatelessWidget {
   const _EnumEditorSheet({required this.column, this.current, this.onSave});
@@ -347,7 +366,7 @@ class _EnumEditorSheet extends StatelessWidget {
       icon: LucideIcons.circleX,
       onPressed: () => _saveField(context, '', onSave),
     );
-    if (options.length <= 5) {
+    if (showInlineChoices(context, options)) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: Wrap(
@@ -379,28 +398,36 @@ class _EnumEditorSheet extends StatelessWidget {
           }
           final option = options[canClear ? i - 1 : i];
           final selected = option == current;
-          return InkWell(
-            onTap: () => _saveField(context, option, onSave),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        option,
-                        style: AppTextStyles.body.copyWith(
-                          color: c.labelPrimary,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w400,
+          return Semantics(
+            container: true,
+            selected: selected,
+            inMutuallyExclusiveGroup: true,
+            child: AppPressable(
+              onTap: () => _saveField(context, option, onSave),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          option,
+                          style: AppTextStyles.body.copyWith(
+                            color: c.labelPrimary,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
                         ),
                       ),
-                    ),
-                    if (selected)
-                      Icon(LucideIcons.check, size: 18, color: c.brand),
-                  ],
+                      if (selected)
+                        Icon(LucideIcons.check, size: 18, color: c.brand),
+                    ],
+                  ),
                 ),
               ),
             ),

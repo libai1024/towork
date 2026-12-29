@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/app_field_label.dart';
+import '../../../core/widgets/app_switch.dart';
 import '../../../domain/data_tables/business_validation.dart';
 import '../../../domain/models/data_table.dart';
 import '../../../domain/workspace/workspace_commands.dart';
@@ -12,6 +13,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import 'formatters.dart';
+import 'field_backfill_input.dart';
 import 'repository_command.dart';
 import '../../../core/widgets/sheet_form_guard.dart';
 
@@ -52,6 +54,7 @@ class _TableFieldFormState extends State<TableFieldForm> {
   final _options = TextEditingController();
   final _unit = TextEditingController();
   final _backfill = TextEditingController();
+  final _drafts = <String, String>{};
   String _type = 'text';
   bool _required = false;
   int _scale = 2;
@@ -82,18 +85,25 @@ class _TableFieldFormState extends State<TableFieldForm> {
       if (part.trim().isNotEmpty) part.trim(),
   ];
 
-  String get _backfillHint => switch (_type) {
-    'bool' => 'true/false',
-    'date' => '2026-09-24',
-    'datetime' => '2026-09-24T12:00:00Z',
-    'enum' =>
-      _parsedOptions.isEmpty
-          ? context.strings.enterOneOfTheOptions
-          : context.strings.enterAnOptionEG(_parsedOptions.first),
-    'number' => context.strings.eG,
-    'money' => context.strings.eGBackfillhint,
-    _ => context.strings.defaultForExistingRecords,
-  };
+  DataColumnDef get _field => DataColumnDef(
+    name: _name.text.trim(),
+    type: _type,
+    isRequired: _required,
+    enumOptions: _type == 'enum' ? _parsedOptions : const [],
+    unit: _numeric && _unit.text.trim().isNotEmpty ? _unit.text.trim() : null,
+    scale: _type == 'money' ? _scale : 2,
+  );
+
+  void _changeType(String value) {
+    if (_type == value) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _drafts[_type] = _backfill.text;
+      _type = value;
+      _backfill.text = _drafts.remove(value) ?? '';
+      _optionsError = _unitError = _backfillError = null;
+    });
+  }
 
   String? _validateOptions(String name, List<String> options) {
     final t = context.strings;
@@ -125,9 +135,24 @@ class _TableFieldFormState extends State<TableFieldForm> {
       return (value: '', error: t.provideAValueForExistingRecordsBefore);
     }
     if (_numeric) return parseNumericCell(field, text);
+    if (_type == 'date' || _type == 'datetime') {
+      final instant = _type == 'datetime';
+      try {
+        return (
+          value: canonicalBusinessCalendarFilter(text, instant: instant),
+          error: null,
+        );
+      } on WorkspaceFailure {
+        return (
+          value: '',
+          error: instant ? t.aValidDateAndTimeYyyyMm : t.aValidDateYyyyMmDd,
+        );
+      }
+    }
     final error = switch (_type) {
       'enum' when !field.enumOptions.contains(text) => t.enterOneOfTheOptions,
-      'bool' when !const {'true', 'false'}.contains(text) => _backfillHint,
+      'bool' when !const {'true', 'false'}.contains(text) =>
+        t.provideAValueForExistingRecordsBefore,
       'text' when text.length > BusinessTableLimits.textLength =>
         t.tableInputTooLong(BusinessTableLimits.textLength),
       _ => null,
@@ -138,17 +163,10 @@ class _TableFieldFormState extends State<TableFieldForm> {
   Future<void> _submitAdd() async {
     if (_saving) return;
     final t = context.strings;
-    final name = _name.text.trim();
-    final options = _type == 'enum' ? _parsedOptions : <String>[];
-    final unit = _numeric ? _unit.text.trim() : '';
-    final field = DataColumnDef(
-      name: name,
-      type: _type,
-      isRequired: _required,
-      enumOptions: options,
-      unit: unit.isEmpty ? null : unit,
-      scale: _type == 'money' ? _scale : 2,
-    );
+    final field = _field;
+    final name = field.name;
+    final options = field.enumOptions;
+    final unit = field.unit ?? '';
     final backfill = _validatedBackfill(field);
     _nameError = switch (name) {
       '' => t.fieldNameIsRequired,
@@ -202,6 +220,7 @@ class _TableFieldFormState extends State<TableFieldForm> {
           _options.text.isNotEmpty ||
           _unit.text.isNotEmpty ||
           _backfill.text.isNotEmpty ||
+          _drafts.values.any((value) => value.isNotEmpty) ||
           _scale != 2,
       onClose: widget.onCancel,
       child: _buildAddForm(AppColors.of(context)),
@@ -211,6 +230,10 @@ class _TableFieldFormState extends State<TableFieldForm> {
   Widget _buildAddForm(AppColors c) {
     final rowCount = widget.rowCount;
     final isEnum = _type == 'enum';
+    final overLimit = _needsBackfill && rowCount >= WorkspaceCommand.maxActions;
+    final optionError = isEnum && _needsBackfill && !overLimit
+        ? _validateOptions(_name.text.trim(), _parsedOptions)
+        : _optionsError;
     final isNumber = _type == 'number';
     final isMoney = _type == 'money';
     return Column(
@@ -218,6 +241,7 @@ class _TableFieldFormState extends State<TableFieldForm> {
       children: [
         Flexible(
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -231,7 +255,9 @@ class _TableFieldFormState extends State<TableFieldForm> {
                     autofocus: true,
                     textInputAction: TextInputAction.next,
                     onChanged: (_) {
-                      if (_nameError != null) setState(() => _nameError = null);
+                      if (_nameError != null || isEnum && _needsBackfill) {
+                        setState(() => _nameError = null);
+                      }
                     },
                     style: AppTextStyles.body.copyWith(color: c.labelPrimary),
                     decoration: InputDecoration(
@@ -251,12 +277,7 @@ class _TableFieldFormState extends State<TableFieldForm> {
                       AppChip(
                         label: label,
                         selected: _type == value,
-                        onTap: () => setState(() {
-                          _type = value;
-                          _optionsError = null;
-                          _unitError = null;
-                          _backfillError = null;
-                        }),
+                        onTap: () => _changeType(value),
                       ),
                   ],
                 ),
@@ -273,16 +294,19 @@ class _TableFieldFormState extends State<TableFieldForm> {
                       onChanged: (_) => setState(() {
                         _optionsError = null;
                         _backfillError = null;
+                        if (!_parsedOptions.contains(_backfill.text)) {
+                          _backfill.clear();
+                        }
                       }),
                       style: AppTextStyles.body.copyWith(color: c.labelPrimary),
                       decoration: InputDecoration(
                         hintText: context.strings.tableOptionSeparators,
                         errorMaxLines: 4,
-                        errorText: _optionsError,
+                        errorText: optionError,
                       ),
                     ),
                   ),
-                  if (_optionsError == null && _parsedOptions.isNotEmpty) ...[
+                  if (optionError == null && _parsedOptions.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
                       context.strings.optionsBuildaddform(
@@ -344,54 +368,46 @@ class _TableFieldFormState extends State<TableFieldForm> {
                     color: c.fill1,
                     borderRadius: AppRadii.brSm,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.strings.required,
-                          style: AppTextStyles.body.copyWith(
-                            color: c.labelPrimary,
-                          ),
-                        ),
-                      ),
-                      Switch(
-                        value: _required,
-                        activeTrackColor: c.brand,
-                        onChanged: _saving
-                            ? null
-                            : (v) => setState(() {
-                                _required = v;
-                                _backfillError = null;
-                              }),
-                      ),
-                    ],
+                  child: AppSwitchRow(
+                    key: const ValueKey('field-required'),
+                    label: context.strings.required,
+                    style: AppTextStyles.body.copyWith(color: c.labelPrimary),
+                    value: _required,
+                    onChanged: _saving
+                        ? null
+                        : (value) {
+                            FocusScope.of(context).unfocus();
+                            setState(() {
+                              _required = value;
+                              _backfillError = null;
+                            });
+                          },
                   ),
                 ),
-                if (_needsBackfill) ...[
+                if (overLimit) ...[
+                  const SizedBox(height: 10),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      context.strings.tableBackfillLimit(
+                        WorkspaceCommand.maxActions - 1,
+                      ),
+                      style: AppTextStyles.footnote.copyWith(
+                        color: c.overdueForeground,
+                      ),
+                    ),
+                  ),
+                ] else if (_needsBackfill && optionError == null) ...[
                   const SizedBox(height: 10),
                   AppFieldLabel(
                     key: _backfillKey,
                     label: context.strings.setADefaultForExistingRecords,
-                    child: TextField(
+                    child: FieldBackfillInput(
+                      field: _field,
                       controller: _backfill,
-                      keyboardType: _numeric
-                          ? const TextInputType.numberWithOptions(
-                              decimal: true,
-                              signed: true,
-                            )
-                          : TextInputType.text,
+                      error: _backfillError,
                       enabled: !_saving,
-                      onChanged: (_) {
-                        if (_backfillError != null) {
-                          setState(() => _backfillError = null);
-                        }
-                      },
-                      style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-                      decoration: InputDecoration(
-                        hintText: _backfillHint,
-                        errorMaxLines: 4,
-                        errorText: _backfillError,
-                      ),
+                      onChanged: () => setState(() => _backfillError = null),
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -427,7 +443,7 @@ class _TableFieldFormState extends State<TableFieldForm> {
                 child: AppButton(
                   label: context.strings.addBuild,
                   loading: _saving,
-                  onPressed: _submitAdd,
+                  onPressed: overLimit ? null : _submitAdd,
                 ),
               ),
             ],

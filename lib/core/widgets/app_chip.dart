@@ -62,14 +62,18 @@ class AppChip extends StatelessWidget {
                   const SizedBox(width: 5),
                 ],
                 Flexible(
-                  child: Text(
-                    label,
-                    style: AppTextStyles.footnote.copyWith(
-                      color: fg,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                  child: ExcludeSemantics(
+                    child: Text(
+                      label,
+                      style: AppTextStyles.footnote.copyWith(
+                        color: fg,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],

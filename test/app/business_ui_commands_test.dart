@@ -405,6 +405,79 @@ void main() {
     },
   );
 
+  test('typed backfills retain calendar days, instants and false across SQLite reopen and undo', () async {
+    final table = await commands.createTable(
+      name: '项目',
+      columns: columns,
+      seedRows: [
+        {'名称': '甲'},
+        {'名称': '乙'},
+      ],
+    );
+    await until(() => projection.rowsOf(table.id).length == 2);
+    final fields = <(String, String, String, Object)>[
+      ('日期', 'date', '2028-02-29', '2028-02-29'),
+      (
+        '提交时间',
+        'datetime',
+        '2028-02-29T16:11:00.000Z',
+        '2028-02-29T16:11:00.000Z',
+      ),
+      ('发布', 'bool', 'false', false),
+      ('阶段', 'enum', '草案', '草案'),
+    ];
+    for (final (name, type, raw, expected) in fields) {
+      final before = projection.tableById(table.id)!.columns.length;
+      final field = DataColumnDef(
+        name: name,
+        type: type,
+        isRequired: true,
+        enumOptions: type == 'enum' ? ['草案', '完成'] : const [],
+      );
+      final change = await commands.addField(
+        projection.tableById(table.id)!,
+        field,
+        backfillValue: raw,
+      );
+      await until(
+        () => projection
+            .rowsOf(table.id)
+            .every((r) => r.values.containsKey(name)),
+      );
+      final id = projection.tableById(table.id)!.columns.last.id!;
+      final snapshot = await session.store.load();
+      for (final row in snapshot.dataRows) {
+        expect(row.data['values'], containsPair(id, expected));
+      }
+      await change.undo();
+      await until(
+        () => projection.tableById(table.id)!.columns.length == before,
+      );
+      for (final row in (await session.store.load()).dataRows) {
+        expect(row.data['values'], isNot(contains(id)));
+      }
+      await commands.addField(
+        projection.tableById(table.id)!,
+        field,
+        backfillValue: raw,
+      );
+      await until(
+        () => projection
+            .rowsOf(table.id)
+            .every((r) => r.values.containsKey(name)),
+      );
+    }
+    await close();
+    await attach();
+    final rows = projection.rowsOf(table.id);
+    expect(rows, hasLength(2));
+    for (final row in rows) {
+      for (final (name, _, raw, _) in fields) {
+        expect(row.values[name], raw);
+      }
+    }
+  });
+
   test('required field addition backfills all rows atomically; missing backfill writes nothing', () async {
     final table = await commands.createTable(
       name: '补值表',
