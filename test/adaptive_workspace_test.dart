@@ -41,6 +41,22 @@ GoRouter routerOf(WidgetTester tester) =>
         .read(appRouterProvider);
 
 void main() {
+  testWidgets('宽屏收合后焦点随侧栏按钮切换', (tester) async {
+    await mount(tester, const Size(1024, 700));
+    for (final state in ['收起侧栏', '展开侧栏', '收起侧栏']) {
+      final control = find.byTooltip(state);
+      final button = tester.widget<IconButton>(
+        find.ancestor(of: control, matching: find.byType(IconButton)).first,
+      );
+      button.focusNode!.requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(control, findsNothing);
+      expect(button.focusNode!.hasPrimaryFocus, isTrue);
+      expect(tester.takeException(), isNull);
+    }
+  });
   testWidgets('长屏手机横屏保留移动入口，待办可以返回原对话', (tester) async {
     await mount(tester, const Size(915, 412));
     final menu = find.byKey(const ValueKey('chat-header-menu'));

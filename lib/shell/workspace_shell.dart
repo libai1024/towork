@@ -18,13 +18,38 @@ import '../app/workspace_state.dart';
 
 /// A persistent desktop workspace, with a single nested navigator for all tools.
 /// Phones retain native full-screen navigation and a drawer on the chat page.
-class WorkspaceShell extends ConsumerWidget {
+class WorkspaceShell extends ConsumerStatefulWidget {
   const WorkspaceShell({super.key, required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!usesDesktopWorkspace(MediaQuery.sizeOf(context))) return child;
+  ConsumerState<WorkspaceShell> createState() => _WorkspaceShellState();
+}
+
+class _WorkspaceShellState extends ConsumerState<WorkspaceShell> {
+  final _toggleFocus = FocusNode(debugLabel: 'workspace-sidebar-toggle');
+
+  @override
+  void dispose() {
+    _toggleFocus.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    final toggle = ref.read(sidebarExpandedProvider.notifier);
+    toggle.state = !toggle.state;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          _toggleFocus.context?.mounted == true &&
+          _toggleFocus.canRequestFocus) {
+        _toggleFocus.requestFocus();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!usesDesktopWorkspace(MediaQuery.sizeOf(context))) return widget.child;
     final c = AppColors.of(context);
     final winter = PlushEdgeScope.referenceHomeOf(context);
     final railWidth = winter
@@ -32,8 +57,6 @@ class WorkspaceShell extends ConsumerWidget {
         : 276.0;
     final expanded = ref.watch(sidebarExpandedProvider);
     final session = ref.watch(currentSessionIdProvider);
-    void toggle() =>
-        ref.read(sidebarExpandedProvider.notifier).state = !expanded;
     void newChat() {
       FocusManager.instance.primaryFocus?.unfocus();
       ref.read(currentSessionIdProvider.notifier).state = null;
@@ -48,8 +71,8 @@ class WorkspaceShell extends ConsumerWidget {
             showWorkspaceSearch(context),
         const SingleActivator(LogicalKeyboardKey.keyN, meta: true): newChat,
         const SingleActivator(LogicalKeyboardKey.keyN, control: true): newChat,
-        const SingleActivator(LogicalKeyboardKey.keyB, meta: true): toggle,
-        const SingleActivator(LogicalKeyboardKey.keyB, control: true): toggle,
+        const SingleActivator(LogicalKeyboardKey.keyB, meta: true): _toggle,
+        const SingleActivator(LogicalKeyboardKey.keyB, control: true): _toggle,
       },
       child: Focus(
         autofocus: true,
@@ -62,7 +85,8 @@ class WorkspaceShell extends ConsumerWidget {
                 child: expanded
                     ? ChatDrawer(
                         desktop: true,
-                        onCollapse: toggle,
+                        onCollapse: _toggle,
+                        collapseFocus: _toggleFocus,
                         currentSessionId: session,
                         onNewSession: newChat,
                         onSessionSelected: (id) {
@@ -73,48 +97,62 @@ class WorkspaceShell extends ConsumerWidget {
                         },
                       )
                     : SafeArea(
-                        child: Column(
-                          children: [
-                            const SizedBox(height: 16),
-                            const WorkMark(size: 30),
-                            const SizedBox(height: 18),
-                            SidebarHomeToolbar(
+                        child: CustomScrollView(
+                          slivers: [
+                            SliverFillRemaining(
+                              hasScrollBody: false,
                               child: Column(
-                                mainAxisSize: MainAxisSize.min,
                                 children: [
+                                  const SizedBox(height: 16),
+                                  const WorkMark(size: 30),
+                                  const SizedBox(height: 18),
+                                  SidebarHomeToolbar(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        IconButton(
+                                          focusNode: _toggleFocus,
+                                          tooltip:
+                                              context.strings.expandSidebar,
+                                          onPressed: _toggle,
+                                          icon: const Icon(
+                                            LucideIcons.panelLeftOpen,
+                                            size: 20,
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: context.strings.newChatBuild,
+                                          onPressed: newChat,
+                                          icon: const Icon(
+                                            LucideIcons.messageCirclePlus,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  for (final (icon, label, path)
+                                      in workspaceEntries)
+                                    IconButton(
+                                      tooltip: label,
+                                      onPressed: () => context.go(path),
+                                      icon: Icon(icon, size: 20),
+                                    ),
+                                  const Spacer(),
                                   IconButton(
-                                    tooltip: context.strings.expandSidebar,
-                                    onPressed: toggle,
+                                    tooltip: context.strings.search,
+                                    onPressed: () =>
+                                        showWorkspaceSearch(context),
                                     icon: const Icon(
-                                      LucideIcons.panelLeftOpen,
+                                      LucideIcons.search,
                                       size: 20,
                                     ),
                                   ),
-                                  IconButton(
-                                    tooltip: context.strings.newChatBuild,
-                                    onPressed: newChat,
-                                    icon: const Icon(
-                                      LucideIcons.messageCirclePlus,
-                                      size: 20,
-                                    ),
-                                  ),
+                                  const SizedBox(height: 16),
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 20),
-                            for (final (icon, label, path) in workspaceEntries)
-                              IconButton(
-                                tooltip: label,
-                                onPressed: () => context.go(path),
-                                icon: Icon(icon, size: 20),
-                              ),
-                            const Spacer(),
-                            IconButton(
-                              tooltip: context.strings.search,
-                              onPressed: () => showWorkspaceSearch(context),
-                              icon: const Icon(LucideIcons.search, size: 20),
-                            ),
-                            const SizedBox(height: 16),
                           ],
                         ),
                       ),
@@ -126,7 +164,7 @@ class WorkspaceShell extends ConsumerWidget {
                       : const EdgeInsets.fromLTRB(0, 6, 6, 6),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(winter ? 0 : 14),
-                    child: child,
+                    child: widget.child,
                   ),
                 ),
               ),

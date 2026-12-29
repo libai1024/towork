@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/app_preferences_provider.dart';
@@ -24,6 +25,85 @@ Future<void> mount(WidgetTester tester) async {
 }
 
 void main() {
+  for (final reduced in [false, true]) {
+    testWidgets('左右栏打开后聚焦首项，Esc 关闭返回原按钮，减少动态效果 $reduced', (tester) async {
+      final reveal = GlobalKey<MobileSidebarRevealState>();
+      final source = FocusNode();
+      final left = FocusNode();
+      final right = FocusNode();
+      for (final node in [source, left, right]) {
+        addTearDown(node.dispose);
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Material(
+            child: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduced),
+              child: MobileSidebarReveal(
+                key: reveal,
+                sidebar: Column(
+                  children: [
+                    TextButton(
+                      focusNode: left,
+                      onPressed: () {},
+                      child: const Text('左侧首项'),
+                    ),
+                    TextButton(onPressed: () {}, child: const Text('左侧第二项')),
+                  ],
+                ),
+                endSidebar: TextButton(
+                  focusNode: right,
+                  onPressed: () {},
+                  child: const Text('右侧首项'),
+                ),
+                child: Column(
+                  children: [
+                    TextButton(
+                      focusNode: source,
+                      onPressed: () => reveal.currentState!.open(),
+                      child: const Text('入口'),
+                    ),
+                    const TextField(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      source.requestFocus();
+      await tester.pumpAndSettle();
+      for (final node in [left, right, left]) {
+        if (node == left) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        } else {
+          reveal.currentState!.openEnd();
+        }
+        await tester.pumpAndSettle();
+        expect(node.hasPrimaryFocus, isTrue);
+        expect(source.canRequestFocus, isFalse);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(source.hasPrimaryFocus, isTrue);
+        expect(
+          find.byKey(const ValueKey('mobile-sidebar-dismiss')),
+          findsNothing,
+        );
+      }
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      final editor = tester
+          .widget<EditableText>(find.byType(EditableText))
+          .focusNode;
+      expect(editor.hasFocus, isTrue);
+      reveal.currentState!.open();
+      await tester.pumpAndSettle();
+      reveal.currentState!.close();
+      await tester.pumpAndSettle();
+      expect(editor.hasFocus, isFalse);
+    });
+  }
   testWidgets('左右面板的遮罩播报各自的关闭目标', (tester) async {
     await mount(tester);
     final dismiss = find.byKey(const ValueKey('mobile-sidebar-dismiss'));

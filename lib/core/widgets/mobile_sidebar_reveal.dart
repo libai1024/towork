@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/app_colors.dart';
 import 'workspace_history.dart';
@@ -35,6 +36,9 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
     duration: const Duration(milliseconds: 300),
   );
   LocalHistoryEntry? _history;
+  final _menu = FocusScopeNode(debugLabel: 'workspace-menu');
+  final _overview = FocusScopeNode(debugLabel: 'daily-overview');
+  FocusNode? _returnTo;
   bool _sidebarMounted = false;
   double _dragSide = 1;
   double _width = 0;
@@ -44,7 +48,17 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
   bool _dragging = false;
 
   void _prepareOpening({bool end = false}) {
-    FocusManager.instance.primaryFocus?.unfocus();
+    if (_history == null) {
+      final source = FocusManager.instance.primaryFocus;
+      // Returning to an editor would re-open the software keyboard on dismiss.
+      _returnTo =
+          source is! FocusScopeNode &&
+              source?.context?.findAncestorWidgetOfExactType<EditableText>() ==
+                  null
+          ? source
+          : null;
+      source?.unfocus();
+    }
     if (!end && !_sidebarMounted) {
       setState(() => _sidebarMounted = true);
     }
@@ -83,10 +97,66 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
   void _settle(double target) {
     if (MediaQuery.disableAnimationsOf(context) || _animation.value == target) {
       _animation.value = target;
+      _focusAfterLayout(target);
     } else {
-      _animation.animateTo(target, curve: Curves.easeOutCubic);
+      _animation
+          .animateTo(target, curve: Curves.easeOutCubic)
+          .whenComplete(() => _focusAfterLayout(target));
     }
   }
+
+  void _focusAfterLayout(double target) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          _dragging ||
+          _animation.value != target ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
+      if (target == 0) {
+        final previous = _returnTo;
+        _returnTo = null;
+        final active = FocusManager.instance.primaryFocus;
+        if (previous != null &&
+            previous.context?.mounted == true &&
+            previous.canRequestFocus &&
+            (active == null ||
+                active is FocusScopeNode ||
+                !active.canRequestFocus ||
+                _menu.hasFocus ||
+                _overview.hasFocus)) {
+          previous.requestFocus();
+        }
+        return;
+      }
+      final scope = target > 0 ? _menu : _overview;
+      final inside = scope.context;
+      if (inside == null || !inside.mounted || scope.hasFocus) return;
+      final first = FocusTraversalGroup.of(inside)
+          .findFirstFocus(scope, ignoreCurrentFocus: true);
+      (first ?? scope).requestFocus();
+    });
+  }
+
+  Widget _panel(FocusScopeNode node, Widget child, {required bool visible}) =>
+      Offstage(
+        offstage: !visible,
+        child: GestureDetector(
+          onHorizontalDragStart: _dragStart,
+          onHorizontalDragUpdate: _dragUpdate,
+          onHorizontalDragEnd: _dragEnd,
+          onHorizontalDragCancel: _dragCancel,
+          child: CallbackShortcuts(
+            bindings: {const SingleActivator(LogicalKeyboardKey.escape): close},
+            child: FocusScope(
+              node: node,
+              canRequestFocus: visible,
+              descendantsAreFocusable: visible,
+              child: child,
+            ),
+          ),
+        ),
+      );
 
   void _dragStart(DragStartDetails details) {
     _dragging = true;
@@ -97,7 +167,6 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
               : 1)
         : _animation.value.sign;
     _animation.stop();
-    FocusManager.instance.primaryFocus?.unfocus();
   }
 
   void _dragUpdate(DragUpdateDetails details) {
@@ -130,6 +199,8 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
   void dispose() {
     _disposing = true;
     _history?.remove();
+    _overview.dispose();
+    _menu.dispose();
     _animation.dispose();
     super.dispose();
   }
@@ -163,130 +234,144 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
                     width: .65,
                   ),
                 );
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (_sidebarMounted)
+                return Semantics(
+                  scopesRoute: revealed,
+                  container: revealed,
+                  explicitChildNodes: true,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (_sidebarMounted)
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: _revealWidth,
+                          child: _panel(
+                            _menu,
+                            widget.sidebar,
+                            visible: _animation.value > 0,
+                          ),
+                        ),
+                      // Release the daily panel and its date filters once closed.
+                      // Keep the drag recognizer mounted until the finger lifts.
+                      if (widget.endSidebar != null &&
+                          (_animation.value < 0 ||
+                              (_dragging && _dragSide < 0)))
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: _revealWidth,
+                          child: _panel(
+                            _overview,
+                            widget.endSidebar!,
+                            visible: _animation.value < 0,
+                          ),
+                        ),
+                      Transform.translate(
+                        offset: Offset(_revealWidth * _animation.value, 0),
+                        child: DecoratedBox(
+                          decoration: ShapeDecoration(
+                            shape: outline,
+                            shadows: revealed
+                                ? [
+                                    BoxShadow(
+                                      color: c.labelPrimary.withValues(
+                                        alpha: .07 * progress,
+                                      ),
+                                      blurRadius: 28,
+                                      offset: const Offset(-8, 0),
+                                    ),
+                                  ]
+                                : const [],
+                          ),
+                          child: ClipRSuperellipse(
+                            key: const ValueKey('mobile-reveal-surface'),
+                            borderRadius: corners,
+                            child: DecoratedBox(
+                              position: DecorationPosition.foreground,
+                              decoration: ShapeDecoration(shape: outline),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  ExcludeFocus(
+                                    excluding: revealed,
+                                    child: ExcludeSemantics(
+                                      excluding: revealed,
+                                      child: IgnorePointer(
+                                        ignoring: revealed,
+                                        child: page,
+                                      ),
+                                    ),
+                                  ),
+                                  if (revealed)
+                                    Semantics(
+                                      label: _animation.value < 0
+                                          ? context
+                                                .strings
+                                                .collapseDailyOverview
+                                          : context.strings.collapseSidebar,
+                                      button: true,
+                                      onTap: close,
+                                      child: GestureDetector(
+                                        key: const ValueKey(
+                                          'mobile-sidebar-dismiss',
+                                        ),
+                                        behavior: HitTestBehavior.opaque,
+                                        excludeFromSemantics: true,
+                                        onTap: close,
+                                        onHorizontalDragStart: _dragStart,
+                                        onHorizontalDragUpdate: _dragUpdate,
+                                        onHorizontalDragEnd: _dragEnd,
+                                        onHorizontalDragCancel: _dragCancel,
+                                        child: ColoredBox(
+                                          color: c.bgGround.withValues(
+                                            alpha: .48 * progress,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (widget.endSidebar != null)
+                        Positioned(
+                          right: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: constraints.maxWidth * .25,
+                          child: _SwipeHitRegion(
+                            child: IgnorePointer(
+                              ignoring: revealed,
+                              child: GestureDetector(
+                                key: const ValueKey('mobile-overview-edge'),
+                                behavior: HitTestBehavior.translucent,
+                                excludeFromSemantics: true,
+                                onHorizontalDragStart: _dragStart,
+                                onHorizontalDragUpdate: _dragUpdate,
+                                onHorizontalDragEnd: _dragEnd,
+                                onHorizontalDragCancel: _dragCancel,
+                              ),
+                            ),
+                          ),
+                        ),
                       Positioned(
                         left: 0,
                         top: 0,
                         bottom: 0,
-                        width: _revealWidth,
-                        child: Offstage(
-                          offstage: _animation.value <= 0,
-                          child: GestureDetector(
-                            onHorizontalDragStart: _dragStart,
-                            onHorizontalDragUpdate: _dragUpdate,
-                            onHorizontalDragEnd: _dragEnd,
-                            onHorizontalDragCancel: _dragCancel,
-                            child: ExcludeFocus(
-                              excluding: _animation.value <= 0,
-                              child: widget.sidebar,
-                            ),
-                          ),
-                        ),
-                      ),
-                    // Release the daily panel and its date filters once closed.
-                    // Keep the drag recognizer mounted until the finger lifts.
-                    if (widget.endSidebar != null &&
-                        (_animation.value < 0 || (_dragging && _dragSide < 0)))
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: _revealWidth,
-                        child: Offstage(
-                          offstage: _animation.value >= 0,
-                          child: GestureDetector(
-                            onHorizontalDragStart: _dragStart,
-                            onHorizontalDragUpdate: _dragUpdate,
-                            onHorizontalDragEnd: _dragEnd,
-                            onHorizontalDragCancel: _dragCancel,
-                            child: ExcludeFocus(
-                              excluding: _animation.value >= 0,
-                              child: widget.endSidebar!,
-                            ),
-                          ),
-                        ),
-                      ),
-                    Transform.translate(
-                      offset: Offset(_revealWidth * _animation.value, 0),
-                      child: DecoratedBox(
-                        decoration: ShapeDecoration(
-                          shape: outline,
-                          shadows: revealed
-                              ? [
-                                  BoxShadow(
-                                    color: c.labelPrimary.withValues(
-                                      alpha: .07 * progress,
-                                    ),
-                                    blurRadius: 28,
-                                    offset: const Offset(-8, 0),
-                                  ),
-                                ]
-                              : const [],
-                        ),
-                        child: ClipRSuperellipse(
-                          key: const ValueKey('mobile-reveal-surface'),
-                          borderRadius: corners,
-                          child: DecoratedBox(
-                            position: DecorationPosition.foreground,
-                            decoration: ShapeDecoration(shape: outline),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                ExcludeFocus(
-                                  excluding: revealed,
-                                  child: ExcludeSemantics(
-                                    excluding: revealed,
-                                    child: IgnorePointer(
-                                      ignoring: revealed,
-                                      child: page,
-                                    ),
-                                  ),
-                                ),
-                                if (revealed)
-                                  Semantics(
-                                    label: _animation.value < 0
-                                        ? context.strings.collapseDailyOverview
-                                        : context.strings.collapseSidebar,
-                                    button: true,
-                                    onTap: close,
-                                    child: GestureDetector(
-                                      key: const ValueKey(
-                                        'mobile-sidebar-dismiss',
-                                      ),
-                                      behavior: HitTestBehavior.opaque,
-                                      excludeFromSemantics: true,
-                                      onTap: close,
-                                      onHorizontalDragStart: _dragStart,
-                                      onHorizontalDragUpdate: _dragUpdate,
-                                      onHorizontalDragEnd: _dragEnd,
-                                      onHorizontalDragCancel: _dragCancel,
-                                      child: ColoredBox(
-                                        color: c.bgGround.withValues(
-                                          alpha: .48 * progress,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (widget.endSidebar != null)
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        bottom: 0,
+                        // Match the physical side of the screen, independent of
+                        // the width of the revealed sidebar. Translucent hit
+                        // testing lets taps and vertical scrolling reach content.
                         width: constraints.maxWidth * .25,
                         child: _SwipeHitRegion(
                           child: IgnorePointer(
                             ignoring: revealed,
                             child: GestureDetector(
-                              key: const ValueKey('mobile-overview-edge'),
+                              key: const ValueKey('mobile-sidebar-edge'),
                               behavior: HitTestBehavior.translucent,
                               excludeFromSemantics: true,
                               onHorizontalDragStart: _dragStart,
@@ -297,30 +382,8 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
                           ),
                         ),
                       ),
-                    Positioned(
-                      left: 0,
-                      top: 0,
-                      bottom: 0,
-                      // Match the physical side of the screen, independent of
-                      // the width of the revealed sidebar. Translucent hit
-                      // testing lets taps and vertical scrolling reach content.
-                      width: constraints.maxWidth * .25,
-                      child: _SwipeHitRegion(
-                        child: IgnorePointer(
-                          ignoring: revealed,
-                          child: GestureDetector(
-                            key: const ValueKey('mobile-sidebar-edge'),
-                            behavior: HitTestBehavior.translucent,
-                            excludeFromSemantics: true,
-                            onHorizontalDragStart: _dragStart,
-                            onHorizontalDragUpdate: _dragUpdate,
-                            onHorizontalDragEnd: _dragEnd,
-                            onHorizontalDragCancel: _dragCancel,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),
