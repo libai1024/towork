@@ -121,7 +121,10 @@ class RowDetailPage extends ConsumerWidget {
                       child: Column(
                         children: [
                           if (ref.watch(localWorkspaceSessionProvider) != null)
-                            RowImageSources(rowId: row.id),
+                            RowImageSources(
+                              rowId: row.id,
+                              version: row.version,
+                            ),
                           Wrap(
                             alignment: WrapAlignment.center,
                             crossAxisAlignment: WrapCrossAlignment.center,

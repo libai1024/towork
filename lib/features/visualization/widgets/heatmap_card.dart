@@ -74,8 +74,8 @@ class _HeatmapCardState extends ConsumerState<HeatmapCard> {
     final visible = {for (final todo in widget.todos) todo.id};
     await AppSheet.show<void>(
       context,
+      title: title,
       child: VizDaySheet(
-        title: title,
         filter: (t) =>
             visible.contains(t.id) &&
             window.includes(window.metric.todoTime(t), date),

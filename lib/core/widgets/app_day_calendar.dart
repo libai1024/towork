@@ -134,7 +134,7 @@ class AppDayCalendarState extends State<AppDayCalendar> {
                           color: c.labelPrimary,
                           fontWeight: FontWeight.w500,
                         ),
-                maxLines: 1,
+                maxLines: widget.headerTrailing == null ? 2 : 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),

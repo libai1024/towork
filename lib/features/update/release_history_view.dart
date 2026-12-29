@@ -34,10 +34,12 @@ class ReleaseHistoryView extends StatefulWidget {
     required this.entries,
     required this.currentId,
     this.offeredId,
+    this.showHistoryLabel = true,
   });
   final List<ReleaseHistoryEntry> entries;
   final String currentId;
   final String? offeredId;
+  final bool showHistoryLabel;
   @override
   State<ReleaseHistoryView> createState() => _ReleaseHistoryViewState();
 }
@@ -93,9 +95,11 @@ class _ReleaseHistoryViewState extends State<ReleaseHistoryView> {
           ),
         ],
         if (older.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(context.strings.versionHistory, style: secondary),
-          const SizedBox(height: 4),
+          if (widget.showHistoryLabel) ...[
+            const SizedBox(height: 16),
+            Text(context.strings.versionHistory, style: secondary),
+            const SizedBox(height: 4),
+          ],
           for (final entry in older) ...[
             AppPressable(
               semanticLabel:

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/speech_provider.dart';
 import '../../../domain/speech/speech_input.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_toast.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 
@@ -77,6 +78,27 @@ class _SpeechDiagnosticsState extends ConsumerState<SpeechDiagnosticsSheet> {
               ),
             ),
             const SizedBox(height: 6),
+            if (!waiting &&
+                cap != null &&
+                !cap.authorized &&
+                Theme.of(context).platform == TargetPlatform.iOS)
+              AppButton(
+                label: context.strings.openDeviceSettings,
+                onPressed: () async {
+                  try {
+                    await ref.read(speechInputProvider).openSettings();
+                  } catch (_) {
+                    if (context.mounted) {
+                      AppToast.show(
+                        context,
+                        message: context
+                            .strings
+                            .allowMicrophoneAccessInSystemSettings,
+                      );
+                    }
+                  }
+                },
+              ),
             AppButton(
               label: context.strings.checkAgain,
               type: AppButtonType.ghost,

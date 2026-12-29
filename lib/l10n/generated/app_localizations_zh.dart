@@ -1506,6 +1506,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get repeatOn => '重复于';
 
   @override
+  String get monthlyDayPrefix => '每月';
+
+  @override
+  String get monthlyDaySuffix => '日';
+
+  @override
   String get dayOfMonth => '每月日期';
 
   @override
@@ -3005,7 +3011,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get archiveThisTable => '归档这张表？';
 
   @override
-  String get archivedTablesAreHiddenFromTheList => '归档后不在列表显示，数据仍保留。';
+  String get archivedTablesGroup => '已归档';
+
+  @override
+  String restoreTableNamed(String name) {
+    return '恢复数据表「$name」';
+  }
+
+  @override
+  String get archivedTablesAreHiddenFromTheList => '数据和记录都会保留，可在「已归档」中恢复这张表。';
 
   @override
   String get deleteTable => '删除表';
@@ -3213,7 +3227,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get archivedTablesAreHiddenArchiveATable => '归档后不在列表显示，数据仍保留。删除需先进归档。';
+  String get archivedTablesAreHiddenArchiveATable => '数据和记录都会保留，可在「已归档」中恢复这张表。';
 
   @override
   String archivedShowcontextsheet(Object v0) {
@@ -4199,6 +4213,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aggregatingData => '汇总数据';
 
   @override
+  String get openingSavedReport => '已打开本期报告，保留生成时的数据';
+
+  @override
+  String get generateSummary => '生成总结';
+
+  @override
   String get generatingSummary => '生成总结';
 
   @override
@@ -5068,6 +5088,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pauseMemoryBuild => '免记忆模式';
+
+  @override
+  String get inputSettings => '输入方式';
 
   @override
   String get inputAndQuickLaunch => '输入与唤醒';

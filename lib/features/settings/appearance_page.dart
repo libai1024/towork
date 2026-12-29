@@ -18,6 +18,33 @@ class AppearancePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
     final fontScale = ref.watch(fontScaleProvider);
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    final selectedLanguage = ref.watch(
+      appPreferencesSnapshotProvider.select((p) => p.language),
+    );
+    final language = <Widget>[
+      SettingsSectionTitle(
+        label: context.strings.languageLabel,
+        topGap: ios ? 14 : 4,
+      ),
+      SettingsGroupCard(
+        dividerIndent: 12,
+        children: [
+          for (final (code, name) in [
+            ('system', context.strings.systemDefault),
+            ('zh', '简体中文'),
+            ('en', 'English'),
+            ('ja', '日本語'),
+          ])
+            SheetOptionRow(
+              singleChoice: true,
+              title: name,
+              selected: selectedLanguage == code,
+              onTap: () => savePreferences(context, ref, {'language': code}),
+            ),
+        ],
+      ),
+    ];
     return Scaffold(
       backgroundColor: AppColors.of(context).bgGround,
       body: SafeArea(
@@ -35,32 +62,7 @@ class AppearancePage extends ConsumerWidget {
                   child: ListView(
                     padding: const EdgeInsets.only(bottom: 16),
                     children: [
-                      SettingsSectionTitle(
-                        label: context.strings.languageLabel,
-                        topGap: 4,
-                      ),
-                      SettingsGroupCard(
-                        dividerIndent: 12,
-                        children: [
-                          for (final (code, name) in [
-                            ('system', context.strings.systemDefault),
-                            ('zh', '简体中文'),
-                            ('en', 'English'),
-                            ('ja', '日本語'),
-                          ])
-                            SheetOptionRow(
-                              title: name,
-                              selected:
-                                  ref
-                                      .watch(appPreferencesSnapshotProvider)
-                                      .language ==
-                                  code,
-                              onTap: () => savePreferences(context, ref, {
-                                'language': code,
-                              }),
-                            ),
-                        ],
-                      ),
+                      if (!ios) ...language,
                       SettingsSectionTitle(
                         label: context.strings.theme,
                         topGap: 4,
@@ -86,6 +88,7 @@ class AppearancePage extends ConsumerWidget {
                             ),
                           ])
                             SheetOptionRow(
+                              singleChoice: true,
                               title: label,
                               icon: icon,
                               selected: mode == value,
@@ -109,6 +112,7 @@ class AppearancePage extends ConsumerWidget {
                             (1.15, context.strings.large),
                           ])
                             SheetOptionRow(
+                              singleChoice: true,
                               title: label,
                               selected: fontScale == value,
                               onTap: () => savePreferences(context, ref, {
@@ -118,6 +122,7 @@ class AppearancePage extends ConsumerWidget {
                         ],
                       ),
                       const AppearanceSkinPicker(),
+                      if (ios) ...language,
                     ],
                   ),
                 ),

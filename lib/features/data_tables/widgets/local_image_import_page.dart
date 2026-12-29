@@ -13,6 +13,7 @@ import '../../../app/local_chat_runtime.dart';
 import '../../../app/providers.dart';
 import '../../../app/app_preferences_provider.dart';
 import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/workspace_nav_bar.dart';
 import '../../../core/widgets/app_field_label.dart';
 import '../../../core/widgets/app_toast.dart';
@@ -232,6 +233,8 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                 ),
                 Expanded(
                   child: ListView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                     children: [
                       Text(
@@ -367,6 +370,8 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                       maxHeight: math.max(0, (bounds.maxHeight - 56) * .65),
                     ),
                     child: SingleChildScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -376,6 +381,8 @@ class _LocalImageImportPageState extends ConsumerState<LocalImageImportPage> {
                             label: context.strings.importInstructions,
                             child: TextField(
                               key: ValueKey(selected.id),
+                              onTapOutside: (_) =>
+                                  FocusManager.instance.primaryFocus?.unfocus(),
                               controller: _instruction,
                               minLines: 1,
                               maxLines: 3,

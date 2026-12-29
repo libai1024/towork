@@ -157,6 +157,7 @@ class _ModelDirectorySheetState extends State<ModelDirectorySheet> {
                 Expanded(
                   child: WorkspaceSearchField(
                     controller: _search,
+                    literal: true,
                     hint: context.strings.searchModels,
                     onChanged: (_) => setState(_filter),
                     onClear: () => setState(() {

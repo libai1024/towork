@@ -42,6 +42,7 @@ class _StartupUpdateNoticeState extends ConsumerState<StartupUpdateNotice> {
 
   Future<void> _check() async {
     if (!mounted ||
+        Theme.of(context).platform == TargetPlatform.iOS ||
         visitedUpdatePage ||
         ref.read(updateControllerProvider).phase != UpdatePhase.idle) {
       return;

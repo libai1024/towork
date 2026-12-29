@@ -6,6 +6,7 @@ import '../../../domain/models/data_table.dart';
 import '../../../domain/repositories/data_table_bundle.dart';
 
 const allDataTableTypes = 'all';
+const archivedDataTableType = 'archived';
 const unassignedDataTableType = 'unassigned';
 
 class DataTableLibraryFilter {
@@ -69,18 +70,18 @@ class DataTableLibrarySnapshot {
     DataTableBundle bundle,
     DataTableLibraryFilter filter,
   ) {
+    final hasArchive = bundle.tables.any((table) => table.archived);
     final selected =
-        filter.typeId == unassignedDataTableType ||
+        (filter.typeId == archivedDataTableType && hasArchive) ||
+            filter.typeId == unassignedDataTableType ||
             bundle.types.any((type) => type.id == filter.typeId)
         ? filter.typeId
         : allDataTableTypes;
-    final matching = bundle.tables
-        .where(
-          (table) =>
-              !table.archived &&
-              table.name.toLowerCase().contains(filter.query),
-        )
-        .toList();
+    final results = bundle.tables.where(
+      (table) => table.name.toLowerCase().contains(filter.query),
+    );
+    final archived = results.where((table) => table.archived).toList();
+    final matching = results.where((table) => !table.archived).toList();
     final unassigned = matching.where((table) => table.typeId == null).length;
     final rowsByTable = <String, List<DataRow>>{};
     for (final row in bundle.rows) {
@@ -96,8 +97,10 @@ class DataTableLibrarySnapshot {
     }
     final tables =
         <DataTableSummary>[
-          for (final table in matching)
-            if (selected == allDataTableTypes ||
+          for (final table
+              in selected == archivedDataTableType ? archived : matching)
+            if (selected == archivedDataTableType ||
+                selected == allDataTableTypes ||
                 (selected == unassignedDataTableType && table.typeId == null) ||
                 table.typeId == selected)
               DataTableSummary(
@@ -122,6 +125,12 @@ class DataTableLibrarySnapshot {
           name: strings.allLabel,
           count: matching.length,
         ),
+        if (hasArchive)
+          DataTableTypeCount(
+            id: archivedDataTableType,
+            name: strings.archivedTablesGroup,
+            count: archived.length,
+          ),
         for (final type in bundle.types)
           DataTableTypeCount(
             id: type.id,
@@ -145,6 +154,7 @@ class DataTableLibrarySnapshot {
 
   String? get newTableTypeId =>
       selectedTypeId == allDataTableTypes ||
+          selectedTypeId == archivedDataTableType ||
           selectedTypeId == unassignedDataTableType
       ? null
       : selectedTypeId;

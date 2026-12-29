@@ -206,21 +206,24 @@ class _IconAction extends StatelessWidget {
     return Tooltip(
       excludeFromSemantics: true,
       message: label,
-      child: AppPressable(
-        onTap: onTap,
-        semanticLabel: context.strings.accountActionValue(label, accountName),
-        borderRadius: BorderRadius.circular(999),
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Center(
-            child: spinning
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(icon, size: 18, color: c.labelSecondary),
+      child: Semantics(
+        container: true,
+        child: AppPressable(
+          onTap: onTap,
+          semanticLabel: context.strings.accountActionValue(label, accountName),
+          borderRadius: BorderRadius.circular(999),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: spinning
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(icon, size: 18, color: c.labelSecondary),
+            ),
           ),
         ),
       ),

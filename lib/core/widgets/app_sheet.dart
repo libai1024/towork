@@ -2,6 +2,7 @@ import 'package:towork/l10n/strings.dart';
 
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -122,6 +123,7 @@ class AppSheet {
                 titleLeading: titleLeading,
                 titleContent: titleContent,
                 mobile: true,
+                showHandle: dismissible,
                 compact:
                     compactForKeyboard &&
                     media.viewInsets.bottom > 0 &&
@@ -192,16 +194,18 @@ class _SheetSurface extends StatelessWidget {
     this.titleLeading,
     this.titleContent,
     this.mobile = false,
+    this.showHandle = false,
     this.compact = false,
   });
   final Widget child;
   final String? title;
   final Widget? titleLeading, titleContent;
-  final bool mobile, compact;
+  final bool mobile, compact, showHandle;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final ios = mobile && Theme.of(context).platform == TargetPlatform.iOS;
     final close = Tooltip(
       message: context.strings.close,
       excludeFromSemantics: true,
@@ -216,7 +220,11 @@ class _SheetSurface extends StatelessWidget {
             width: 30,
             height: 30,
             decoration: BoxDecoration(color: c.fill2, shape: BoxShape.circle),
-            child: Icon(LucideIcons.x, size: 17, color: c.labelSecondary),
+            child: Icon(
+              ios ? CupertinoIcons.xmark : LucideIcons.x,
+              size: 17,
+              color: ios ? c.labelPrimary : c.labelSecondary,
+            ),
           ),
         ),
       ),
@@ -239,11 +247,20 @@ class _SheetSurface extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
+                  if (ios)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: 6,
+                        bottom: 6,
+                      ),
+                      child: close,
+                    ),
                   Expanded(child: child),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6, bottom: 6),
-                    child: close,
-                  ),
+                  if (!ios)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6, bottom: 6),
+                      child: close,
+                    ),
                 ],
               ),
             )
@@ -251,7 +268,7 @@ class _SheetSurface extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (mobile)
+                if (showHandle)
                   Center(
                     child: Container(
                       width: 32,
@@ -263,7 +280,44 @@ class _SheetSurface extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (title != null)
+                if (ios && title != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                    child: Row(
+                      children: [
+                        close,
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (titleLeading != null) ...[
+                                  titleLeading!,
+                                  const SizedBox(width: 6),
+                                ],
+                                Flexible(
+                                  child:
+                                      titleContent ??
+                                      Text(
+                                        title!,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTextStyles.title3.copyWith(
+                                          color: c.labelPrimary,
+                                        ),
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 44),
+                      ],
+                    ),
+                  )
+                else if (title != null)
                   Padding(
                     padding: EdgeInsets.fromLTRB(16, mobile ? 0 : 8, 8, 4),
                     child: Row(

@@ -338,6 +338,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                 SheetOptionRow(
                   icon: LucideIcons.trash2,
                   title: context.strings.deleteAccount,
+                  destructive: true,
                   onTap: () {
                     close();
                     _confirmRemove(snapshot, account);

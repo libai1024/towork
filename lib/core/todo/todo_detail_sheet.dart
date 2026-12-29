@@ -54,7 +54,8 @@ Future<void> showTodoDetailSheet(
   final height = MediaQuery.of(context).size.height * 0.92 - 20;
   return AppSheet.show<void>(
     context,
-    dismissible: false,
+    dismissible: Theme.of(context).platform == TargetPlatform.iOS,
+    guarded: true,
     child: SizedBox(
       height: height,
       child: TodoDetailSheet(todoId: todoId, onOpenSession: onOpenSession),

@@ -167,8 +167,8 @@ class _DataTablesPageState extends ConsumerState<DataTablesPage> {
                   child: ListView(
                     padding: EdgeInsets.fromLTRB(16, 0, 16, clearance),
                     children: [
-                      SizedBox(
-                        height: 36,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 36),
                         child: Row(
                           children: [
                             Text(
@@ -188,8 +188,8 @@ class _DataTablesPageState extends ConsumerState<DataTablesPage> {
                         ),
                       ),
                       if (library.tables.isEmpty)
-                        SizedBox(
-                          height: 240,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 240),
                           child: AppEmptyState(
                             icon: filter.query.isNotEmpty
                                 ? LucideIcons.search
@@ -199,10 +199,10 @@ class _DataTablesPageState extends ConsumerState<DataTablesPage> {
                                 : context.strings.noTablesYet,
                             actionLabel: filter.query.isNotEmpty
                                 ? context.strings.clearSearch
-                                : null,
+                                : context.strings.newTable,
                             onAction: filter.query.isNotEmpty
                                 ? _clearSearch
-                                : null,
+                                : () => _createTable(),
                           ),
                         ),
                       for (var i = 0; i < library.tables.length; i++) ...[
@@ -247,6 +247,43 @@ class _TableListTile extends ConsumerWidget {
       relativeTime(lastUpdate),
     );
 
+    if (table.archived) {
+      return AppPressable(
+        key: ValueKey('restore-table-${table.id}'),
+        semanticLabel: context.strings.restoreTableNamed(table.name),
+        onTap: () async {
+          final filters = ref.read(dataTableLibraryFilterProvider.notifier);
+          final saved = await runDataCommand(
+            context,
+            () => ref.read(businessUiCommandsProvider).unarchiveTable(table),
+          );
+          if (!saved) return;
+          if (filters.mounted) filters.selectType(allDataTableTypes);
+          if (context.mounted) {
+            AppToast.show(context, message: context.strings.restored);
+          }
+        },
+        child: ExcludeSemantics(
+          child: Row(
+            children: [
+              Icon(LucideIcons.archive, size: 20, color: c.labelSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  table.name,
+                  style: AppTextStyles.body.copyWith(color: c.labelPrimary),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                context.strings.restore,
+                style: AppTextStyles.controlTitle.copyWith(color: c.accentText),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return AppPressable(
       onTap: () => context.push(AppRoutes.dataTable(table.id)),
       onLongPress: () => _showContextSheet(context, ref),

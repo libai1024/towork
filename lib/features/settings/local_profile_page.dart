@@ -92,6 +92,11 @@ class _LocalProfilePageState extends ConsumerState<LocalProfilePage> {
       if (projection.mounted) projection.state = profile;
       if (!mounted) return;
       _accept(profile);
+      if (Theme.of(context).platform == TargetPlatform.iOS &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        context.popOrGo(AppRoutes.settings);
+        return;
+      }
       setState(() => _feedback = context.strings.nameSavedOnThisDevice);
     } catch (error) {
       if (mounted) {

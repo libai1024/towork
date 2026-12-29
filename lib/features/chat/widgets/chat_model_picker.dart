@@ -30,6 +30,11 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import 'chat_model_picker_row.dart';
 
+double _menuScale(BuildContext context) =>
+    (MediaQuery.textScalerOf(context).scale(14) / 14)
+        .clamp(1.0, 1.6)
+        .toDouble();
+
 /// Both levels share one anchored surface. Browsing never changes the account.
 Future<void> showChatModels(
   BuildContext context,
@@ -40,7 +45,7 @@ Future<void> showChatModels(
   return AppAnchoredPopover.show<void>(
     context,
     anchorKey: anchorKey,
-    maxWidth: 208,
+    maxWidth: 208 * _menuScale(context),
     scrollContent: false,
     barrierColor: Colors.transparent,
     builder: (_) => _ModelSwitcherPopover(demo: demo),
@@ -165,7 +170,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
         consumeOutsideTaps: true,
         onTapOutside: (_) => AppSheet.finish<void>(context),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 300),
+          constraints: BoxConstraints(maxHeight: 300 * _menuScale(context)),
           child: GlassSurface(
             key: const ValueKey('model-picker'),
             homeSurface: AppSkinTheme.summerOf(context)

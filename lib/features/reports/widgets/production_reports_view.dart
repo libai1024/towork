@@ -41,6 +41,7 @@ class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
       AppToast.show(context, message: context.strings.reportServiceUnavailable);
       return;
     }
+    final saved = ref.read(productionReportListProvider).valueOrNull;
     setState(() => _generating = kind);
     try {
       final report = await service.generate(
@@ -48,6 +49,9 @@ class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
         timezone: kProductionReportTimezone,
       );
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      if (saved?.any((entry) => entry.id == report.id) == true) {
+        AppToast.show(context, message: context.strings.openingSavedReport);
+      }
       context.push(AppRoutes.report(report.id));
     } on Object {
       if (mounted) {

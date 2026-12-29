@@ -1,4 +1,5 @@
 import 'package:towork/l10n/strings.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -24,35 +25,76 @@ class WorkspaceNavBar extends StatelessWidget {
   final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-    child: Row(
-      children: [
-        GlassIconButton(
-          icon: LucideIcons.chevronLeft,
-          iconSize: 20,
-          elevated: false,
-          label: backLabel ?? context.strings.back,
-          onTap: onBack,
+  Widget build(BuildContext context) {
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    final route = ModalRoute.of(context);
+    final close = ios && route is PageRoute && route.fullscreenDialog;
+    final back = GlassIconButton(
+      icon: close
+          ? CupertinoIcons.xmark
+          : ios
+          ? CupertinoIcons.back
+          : LucideIcons.chevronLeft,
+      iconSize: ios ? 22 : 20,
+      elevated: false,
+      label:
+          backLabel ?? (close ? context.strings.close : context.strings.back),
+      onTap: onBack,
+    );
+    final large = ios && MediaQuery.textScalerOf(context).scale(17) > 23;
+    final heading = Semantics(
+      header: true,
+      child: Text(
+        title,
+        maxLines: large ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTextStyles.title3.copyWith(
+          color: AppColors.of(context).labelPrimary,
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Semantics(
-            header: true,
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.title3.copyWith(
-                color: AppColors.of(context).labelPrimary,
-              ),
-            ),
-          ),
+      ),
+    );
+    final trailing = [
+      for (final action in actions) ...[const SizedBox(width: 6), action],
+    ];
+    // Keep short titles on the screen centre, even with unequal tool groups.
+    // At accessibility sizes the title gets its own line below the controls.
+    final Widget content;
+    if (!ios) {
+      content = Row(
+        children: [
+          back,
+          const SizedBox(width: 8),
+          Expanded(child: heading),
+          ...trailing,
+        ],
+      );
+    } else if (large) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [back, const Spacer(), ...trailing]),
+          const SizedBox(height: 4),
+          heading,
+        ],
+      );
+    } else {
+      content = SizedBox(
+        height: 44,
+        child: NavigationToolbar(
+          leading: back,
+          middle: heading,
+          middleSpacing: 6,
+          trailing: actions.isEmpty
+              ? null
+              : Row(mainAxisSize: MainAxisSize.min, children: trailing),
         ),
-        for (final action in actions) ...[const SizedBox(width: 6), action],
-      ],
-    ),
-  );
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: content,
+    );
+  }
 }
 
 /// Related toolbar actions share one material instead of stacking glass surfaces.
@@ -144,6 +186,7 @@ class WorkspaceSearchField extends StatelessWidget {
     this.clearLabel,
     this.focusNode,
     this.autofocus = false,
+    this.literal = false,
   });
   final TextEditingController controller;
   final String hint;
@@ -152,6 +195,7 @@ class WorkspaceSearchField extends StatelessWidget {
   final String? clearLabel;
   final FocusNode? focusNode;
   final bool autofocus;
+  final bool literal;
 
   @override
   Widget build(BuildContext context) {
@@ -169,6 +213,10 @@ class WorkspaceSearchField extends StatelessWidget {
                 controller: controller,
                 focusNode: focusNode,
                 autofocus: autofocus,
+                autocorrect: !literal,
+                enableSuggestions: !literal,
+                smartDashesType: literal ? SmartDashesType.disabled : null,
+                smartQuotesType: literal ? SmartQuotesType.disabled : null,
                 style: AppTextStyles.body.copyWith(color: c.labelPrimary),
                 cursorColor: c.brand,
                 textInputAction: TextInputAction.search,

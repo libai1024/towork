@@ -11,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:towork/app/local_database_provider.dart';
 import 'package:towork/app/providers.dart';
+import 'package:towork/app/apple_distribution.dart';
+import 'package:towork/app/report_generation.dart';
+import 'package:towork/domain/reports/report_documents.dart';
 import 'package:towork/shell/router.dart';
 import 'package:towork/app/routes.dart';
 import 'package:towork/data/local/app_database.dart';
@@ -38,7 +41,9 @@ void main() {
     tester,
   ) async {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    if (!Platform.isAndroid) {
+    final mobile = Platform.isAndroid || Platform.isIOS;
+    final platform = mobile ? Platform.operatingSystem : 'desktop';
+    if (!mobile) {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(1280, 900);
       await binding.setSurfaceSize(const Size(1280, 900));
@@ -51,12 +56,13 @@ void main() {
     ).create(recursive: true);
     final auditDbFile = File('${auditDir.path}/audit.sqlite');
     const modelActions = bool.fromEnvironment('MODEL_ACTIONS_PREVIEW');
+    const routesOnly = bool.fromEnvironment('AUDIT_ROUTES_ONLY');
     await tester.pumpWidget(
       RepaintBoundary(
         key: captureKey,
         child: ProviderScope(
           overrides: [
-            if (modelActions)
+            if (modelActions || routesOnly)
               modelAccountServiceProvider.overrideWith((ref) async {
                 final store = FakeKimiConfigurationStore();
                 return ModelAccountService(
@@ -179,7 +185,6 @@ void main() {
       ),
     );
 
-    // eslint-disable-next-line
     assert(
       seedReceipt.affected.any(
         (e) =>
@@ -187,6 +192,24 @@ void main() {
       ),
       '种子表未落库',
     );
+    final reportService = await container.read(reportGenerationProvider.future);
+    final report = await reportService?.generate(
+      kind: ReportPeriodKind.weekly,
+      timezone: 'Asia/Shanghai',
+    );
+    String? editId;
+    if (routesOnly) {
+      final accounts = await container.read(modelAccountServiceProvider.future);
+      final sample = await accounts.save(
+        profile: ModelProfile(
+          model: 'sample-chat',
+          product: ProviderKind.custom,
+          baseUrl: 'https://mock.example.test/v1',
+        ),
+        newKey: 'fixture-only',
+      );
+      editId = sample.accounts.single.id;
+    }
     final router = container.read(appRouterProvider);
     final routes = <(String, String)>[
       ('home', AppRoutes.home),
@@ -195,19 +218,35 @@ void main() {
       ('categories', AppRoutes.categories),
       ('data', AppRoutes.dataTables),
       ('data-detail', AppRoutes.dataTable('table_ledger')),
+      ('data-row', AppRoutes.dataRow('table_ledger', 'row_r1')),
       ('schedule', AppRoutes.visualization),
       ('reports', AppRoutes.reports),
+      if (report != null) ('report-detail', AppRoutes.report(report.id)),
       ('memory', AppRoutes.memory),
       ('settings', AppRoutes.settings),
+      if (routesOnly && !usesAppleDistribution)
+        ('membership', AppRoutes.membership),
       ('settings-models', AppRoutes.modelAccounts),
+      if (editId != null)
+        ('settings-model-edit', AppRoutes.modelAccount(editId)),
       ('settings-model-editor', AppRoutes.modelAccountNew),
       ('settings-profile', AppRoutes.localProfile),
       ('settings-appearance', AppRoutes.appearance),
       ('settings-assistant', AppRoutes.assistantPreferences),
-      ('settings-quick-assist', AppRoutes.quickAssist),
-      if (Platform.isAndroid) ('settings-update', AppRoutes.update),
+      if (!Platform.isIOS) ('settings-quick-assist', AppRoutes.quickAssist),
+      if (Platform.isAndroid || (routesOnly && Platform.isIOS))
+        ('settings-update', AppRoutes.update),
     ];
     const onlyPage = String.fromEnvironment('WALKTHROUGH_PAGE');
+    if (routesOnly && Platform.isIOS) {
+      router.go(AppRoutes.membership);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, AppRoutes.settings);
+      router.go(AppRoutes.quickAssist);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, AppRoutes.settings);
+      expect(report, isNotNull);
+    }
     for (final theme in [ThemeMode.light, ThemeMode.dark]) {
       container.read(themeModeProvider.notifier).state = theme;
       for (final (name, path) in routes) {
@@ -216,18 +255,20 @@ void main() {
           router.go(AppRoutes.home);
           await tester.pumpAndSettle();
         }
+        debugPrint('AUDIT $platform ${theme.name} $name');
         router.go(path);
         await tester.pump();
         // 投影经 store.watch 异步刷新；两段等待保证落库后页面已重建。
         await tester.pump(const Duration(milliseconds: 300));
-        await tester.pump(const Duration(milliseconds: 800));
-        await tester.pump(const Duration(milliseconds: 300));
+        if (!routesOnly) {
+          await tester.pump(const Duration(milliseconds: 800));
+          await tester.pump(const Duration(milliseconds: 300));
+        }
         await tester.pumpAndSettle();
         expect(
           tester.takeException(),
           isNull,
-          reason:
-              '${Platform.isAndroid ? 'android' : 'desktop'} $name ${theme.name}',
+          reason: '$platform $name ${theme.name}',
         );
         Future<void> capture(String scene) async {
           final boundary =
@@ -235,8 +276,7 @@ void main() {
                   as RenderRepaintBoundary;
           final image = await boundary.toImage(pixelRatio: 1.5);
           final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-          final filename =
-              'audit-${Platform.isAndroid ? 'android' : 'desktop'}-$scene-${theme.name}';
+          final filename = 'audit-$platform-$scene-${theme.name}';
           final png = bytes!.buffer.asUint8List();
           shots[filename] = base64Encode(png);
           if (const bool.fromEnvironment('DEVICE_SCREENSHOTS')) {
@@ -246,7 +286,7 @@ void main() {
         }
 
         await capture(name);
-        if (name == 'settings-model-editor') {
+        if (!routesOnly && name == 'settings-model-editor') {
           await tester.tap(find.byKey(const ValueKey('choose-account-model')));
           await tester.pumpAndSettle();
           await capture('settings-model-presets');

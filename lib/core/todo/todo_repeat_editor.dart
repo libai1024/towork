@@ -212,7 +212,7 @@ class _RepeatEditorState extends State<TodoRepeatEditor> {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _editorLabel(c, context.strings.monthlyBuild),
+                _editorLabel(c, context.strings.monthlyDayPrefix),
                 TodoEditorStepper(
                   label: context.strings.dayOfMonth,
                   value: _spec.monthDay,
@@ -222,10 +222,11 @@ class _RepeatEditorState extends State<TodoRepeatEditor> {
                     _spec.monthDay = v;
                   }),
                 ),
-                Text(
-                  context.strings.weekdaySunday,
-                  style: AppTextStyles.body.copyWith(color: c.labelSecondary),
-                ),
+                if (context.strings.monthlyDaySuffix.isNotEmpty)
+                  Text(
+                    context.strings.monthlyDaySuffix,
+                    style: AppTextStyles.body.copyWith(color: c.labelSecondary),
+                  ),
               ],
             ),
           ],

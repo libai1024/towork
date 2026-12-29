@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -146,6 +148,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(card, findsOneWidget);
     expect(find.text('偏好 3'), findsOneWidget);
+  });
+
+  testWidgets('读屏激活清空时二次确认，可取消且不丢记录', (tester) async {
+    await _load(tester);
+    await tester.tap(find.bySemanticsLabel('更多操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('清空全部记忆'));
+    await tester.pumpAndSettle();
+
+    Future<void> activate() async {
+      final node = tester.getSemantics(find.bySemanticsLabel('清空全部记忆'));
+      node.owner!.performAction(node.id, SemanticsAction.tap);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+    }
+
+    await activate();
+    await tester.tap(
+      find.descendant(of: find.byType(Dialog), matching: find.text('取消')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('长按 1 秒清空'), findsOneWidget);
+    expect(find.text('记忆库已清空'), findsNothing);
+
+    await activate();
+    await tester.tap(
+      find.descendant(of: find.byType(Dialog), matching: find.text('清空全部记忆')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('还没有记忆'), findsOneWidget);
   });
 
   testWidgets('clear all remains an explicit hold-to-confirm operation', (

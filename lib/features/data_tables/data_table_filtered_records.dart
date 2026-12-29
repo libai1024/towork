@@ -6,6 +6,7 @@ class _FilteredRecords extends StatefulWidget {
   const _FilteredRecords({
     required this.table,
     required this.rows,
+    required this.onRowActions,
     required this.search,
     required this.query,
     required this.filters,
@@ -17,6 +18,7 @@ class _FilteredRecords extends StatefulWidget {
 
   final DataTableDef table;
   final List<DataRow> rows;
+  final ValueChanged<DataRow> onRowActions;
   final BusinessRowSearch search;
   final String query;
   final List<RowFilterCondition> filters;
@@ -228,6 +230,13 @@ class _FilteredRecordsState extends State<_FilteredRecords> {
           highlighted: widget.highlighted.contains(rowId),
           fromAi: item['source'] == 'ai',
           onTap: () => context.push(AppRoutes.dataRow(table.id, rowId)),
+          onLongPress: () {
+            // Resolve against the live projection, not a stale SQL page.
+            final current = widget.rows
+                .where((row) => row.id == rowId)
+                .firstOrNull;
+            if (current != null) widget.onRowActions(current);
+          },
         );
       },
     );

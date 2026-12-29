@@ -141,6 +141,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('顶部保存接收未点加号的常用词，与说明一起校验和写入', (tester) async {
+    await mount(tester, AppRoutes.assistantPreferences);
+    final input = find.byKey(const ValueKey('assistant-word-input'));
+    final instructions = find.byKey(const ValueKey('assistant-instructions'));
+    final save = find.byKey(const ValueKey('save-assistant-instructions'));
+
+    await tester.enterText(input, '  ToWork  ');
+    await tester.pump();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(preferences.value.speechVocabulary, ['ToWork']);
+    expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+
+    await tester.enterText(instructions, '请用简体中文');
+    await tester.enterText(input, 'towork');
+    await tester.pump();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('「towork」已经在列表里'), findsOneWidget);
+    expect(preferences.value.customInstructions, isEmpty);
+    expect(preferences.value.speechVocabulary, ['ToWork']);
+
+    await tester.enterText(input, '灵感库');
+    await tester.pump();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(preferences.value.customInstructions, '请用简体中文');
+    expect(preferences.value.speechVocabulary, ['ToWork', '灵感库']);
+  });
+
   testWidgets('直接打开路由：载入已保存的内容，说明页讲清每轮发送什么', (tester) async {
     preferences.value = const AppPreferences(
       version: 3,

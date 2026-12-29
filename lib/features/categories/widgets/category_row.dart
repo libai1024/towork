@@ -70,7 +70,9 @@ class CategoryRow extends StatelessWidget {
     final nameColor = archived ? c.labelTertiary : c.labelPrimary;
 
     final row = AnimatedContainer(
-      duration: AppMotion.tabSwitch,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppMotion.tabSwitch,
       curve: Curves.easeOut,
       constraints: BoxConstraints(minHeight: minHeight),
       decoration: BoxDecoration(
@@ -86,7 +88,7 @@ class CategoryRow extends StatelessWidget {
           if (isChild)
             const SizedBox(width: kChildRowIndent - kCategoryRowLeft)
           else
-            _expandArrow(c),
+            _expandArrow(context, c),
           _colorBlock(c, iconColor, blockColor),
           const SizedBox(width: 12),
           Expanded(
@@ -99,7 +101,7 @@ class CategoryRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           _stats(c),
-          if (!isChild && !archived) ...[
+          if (!archived) ...[
             const SizedBox(width: 4),
             sortMode ? _dragHandle(c) : _moreButton(c),
           ] else
@@ -109,7 +111,7 @@ class CategoryRow extends StatelessWidget {
     );
 
     return Semantics(
-      label: _semanticsLabel,
+      container: true,
       child: AppPressable(
         onTap: sortMode ? null : onTap,
         onLongPress: (sortMode || archived) ? null : onLongPress,
@@ -117,7 +119,9 @@ class CategoryRow extends StatelessWidget {
         semanticLabel: _semanticsLabel,
         child: AnimatedOpacity(
           opacity: dragging ? 0.35 : 1,
-          duration: AppMotion.tabSwitch,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppMotion.tabSwitch,
           child: row,
         ),
       ),
@@ -144,7 +148,7 @@ class CategoryRow extends StatelessWidget {
   }
 
   /// 展开箭头：仅含子分类时渲染，否则占位保持对齐（04 §3.2）。
-  Widget _expandArrow(AppColors c) {
+  Widget _expandArrow(BuildContext context, AppColors c) {
     if (!hasChildren) return const SizedBox(width: 44);
     return AppPressable(
       onTap: sortMode ? null : onToggleExpand,
@@ -155,7 +159,9 @@ class CategoryRow extends StatelessWidget {
       child: Center(
         child: AnimatedRotation(
           turns: expanded ? 0.25 : 0,
-          duration: AppMotion.tabSwitch,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppMotion.tabSwitch,
           child: Icon(
             LucideIcons.chevronRight,
             size: 16,

@@ -18,14 +18,7 @@ import '../../../theme/app_text_styles.dart';
 /// 下钻明细底部 Sheet（05 文档 §4.4 / §5.4）：
 /// 某日/某分类的 Todo 明细列表，可直接勾选完成（250ms 弹性 + 触觉）。
 class VizDaySheet extends ConsumerWidget {
-  const VizDaySheet({
-    super.key,
-    required this.title,
-    required this.filter,
-    this.emptyText,
-  });
-
-  final String title;
+  const VizDaySheet({super.key, required this.filter, this.emptyText});
 
   /// 在仓库全量 Todo 上的过滤条件（Sheet 内部 watch，勾选即时刷新）。
   final bool Function(Todo todo) filter;
@@ -48,23 +41,9 @@ class VizDaySheet extends ConsumerWidget {
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         shrinkWrap: true,
-        itemCount: todos.isEmpty ? 2 : todos.length + 1,
-        separatorBuilder: (_, index) => index == 0
-            ? const SizedBox(height: 8)
-            : Divider(indent: 52, color: c.separator),
+        itemCount: todos.isEmpty ? 1 : todos.length,
+        separatorBuilder: (_, index) => Divider(indent: 52, color: c.separator),
         itemBuilder: (context, index) {
-          if (index == 0) {
-            return Semantics(
-              header: true,
-              child: Text(
-                title,
-                style: AppTextStyles.subhead.copyWith(
-                  color: c.labelPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            );
-          }
           if (todos.isEmpty) {
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 32),
@@ -75,7 +54,7 @@ class VizDaySheet extends ConsumerWidget {
               ),
             );
           }
-          final task = todos[index - 1];
+          final task = todos[index];
           return _TodoRow(key: ValueKey(task.id), todo: task);
         },
       ),
@@ -123,7 +102,9 @@ class _TodoRow extends ConsumerWidget {
                   ? context.strings.markIncompleteBuild(todo.title)
                   : context.strings.completeBuild2(todo.title),
               child: AnimatedContainer(
-                duration: AppMotion.todoComplete,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : AppMotion.todoComplete,
                 curve: Curves.easeOutBack,
                 width: 22,
                 height: 22,

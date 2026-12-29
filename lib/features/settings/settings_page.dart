@@ -164,6 +164,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       appPreferencesSnapshotProvider.select((p) => p.lastExportAt),
     );
     final version = ref.watch(appVersionProvider);
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    final canUpdate =
+        !ios && ref.watch(installedAppProvider).valueOrNull?.canUpdate == true;
     final assistEntries = ref.watch(assistEntryStatusProvider).valueOrNull;
     final modelAccounts = ref.watch(liveModelAccountsProvider);
     final activeAccount = modelAccounts?.active;
@@ -252,11 +255,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         ],
       ),
-      SettingsSectionTitle(label: context.strings.inputAndQuickLaunch),
+      SettingsSectionTitle(
+        label: ios
+            ? context.strings.inputSettings
+            : context.strings.inputAndQuickLaunch,
+      ),
       SettingsGroupCard(
         flat: true,
         children: [
-          if (assistEntries?.supported ?? false)
+          if (!ios && (assistEntries?.supported ?? false))
             SettingsRow(
               compact: true,
               icon: LucideIcons.zap,
@@ -301,6 +308,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         title: mode == ChatInputMode.voice
                             ? context.strings.voice
                             : context.strings.keyboard,
+                        singleChoice: true,
                         selected: mode == current,
                         onTap: () async {
                           Navigator.of(context).pop();
@@ -327,8 +335,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         ],
       ),
-      SettingsSectionTitle(label: context.strings.notifications),
-      _buildNotificationSettings(),
+      if (!ios || ref.watch(notificationServiceProvider).supported) ...[
+        SettingsSectionTitle(label: context.strings.notifications),
+        _buildNotificationSettings(),
+      ],
       SettingsSectionTitle(label: context.strings.appearance),
       _appearanceSettingsGroup(context, ref),
       SettingsSectionTitle(
@@ -376,15 +386,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsRow(
             compact: true,
             icon: LucideIcons.info,
-            title:
-                ref.watch(installedAppProvider).valueOrNull?.canUpdate == true
+            title: canUpdate
                 ? context.strings.checkForUpdates
                 : context.strings.version,
             value: version,
-            showChevron:
-                ref.watch(installedAppProvider).valueOrNull?.canUpdate == true,
-            onTap:
-                ref.watch(installedAppProvider).valueOrNull?.canUpdate == true
+            showChevron: ios || canUpdate,
+            onTap: ios || canUpdate
                 ? () => context.push(AppRoutes.update)
                 : null,
           ),

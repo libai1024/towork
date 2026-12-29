@@ -113,8 +113,8 @@ class _ConditionCardState extends State<_ConditionCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // 头部：字段横滑 chips。
-          SizedBox(
-            height: 44,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
             child: Row(
               children: [
                 Expanded(

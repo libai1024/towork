@@ -30,12 +30,12 @@ class _Search extends Fake implements BusinessRowSearch {
     return response.future;
   }
 
-  void result(String? title, {String? next}) {
+  void result(String? title, {String? next, String? rowId}) {
     pending.last.complete({
       'items': [
         if (title != null)
           {
-            'id': 'id_$title',
+            'id': rowId ?? 'id_$title',
             'values': {'name': title},
           },
       ],
@@ -120,6 +120,24 @@ Future<void> _filter(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('筛选结果按记录 ID 找到当前行，长按仍可查看变更历史', (tester) async {
+    final search = _Search();
+    await _open(tester, search);
+    await _filter(tester);
+    search.result('示例记录', rowId: 'entry');
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('示例记录'));
+    await tester.pumpAndSettle();
+    expect(find.text('复制此行'), findsOneWidget);
+    expect(find.text('删除'), findsOneWidget);
+    await tester.tap(find.text('变更历史'));
+    await tester.pumpAndSettle();
+    expect(find.text('变更历史'), findsOneWidget);
+    await tester.tap(find.byTooltip('关闭'));
+    await tester.pumpAndSettle();
+    expect(find.text('示例记录'), findsOneWidget);
+  });
+
   testWidgets(
     'a pasted query over the SQL limit can be cleared while loading',
     (tester) async {

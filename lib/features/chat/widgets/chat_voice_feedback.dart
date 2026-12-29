@@ -79,11 +79,6 @@ class VoiceRecordingPanel extends StatelessWidget {
         : surf?.secondary ?? colors.labelSecondary;
     final felt = PlushEdgeScope.referenceHomeOf(context);
     final palette = WinterHomePalette.of(context);
-    final veil = Color.lerp(
-      colors.bgGround,
-      colors.fill2,
-      .38,
-    )!.withValues(alpha: .91);
     final listening = snapshot.phase == SpeechPhase.recording;
     final submitting = snapshot.phase == SpeechPhase.submitting;
     final canFinish = listening && !holding;
@@ -174,7 +169,7 @@ class VoiceRecordingPanel extends StatelessWidget {
                   else if (felt)
                     WinterRecordingBackdrop(geometry: geometry, zone: zone)
                   else ...[
-                    ColoredBox(color: white ? colors.bgGround : veil),
+                    ColoredBox(color: colors.bgGround),
                     CustomPaint(painter: _VoiceArcPainter(zone, colors, white)),
                   ],
                   if (outline)

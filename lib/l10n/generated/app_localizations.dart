@@ -2776,6 +2776,18 @@ abstract class AppLocalizations {
   /// **'Repeat on'**
   String get repeatOn;
 
+  /// No description provided for @monthlyDayPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly on day'**
+  String get monthlyDayPrefix;
+
+  /// No description provided for @monthlyDaySuffix.
+  ///
+  /// In en, this message translates to:
+  /// **''**
+  String get monthlyDaySuffix;
+
   /// No description provided for @dayOfMonth.
   ///
   /// In en, this message translates to:
@@ -5404,10 +5416,22 @@ abstract class AppLocalizations {
   /// **'Archive this table?'**
   String get archiveThisTable;
 
+  /// No description provided for @archivedTablesGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get archivedTablesGroup;
+
+  /// No description provided for @restoreTableNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore table “{name}”'**
+  String restoreTableNamed(String name);
+
   /// No description provided for @archivedTablesAreHiddenFromTheList.
   ///
   /// In en, this message translates to:
-  /// **'Archived tables are hidden from the list. Their data is retained.'**
+  /// **'Your data and records are kept. You can restore this table from Archived.'**
   String get archivedTablesAreHiddenFromTheList;
 
   /// No description provided for @deleteTable.
@@ -5754,7 +5778,7 @@ abstract class AppLocalizations {
   /// No description provided for @archivedTablesAreHiddenArchiveATable.
   ///
   /// In en, this message translates to:
-  /// **'Archived tables are hidden. Archive a table before deleting it.'**
+  /// **'Your data and records are kept. You can restore this table from Archived.'**
   String get archivedTablesAreHiddenArchiveATable;
 
   /// No description provided for @archivedShowcontextsheet.
@@ -7473,6 +7497,18 @@ abstract class AppLocalizations {
   /// **'Aggregating data'**
   String get aggregatingData;
 
+  /// No description provided for @openingSavedReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened the saved report with its original data.'**
+  String get openingSavedReport;
+
+  /// No description provided for @generateSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate summary'**
+  String get generateSummary;
+
   /// No description provided for @generatingSummary.
   ///
   /// In en, this message translates to:
@@ -9002,6 +9038,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pause memory'**
   String get pauseMemoryBuild;
+
+  /// No description provided for @inputSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Input'**
+  String get inputSettings;
 
   /// No description provided for @inputAndQuickLaunch.
   ///

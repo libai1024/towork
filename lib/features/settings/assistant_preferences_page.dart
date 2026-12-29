@@ -69,29 +69,7 @@ class _AssistantPreferencesPageState
       _instructions.text.trim() !=
           ref.read(appPreferencesSnapshotProvider).customInstructions;
 
-  Future<void> _saveInstructions() async {
-    if (_saving) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _saving = true);
-    final text = _instructions.text.trim();
-    final saved = await savePreferences(context, ref, {
-      'custom_instructions': text,
-    });
-    if (!mounted) return;
-    setState(() => _saving = false);
-    if (saved) {
-      _instructions.text = text;
-      AppToast.show(
-        context,
-        message: context.strings.savedAppliesFromTheNextChat,
-      );
-    }
-  }
-
-  Future<void> _addWord() async {
-    if (_saving) return;
-    final word = _word.text.trim();
-    final words = ref.read(appPreferencesSnapshotProvider).speechVocabulary;
+  String? _wordProblem(String word, List<String> words) {
     final String? problem;
     if (word.isEmpty) {
       problem = null;
@@ -108,6 +86,42 @@ class _AssistantPreferencesPageState
     } else {
       problem = null;
     }
+    return problem;
+  }
+
+  Future<void> _saveInstructions() async {
+    if (_saving) return;
+    final word = _word.text.trim();
+    final words = ref.read(appPreferencesSnapshotProvider).speechVocabulary;
+    final problem = _wordProblem(word, words);
+    if (problem != null) {
+      AppToast.show(context, message: problem);
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _saving = true);
+    final text = _instructions.text.trim();
+    final saved = await savePreferences(context, ref, {
+      'custom_instructions': text,
+      if (word.isNotEmpty) 'speech_vocabulary': [...words, word],
+    });
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (saved) {
+      _instructions.text = text;
+      if (_word.text.trim() == word) _word.clear();
+      AppToast.show(
+        context,
+        message: context.strings.savedAppliesFromTheNextChat,
+      );
+    }
+  }
+
+  Future<void> _addWord() async {
+    if (_saving) return;
+    final word = _word.text.trim();
+    final words = ref.read(appPreferencesSnapshotProvider).speechVocabulary;
+    final problem = _wordProblem(word, words);
     if (word.isEmpty) return;
     if (problem != null) {
       AppToast.show(context, message: problem);
@@ -148,10 +162,13 @@ class _AssistantPreferencesPageState
       },
     );
     final words = preferences.speechVocabulary;
-    final changed = _instructions.text.trim() != preferences.customInstructions;
+    final changed = _edited;
     final caption = AppTextStyles.caption.copyWith(color: c.labelSecondary);
 
     return SheetFormGuard(
+      allowCleanPop:
+          Theme.of(context).platform == TargetPlatform.iOS &&
+          Navigator.canPop(context),
       isSaving: () => _saving,
       hasChanges: () => _edited,
       onClose: () => context.popOrGo(AppRoutes.settings),
@@ -168,7 +185,9 @@ class _AssistantPreferencesPageState
                     children: [
                       WorkspaceToolbarAction(
                         key: const ValueKey('save-assistant-instructions'),
-                        label: context.strings.saveInstructions,
+                        label: _word.text.trim().isEmpty
+                            ? context.strings.saveInstructions
+                            : context.strings.save,
                         icon: LucideIcons.check,
                         onTap: changed && !_saving ? _saveInstructions : null,
                       ),
@@ -196,6 +215,8 @@ class _AssistantPreferencesPageState
                           child: TextField(
                             key: const ValueKey('assistant-instructions'),
                             controller: _instructions,
+                            onTapOutside: (_) =>
+                                FocusManager.instance.primaryFocus?.unfocus(),
                             enabled: !_saving,
                             minLines: 2,
                             maxLines: 10,

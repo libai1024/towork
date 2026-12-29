@@ -15,11 +15,16 @@ class SheetFormGuard extends StatefulWidget {
     required this.hasChanges,
     required this.child,
     this.onClose,
+    this.allowCleanPop = false,
   });
 
   final bool Function() isSaving;
   final bool Function() hasChanges;
   final VoidCallback? onClose;
+
+  /// A page with a parent route can keep iOS edge-back enabled while clean.
+  /// Such pages must rebuild whenever a field changes.
+  final bool allowCleanPop;
   final Widget child;
 
   @override
@@ -75,7 +80,7 @@ class _SheetFormGuardState extends State<SheetFormGuard>
   Widget build(BuildContext context) {
     final busy = widget.isSaving();
     return PopScope<Object?>(
-      canPop: false,
+      canPop: widget.allowCleanPop && !busy && !_asking && !widget.hasChanges(),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _requestClose();
       },

@@ -23,7 +23,9 @@ Future<DateTime?> pickTodoTime(BuildContext context, DateTime date) {
               height: 164,
               child: CupertinoDatePicker(
                 mode: CupertinoDatePickerMode.time,
-                use24hFormat: true,
+                use24hFormat:
+                    Theme.of(sheet).platform != TargetPlatform.iOS ||
+                    MediaQuery.alwaysUse24HourFormatOf(sheet),
                 initialDateTime: day,
                 onDateTimeChanged: (value) => selection = value,
               ),

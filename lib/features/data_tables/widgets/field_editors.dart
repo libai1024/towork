@@ -40,6 +40,7 @@ Future<String?> showFieldEditor(
     DataFieldType.date || DataFieldType.datetime => _DateEditorSheet(
       current: current,
       withTime: column.fieldType == DataFieldType.datetime,
+      canClear: !column.isRequired,
       onSave: onSave,
     ),
     DataFieldType.selection => _EnumEditorSheet(
@@ -201,7 +202,13 @@ class _NumberEditorSheetState extends State<_NumberEditorSheet> {
 // ---------------------------------------------------------------------------
 
 class _DateEditorSheet extends StatefulWidget {
-  const _DateEditorSheet({this.current, required this.withTime, this.onSave});
+  const _DateEditorSheet({
+    this.current,
+    required this.withTime,
+    required this.canClear,
+    this.onSave,
+  });
+  final bool canClear;
 
   final String? current;
   final FutureOr<void> Function(String)? onSave;
@@ -214,6 +221,7 @@ class _DateEditorSheet extends StatefulWidget {
 class _DateEditorSheetState extends State<_DateEditorSheet> {
   late final DateTime _initial = _parse(widget.current) ?? DateTime.now();
   late DateTime _selected = _initial;
+  int _preset = 0;
   void _select(DateTime value) {
     _selected = value;
     _markChanged(context, value != _initial);
@@ -230,7 +238,7 @@ class _DateEditorSheetState extends State<_DateEditorSheet> {
     final today = DateTime(now.year, now.month, now.day);
     var toMonday = (DateTime.monday + 7 - today.weekday) % 7;
     if (toMonday == 0) toMonday = 7;
-    final nextMonday = today.add(Duration(days: toMonday));
+    final nextMonday = DateTime(now.year, now.month, now.day + toMonday);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       child: Column(
@@ -244,7 +252,7 @@ class _DateEditorSheetState extends State<_DateEditorSheet> {
                   (context.strings.today, today),
                   (
                     context.strings.tomorrow,
-                    today.add(const Duration(days: 1)),
+                    DateTime(now.year, now.month, now.day + 1),
                   ),
                   (context.strings.nextMonday, nextMonday),
                 ])
@@ -252,8 +260,9 @@ class _DateEditorSheetState extends State<_DateEditorSheet> {
                     padding: const EdgeInsets.only(right: 8),
                     child: AppChip(
                       label: label,
-                      onTap: () => setState(
-                        () => _select(
+                      onTap: () => setState(() {
+                        _preset++;
+                        _select(
                           DateTime(
                             day.year,
                             day.month,
@@ -261,25 +270,29 @@ class _DateEditorSheetState extends State<_DateEditorSheet> {
                             _selected.hour,
                             _selected.minute,
                           ),
-                        ),
-                      ),
+                        );
+                      }),
                     ),
                   ),
-                AppChip(
-                  label: context.strings.clear,
-                  onTap: () => _saveField(context, '', widget.onSave),
-                ),
+                if (widget.canClear)
+                  AppChip(
+                    label: context.strings.clear,
+                    onTap: () => _saveField(context, '', widget.onSave),
+                  ),
               ],
             ),
           ),
           SizedBox(
             height: 180,
             child: CupertinoDatePicker(
+              key: ValueKey(_preset),
               mode: widget.withTime
                   ? CupertinoDatePickerMode.dateAndTime
                   : CupertinoDatePickerMode.date,
               initialDateTime: _selected,
-              use24hFormat: true,
+              use24hFormat:
+                  Theme.of(context).platform != TargetPlatform.iOS ||
+                  MediaQuery.alwaysUse24HourFormatOf(context),
               onDateTimeChanged: _select,
             ),
           ),

@@ -34,10 +34,6 @@ class DataTableRepository extends DataTableStore {
   // 一次 AI 批次应用的撤销快照（Toast「撤销」用）。
   _AppliedUndo? _lastUndo;
 
-  // -------------------------------------------------------------------------
-  // 查询
-  // -------------------------------------------------------------------------
-
   @override
   DataTableDef? tableById(String id) {
     for (final t in state.tables) {
@@ -161,20 +157,22 @@ class DataTableRepository extends DataTableStore {
   }
 
   @override
-  void archiveTable(String id) {
-    _requireTable(id);
+  void archiveTable(String id) => _setArchived(id, true);
+
+  @override
+  void unarchiveTable(String id) => _setArchived(id, false);
+
+  void _setArchived(String id, bool archived) {
+    _requireTable(id, includeArchived: !archived);
     state = state.copyWith(
       tables: [
         for (final t in state.tables)
-          t.id == id ? t.copyWith(archived: true) : t,
+          t.id == id ? t.copyWith(archived: archived) : t,
       ],
     );
   }
 
-  // -------------------------------------------------------------------------
-  // 字段管理（演示内存模式；生产路径走 BusinessUiCommands 的工作区命令）
-  // -------------------------------------------------------------------------
-
+  // 字段管理。生产路径通过 BusinessUiCommands 写入。
   DataColumnDef _requireField(DataTableDef table, String fieldKey) {
     for (final field in table.columns) {
       // Legacy demo columns carry no stable ID; their name is the only key.
@@ -897,9 +895,9 @@ class DataTableRepository extends DataTableStore {
     );
   }
 
-  DataTableDef _requireTable(String id) {
+  DataTableDef _requireTable(String id, {bool includeArchived = false}) {
     final table = tableById(id);
-    if (table == null || table.archived) {
+    if (table == null || (!includeArchived && table.archived)) {
       throw const RepositoryException(
         RepositoryErrorCode.notFound,
         '数据表不存在或已归档',

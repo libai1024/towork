@@ -58,6 +58,7 @@ class _ModelIconPickerState extends State<ModelIconPicker> {
       MediaQuery.textScalerOf(context).scale(12) / 12,
     );
     final automatic = SheetOptionRow(
+      singleChoice: true,
       key: const ValueKey('model-icon-auto'),
       title: selected == null ? l.autoModelIcon : l.resetModelIcon,
       subtitle: widget.model,
@@ -114,6 +115,7 @@ class _ModelIconPickerState extends State<ModelIconPicker> {
                 KeyedSubtree(
                   key: selected == AiBrand.compatible ? _current : null,
                   child: SheetOptionRow(
+                    singleChoice: true,
                     key: const ValueKey('model-icon-compatible'),
                     title: l.genericModelIcon,
                     leading: const BrandLogo(
@@ -155,6 +157,7 @@ class _BrandChoice extends StatelessWidget {
     final radius = BorderRadius.circular(12);
     return Semantics(
       selected: selected,
+      inMutuallyExclusiveGroup: true,
       child: AppPressable(
         key: ValueKey('model-icon-${brand.name}'),
         semanticLabel: label,

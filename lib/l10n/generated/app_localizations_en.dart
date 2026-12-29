@@ -1617,6 +1617,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get repeatOn => 'Repeat on';
 
   @override
+  String get monthlyDayPrefix => 'Monthly on day';
+
+  @override
+  String get monthlyDaySuffix => '';
+
+  @override
   String get dayOfMonth => 'Day of month';
 
   @override
@@ -3208,8 +3214,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archiveThisTable => 'Archive this table?';
 
   @override
+  String get archivedTablesGroup => 'Archived';
+
+  @override
+  String restoreTableNamed(String name) {
+    return 'Restore table “$name”';
+  }
+
+  @override
   String get archivedTablesAreHiddenFromTheList =>
-      'Archived tables are hidden from the list. Their data is retained.';
+      'Your data and records are kept. You can restore this table from Archived.';
 
   @override
   String get deleteTable => 'Delete table';
@@ -3438,7 +3452,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get archivedTablesAreHiddenArchiveATable =>
-      'Archived tables are hidden. Archive a table before deleting it.';
+      'Your data and records are kept. You can restore this table from Archived.';
 
   @override
   String archivedShowcontextsheet(Object v0) {
@@ -4463,6 +4477,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aggregatingData => 'Aggregating data';
 
   @override
+  String get openingSavedReport =>
+      'Opened the saved report with its original data.';
+
+  @override
+  String get generateSummary => 'Generate summary';
+
+  @override
   String get generatingSummary => 'Generating summary';
 
   @override
@@ -5352,6 +5373,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pauseMemoryBuild => 'Pause memory';
+
+  @override
+  String get inputSettings => 'Input';
 
   @override
   String get inputAndQuickLaunch => 'Input and quick launch';

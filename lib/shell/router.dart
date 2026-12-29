@@ -1,4 +1,5 @@
 import 'package:towork/l10n/strings.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPage;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +25,7 @@ import 'model_account_sheet_page.dart';
 import '../features/settings/local_profile_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/update/update_page.dart';
+import '../features/update/version_history_page.dart';
 import '../features/todo/todo_list_page.dart';
 import '../features/visualization/visualization_page.dart';
 import '../theme/app_spacing.dart';
@@ -228,7 +230,10 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
             GoRoute(
               name: AppRouteNames.update,
               path: 'update',
-              builder: (context, state) => const UpdatePage(),
+              builder: (context, state) =>
+                  Theme.of(context).platform == TargetPlatform.iOS
+                  ? const VersionHistoryPage()
+                  : const UpdatePage(),
             ),
             GoRoute(
               name: AppRouteNames.localProfile,
@@ -248,6 +253,11 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
             GoRoute(
               name: AppRouteNames.quickAssist,
               path: 'quick-assist',
+              // The default-assistant and launcher integrations are Android-only.
+              redirect: (context, state) =>
+                  Theme.of(context).platform == TargetPlatform.iOS
+                  ? AppRoutes.settings
+                  : null,
               builder: (context, state) => const QuickAssistSettingsPage(),
             ),
             GoRoute(
@@ -272,25 +282,35 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
             GoRoute(
               name: AppRouteNames.appearance,
               path: 'appearance',
-              pageBuilder: (context, state) => CustomTransitionPage<void>(
-                key: state.pageKey,
-                transitionDuration: AppMotion.enter,
-                reverseTransitionDuration: AppMotion.exit,
-                child: const AppearancePage(),
-                transitionsBuilder: (context, animation, secondary, child) {
-                  if (MediaQuery.disableAnimationsOf(context)) return child;
-                  final curved = animation.drive(
-                    CurveTween(curve: Curves.easeOut),
+              pageBuilder: (context, state) {
+                if (Theme.of(context).platform == TargetPlatform.iOS &&
+                    !MediaQuery.disableAnimationsOf(context)) {
+                  return CupertinoPage<void>(
+                    key: state.pageKey,
+                    title: context.strings.appearance,
+                    child: const AppearancePage(),
                   );
-                  return SlideTransition(
-                    position: Tween(
-                      begin: const Offset(1, 0),
-                      end: Offset.zero,
-                    ).animate(curved),
-                    child: FadeTransition(opacity: curved, child: child),
-                  );
-                },
-              ),
+                }
+                return CustomTransitionPage<void>(
+                  key: state.pageKey,
+                  transitionDuration: AppMotion.enter,
+                  reverseTransitionDuration: AppMotion.exit,
+                  child: const AppearancePage(),
+                  transitionsBuilder: (context, animation, secondary, child) {
+                    if (MediaQuery.disableAnimationsOf(context)) return child;
+                    final curved = animation.drive(
+                      CurveTween(curve: Curves.easeOut),
+                    );
+                    return SlideTransition(
+                      position: Tween(
+                        begin: const Offset(1, 0),
+                        end: Offset.zero,
+                      ).animate(curved),
+                      child: FadeTransition(opacity: curved, child: child),
+                    );
+                  },
+                );
+              },
             ),
           ],
         ),

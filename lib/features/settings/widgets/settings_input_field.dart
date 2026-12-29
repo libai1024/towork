@@ -102,7 +102,10 @@ class _SettingsInputFieldState extends State<SettingsInputField> {
                 child: TextField(
                   key: widget.fieldKey,
                   focusNode: _focus,
-                  textAlign: compact || _focus.hasFocus
+                  textAlign:
+                      compact ||
+                          Theme.of(context).platform == TargetPlatform.iOS ||
+                          _focus.hasFocus
                       ? TextAlign.start
                       : TextAlign.end,
                   controller: widget.controller,
@@ -110,6 +113,8 @@ class _SettingsInputFieldState extends State<SettingsInputField> {
                   keyboardType: widget.keyboardType,
                   obscureText: widget.secret,
                   autocorrect: false,
+                  smartDashesType: SmartDashesType.disabled,
+                  smartQuotesType: SmartQuotesType.disabled,
                   enableSuggestions: false,
                   enableIMEPersonalizedLearning: !widget.secret,
                   maxLength: widget.maxLength,

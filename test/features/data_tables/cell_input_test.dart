@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoDatePicker;
 import 'package:flutter/material.dart' hide DataRow;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +78,29 @@ DataTableRepository _repo() => DataTableRepository(
 );
 
 void main() {
+  testWidgets('日期快捷键同步滚轮及写入值，必填项不允许清空', (tester) async {
+    final writes = <String>[];
+    await _editor(
+      tester,
+      DataColumnDef(name: '日期', type: 'date', isRequired: true),
+      writes,
+      current: '2001-01-01',
+    );
+    final picker = find.byType(CupertinoDatePicker);
+    final before = tester.state(picker);
+    expect(find.text('清除'), findsNothing);
+    await tester.tap(find.text('明天'));
+    await tester.pumpAndSettle();
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day + 1);
+    final initial = tester.widget<CupertinoDatePicker>(picker).initialDateTime;
+    expect(tester.state(picker), isNot(same(before)));
+    expect(DateUtils.isSameDay(initial, day), isTrue);
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(writes.single, day.toIso8601String().split('T').first);
+  });
+
   testWidgets(
     'rejects imprecise and malformed amounts without changing pasted text',
     (tester) async {

@@ -26,6 +26,7 @@ class _DatePickerValueSheet extends StatefulWidget {
 }
 
 class _DatePickerValueSheetState extends State<_DatePickerValueSheet> {
+  int _preset = 0;
   late DateTime _selected = _parse(widget.current) ?? DateTime.now();
 
   static DateTime? _parse(String? raw) {
@@ -52,26 +53,27 @@ class _DatePickerValueSheetState extends State<_DatePickerValueSheet> {
                   (context.strings.today, today),
                   (
                     context.strings.tomorrow,
-                    today.add(const Duration(days: 1)),
+                    DateTime(now.year, now.month, now.day + 1),
                   ),
                   (
                     context.strings.nextMonday,
-                    today.add(Duration(days: toMonday)),
+                    DateTime(now.year, now.month, now.day + toMonday),
                   ),
                 ])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: AppChip(
                       label: label,
-                      onTap: () => setState(
-                        () => _selected = DateTime(
+                      onTap: () => setState(() {
+                        _preset++;
+                        _selected = DateTime(
                           day.year,
                           day.month,
                           day.day,
                           _selected.hour,
                           _selected.minute,
-                        ),
-                      ),
+                        );
+                      }),
                     ),
                   ),
                 AppChip(
@@ -84,6 +86,7 @@ class _DatePickerValueSheetState extends State<_DatePickerValueSheet> {
           SizedBox(
             height: 180,
             child: CupertinoDatePicker(
+              key: ValueKey(_preset),
               mode: widget.withTime
                   ? CupertinoDatePickerMode.dateAndTime
                   : CupertinoDatePickerMode.date,

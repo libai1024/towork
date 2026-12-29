@@ -136,6 +136,10 @@ class BusinessUiCommands {
     'archived': true,
   }, () => store.archiveTable(table.id));
 
+  Future<void> unarchiveTable(DataTableDef table) => _changeTable(table, {
+    'archived': false,
+  }, () => store.unarchiveTable(table.id));
+
   Iterable<WorkspaceEntity> _rows(DataTableDef table) => session!
       .snapshot
       .dataRows

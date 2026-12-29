@@ -179,7 +179,10 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
                             onHorizontalDragUpdate: _dragUpdate,
                             onHorizontalDragEnd: _dragEnd,
                             onHorizontalDragCancel: _dragCancel,
-                            child: widget.sidebar,
+                            child: ExcludeFocus(
+                              excluding: _animation.value <= 0,
+                              child: widget.sidebar,
+                            ),
                           ),
                         ),
                       ),
@@ -199,7 +202,10 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
                             onHorizontalDragUpdate: _dragUpdate,
                             onHorizontalDragEnd: _dragEnd,
                             onHorizontalDragCancel: _dragCancel,
-                            child: widget.endSidebar!,
+                            child: ExcludeFocus(
+                              excluding: _animation.value >= 0,
+                              child: widget.endSidebar!,
+                            ),
                           ),
                         ),
                       ),
@@ -241,7 +247,9 @@ class MobileSidebarRevealState extends State<MobileSidebarReveal>
                                 ),
                                 if (revealed)
                                   Semantics(
-                                    label: context.strings.collapseSidebar,
+                                    label: _animation.value < 0
+                                        ? context.strings.collapseDailyOverview
+                                        : context.strings.collapseSidebar,
                                     button: true,
                                     onTap: close,
                                     child: GestureDetector(

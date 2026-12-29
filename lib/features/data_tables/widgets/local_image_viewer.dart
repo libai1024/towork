@@ -58,48 +58,65 @@ Future<void> showLocalImage(
   }
 }
 
+// The receipt log determines whether a row has a source, independently of
+// its current values. A new row version invalidates a previously empty result.
+final _rowSources = FutureProvider.autoDispose
+    .family<List<ImageAttachment>, ({String id, int version})>((
+      ref,
+      row,
+    ) async {
+      final store = await ref.watch(attachmentStoreProvider.future);
+      return store.sourcesForRow(row.id);
+    });
+
 class RowImageSources extends ConsumerWidget {
-  const RowImageSources({super.key, required this.rowId});
+  const RowImageSources({
+    super.key,
+    required this.rowId,
+    required this.version,
+  });
   final String rowId;
+  final int version;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) => TextButton.icon(
-    icon: const Icon(LucideIcons.image),
-    label: Text(context.strings.viewSourceImage),
-    onPressed: () async {
-      try {
-        final store = await ref.read(attachmentStoreProvider.future);
-        final sources = await store.sourcesForRow(rowId);
-        if (!context.mounted) return;
-        if (sources.isEmpty) {
-          AppToast.show(
-            context,
-            message: context.strings.thisRecordHasNoLinkedSourceImage,
-          );
-          return;
-        }
-        await showModalBottomSheet<void>(
-          context: context,
-          builder: (sheetContext) => SafeArea(
-            child: ListView(
-              shrinkWrap: true,
-              children: [
-                for (final source in sources)
-                  ListTile(
-                    title: Text(source.displayName),
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      unawaited(showLocalImage(context, ref, source));
-                    },
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = _rowSources((id: rowId, version: version));
+    final result = ref.watch(provider);
+    if (result.hasError) {
+      return TextButton.icon(
+        icon: const Icon(LucideIcons.refreshCw),
+        label: Text(context.strings.viewSourceImage),
+        onPressed: () => ref.invalidate(provider),
+      );
+    }
+    final sources = result.valueOrNull;
+    if (sources == null || sources.isEmpty) return const SizedBox.shrink();
+    return TextButton.icon(
+      icon: const Icon(LucideIcons.image),
+      label: Text(context.strings.viewSourceImage),
+      onPressed: () async {
+        final source = sources.length == 1
+            ? sources.single
+            : await AppSheet.show<ImageAttachment>(
+                context,
+                title: context.strings.viewSourceImage,
+                child: Builder(
+                  builder: (sheet) => ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final entry in sources)
+                        ListTile(
+                          title: Text(entry.displayName),
+                          onTap: () => AppSheet.finish(sheet, entry),
+                        ),
+                    ],
                   ),
-              ],
-            ),
-          ),
-        );
-      } catch (error) {
-        if (context.mounted) {
-          AppToast.show(context, message: imageFailureMessage(error));
+                ),
+              );
+        if (source != null && context.mounted) {
+          await showLocalImage(context, ref, source);
         }
-      }
-    },
-  );
+      },
+    );
+  }
 }

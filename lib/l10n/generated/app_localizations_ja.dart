@@ -1551,6 +1551,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get repeatOn => '曜日';
 
   @override
+  String get monthlyDayPrefix => '毎月';
+
+  @override
+  String get monthlyDaySuffix => '日';
+
+  @override
   String get dayOfMonth => '毎月の日付';
 
   @override
@@ -3070,7 +3076,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get archiveThisTable => 'このテーブルをアーカイブしますか？';
 
   @override
-  String get archivedTablesAreHiddenFromTheList => '一覧に表示されなくなります。データは保持されます。';
+  String get archivedTablesGroup => 'アーカイブ済み';
+
+  @override
+  String restoreTableNamed(String name) {
+    return 'データ表「$name」を復元';
+  }
+
+  @override
+  String get archivedTablesAreHiddenFromTheList =>
+      'データと記録は保持されます。「アーカイブ済み」からこの表を復元できます。';
 
   @override
   String get deleteTable => 'テーブルを削除';
@@ -3279,7 +3294,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get archivedTablesAreHiddenArchiveATable =>
-      'アーカイブすると一覧から消えます。データは保持され、アーカイブから削除できます。';
+      'データと記録は保持されます。「アーカイブ済み」からこの表を復元できます。';
 
   @override
   String archivedShowcontextsheet(Object v0) {
@@ -4274,6 +4289,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get aggregatingData => 'データを集計';
 
   @override
+  String get openingSavedReport => '作成時のデータで保存済みのレポートを開きました';
+
+  @override
+  String get generateSummary => 'まとめを生成';
+
+  @override
   String get generatingSummary => 'まとめを生成';
 
   @override
@@ -5148,6 +5169,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get pauseMemoryBuild => 'メモリを一時停止';
+
+  @override
+  String get inputSettings => '入力方法';
 
   @override
   String get inputAndQuickLaunch => '入力と起動';

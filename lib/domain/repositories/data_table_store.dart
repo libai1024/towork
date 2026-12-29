@@ -26,6 +26,7 @@ abstract class DataTableStore extends StateNotifier<DataTableBundle> {
   });
   void renameTable(String id, String name);
   void archiveTable(String id);
+  void unarchiveTable(String id);
 
   /// Removes a table and all its rows in one change. Production undo uses the
   /// workspace changeset; demo mode restores via [restoreTable].

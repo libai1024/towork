@@ -30,6 +30,7 @@ void showRowHistorySheet(
 }) {
   AppSheet.show<void>(
     context,
+    title: context.strings.changeHistory,
     child: _RowHistorySheet(table: table, rowId: row.id),
   );
 }
@@ -65,24 +66,11 @@ class _RowHistorySheet extends ConsumerWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Text(
-                  context.strings.changeHistory,
-                  style: AppTextStyles.title2.copyWith(color: c.labelPrimary),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    rowLabel,
-                    style: AppTextStyles.caption.copyWith(
-                      color: c.labelTertiary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
+            child: Text(
+              rowLabel,
+              style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
           const SizedBox(height: 12),

@@ -51,10 +51,15 @@ Page<void> settingsEditorSheetPage(
         bottom: false,
         child: LayoutBuilder(
           builder: (context, bounds) {
-            final maxHeight = math.min(
-              media.size.height / 2,
-              math.max(0.0, bounds.maxHeight - keyboard),
-            );
+            final available = math.max(0.0, bounds.maxHeight - keyboard);
+            final needsRoom =
+                Theme.of(context).platform == TargetPlatform.iOS &&
+                (keyboard > 0 ||
+                    media.textScaler.scale(17) > 21 ||
+                    media.size.height < 720);
+            final maxHeight = needsRoom
+                ? available
+                : math.min(media.size.height / 2, available);
             return Padding(
               padding: EdgeInsets.only(bottom: keyboard),
               child: Align(

@@ -24,6 +24,25 @@ Future<void> mount(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('左右面板的遮罩播报各自的关闭目标', (tester) async {
+    await mount(tester);
+    final dismiss = find.byKey(const ValueKey('mobile-sidebar-dismiss'));
+    await tester.tap(find.byTooltip('打开今日总览'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(dismiss).label,
+      tester.element(dismiss).strings.collapseDailyOverview,
+    );
+    await tester.tapAt(const Offset(10, 250));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-header-menu')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(dismiss).label,
+      tester.element(dismiss).strings.collapseSidebar,
+    );
+  });
+
   for (final language in ['zh', 'en', 'ja']) {
     testWidgets('窄屏大字侧栏能读出每个入口并完成分类排序 $language', (tester) async {
       tester.view.devicePixelRatio = 1;

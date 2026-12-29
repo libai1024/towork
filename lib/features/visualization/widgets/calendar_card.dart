@@ -81,12 +81,12 @@ class _CalendarCardState extends ConsumerState<CalendarCard> {
     HapticFeedback.lightImpact();
     AppSheet.show<void>(
       context,
+      title: context.strings.formattedValueOpenday(
+        day.month,
+        day.day,
+        weekdayLabel(day),
+      ),
       child: VizDaySheet(
-        title: context.strings.formattedValueOpenday(
-          day.month,
-          day.day,
-          weekdayLabel(day),
-        ),
         filter: (t) =>
             ids.contains(t.id) &&
             t.status != TodoStatus.cancelled &&

@@ -601,69 +601,63 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
 
   Widget _buildGroupHeader(AppColors c, TodoGroup group) {
     final collapsed = _collapsed.contains(group.key);
-    return AppPressable(
-      onTap: () => setState(() {
-        if (collapsed) {
-          _collapsed.remove(group.key);
-        } else {
-          _collapsed.add(group.key);
-        }
-      }),
-
-      behavior: HitTestBehavior.opaque,
-      semanticLabel: context.strings.itemsBuildgroupheader(
-        group.title,
-        group.todos.length,
-      ),
-      child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: [
-            if (group.dotColor != null) ...[
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: c.categoryAccent(group.dotColor!),
-                  shape: BoxShape.circle,
+    final dot = group.dotColor;
+    final arrow = AnimatedRotation(
+      turns: collapsed ? -0.25 : 0,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      child: Icon(LucideIcons.chevronDown, size: 16, color: c.labelSecondary),
+    );
+    return Semantics(
+      header: true,
+      expanded: !collapsed,
+      child: AppPressable(
+        onTap: () => setState(() {
+          if (!_collapsed.remove(group.key)) _collapsed.add(group.key);
+        }),
+        semanticLabel: context.strings.itemsBuildgroupheader(
+          group.title,
+          group.todos.length,
+        ),
+        child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Row(
+              children: [
+                if (dot != null) ...[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: c.categoryAccent(dot),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ] else ...[
+                  arrow,
+                  const SizedBox(width: 4),
+                ],
+                Flexible(
+                  child: Text(
+                    group.title,
+                    style: AppTextStyles.subhead.copyWith(
+                      color: c.labelPrimary,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-            ] else ...[
-              AnimatedRotation(
-                turns: collapsed ? -0.25 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: Icon(
-                  LucideIcons.chevronDown,
-                  size: 16,
-                  color: c.labelSecondary,
+                const SizedBox(width: 6),
+                Text(
+                  '${group.todos.length}',
+                  style: AppTextStyles.caption.copyWith(
+                    color: c.labelSecondary,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              group.title,
-              style: AppTextStyles.subhead.copyWith(color: c.labelPrimary),
+                if (dot != null) ...[const SizedBox(width: 4), arrow],
+              ],
             ),
-            const SizedBox(width: 6),
-            Text(
-              '${group.todos.length}',
-              style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-            ),
-            if (group.dotColor != null) ...[
-              const SizedBox(width: 4),
-              AnimatedRotation(
-                turns: collapsed ? -0.25 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: Icon(
-                  LucideIcons.chevronDown,
-                  size: 16,
-                  color: c.labelTertiary,
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

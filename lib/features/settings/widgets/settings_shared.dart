@@ -2,6 +2,7 @@ import 'package:towork/l10n/strings.dart';
 
 import '../../../app/app_preferences_provider.dart';
 
+import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -16,6 +17,9 @@ import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
+import 'settings_row.dart';
+
+export 'settings_row.dart';
 
 /// 设置模块共享零件（09-settings-quota.md §3）：
 /// 导航栏 / 组标题 / 分组卡片 / 设置行 / 开关 / Sheet 选项行。
@@ -56,18 +60,24 @@ class SettingsSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.pageHorizontal,
-        topGap,
-        AppSpacing.pageHorizontal,
-        AppSpacing.xxs,
-      ),
-      child: Text(
-        label,
-        style: AppTextStyles.caption.copyWith(
-          color: c.labelSecondary,
-          fontWeight: FontWeight.w600,
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    final side = AppSpacing.pageHorizontal + (ios ? 14 : 0);
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          side,
+          topGap,
+          side,
+          ios ? 6 : AppSpacing.xxs,
+        ),
+        child: Text(
+          label,
+          style: (ios ? AppTextStyles.footnote : AppTextStyles.caption)
+              .copyWith(
+                color: c.labelSecondary,
+                fontWeight: ios ? FontWeight.w500 : FontWeight.w600,
+              ),
         ),
       ),
     );
@@ -97,30 +107,39 @@ class SettingsGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    final plain = flat && !ios;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
-      decoration: flat
+      margin: EdgeInsets.fromLTRB(
+        AppSpacing.pageHorizontal,
+        0,
+        AppSpacing.pageHorizontal,
+        ios ? 6 : 0,
+      ),
+      decoration: plain
           ? null
           : ShapeDecoration(
               color: c.bgPrimary,
               shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(ios ? 16 : 12),
               ),
             ),
-      clipBehavior: flat ? Clip.none : Clip.antiAlias,
+      clipBehavior: plain ? Clip.none : Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (!flat && i > 0)
+            if (!plain && i > 0)
               Container(
-                margin: EdgeInsets.only(left: dividerIndent),
-                height: 0.5,
+                margin: EdgeInsetsDirectional.only(
+                  start: ios && flat ? 44 : dividerIndent,
+                ),
+                height: ios ? 1 / MediaQuery.devicePixelRatioOf(context) : 0.5,
                 color: c.separator,
               ),
             children[i],
           ],
-          if (flat && footer == null)
+          if (plain && footer == null)
             Container(height: 0.5, color: c.separator),
           if (footer != null) ...[
             Container(height: 0.5, color: c.separator),
@@ -131,121 +150,6 @@ class SettingsGroupCard extends StatelessWidget {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// 设置行随内容增长，整行触控目标至少 44。
-class SettingsRow extends StatelessWidget {
-  const SettingsRow({
-    super.key,
-    this.icon,
-    this.leading,
-    required this.title,
-    this.titleWeight = FontWeight.w400,
-    this.value,
-    this.valueColor,
-    this.valueLeading,
-    this.showChevron = false,
-    this.trailing,
-    this.onTap,
-    this.enabled = true,
-    this.semanticLabel,
-    this.compact = false,
-  });
-
-  final IconData? icon;
-
-  /// 自定义左侧（头像/状态点等），优先于 [icon]。
-  final Widget? leading;
-  final String title;
-
-  /// 标题字重；用户卡行用 w500（subhead 感）。
-  final FontWeight titleWeight;
-
-  /// 右侧值（`footnote labelTertiary`）。
-  final String? value;
-  final Color? valueColor;
-  final Widget? valueLeading;
-  final bool showChevron;
-
-  /// 自定义尾部（Switch/spinner/徽标组），与 value/chevron 并存时排在最后。
-  final Widget? trailing;
-  final VoidCallback? onTap;
-  final bool enabled;
-  final String? semanticLabel;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final labelColor = enabled ? c.labelPrimary : c.labelQuaternary;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return AppPressable(
-          onTap: enabled ? onTap : null,
-          behavior: HitTestBehavior.opaque,
-          semanticLabel: semanticLabel,
-          child: Container(
-            constraints: BoxConstraints(minHeight: compact ? 44 : 48),
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 2 : AppSpacing.sm,
-              vertical: 3,
-            ),
-            child: Row(
-              children: [
-                if (leading != null) ...[
-                  leading!,
-                  const SizedBox(width: 8),
-                ] else if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 18,
-                    color: enabled ? c.labelSecondary : c.labelQuaternary,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: Text(
-                    title,
-                    style: AppTextStyles.body.copyWith(
-                      color: labelColor,
-                      fontWeight: titleWeight,
-                    ),
-                  ),
-                ),
-                ?valueLeading,
-                if (value != null)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: constraints.maxWidth * .4,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Text(
-                        value!,
-                        style: AppTextStyles.footnote.copyWith(
-                          color: valueColor ?? c.labelSecondary,
-                        ),
-                        textAlign: TextAlign.end,
-                      ),
-                    ),
-                  ),
-                if (showChevron) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    LucideIcons.chevronRight,
-                    size: 16,
-                    color: c.labelQuaternary,
-                  ),
-                ],
-                ?trailing,
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }
@@ -321,6 +225,8 @@ class SheetOptionRow extends StatelessWidget {
     this.icon,
     this.leading,
     this.selected = false,
+    this.singleChoice = false,
+    this.destructive = false,
     this.locked = false,
     this.onTap,
     this.onLongPress,
@@ -338,6 +244,8 @@ class SheetOptionRow extends StatelessWidget {
   final IconData? icon;
   final Widget? leading;
   final bool selected;
+  final bool singleChoice;
+  final bool destructive;
   final bool locked;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -345,10 +253,15 @@ class SheetOptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final fg = locked ? c.labelQuaternary : c.labelPrimary;
+    final fg = locked
+        ? c.labelQuaternary
+        : destructive
+        ? c.red
+        : c.labelPrimary;
 
     return Semantics(
       selected: selected,
+      inMutuallyExclusiveGroup: singleChoice,
       value: semanticValue,
       child: AppPressable(
         onTap: locked ? null : onTap,
@@ -366,7 +279,7 @@ class SheetOptionRow extends StatelessWidget {
                 Icon(
                   icon,
                   size: 18,
-                  color: locked ? c.labelQuaternary : c.labelSecondary,
+                  color: locked || destructive ? fg : c.labelSecondary,
                 ),
                 const SizedBox(width: 8),
               ],
@@ -380,9 +293,12 @@ class SheetOptionRow extends StatelessWidget {
                       semanticsLabel: locked
                           ? '$title${context.strings.locked}'
                           : null,
-                      style: AppTextStyles.body.copyWith(
+                      style: AppTextStyles.rowTitle.copyWith(
                         color: fg,
-                        fontWeight: FontWeight.w500,
+                        fontWeight:
+                            Theme.of(context).platform == TargetPlatform.iOS
+                            ? FontWeight.normal
+                            : FontWeight.w500,
                       ),
                     ),
                     if (subtitle != null)

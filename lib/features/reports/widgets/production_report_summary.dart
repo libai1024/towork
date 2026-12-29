@@ -155,7 +155,7 @@ class ProductionReportSummary extends ConsumerWidget {
                           ? strings.retry
                           : failed
                           ? strings.retrySummary
-                          : strings.generatingSummary,
+                          : strings.generateSummary,
                       type: AppButtonType.secondary,
                       onPressed: unavailable
                           ? () => ref.invalidate(modelAccountsProvider)

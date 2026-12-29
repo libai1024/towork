@@ -1001,6 +1001,8 @@
   "every": "Every",
   "repeatInterval": "Repeat interval",
   "repeatOn": "Repeat on",
+  "monthlyDayPrefix": "Monthly on day",
+  "monthlyDaySuffix": "",
   "dayOfMonth": "Day of month",
   "day": "Day",
   "ends": "Ends",
@@ -2171,7 +2173,10 @@
   "manageFields": "Manage fields",
   "exportCsv": "Export CSV",
   "archiveThisTable": "Archive this table?",
-  "archivedTablesAreHiddenFromTheList": "Archived tables are hidden from the list. Their data is retained.",
+  "archivedTablesGroup": "Archived",
+  "restoreTableNamed": "Restore table “{name}”",
+  "@restoreTableNamed": {"placeholders": {"name": {"type": "String"}}},
+  "archivedTablesAreHiddenFromTheList": "Your data and records are kept. You can restore this table from Archived.",
   "deleteTable": "Delete table",
   "deleteThisTable": "Delete this table?",
   "youCanUndoTheDeletion": "You can undo the deletion.",
@@ -2361,7 +2366,7 @@
       }
     }
   },
-  "archivedTablesAreHiddenArchiveATable": "Archived tables are hidden. Archive a table before deleting it.",
+  "archivedTablesAreHiddenArchiveATable": "Your data and records are kept. You can restore this table from Archived.",
   "archivedShowcontextsheet": "Archived “{v0}”",
   "@archivedShowcontextsheet": {
     "placeholders": {
@@ -3089,6 +3094,8 @@
   "countingCompletedTasks": "Counting completed tasks",
   "summarizingCategories": "Summarizing categories",
   "aggregatingData": "Aggregating data",
+  "openingSavedReport": "Opened the saved report with its original data.",
+  "generateSummary": "Generate summary",
   "generatingSummary": "Generating summary",
   "theReportWillContinueInTheBackground": "The report will continue in the background. You’ll be notified when it’s ready.",
   "stopGeneratingConfirmstop": "Stop generating?",
@@ -3740,6 +3747,7 @@
   "privacyAndPermissions": "Privacy and permissions",
   "aiWritePermissions": "AI write permissions",
   "pauseMemoryBuild": "Pause memory",
+  "inputSettings": "Input",
   "inputAndQuickLaunch": "Input and quick launch",
   "speechDiagnostics": "Speech diagnostics",
   "defaultInputMethod": "Default input method",

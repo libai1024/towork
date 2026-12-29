@@ -63,6 +63,7 @@ class _DataExportSheetState extends State<_DataExportSheet> {
                 style: AppTextStyles.body.copyWith(color: c.labelPrimary),
               ),
               activeColor: c.brand,
+              checkColor: c.onBrand,
               value: _selection.contains(section),
               onChanged: (checked) {
                 setState(() {

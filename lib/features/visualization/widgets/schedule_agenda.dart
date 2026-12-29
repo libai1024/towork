@@ -75,24 +75,35 @@ class ScheduleAgenda extends ConsumerWidget {
       );
     }
 
+    final labels = [context.strings.month, context.strings.week];
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final stacked =
+        scale > 1.25 ||
+        labels.any((label) => label.length > 2) ||
+        MediaQuery.sizeOf(context).width < 350;
+    final segment = WorkspaceSegmentedControl(
+      labels: labels,
+      selectedIndex: weekOnly ? 1 : 0,
+      onChanged: (value) => onWeekModeChanged(value == 1),
+    );
     final calendar = Padding(
       key: const ValueKey('schedule-calendar-pane'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: AppDayCalendar(
-        selected: data.day,
-        now: data.now,
-        weekOnly: weekOnly,
-        dayCounts: data.dayCounts,
-        onSelected: onSelected,
-        onPageChanged: onSelected,
-        headerTrailing: SizedBox(
-          width: 94,
-          child: WorkspaceSegmentedControl(
-            labels: [context.strings.month, context.strings.week],
-            selectedIndex: weekOnly ? 1 : 0,
-            onChanged: (value) => onWeekModeChanged(value == 1),
+      child: Column(
+        children: [
+          if (stacked) segment,
+          AppDayCalendar(
+            selected: data.day,
+            now: data.now,
+            weekOnly: weekOnly,
+            dayCounts: data.dayCounts,
+            onSelected: onSelected,
+            onPageChanged: onSelected,
+            headerTrailing: stacked
+                ? null
+                : SizedBox(width: 94, child: segment),
           ),
-        ),
+        ],
       ),
     );
     final heading = Padding(

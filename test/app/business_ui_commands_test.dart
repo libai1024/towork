@@ -261,6 +261,11 @@ void main() {
     await attach();
     expect(projection.tableById(table.id)!.archived, isTrue);
     expect(projection.tableById(table.id)!.typeId, b.id);
+    await commands.unarchiveTable(projection.tableById(table.id)!);
+    await close();
+    await attach();
+    expect(projection.tableById(table.id)!.archived, isFalse);
+    expect(projection.tableById(table.id)!.typeId, b.id);
   });
 
   test('datetime conversion rejects calendar normalization and offsets outside the contract', () {

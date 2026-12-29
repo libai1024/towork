@@ -330,8 +330,7 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
                 destructive: true,
               );
               if (!confirmed || !mounted) return;
-              // Stay on this page: it turns into an empty state after the
-              // delete, and the undo toast can restore it in place.
+              // Keep the empty state mounted for undo.
               await runDataCommand(context, () async {
                 final change = await ref
                     .read(businessUiCommandsProvider)
@@ -663,6 +662,7 @@ class _DataTableDetailPageState extends ConsumerState<DataTableDetailPage> {
       final search = source?.valueOrNull;
       if (search != null) {
         return _FilteredRecords(
+          onRowActions: (row) => _showRowContext(table, row),
           search: search,
           table: table,
           rows: allRows,
