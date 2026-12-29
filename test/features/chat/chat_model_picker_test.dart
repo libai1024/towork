@@ -556,6 +556,26 @@ void main() {
     expect(store.configuration.profile.model, model);
   });
 
+  testWidgets('iOS 大字号的模型菜单利用横向空间并避开键盘', (tester) async {
+    const model = 'custom-model-with-a-long-name-for-compact-layout';
+    await add(ProviderKind.deepseek, model: model);
+    await mount(tester, scale: 2, size: const Size(320, 680), keyboard: 260);
+    await provider(tester, 'deepseek');
+    final label = menuText(model);
+    await tester.ensureVisible(label);
+    await tester.pumpAndSettle();
+    final panel = tester.getRect(find.byKey(const ValueKey('model-picker')));
+    expect(panel.width, greaterThan(208));
+    expect(panel.left, greaterThanOrEqualTo(8));
+    expect(panel.right, lessThanOrEqualTo(312));
+    expect(panel.bottom, lessThanOrEqualTo(408));
+    expect(label.hitTestable(), findsOneWidget);
+    await tester.tap(label);
+    await tester.pumpAndSettle();
+    expect(store.configuration.profile.model, model);
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('compact provider row still supports keyboard activation', (
     tester,
   ) async {

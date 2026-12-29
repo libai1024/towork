@@ -1,4 +1,5 @@
 import 'package:towork/l10n/strings.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -30,10 +31,12 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import 'chat_model_picker_row.dart';
 
-double _menuScale(BuildContext context) =>
-    (MediaQuery.textScalerOf(context).scale(14) / 14)
-        .clamp(1.0, 1.6)
-        .toDouble();
+double _menuScale(BuildContext context) {
+  if (defaultTargetPlatform != TargetPlatform.iOS) return 1;
+  return (MediaQuery.textScalerOf(context).scale(14) / 14)
+      .clamp(1.0, 1.6)
+      .toDouble();
+}
 
 /// Both levels share one anchored surface. Browsing never changes the account.
 Future<void> showChatModels(

@@ -74,11 +74,20 @@ class SettingsRow extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stackValue =
-            value != null &&
-            ios &&
-            (MediaQuery.textScalerOf(context).scale(17) > 21 ||
-                constraints.maxWidth < 315);
+        final tight =
+            MediaQuery.textScalerOf(context).scale(17) > 21 ||
+            constraints.maxWidth < 315;
+        final stackValue = ios && value != null && tight;
+        // Keep the full account name and badge readable in a narrow row.
+        final stackBadge =
+            tight && leading != null && trailing != null && value == null;
+        final label = !stackBadge
+            ? caption
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [caption, const SizedBox(height: 2), trailing!],
+              );
         Widget detail() => Text(
           value!,
           style: (ios ? AppTextStyles.callout : AppTextStyles.footnote)
@@ -106,7 +115,7 @@ class SettingsRow extends StatelessWidget {
               ],
               Expanded(
                 child: !stackValue
-                    ? caption
+                    ? label
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
@@ -140,11 +149,11 @@ class SettingsRow extends StatelessWidget {
                   ),
               ],
               if (ios && showChevron) ...[
-                ?trailing,
+                if (!stackBadge) ?trailing,
                 disclosure,
               ] else ...[
                 if (showChevron) disclosure,
-                ?trailing,
+                if (!stackBadge) ?trailing,
               ],
             ],
           ),
