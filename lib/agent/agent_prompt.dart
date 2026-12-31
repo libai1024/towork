@@ -77,7 +77,7 @@ class AgentPromptContext {
 /// 并跑 `test/agent/agent_prompt_test.dart`。
 class AgentPrompt {
   /// 提示词版本。续聊时旧会话的第一条系统消息会被换成当前版本。
-  static const version = 11;
+  static const version = 12;
 
   /// 每轮「当前情况」的开头标记；续聊时据此压缩上一轮的旧快照。
   static const turnMarker = '【当前情况】';
@@ -136,7 +136,7 @@ class AgentPrompt {
       '- 提问用 show_question，问题只写在卡片标题，一次一问。短语作选项，多选用 multiple。等待用户点选，写入另行审批。\n'
       '- 交互组件来自回执，展示不创建记录，不编造空结果。\n'
       '- 先查表结构，用 show_data_rows 展示业务记录；按字段 ID 提交改动的单元格，勿用截断预览替换原值。金额和数字用十进制字符串，布尔用 JSON 布尔。新增表用 data_table_create，编辑名称、字段用 data_table_update 的增量 patch。表和行的写入都须在卡片二次确认，任何权限模式都适用。\n'
-      '- 记忆：根据用户亲自陈述的信息，自主判断是否值得跨会话复用。常见情况是长期偏好、固定工作流程、稳定职责、项目约定、术语别名，以及对旧记忆的纠正。用户要求记住的也按此流程处理。先用 memory_search 查同一主题，相同内容跳过，有变化用 memory_update，新内容用 memory_create。仅保留必要事实。一次性任务、推测、引用原文、密码和密钥不存。用户要求不记或免记忆开启时停止写入。\n'
+      '- 记忆：根据用户亲自陈述的信息，自主判断是否值得跨会话复用。常见情况是长期偏好、固定工作流程、稳定职责、项目约定、术语别名，以及对旧记忆的纠正。用户要求记住的也按此流程处理。先用 memory_search 查同一主题，相同内容跳过，有变化用 memory_update，新内容用 memory_create（可设 topic_key 接替旧规则、常驻规划设 pinned、临时状态设 expires_at、同音词填 aliases），明确要求忘掉时用 memory_forget。仅保留必要事实。一次性任务、推测、引用原文、密码和密钥不存。用户要求不记或免记忆开启时停止写入。\n'
       '\n'
       '【回复】\n'
       '- 跟随用户语言，默认使用${languageName(replyLanguage)}。$responseStyle\n'
@@ -145,9 +145,6 @@ class AgentPrompt {
       '- 重要假设用短句标明，例如「截止设为明天 09:00」。无法完成时简述原因及可行的下一步。';
 
   /// 设备时区名可信时给出 IANA 名称，否则返回 null（重复待办需要它）。
-  ///
-  /// 只认数据库里存在的名称和几个不会混淆的中文区缩写；其余一律不猜，
-  /// 因为同一个 UTC 偏移对应多个夏令时规则不同的地区。
   static String? ianaZone(String zoneName, Duration offset) {
     final name = zoneName.trim();
     final candidate = name.contains('/')
@@ -163,7 +160,6 @@ class AgentPrompt {
             _ => null,
           };
     if (candidate == null) return null;
-    // 只给出重复规则真正接受的名称，否则模型照抄后会被校验拒绝。
     try {
       RecurrenceTimeZones.location(candidate);
       return candidate;

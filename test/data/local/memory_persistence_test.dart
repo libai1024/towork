@@ -355,7 +355,7 @@ void main() {
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      13,
+      14,
     );
     await db.close();
 
@@ -413,4 +413,64 @@ void main() {
       expect(capped, hasLength(1));
     },
   );
+
+  test('V2 bi-temporal topic_key supersession, AI near-duplicate merging, and Japanese retrieval', () async {
+    // 1. Topic-key supersession keeps audit history while replacing active rule.
+    final oldRule = await store.remember(
+      content: '工作日上午 10:00 前不排会',
+      kindId: 'rhythm',
+      topicKey: 'rhythm.morning_floor',
+      pinned: true,
+    );
+    final newRule = await store.remember(
+      content: '工作日上午 09:30 前不排会',
+      kindId: 'rhythm',
+      topicKey: 'rhythm.morning_floor',
+      pinned: true,
+    );
+    expect(newRule.supersededId, oldRule.memoryId);
+    final active = await store.list();
+    expect(active, hasLength(1));
+    expect(active.single.id, newRule.memoryId);
+    expect(active.single.content, '工作日上午 09:30 前不排会');
+
+    final withHistory = await store.list(includeSuperseded: true);
+    expect(withHistory, hasLength(2));
+    expect(
+      withHistory.firstWhere((m) => m.id == oldRule.memoryId).supersededBy,
+      newRule.memoryId,
+    );
+
+    // 2. AI near-duplicate write-gate reinforces in place instead of bloating.
+    final aiFirst = await store.remember(
+      content: '每周五 17:00 提交团队周报',
+      kindId: 'procedure',
+      source: MemoryPersistSource.ai,
+      aliases: const ['周报'],
+    );
+    final aiDup = await store.remember(
+      content: '每周五17:00提交团队周报！',
+      kindId: 'procedure',
+      source: MemoryPersistSource.ai,
+      aliases: const ['WeeklyReport'],
+    );
+    expect(aiDup.deduplicated, isTrue);
+    expect(aiDup.memoryId, aiFirst.memoryId);
+    expect(aiDup.version, 2);
+    final merged = (await store.list()).firstWhere(
+      (m) => m.id == aiFirst.memoryId,
+    );
+    expect(merged.aliases, containsAll(['周报', 'WeeklyReport']));
+    expect(merged.useCount, 1);
+
+    // 3. Japanese Kana + Kanji retrieval works out of the box.
+    await store.remember(
+      content: '定例ミーティングの議事録は田中さんに共有する',
+      kindId: 'routing',
+      aliases: const ['田中', '議事録'],
+    );
+    final jaHits = await store.search('来週のミーティングを田中さんと調整');
+    expect(jaHits, hasLength(1));
+    expect(jaHits.single.content, contains('田中さん'));
+  });
 }

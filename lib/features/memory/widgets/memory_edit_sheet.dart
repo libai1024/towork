@@ -8,19 +8,21 @@ import '../../../core/widgets/workspace_action_menu.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../domain/models/models.dart';
 
-/// 编辑/手动新增弹层结果（08-memory.md §5.4、§8.4：仅 content/type/expiresAt 可改）。
+/// 编辑/手动新增弹层结果（08-memory.md §5.4、§8.4 + V2 常驻规则标记）。
 class MemoryDraft {
   const MemoryDraft({
     required this.content,
     required this.type,
     this.customTypeId,
     this.expiresAt,
+    this.pinned = false,
   });
 
   final String content;
   final MemoryType type;
   final String? customTypeId;
   final DateTime? expiresAt;
+  final bool pinned;
 }
 
 /// 编辑（existing != null）或新增记忆（existing == null）底部 Sheet。
@@ -70,6 +72,7 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
   late MemoryType _type = widget.existing?.type ?? MemoryType.fact;
   late String _kindId;
   late DateTime? _expiresAt = widget.existing?.expiresAt;
+  late bool _pinned = widget.existing?.pinned ?? false;
   bool _customExpiry = false;
   bool _saving = false;
 
@@ -77,7 +80,10 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
   void initState() {
     super.initState();
     _customExpiry = _expiresAt != null;
-    final requested = widget.existing?.typeScopeId ?? widget.initialKindId;
+    final requested =
+        widget.existing?.customTypeId ??
+        widget.existing?.typeScopeId ??
+        widget.initialKindId;
     _kindId = widget.kinds.any((kind) => kind.id == requested)
         ? requested!
         : _type.name;
@@ -125,6 +131,7 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
         ? null
         : _kindId,
     expiresAt: _customExpiry ? _expiresAt : null,
+    pinned: _pinned,
   );
 
   Future<void> _submit() async {
@@ -140,7 +147,6 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
     if (saved) {
       Navigator.pop(context, _draft);
     } else {
-      // 保存失败：弹层保留，已输入内容不动，等待用户修改后重试。
       setState(() => _saving = false);
     }
   }
@@ -212,6 +218,24 @@ class _MemoryEditFormState extends State<_MemoryEditForm> {
                 _customExpiry = false;
                 _expiresAt = null;
               });
+            }
+          },
+        ),
+        SheetChoice(
+          icon: LucideIcons.pin,
+          label: '召回层级',
+          value: _pinned ? '常驻规则' : '按需检索',
+          onOpen: (anchor) async {
+            final pinned = await showWorkspaceActionMenu<bool>(
+              anchor,
+              selected: _pinned,
+              items: const [
+                (value: false, label: '按需检索', icon: LucideIcons.search),
+                (value: true, label: '常驻规则', icon: LucideIcons.pin),
+              ],
+            );
+            if (pinned != null && mounted) {
+              setState(() => _pinned = pinned);
             }
           },
         ),

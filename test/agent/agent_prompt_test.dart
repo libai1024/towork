@@ -84,8 +84,11 @@ void main() {
     });
 
     test('专业用户文风与分隔符规则随系统提示词生效', () {
-      expect(AgentPrompt.version, 11);
+      expect(AgentPrompt.version, 12);
       expect(AgentPrompt.policy(), contains('问题只写在卡片标题'));
+      expect(policy, contains('memory_forget'));
+      expect(policy, contains('topic_key'));
+      expect(policy, contains('expires_at'));
       expect(policy, contains(AgentPrompt.responseStyle));
       expect(policy, contains('默认用户是专业人士'));
       expect(policy, contains('禁止使用中点（U+00B7）'));

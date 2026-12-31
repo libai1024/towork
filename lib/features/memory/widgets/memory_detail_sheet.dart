@@ -17,6 +17,8 @@ Future<MemoryDetailAction?> showMemoryDetailSheet(
 }) {
   final c = AppColors.of(context);
   final now = DateTime.now();
+  final subKind = entry.subKindLabel;
+  final fullType = subKind == null ? typeLabel : '$typeLabel / $subKind';
   String date(DateTime d) =>
       context.strings.formattedValueDate(d.year, d.month, d.day);
   Widget detail(String label, String value) => Padding(
@@ -54,7 +56,12 @@ Future<MemoryDetailAction?> showMemoryDetailSheet(
               style: AppTextStyles.body.copyWith(color: c.labelPrimary),
             ),
             const SizedBox(height: 10),
-            detail(context.strings.type, typeLabel),
+            detail(context.strings.type, fullType),
+            if (entry.pinned) detail('召回层级', '常驻核心规则'),
+            if (entry.topicKey != null) detail('主题槽位', entry.topicKey!),
+            if (entry.scope != 'global') detail('作用域', entry.scope),
+            if (entry.aliases.isNotEmpty)
+              detail('触发别名', entry.aliases.join('、')),
             detail(
               context.strings.source,
               entry.source == MemorySource.manual
@@ -65,6 +72,7 @@ Future<MemoryDetailAction?> showMemoryDetailSheet(
               context.strings.confidenceShowmemorydetailsheet,
               '${localizedBuiltin(entry.confidenceLabel)} ${(entry.confidence * 100).round()}%',
             ),
+            if (entry.useCount > 0) detail('累计召回', '${entry.useCount} 次'),
             detail(
               context.strings.retention,
               entry.expiresAt == null

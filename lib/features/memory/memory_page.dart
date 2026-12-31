@@ -69,8 +69,6 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     super.dispose();
   }
 
-  /// 控制器 state 不在 Riverpod 树内（且为受保护成员），页面用监听镜像保持
-  /// UI 同步：初次绑定由 fireImmediately 回填字段，后续变更走 setState。
   void _bindVault(MemoryVaultController? vault) {
     if (identical(vault, _vault)) return;
     _detachVault?.call();
@@ -177,8 +175,9 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     final draft = await showMemoryEditSheet(
       context,
       existing: existing,
-      // 生产模式仅内建 4 类；自定义类型是演示目录的能力。
-      kinds: vault == null ? ref.read(memoryTypesProvider) : MemoryKind.builtIn,
+      kinds: vault == null
+          ? ref.read(memoryTypesProvider)
+          : [...MemoryKind.builtIn, ...MemoryKind.todoSubKinds],
       initialKindId: _typeFilter == 'all' ? null : _typeFilter,
       onSave: production ? (value) => _saveVaultDraft(existing, value) : null,
     );
@@ -208,30 +207,30 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     }
   }
 
-  /// 生产模式保存：成功后弹层才关闭；失败由弹层保留输入并已弹出提示。
-  Future<bool> _saveVaultDraft(MemoryEntry? existing, MemoryDraft draft) {
-    return _runVault(
-      (v) => existing == null
-          ? v.addManual(
-              content: draft.content,
-              type: draft.type,
-              customTypeId: draft.customTypeId,
-              expiresAt: draft.expiresAt,
-            )
-          : v.updateEntry(
-              existing.copyWith(
+  Future<bool> _saveVaultDraft(MemoryEntry? existing, MemoryDraft draft) =>
+      _runVault(
+        (v) => existing == null
+            ? v.addManual(
                 content: draft.content,
                 type: draft.type,
                 customTypeId: draft.customTypeId,
                 expiresAt: draft.expiresAt,
-                updatedAt: DateTime.now(),
+                pinned: draft.pinned,
+              )
+            : v.updateEntry(
+                existing.copyWith(
+                  content: draft.content,
+                  type: draft.type,
+                  customTypeId: draft.customTypeId,
+                  expiresAt: draft.expiresAt,
+                  pinned: draft.pinned,
+                  updatedAt: DateTime.now(),
+                ),
               ),
-            ),
-      successMessage: existing == null
-          ? context.strings.remembered
-          : context.strings.updatedOpeneditor,
-    );
-  }
+        successMessage: existing == null
+            ? context.strings.remembered
+            : context.strings.updatedOpeneditor,
+      );
 
   Future<void> _openDetail(MemoryEntry entry) async {
     final kinds = _vault == null
@@ -329,7 +328,6 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
       ref.read(currentSessionIdProvider.notifier).state = sessionId;
       context.go(AppRoutes.home);
     } else {
-      // 来源会话已删除（§6.4）。
       AppToast.show(
         context,
         message: context.strings.originalChatNoLongerExists,

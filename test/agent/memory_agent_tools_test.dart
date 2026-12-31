@@ -408,11 +408,74 @@ void main() {
       'expected_version': 3,
       'kind': 'preference',
     });
+    MemoryAgentTools.validateCall('memory_forget', {
+      'id': 'm1',
+      'expected_version': 2,
+    });
     expect(MemoryAgentTools.names, {
       'memory_create',
       'memory_search',
       'memory_update',
+      'memory_forget',
     });
+  });
+
+  test('V2 memory tools support topic_key supersession, TTL expires_at, aliases, and memory_forget', () async {
+    await seedTurn('input_v2');
+    final results = <String>[];
+    final (runner, _) = buildRunner([
+      businessCalls([
+        call('c1', 'memory_create', {
+          'content': '本周在东京出差，工作按东九区安排',
+          'kind': 'rhythm',
+          'topic_key': 'context.trip',
+          'expires_at': '2027-02-01T00:00:00+09:00',
+          'pinned': true,
+          'aliases': ['东京出差', 'JST'],
+        }),
+        call('c2', 'memory_create', {
+          'content': '行程延长至大阪，按东九区安排到二月中旬',
+          'kind': 'rhythm',
+          'topic_key': 'context.trip',
+          'expires_at': '2027-02-15T00:00:00+09:00',
+          'pinned': true,
+        }),
+      ]),
+      done,
+    ], results);
+    final run = await start(runner, 'input_v2');
+    expect(run.status, AgentRunStatus.succeeded);
+
+    final persistence = SqliteMemoryPersistence(db);
+    final active = await persistence.list();
+    expect(active, hasLength(1));
+    expect(active.single.content, '行程延长至大阪，按东九区安排到二月中旬');
+    expect(active.single.topicKey, 'context.trip');
+    expect(active.single.pinned, isTrue);
+    expect(active.single.expiresAt, isNotNull);
+
+    final firstOut = jsonDecode(results[0]) as Map;
+    final secondOut = jsonDecode(results[1]) as Map;
+    expect(secondOut['superseded_id'], firstOut['memory_id']);
+
+    // Now explicitly forget the trip rule when user says the trip ended.
+    await seedTurn('input_forget');
+    final forgetResults = <String>[];
+    final (forgetRunner, _) = buildRunner([
+      businessCalls([
+        call('f1', 'memory_forget', {
+          'id': active.single.id,
+          'expected_version': active.single.version,
+        }),
+      ]),
+      done,
+    ], forgetResults);
+    final forgottenRun = await start(forgetRunner, 'input_forget');
+    expect(forgottenRun.status, AgentRunStatus.succeeded);
+    expect(await persistence.list(), isEmpty);
+    final forgetOut = jsonDecode(forgetResults.single) as Map;
+    expect(forgetOut['forgotten_id'], active.single.id);
+    expect(forgetOut['epoch'], 1);
   });
 }
 

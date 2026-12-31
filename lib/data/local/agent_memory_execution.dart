@@ -6,7 +6,7 @@ extension _AgentMemoryExecution on SqliteAgentToolExecutor {
     Map<String, Object?> args,
     AgentRun run,
   ) async {
-    final memory = SqliteMemoryPersistence(db);
+    final memory = SqliteMemoryPersistence(db, clock: _clock);
     // The caller owns the proposal transaction. The privacy check and write
     // share its SQLite snapshot; a peer write cannot race a stale commit.
     if (name != 'memory_search') {
@@ -23,6 +23,11 @@ extension _AgentMemoryExecution on SqliteAgentToolExecutor {
           final write = await memory.remember(
             content: parsed.content,
             kindId: parsed.kindId,
+            topicKey: parsed.topicKey,
+            expiresAt: parsed.expiresAt,
+            pinned: parsed.pinned,
+            scope: parsed.scope,
+            aliases: parsed.aliases,
             source: MemoryPersistSource.ai,
             sourceMessageId: run.inputId,
           );
@@ -30,6 +35,8 @@ extension _AgentMemoryExecution on SqliteAgentToolExecutor {
             memoryId: write.memoryId,
             version: write.version,
             epoch: write.epoch,
+            supersededId: write.supersededId,
+            deduplicated: write.deduplicated,
           );
         case 'memory_search':
           final parsed = MemoryAgentTools.validateSearch(args);
@@ -37,30 +44,52 @@ extension _AgentMemoryExecution on SqliteAgentToolExecutor {
           final found = parsed.query.isEmpty
               ? await memory.list()
               : await memory.search(parsed.query, limit: parsed.limit);
+          final active = found
+              .where((m) => m.expiresAt == null || m.expiresAt!.isAfter(now))
+              .take(parsed.limit)
+              .toList();
+          if (parsed.query.isNotEmpty && active.isNotEmpty) {
+            await memory.recordRecall(active.map((m) => m.id));
+          }
           return {
             'items': [
-              for (final item
-                  in found
-                      .where(
-                        (m) => m.expiresAt == null || m.expiresAt!.isAfter(now),
-                      )
-                      .take(parsed.limit))
+              for (final item in active)
                 MemoryAgentTools.item(
                   id: item.id,
                   version: item.version,
                   kindId: item.kindId,
                   content: item.content,
                   updatedAt: item.updatedAt,
+                  topicKey: item.topicKey,
+                  expiresAt: item.expiresAt,
+                  pinned: item.pinned,
+                  scope: item.scope,
+                  aliases: item.aliases,
                 ),
             ],
             'match': parsed.query.isEmpty ? 'recent' : 'keyword',
           };
+        case 'memory_forget':
+          final parsed = MemoryAgentTools.validateForget(args);
+          await memory.delete(
+            parsed.id,
+            expectedVersion: parsed.expectedVersion,
+          );
+          return MemoryAgentTools.forgetResult(
+            memoryId: parsed.id,
+            epoch: await memory.epoch(),
+          );
         default:
           final parsed = MemoryAgentTools.validateUpdate(args);
           final updated = await memory.update(
             parsed.id,
             content: parsed.content,
             kindId: parsed.kindId,
+            topicKey: parsed.topicKey,
+            expiresAt: parsed.expiresAt,
+            pinned: parsed.pinned,
+            scope: parsed.scope,
+            aliases: parsed.aliases,
             expectedVersion: parsed.expectedVersion,
           );
           return MemoryAgentTools.writeResult(

@@ -40,21 +40,21 @@ void main() {
   String fixture(String name) =>
       File('test/fixtures/local/$name.sql').readAsStringSync();
 
-  test('retained schema 13 fixture matches a freshly initialized database', () async {
+  test('retained schema 14 fixture matches a freshly initialized database', () async {
     final db = open();
     const query =
         "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY type, name";
     final fresh = await db.customSelect(query).get();
     final archived = sqlite.sqlite3.openInMemory();
     addTearDown(archived.close);
-    archived.execute(fixture('schema_v13'));
+    archived.execute(fixture('schema_v14'));
     expect(
       archived.select(query).map((r) => Map.of(r)).toList(),
       fresh.map((r) => r.data).toList(),
     );
     expect(
       db.schemaVersion,
-      13,
+      14,
       reason: 'Keep this archive for the next real migration and add its successor.',
     );
   });
@@ -87,7 +87,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        13,
+        14,
       );
       expect(
         (await db.select(db.providerAccounts).getSingle()).credentialRef,
@@ -148,5 +148,35 @@ void main() {
       hasLength(3),
     );
     expect((await store.execute(request)).toJson(), receipts.first.toJson());
+  });
+
+  test('schema 13 database with existing memories migrates cleanly to 14', () async {
+    final raw = sqlite.sqlite3.open(file.path);
+    raw.execute(fixture('schema_v13'));
+    raw.execute(
+      "INSERT INTO local_memories VALUES('mem_v13',0,'preference','上午10点前不排会',"
+      "'manual',NULL,NULL,NULL,1.0,NULL,1,1700000000,1700000000,NULL)",
+    );
+    raw.execute('PRAGMA user_version = 13');
+    raw.close();
+
+    final first = open();
+    final second = open();
+    final rows = await Future.wait([
+      first.select(first.localMemories).get(),
+      second.select(second.localMemories).get(),
+    ]);
+    expect(rows.first.single.content, '上午10点前不排会');
+    expect(rows.first.single.scope, 'global');
+    expect(rows.first.single.aliases, '[]');
+    expect(rows.first.single.pinned, isFalse);
+    expect(rows.first.single.useCount, 0);
+    expect(rows.last.single.id, 'mem_v13');
+    expect(
+      (await first.customSelect('PRAGMA user_version').getSingle()).read<int>(
+        'user_version',
+      ),
+      14,
+    );
   });
 }

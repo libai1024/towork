@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -118,4 +119,79 @@ void main() {
       );
     },
   );
+
+  test('Tier-0 pinned & rhythm rules recall with zero keyword overlap, ASR aliases merge, and Todo rhythm digest activates at threshold', () async {
+    final persistence = SqliteMemoryPersistence(db);
+    // 1. Pinned standing rule + unpinned rhythm rule + unrelated ordinary preference.
+    final pinnedWrite = await persistence.remember(
+      content: '工作日上午 10:00 前专注写代码，不安排会议',
+      kindId: 'rhythm',
+      topicKey: 'rhythm.morning_floor',
+      pinned: true,
+    );
+    await persistence.remember(
+      content: '周报相关任务统一归入「工作/周报」分类',
+      kindId: 'routing',
+      topicKey: 'routing.weekly_report',
+    );
+    await persistence.remember(content: '用户偏好拿铁不加糖', kindId: 'preference');
+    // 2. ASR proper-noun alias memory bridged to speech vocabulary.
+    await persistence.remember(
+      content: 'PCB 打样供应商是嘉立创',
+      kindId: 'alias',
+      aliases: const ['嘉立创', 'JLC'],
+    );
+
+    // Seed 6 completed todos in trailing 30 days so rhythm digest crosses gate.
+    final nowMicros = DateTime.now().toUtc().microsecondsSinceEpoch;
+    for (var i = 0; i < 6; i++) {
+      await db
+          .into(db.workTodos)
+          .insert(
+            WorkTodosCompanion.insert(
+              id: 'done_$i',
+              version: 1,
+              status: 'done',
+              sortOrder: i,
+              payload: jsonEncode({'title': '历史完成任务 $i', 'status': 'done'}),
+              createdAt: nowMicros - 3600 * 1000000,
+              updatedAt: nowMicros - 1800 * 1000000,
+            ),
+          );
+    }
+
+    final chat = ChatPersistence(db);
+    // Zero keyword overlap with "会议", "代码", or "周报", yet planning intent triggers Tier-0 + Tier-2!
+    final planned = await chat.prepare(
+      inputId: 'input_plan_tomorrow',
+      content: '帮我安排明天的待办日程',
+      profile: profile,
+      agentEnabled: true,
+      voice: true,
+    );
+
+    final systemContents = [
+      for (final m in planned.run.history)
+        if (m['role'] == 'system') m['content']! as String,
+    ];
+    final turnBlock = systemContents.singleWhere((s) => s.startsWith('【当前情况】'));
+    expect(turnBlock, contains('常用词'));
+    expect(turnBlock, contains('嘉立创'));
+    expect(turnBlock, contains('JLC'));
+
+    final memBlock = systemContents.singleWhere((s) => s.contains('已记忆的用户信息'));
+    expect(memBlock, contains('[常驻规则] 工作日上午 10:00 前专注写代码，不安排会议'));
+    expect(memBlock, contains('[常驻规则] 周报相关任务统一归入「工作/周报」分类'));
+    expect(memBlock, contains('本地待办执行节律'));
+    expect(memBlock, contains('近 30 天已完成 6 条'));
+    // Unpinned coffee preference still stays out of unrelated planning context!
+    expect(memBlock, isNot(contains('拿铁')));
+
+    // Purposeful recall incremented ACT-R useCount!
+    final refreshed = (await persistence.list()).firstWhere(
+      (m) => m.id == pinnedWrite.memoryId,
+    );
+    expect(refreshed.useCount, 1);
+    expect(refreshed.lastUsedAt, isNotNull);
+  });
 }

@@ -445,7 +445,7 @@ void main() {
     expect(
       (await upgraded.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      13,
+      14,
     );
     expect(snapshot.accounts.single.id, AppDatabase.migratedAccountId);
     expect(snapshot.activeId, AppDatabase.migratedAccountId);

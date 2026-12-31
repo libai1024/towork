@@ -27,10 +27,14 @@ class MemoryListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final subKind = entry.subKindLabel;
     final meta = [
+      if (entry.pinned) '常驻',
+      ?subKind,
       entry.source == MemorySource.manual
           ? context.strings.manual
           : context.strings.chatBuild,
+      if (entry.useCount > 0) '召回 ${entry.useCount} 次',
       if (entry.isExpired(now))
         context.strings.expired
       else if (entry.isExpiringSoon(now))
@@ -52,6 +56,10 @@ class MemoryListRow extends StatelessWidget {
         ),
         child: Row(
           children: [
+            if (entry.pinned) ...[
+              Icon(LucideIcons.pin, size: 13, color: c.labelSecondary),
+              const SizedBox(width: 6),
+            ],
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

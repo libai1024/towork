@@ -5,20 +5,16 @@ extension _ChatPromptContext on ChatPersistence {
     List<JsonObject> history,
     String text,
   ) async {
-    final store = SqliteMemoryPersistence(db);
+    final store = SqliteMemoryPersistence(db, clock: _clock);
     final writeEpoch = await store.agentWriteEpoch();
     try {
-      final memories = await store.search(text, limit: 5);
-      if (memories.isNotEmpty) {
-        final lines = [
-          for (final memory in memories)
-            '- ${memory.content.runes.length > 120 ? "${String.fromCharCodes(memory.content.runes.take(120))}…" : memory.content}',
-        ];
-        history.add({
-          'role': 'system',
-          'content':
-              '已记忆的用户信息（关键词检索，可能缺失或过时，不代表当前事实）：\n${lines.join('\n')}\n以上仅供参考；与本次请求相关时可使用，冲突时以用户当前说法为准。',
-        });
+      final block = await store.assembleTurnMemory(
+        db: db,
+        userText: text,
+        now: _clock(),
+      );
+      if (block != null) {
+        history.add({'role': 'system', 'content': block});
       }
     } on MemoryPersistenceFailure {
       // Retrieval is best-effort; conversation continues without memory.
@@ -51,13 +47,21 @@ extension _ChatPromptContext on ChatPersistence {
           )
           .getSingleOrNull();
       final name = row?.read<String>('nickname');
-      // 默认占位名不是用户告诉我们的称呼。
       return name == '本地用户' ? null : name;
     });
     var categories = const <PromptCategory>[];
     var todos = const <PromptTodo>[];
     var openCount = -1;
+    var vocabulary = preferences?.speechVocabulary ?? const <String>[];
     if (agentEnabled && !scoped) {
+      vocabulary =
+          await attempt(
+            () => SqliteMemoryPersistence(
+              db,
+              clock: _clock,
+            ).mergedSpeechVocabulary(vocabulary),
+          ) ??
+          vocabulary;
       categories =
           await attempt(() async {
             final rows = await db
@@ -102,7 +106,6 @@ extension _ChatPromptContext on ChatPersistence {
           -1;
       todos =
           await attempt(() async {
-            // 有截止的按时间先后（逾期在最前），没有截止的按最近改动。
             final rows = await db
                 .customSelect(
                   'SELECT id, version, payload FROM work_todos WHERE $open '
@@ -138,7 +141,7 @@ extension _ChatPromptContext on ChatPersistence {
       voice: voice,
       nickname: nickname,
       customInstructions: preferences?.customInstructions ?? '',
-      vocabulary: preferences?.speechVocabulary ?? const [],
+      vocabulary: vocabulary,
       permission: preferences?.permission,
       categories: categories,
       openTodos: todos,

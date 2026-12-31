@@ -1,13 +1,19 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
 
+import '../../domain/memory/memory_retriever.dart';
 import '../../domain/repositories/memory_persistence.dart';
 import 'app_database.dart';
 
-/// SQLite implementation of the FC4 memory boundary. Every mutating call runs
-/// in one transaction; epoch and pause state live in a singleton row and only
-/// ever move forward within a committed transaction.
+export 'memory_prompt_assembler.dart';
+
+part 'memory_persistence_queries.dart';
+
+/// SQLite implementation of the FC4 + V2 memory boundary. Every mutating call
+/// runs in one transaction; epoch, pause, AI near-duplicate reinforcement, and
+/// topic-key bi-temporal supersession commit atomically.
 class SqliteMemoryPersistence implements MemoryPersistence {
   SqliteMemoryPersistence(this._db, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
@@ -76,8 +82,19 @@ class SqliteMemoryPersistence implements MemoryPersistence {
     return trimmed;
   }
 
-  /// Sources must still exist when the write lands; a deleted conversation or
-  /// business row cannot author new memories.
+  static List<String> _decodeAliases(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return List.unmodifiable([
+          for (final e in decoded)
+            if (e is String && e.trim().isNotEmpty) e.trim(),
+        ]);
+      }
+    } catch (_) {}
+    return const [];
+  }
+
   Future<void> _checkSources({
     String? messageId,
     String? sessionId,
@@ -119,15 +136,22 @@ class SqliteMemoryPersistence implements MemoryPersistence {
     String? sourceRecordId,
     double? confidence,
     DateTime? expiresAt,
+    String? topicKey,
+    String scope = 'global',
+    List<String> aliases = const [],
+    bool pinned = false,
     int? expectedEpoch,
   }) => _db.transaction(() async {
     final origin = source ?? MemoryPersistSource.manual;
     final text = _validatedContent(content);
     final kind = _validatedKind(kindId);
-    final score = confidence ?? 1;
+    final score = confidence ?? 1.0;
     if (score < 0 || score > 1 || !score.isFinite) {
       _fail(MemoryPersistenceFailureCode.validation);
     }
+    final cleanTopic = MemoryHygiene.normalizeTopicKey(topicKey);
+    final cleanScope = MemoryHygiene.normalizeScope(scope);
+    final cleanAliases = MemoryHygiene.normalizeAliases(aliases);
     final state = await _state();
     if (state.paused) _fail(MemoryPersistenceFailureCode.paused);
     if (expectedEpoch != null && expectedEpoch != state.epoch) {
@@ -138,8 +162,81 @@ class SqliteMemoryPersistence implements MemoryPersistence {
       sessionId: sourceSessionId,
       recordId: sourceRecordId,
     );
-    final id = _newId();
     final now = _now();
+
+    if (origin == MemoryPersistSource.ai) {
+      final activeSameScope =
+          await (_db.select(_db.localMemories)..where(
+                (r) =>
+                    r.deletedAt.isNull() &
+                    r.supersededBy.isNull() &
+                    r.scope.equals(cleanScope) &
+                    (r.expiresAt.isNull() | r.expiresAt.isBiggerThanValue(now)),
+              ))
+              .get();
+      for (final existing in activeSameScope) {
+        if (MemoryHygiene.isNearDuplicate(existing.content, text)) {
+          final mergedAliases = MemoryHygiene.normalizeAliases([
+            ..._decodeAliases(existing.aliases),
+            ...cleanAliases,
+          ]);
+          final nextVersion = existing.version + 1;
+          await (_db.update(
+            _db.localMemories,
+          )..where((r) => r.id.equals(existing.id))).write(
+            LocalMemoriesCompanion(
+              kindId: Value(kind),
+              topicKey: Value(cleanTopic ?? existing.topicKey),
+              aliases: Value(jsonEncode(mergedAliases)),
+              pinned: Value(pinned || existing.pinned),
+              confidence: Value(max(score, existing.confidence)),
+              expiresAt: Value(
+                expiresAt != null
+                    ? expiresAt.toUtc().microsecondsSinceEpoch
+                    : existing.expiresAt,
+              ),
+              useCount: Value(existing.useCount + 1),
+              lastUsedAt: Value(now),
+              version: Value(nextVersion),
+              updatedAt: Value(now),
+            ),
+          );
+          return MemoryPersistenceWrite(
+            memoryId: existing.id,
+            version: nextVersion,
+            epoch: state.epoch,
+            deduplicated: true,
+          );
+        }
+      }
+    }
+
+    String? supersededId;
+    final id = _newId();
+    if (cleanTopic != null) {
+      final prior =
+          await (_db.select(_db.localMemories)..where(
+                (r) =>
+                    r.deletedAt.isNull() &
+                    r.supersededBy.isNull() &
+                    r.topicKey.equals(cleanTopic) &
+                    r.scope.equals(cleanScope),
+              ))
+              .get();
+      for (final old in prior) {
+        supersededId ??= old.id;
+        await (_db.update(
+          _db.localMemories,
+        )..where((r) => r.id.equals(old.id))).write(
+          LocalMemoriesCompanion(
+            supersededBy: Value(id),
+            version: Value(old.version + 1),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+    }
+
     await _db
         .into(_db.localMemories)
         .insert(
@@ -154,12 +251,21 @@ class SqliteMemoryPersistence implements MemoryPersistence {
             sourceRecordId: Value(sourceRecordId),
             confidence: score,
             expiresAt: Value(expiresAt?.toUtc().microsecondsSinceEpoch),
+            topicKey: Value(cleanTopic),
+            scope: Value(cleanScope),
+            aliases: Value(jsonEncode(cleanAliases)),
+            pinned: Value(pinned),
             version: 1,
             createdAt: now,
             updatedAt: now,
           ),
         );
-    return MemoryPersistenceWrite(memoryId: id, version: 1, epoch: state.epoch);
+    return MemoryPersistenceWrite(
+      memoryId: id,
+      version: 1,
+      epoch: state.epoch,
+      supersededId: supersededId,
+    );
   });
 
   PersistedMemory _record(LocalMemory row) => PersistedMemory(
@@ -177,6 +283,15 @@ class SqliteMemoryPersistence implements MemoryPersistence {
     expiresAt: row.expiresAt == null
         ? null
         : DateTime.fromMicrosecondsSinceEpoch(row.expiresAt!, isUtc: true),
+    topicKey: row.topicKey,
+    scope: row.scope,
+    aliases: _decodeAliases(row.aliases),
+    pinned: row.pinned,
+    supersededBy: row.supersededBy,
+    useCount: row.useCount,
+    lastUsedAt: row.lastUsedAt == null
+        ? null
+        : DateTime.fromMicrosecondsSinceEpoch(row.lastUsedAt!, isUtc: true),
     version: row.version,
     createdAt: DateTime.fromMicrosecondsSinceEpoch(row.createdAt, isUtc: true),
     updatedAt: DateTime.fromMicrosecondsSinceEpoch(row.updatedAt, isUtc: true),
@@ -186,192 +301,65 @@ class SqliteMemoryPersistence implements MemoryPersistence {
   );
 
   @override
-  Future<List<PersistedMemory>> list({bool includeDeleted = false}) async {
+  Future<List<PersistedMemory>> list({
+    bool includeDeleted = false,
+    bool includeSuperseded = false,
+  }) async {
     final query = _db.select(_db.localMemories)
-      ..orderBy([(r) => OrderingTerm.desc(r.createdAt)]);
-    if (!includeDeleted) {
-      query.where((r) => r.deletedAt.isNull());
-    }
+      ..orderBy([
+        (r) => OrderingTerm.desc(r.pinned),
+        (r) => OrderingTerm.desc(r.createdAt),
+      ]);
+    if (!includeDeleted) query.where((r) => r.deletedAt.isNull());
+    if (!includeSuperseded) query.where((r) => r.supersededBy.isNull());
     return (await query.get()).map(_record).toList();
   }
 
-  static String _escapeLike(String value) => value
-      .replaceAll('\\', '\\\\')
-      .replaceAll('%', '\\%')
-      .replaceAll('_', '\\_');
-
-  /// 代词与语气助词。带这些字的二字组合多半是跨词边界切出来的碎片
-  /// （「提醒我的」→「醒我」），只会带来误命中。只收不构成常用实词的字。
-  static const _stopCharacters = {
-    '的',
-    '了',
-    '我',
-    '你',
-    '他',
-    '她',
-    '它',
-    '们',
-    '吗',
-    '呢',
-    '吧',
-    '啊',
-    '么',
-    '很',
-    '这',
-    '那',
-  };
-
-  /// 口语里到处都是、对「这条记忆相不相关」没有区分度的二字组合。
-  /// 不剔除的话，「帮我」「明天」会把无关记忆带进每一轮对话。
-  static const _stopBigrams = {
-    '帮我',
-    '给我',
-    '我的',
-    '你的',
-    '我们',
-    '一下',
-    '一个',
-    '这个',
-    '那个',
-    '什么',
-    '怎么',
-    '今天',
-    '明天',
-    '后天',
-    '昨天',
-    '现在',
-    '时候',
-    '然后',
-    '还有',
-    '可以',
-    '需要',
-    '已经',
-    '就是',
-    '不是',
-    '没有',
-    '是不',
-    '提醒',
-    '待办',
-    '记得',
-    '记住',
-    '还记',
-    '知道',
-    '一条',
-    '一些',
-    '所有',
-    '这些',
-    '那些',
-    '的话',
-    '但是',
-    '因为',
-    '所以',
-    '如果',
-    '或者',
-    '以及',
-    '关于',
-    '进行',
-    '看看',
-    '告诉',
-    '我要',
-    '我想',
-  };
+  @override
+  Future<List<PersistedMemory>> search(
+    String query, {
+    int limit = 20,
+    Set<String> activeScopes = const {},
+  }) async {
+    if (limit < 1) return const [];
+    final now = _now();
+    final nowUtc = DateTime.fromMicrosecondsSinceEpoch(now, isUtc: true);
+    final rows =
+        await (_db.select(_db.localMemories)..where(
+              (r) =>
+                  r.deletedAt.isNull() &
+                  r.supersededBy.isNull() &
+                  (r.expiresAt.isNull() | r.expiresAt.isBiggerThanValue(now)),
+            ))
+            .get();
+    final ranked = MemoryRetriever.rank(
+      query: query,
+      candidates: rows.map(_record).toList(),
+      nowUtc: nowUtc,
+      activeScopes: activeScopes,
+      limit: limit > 50 ? 50 : limit,
+    );
+    return [for (final item in ranked) item.memory];
+  }
 
   @override
-  Future<List<PersistedMemory>> search(String query, {int limit = 20}) async {
-    // Whitespace terms plus CJK bigrams: Chinese queries carry no spaces, so
-    // a whole sentence would never substring-match a stored memory.
-    final terms = <String>{};
-    for (final chunk in query.split(RegExp(r'\s+'))) {
-      final trimmed = chunk.trim();
-      if (trimmed.isEmpty) continue;
-      final runs = RegExp(r'[\u4e00-\u9fff]{2,}')
-          .allMatches(trimmed)
-          .map((m) => m.group(0)!)
-          .toList();
-      // 整句几乎不可能原样出现在记忆里；有二字组合时只用组合，
-      // 夹在中文里的英文词和型号（iPhone、A320）单独成词。
-      if (runs.isEmpty || trimmed.runes.length <= 6) {
-        terms.add(trimmed);
-      } else {
-        terms.addAll(
-          RegExp(r'[A-Za-z0-9]{2,}')
-              .allMatches(trimmed)
-              .map((m) => m.group(0)!),
-        );
-      }
-      for (final run in runs) {
-        for (var i = 0; i + 2 <= run.length; i++) {
-          final pair = run.substring(i, i + 2);
-          if (!_stopBigrams.contains(pair) &&
-              !_stopCharacters.contains(pair[0]) &&
-              !_stopCharacters.contains(pair[1])) {
-            terms.add(pair);
-          }
-        }
-      }
-    }
-    terms.removeWhere(_stopBigrams.contains);
-    if (terms.isEmpty || limit < 1) return const [];
-    // 与占位符同源截断：terms 里的 CJK bigram 可能远超 24 个，
-    // 多绑参数会让 SQLite 抛 “参数数量不匹配”，拖垮整次发送。
-    final bounded = [
-      for (final term in terms.take(24)) '%${_escapeLike(term.toLowerCase())}%',
-    ];
-    const like = "content LIKE ? ESCAPE '\\'";
-    // 先按命中的词数排，再按新旧：只沾一个词的旧记忆不该压过多词命中的。
-    final score = [
-      for (final _ in bounded) '(CASE WHEN $like THEN 1 ELSE 0 END)',
-    ].join(' + ');
-    final rows = await _db
-        .customSelect(
-          'SELECT id, epoch, kind_id, content, source, source_message_id, '
-          'source_session_id, source_record_id, confidence, expires_at, version, '
-          'created_at, updated_at, deleted_at, ($score) AS score '
-          'FROM local_memories '
-          'WHERE deleted_at IS NULL '
-          'AND (expires_at IS NULL OR expires_at > ?) '
-          'AND (${[for (final _ in bounded) like].join(' OR ')}) '
-          'ORDER BY score DESC, updated_at DESC LIMIT ?',
-          variables: [
-            for (final term in bounded) Variable.withString(term),
-            Variable.withInt(_now()),
-            for (final term in bounded) Variable.withString(term),
-            Variable.withInt(limit > 50 ? 50 : limit),
-          ],
-          readsFrom: {_db.localMemories},
-        )
-        .get();
-    return [
-      for (final row in rows)
-        PersistedMemory(
-          id: row.read<String>('id'),
-          epoch: row.read<int>('epoch'),
-          kindId: row.read<String>('kind_id'),
-          content: row.read<String>('content'),
-          source: row.read<String>('source') == 'ai'
-              ? MemoryPersistSource.ai
-              : MemoryPersistSource.manual,
-          sourceMessageId: row.readNullable<String>('source_message_id'),
-          sourceSessionId: row.readNullable<String>('source_session_id'),
-          sourceRecordId: row.readNullable<String>('source_record_id'),
-          confidence: row.read<double>('confidence'),
-          expiresAt: row.readNullable<int>('expires_at') == null
-              ? null
-              : DateTime.fromMicrosecondsSinceEpoch(
-                  row.read<int>('expires_at'),
-                  isUtc: true,
-                ),
-          version: row.read<int>('version'),
-          createdAt: DateTime.fromMicrosecondsSinceEpoch(
-            row.read<int>('created_at'),
-            isUtc: true,
-          ),
-          updatedAt: DateTime.fromMicrosecondsSinceEpoch(
-            row.read<int>('updated_at'),
-            isUtc: true,
-          ),
-        ),
-    ];
+  Future<void> recordRecall(Iterable<String> ids) async {
+    final targetIds = ids
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+    if (targetIds.isEmpty) return;
+    final now = _now();
+    final placeholders = List.filled(targetIds.length, '?').join(', ');
+    await _db.customUpdate(
+      'UPDATE local_memories SET use_count = use_count + 1, last_used_at = ? '
+      'WHERE deleted_at IS NULL AND superseded_by IS NULL AND id IN ($placeholders)',
+      variables: [
+        Variable.withInt(now),
+        for (final id in targetIds) Variable.withString(id),
+      ],
+      updates: {_db.localMemories},
+    );
   }
 
   @override
@@ -380,6 +368,10 @@ class SqliteMemoryPersistence implements MemoryPersistence {
     String? content,
     String? kindId,
     Object? expiresAt = keepMemoryExpiry,
+    Object? topicKey = keepMemoryField,
+    String? scope,
+    List<String>? aliases,
+    bool? pinned,
     int? expectedVersion,
   }) => _db.transaction(() async {
     final row = await (_db.select(
@@ -391,28 +383,39 @@ class SqliteMemoryPersistence implements MemoryPersistence {
     }
     final state = await _state();
     if (state.paused) _fail(MemoryPersistenceFailureCode.paused);
-    final nextContent = content == null
-        ? row.content
-        : _validatedContent(content);
-    final nextKind = kindId == null ? row.kindId : _validatedKind(kindId);
-    final nextExpiry = identical(expiresAt, keepMemoryExpiry)
-        ? row.expiresAt
-        : (expiresAt as DateTime?)?.toUtc().microsecondsSinceEpoch;
     final updated =
         await (_db.update(
           _db.localMemories,
         )..where((r) => r.id.equals(id) & r.version.equals(row.version))).write(
           LocalMemoriesCompanion(
-            content: Value(nextContent),
-            kindId: Value(nextKind),
-            expiresAt: Value(nextExpiry),
+            content: Value(
+              content == null ? row.content : _validatedContent(content),
+            ),
+            kindId: Value(kindId == null ? row.kindId : _validatedKind(kindId)),
+            expiresAt: Value(
+              identical(expiresAt, keepMemoryExpiry)
+                  ? row.expiresAt
+                  : (expiresAt as DateTime?)?.toUtc().microsecondsSinceEpoch,
+            ),
+            topicKey: Value(
+              identical(topicKey, keepMemoryField)
+                  ? row.topicKey
+                  : MemoryHygiene.normalizeTopicKey(topicKey as String?),
+            ),
+            scope: Value(
+              scope == null ? row.scope : MemoryHygiene.normalizeScope(scope),
+            ),
+            aliases: Value(
+              aliases == null
+                  ? row.aliases
+                  : jsonEncode(MemoryHygiene.normalizeAliases(aliases)),
+            ),
+            pinned: Value(pinned ?? row.pinned),
             version: Value(row.version + 1),
             updatedAt: Value(_now()),
           ),
         );
-    if (updated != 1) {
-      _fail(MemoryPersistenceFailureCode.versionConflict);
-    }
+    if (updated != 1) _fail(MemoryPersistenceFailureCode.versionConflict);
     return _record(
       (await (_db.select(
         _db.localMemories,
@@ -444,9 +447,7 @@ class SqliteMemoryPersistence implements MemoryPersistence {
             updatedAt: Value(now),
           ),
         );
-    if (updated != 1) {
-      _fail(MemoryPersistenceFailureCode.versionConflict);
-    }
+    if (updated != 1) _fail(MemoryPersistenceFailureCode.versionConflict);
     await _writeState(state.epoch + 1, state.paused, now);
   });
 
@@ -470,8 +471,6 @@ class SqliteMemoryPersistence implements MemoryPersistence {
     final state = await _state();
     if (state.paused == value) return;
     final now = _now();
-    // Pausing invalidates in-flight extraction; unpausing keeps the epoch.
-    final nextEpoch = value ? state.epoch + 1 : state.epoch;
-    await _writeState(nextEpoch, value, now);
+    await _writeState(value ? state.epoch + 1 : state.epoch, value, now);
   });
 }

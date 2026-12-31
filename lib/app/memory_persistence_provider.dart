@@ -8,7 +8,7 @@ import 'local_database_provider.dart';
 import 'local_workspace_session.dart';
 import 'providers.dart';
 
-/// Null in demo mode; production memory lives in SQLite via v11 persistence.
+/// Null in demo mode; production memory lives in SQLite via v14 persistence.
 final memoryPersistenceProvider = FutureProvider<MemoryPersistence?>((
   ref,
 ) async {
@@ -32,20 +32,30 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
       entry.customTypeId ?? entry.type.name;
 
   MemoryEntry _entry(PersistedMemory record) {
-    final kind = MemoryKind.builtIn
+    final builtIn = MemoryKind.builtIn
+        .where((k) => k.id == record.kindId)
+        .firstOrNull;
+    final subKind = MemoryKind.todoSubKinds
         .where((k) => k.id == record.kindId)
         .firstOrNull;
     return MemoryEntry(
       id: record.id,
       content: record.content,
-      type: kind?.semanticType ?? MemoryType.fact,
-      customTypeId: kind == null ? record.kindId : null,
+      type: builtIn?.semanticType ?? subKind?.semanticType ?? MemoryType.fact,
+      customTypeId: builtIn == null ? record.kindId : null,
       source: record.source == MemoryPersistSource.ai
           ? MemorySource.ai
           : MemorySource.manual,
       sourceSessionId: record.sourceSessionId,
       confidence: record.confidence,
       expiresAt: record.expiresAt,
+      topicKey: record.topicKey,
+      scope: record.scope,
+      aliases: record.aliases,
+      pinned: record.pinned,
+      supersededBy: record.supersededBy,
+      useCount: record.useCount,
+      lastUsedAt: record.lastUsedAt,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     );
@@ -68,12 +78,14 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
     required MemoryType type,
     String? customTypeId,
     DateTime? expiresAt,
+    bool pinned = false,
   }) async {
     final kindId = customTypeId ?? type.name;
     final write = await _persistence.remember(
       content: content,
       kindId: kindId,
       expiresAt: expiresAt,
+      pinned: pinned,
     );
     await load();
     return state.firstWhere((e) => e.id == write.memoryId);
@@ -85,6 +97,10 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
       content: entry.content,
       kindId: _kindId(entry),
       expiresAt: entry.expiresAt,
+      topicKey: entry.topicKey,
+      scope: entry.scope,
+      aliases: entry.aliases,
+      pinned: entry.pinned,
       expectedVersion: _versions[entry.id],
     );
     await load();
