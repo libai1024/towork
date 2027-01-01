@@ -1,5 +1,32 @@
 [
   {
+    "build": 29,
+    "patch": 0,
+    "version": "1.4.0",
+    "date": "2027-01-01",
+    "title": "全新界面和可确认的记忆",
+    "titleEn": "A new look and more control over memory",
+    "notes": [
+      "重新设计了首页、侧栏、待办、表格、报告和设置。订阅页可以逐项比较四种方案，切换仍在本地完成。",
+      "用桌面组件快速记下待办。月初可以一起查看上月的完成情况和本月固定事项。",
+      "在记忆库里设置常驻规则，查看别名和适用范围。助手建议的更正先进入收件箱，确认后才会替换原内容。",
+      "助手删除记忆前会请你确认，可以只同意其中几条。修复了时间、正负号被误判为重复，以及未到期任务被计为逾期的问题。"
+    ],
+    "notesEn": [
+      "Home, the sidebar, tasks, tables, reports and settings have a new look. Compare four plans on the membership screen. Plan changes stay on this device.",
+      "Capture tasks from a home screen widget. At the start of the month, review last month’s progress and this month’s recurring tasks.",
+      "Pin standing rules and check aliases and scope in Memory. Corrections suggested by the assistant go to your inbox for approval before replacing a memory.",
+      "Review deletions and approve just the memories you want to forget. Changes to times and plus or minus signs are now recognized, and future tasks no longer count as overdue."
+    ],
+    "titleJa": "新しい画面と、確認してから反映できるメモリ",
+    "notesJa": [
+      "ホーム、サイドバー、タスク、表、レポート、設定の画面を一新しました。プラン画面では4つのプランを比較できます。切り替えは端末内でのみ反映されます。",
+      "ホーム画面のウィジェットからタスクを記録できます。月初には先月の進捗と今月の定例タスクを確認できます。",
+      "メモリでルールを固定し、別名と適用範囲を確認できます。アシスタントが提案した修正は受信箱に届き、承認すると元の内容が置き換わります。",
+      "アシスタントがメモリを削除する前に、削除する項目を選べます。時刻や正負の符号の違いを見落とす問題と、期限前のタスクが期限切れに数えられる問題を修正しました。"
+    ]
+  },
+  {
     "build": 28,
     "patch": 0,
     "version": "1.3.2",
