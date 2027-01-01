@@ -1,19 +1,18 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:markdown/markdown.dart' as md;
 
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
-import 'app_toast.dart';
+import 'clipboard_feedback.dart';
 
 class AiCodeBlockBuilder extends MarkdownElementBuilder {
   @override
   bool isBlockElement() => true;
 
-  // flutter_markdown needs an inline child to close a final pre block.
+  // flutter_markdown_plus needs an inline child to close a final pre block.
   // The enclosing builder replaces this placeholder with the full code card.
   @override
   Widget visitText(md.Text text, TextStyle? preferredStyle) =>
@@ -54,42 +53,40 @@ class AiCodeBlock extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 14, right: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    language.isEmpty ? context.strings.code : language,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.caption.copyWith(
+          SelectionContainer.disabled(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 14, right: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      language.isEmpty ? context.strings.code : language,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.caption.copyWith(
+                        color: c.labelSecondary,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: context.strings.copyCode,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: () => copyTextWithFeedback(
+                      context,
+                      code,
+                      success: context.strings.codeCopied,
+                    ),
+                    icon: Icon(
+                      LucideIcons.copy,
+                      size: 16,
                       color: c.labelSecondary,
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: context.strings.copyCode,
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: code));
-                    if (context.mounted) {
-                      AppToast.show(
-                        context,
-                        message: context.strings.codeCopied,
-                      );
-                    }
-                  },
-                  icon: Icon(
-                    LucideIcons.copy,
-                    size: 16,
-                    color: c.labelSecondary,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           Divider(height: .5, thickness: .5, color: c.separator),

@@ -22,6 +22,14 @@ class LocalConversation {
   final DateTime? deletedAt;
 }
 
+/// Receipt identities only. Row values and schema names come from current data.
+typedef ChatTableChange = ({
+  String tableId,
+  String? rowId,
+  bool created,
+  bool deleted,
+});
+
 class LocalChatTurn {
   const LocalChatTurn({
     required this.inputId,
@@ -35,6 +43,7 @@ class LocalChatTurn {
     this.undoneAt,
     this.createdTodoIds = const [],
     this.completedTodoIds = const [],
+    this.tableChanges = const [],
   });
   final String inputId, sessionId, content;
   final int position, historyStart;
@@ -49,6 +58,14 @@ class LocalChatTurn {
 
   /// 本轮回执中从未完成变为完成的待办，撤销后为空。
   final List<String> completedTodoIds;
+  final List<ChatTableChange> tableChanges;
+
+  /// Replacing a choice cannot rewind an accepted write or a newer question.
+  bool get canReselectRecord =>
+      run.receipts.isEmpty &&
+      (run.status == AgentRunStatus.awaitingConfirmation ||
+          run.isTerminal &&
+              questionsFromHistory(run.history, historyStart).isEmpty);
 
   List<Map<String, Object?>> get continuationHistory {
     final history = <Map<String, Object?>>[...run.history];
@@ -70,12 +87,6 @@ class LocalChatTurn {
         'role': 'assistant',
         'content':
             '上一次请求未完成。已有 ${run.receipts.length} 批操作提交；其余未执行。后续修改前应重新查询当前记录。',
-      });
-    }
-    if (undoneAt != null) {
-      history.add({
-        'role': 'system',
-        'content': '用户随后在 App 中撤销了上一请求的业务修改，后续应查询当前记录。',
       });
     }
     return history;
@@ -160,9 +171,15 @@ class LocalChatTurn {
 class LocalChatSnapshot {
   LocalChatSnapshot(
     Iterable<LocalConversation> conversations,
-    Iterable<LocalChatTurn> turns,
-  ) : conversations = List.unmodifiable(conversations),
-      turns = List.unmodifiable(turns);
+    Iterable<LocalChatTurn> turns, {
+    Iterable<String> deletedInputIds = const [],
+  }) : conversations = List.unmodifiable(conversations),
+       turns = List.unmodifiable(turns),
+       deletedInputIds = Set.unmodifiable(deletedInputIds);
+
+  /// Keep the input identifiers reserved without exposing the old messages
+  /// or treating linked attachments as unsent drafts.
+  final Set<String> deletedInputIds;
   final List<LocalConversation> conversations;
   final List<LocalChatTurn> turns;
 }

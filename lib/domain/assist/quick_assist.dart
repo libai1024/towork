@@ -18,6 +18,9 @@ enum AssistSource {
   /// 桌面图标长按出来的快捷方式。
   shortcut,
 
+  /// 桌面独立语音快记小组件。
+  captureWidget,
+
   /// 应用自己打开，或来源不明。
   app,
 }
@@ -28,6 +31,9 @@ class AssistLaunch {
     this.source = AssistSource.app,
     this.text = '',
     this.voice = false,
+    this.quickCapture = false,
+    this.requestId,
+    this.alreadyConsumed = false,
   });
 
   final AssistSource source;
@@ -37,6 +43,15 @@ class AssistLaunch {
 
   /// 面板打开后直接开始听写。
   final bool voice;
+
+  /// 是否走本地离线快记流程（区别于普通快问对话）。
+  final bool quickCapture;
+
+  /// 系统语音入口的一次性请求标识，用于冷启、重复回调与宿主重建去重。
+  final String? requestId;
+
+  /// 原生进程内已确认消费过该请求时为 true，宿主重建不再自动开麦。
+  final bool alreadyConsumed;
 
   /// 带入文字的长度上限；更长的内容截断后再预填。
   static const maxText = 4000;
@@ -112,4 +127,9 @@ abstract interface class EnginePeers {
 
   /// 取走快捷面板留给主应用的去向；没有则为空。
   Future<AssistHandoff?> takeHandoff();
+}
+
+/// 可选的快记消费回执，避免宿主或 Activity 重建后重复启动同一轮录音。
+abstract interface class AssistLaunchReceipt {
+  Future<void> acknowledgeLaunch(String requestId);
 }

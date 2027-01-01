@@ -8,6 +8,8 @@ abstract class MemoryStore extends ListStore<MemoryEntry> {
     required MemoryType type,
     String? customTypeId,
     DateTime? expiresAt,
+    DateTime? occurredAt,
+    bool pinned = false,
   });
   void updateEntry(MemoryEntry entry);
   (MemoryEntry, int)? removeById(String id);

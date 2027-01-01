@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show ChangeNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/chat/chat_input_limits.dart';
 import '../../../domain/speech/speech_input.dart';
 import '../../../domain/workspace/workspace_commands.dart';
 
@@ -28,12 +29,14 @@ class SpeechCaptureState {
     this.text = '',
     this.problem,
     this.capabilities,
+    this.permissionDenied = false,
   });
   final SpeechPhase phase;
   final String? captureId;
   final String text;
   final String? problem;
   final SpeechCapabilities? capabilities;
+  final bool permissionDenied;
 }
 
 /// PCM updates only repaint the level meter, independently of transcription.
@@ -56,17 +59,16 @@ class SpeechMeter extends ChangeNotifier {
 class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
   SpeechCaptureController({
     required this.input,
-    required this.hasNetworkRoute,
     required this.submit,
     required this.cancelSubmission,
     this.autoSendDelay = const Duration(seconds: 2),
     this.finalTimeout = const Duration(seconds: 5),
     this.startTimeout = const Duration(seconds: 8),
+    this.prepareTimeout = const Duration(minutes: 1),
     this.maxRecording = const Duration(seconds: 60),
-    bool waitForRelease = false,
+    this.waitForRelease = false,
     String Function()? newId,
-  }) : _sendAllowed = !waitForRelease,
-       _newId = newId ?? (() => newWorkspaceId('speech')),
+  }) : _newId = newId ?? (() => newWorkspaceId('speech')),
        super(const SpeechCaptureState()) {
     _subscription = input.events.listen(
       _event,
@@ -74,19 +76,42 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
     );
   }
   final SpeechInput input;
-  final Future<bool> Function() hasNetworkRoute;
   final Future<bool> Function(String text, String inputId) submit;
   final void Function() cancelSubmission;
   final Duration autoSendDelay, finalTimeout, startTimeout, maxRecording;
+  final Duration prepareTimeout;
+  final bool waitForRelease;
   final String Function() _newId;
   StreamSubscription<SpeechEvent>? _subscription;
   Timer? _timer, _limit;
   String? _active;
   bool _acceptedFinal = false;
   bool _finishAsDraft = false;
+  bool _interrupted = false;
+  bool get interrupted => _interrupted;
   final levels = SpeechMeter();
-  bool _sendAllowed;
-  Future<void> _native = Future.value();
+  bool _sendAllowed = false;
+  Completer<void>? _ended;
+  Future<SpeechCapabilities>? _preparing;
+
+  /// Preparation may finish after the system has taken the gesture. Retain
+  /// actionable failures, never reopen the recorder or the permission prompt.
+  Future<SpeechFailureCode?> preparationFailureAfterRelease() async {
+    final pending = _preparing;
+    if (pending == null || state.phase != SpeechPhase.requesting) return null;
+    try {
+      final reply = await pending.timeout(prepareTimeout);
+      if (!reply.available) return SpeechFailureCode.unavailable;
+      return reply.authorized ? null : SpeechFailureCode.permissionDenied;
+    } on SpeechFailure catch (error) {
+      return error.code == SpeechFailureCode.interrupted ? null : error.code;
+    } on TimeoutException {
+      return null;
+    } catch (_) {
+      return SpeechFailureCode.unavailable;
+    }
+  }
+
   SpeechCaptureState get snapshot => state;
   bool _current(String id) => mounted && _active == id;
   bool get _receiving => {
@@ -99,6 +124,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
     String? text,
     String? problem,
     SpeechCapabilities? capabilities,
+    bool permissionDenied = false,
   }) {
     if (!mounted) return;
     state = SpeechCaptureState(
@@ -106,6 +132,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
       captureId: state.captureId,
       text: text ?? state.text,
       problem: problem,
+      permissionDenied: permissionDenied,
       capabilities: capabilities ?? state.capabilities,
     );
   }
@@ -115,11 +142,29 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
     _limit?.cancel();
   }
 
-  // Serialize native setup and cleanup, including a late permission answer.
-  Future<void> _enqueue(Future<void> Function() work) {
-    final next = _native.then((_) => work());
-    _native = next.then<void>((_) {}, onError: (Object _, StackTrace _) {});
-    return next;
+  // An OS prompt, recorder open or final decode can outlive this capture.
+  // Stop waiting when its ID is retired. Releasing the mic must never wait
+  // behind the operation it is meant to interrupt.
+  Future<void> _whileActive(String id, Future<void> Function() work) async {
+    final ended = _ended;
+    if (ended == null || !_current(id)) return;
+    try {
+      await Future.any<void>([
+        ended.future,
+        Future<void>.microtask(() async {
+          if (_current(id)) await work();
+        }),
+      ]);
+    } catch (error) {
+      if (_current(id)) {
+        _fail(
+          speechErrorMessage(error),
+          permissionDenied:
+              error is SpeechFailure &&
+              error.code == SpeechFailureCode.permissionDenied,
+        );
+      }
+    }
   }
 
   Future<void> start({String? locale, bool onDevice = false}) async {
@@ -127,44 +172,56 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
     final recognitionLocale = locale ?? speechLocale;
     final id = _newId();
     _active = id;
+    _ended = Completer<void>();
+    _preparing = null;
+    _sendAllowed = !waitForRelease;
     _acceptedFinal = false;
     _finishAsDraft = false;
+    _interrupted = false;
     levels.reset();
     state = SpeechCaptureState(phase: SpeechPhase.requesting, captureId: id);
-    try {
-      await _enqueue(() async {
-        if (!_current(id)) return;
-        final capabilities = await input.prepare(recognitionLocale);
-        if (!_current(id)) return;
-        _publish(SpeechPhase.requesting, capabilities: capabilities);
-        if (!capabilities.available) {
-          throw const SpeechFailure(SpeechFailureCode.unavailable);
+    await _whileActive(id, () async {
+      _timer = Timer(prepareTimeout, () {
+        if (_current(id) && state.phase == SpeechPhase.requesting) {
+          _fail(strings.voiceInputUnavailable);
         }
-        if (!capabilities.authorized) {
-          throw const SpeechFailure(SpeechFailureCode.permissionDenied);
-        }
-        if (onDevice && !capabilities.onDeviceSupported) {
-          throw const SpeechFailure(SpeechFailureCode.onDeviceUnavailable);
-        }
-        if (capabilities.locales.isNotEmpty &&
-            !capabilities.locales.any(
-              (l) =>
-                  l.replaceAll('_', '-').toLowerCase() ==
-                  recognitionLocale.toLowerCase(),
-            )) {
-          throw const SpeechFailure(SpeechFailureCode.localeUnavailable);
-        }
-        _publish(SpeechPhase.starting);
-        _timer = Timer(startTimeout, () {
-          if (_current(id) && state.phase == SpeechPhase.starting) {
-            _fail(strings.couldntStartVoiceInput);
-          }
-        });
-        await input.start(id, locale: recognitionLocale, onDevice: onDevice);
       });
-    } catch (error) {
-      if (_current(id)) _fail(speechErrorMessage(error));
-    }
+      final preparation = _preparing = input.prepare(
+        recognitionLocale,
+        isCurrent: () => _current(id),
+      );
+      final capabilities = await preparation;
+      if (!_current(id)) return;
+      _preparing = null;
+      _timer?.cancel();
+      _publish(SpeechPhase.requesting, capabilities: capabilities);
+      if (!capabilities.available) {
+        throw const SpeechFailure(SpeechFailureCode.unavailable);
+      }
+      if (!capabilities.authorized) {
+        throw const SpeechFailure(SpeechFailureCode.permissionDenied);
+      }
+      if (onDevice && !capabilities.onDeviceSupported) {
+        throw const SpeechFailure(SpeechFailureCode.onDeviceUnavailable);
+      }
+      if (capabilities.locales.isNotEmpty &&
+          !capabilities.locales.any(
+            (l) =>
+                l.replaceAll('_', '-').toLowerCase() ==
+                recognitionLocale.toLowerCase(),
+          )) {
+        throw const SpeechFailure(SpeechFailureCode.localeUnavailable);
+      }
+      if (!_current(id)) return;
+      _publish(SpeechPhase.starting);
+      if (!_current(id)) return;
+      _timer = Timer(startTimeout, () {
+        if (_current(id) && state.phase == SpeechPhase.starting) {
+          _fail(strings.couldntStartVoiceInput);
+        }
+      });
+      await input.start(id, locale: recognitionLocale, onDevice: onDevice);
+    });
   }
 
   void _event(SpeechEvent event) {
@@ -177,15 +234,17 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
       case SpeechEventKind.listening:
         if (state.phase != SpeechPhase.starting) return;
         _timer?.cancel();
+        _limit = Timer(maxRecording, () {
+          if (_current(event.captureId)) unawaited(stop(released: false));
+        });
         _publish(SpeechPhase.recording);
-        _limit = Timer(maxRecording, () => unawaited(stop(released: false)));
       case SpeechEventKind.partial:
         if (_receiving && !_acceptedFinal) {
-          if (event.text.length > 20000) {
+          if (event.text.length > chatInputLimit) {
             _fail(strings.transcriptIsTooLongSplitItInto);
             return;
           }
-          _publish(state.phase, text: event.text);
+          if (event.text != state.text) _publish(state.phase, text: event.text);
         }
       case SpeechEventKind.finalResult:
         if (!_receiving || _acceptedFinal) return;
@@ -195,7 +254,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
           _fail(strings.couldntHearThatTryAgain);
           return;
         }
-        if (event.text.length > 20000) {
+        if (event.text.length > chatInputLimit) {
           _fail(strings.transcriptIsTooLongSplitItInto);
           return;
         }
@@ -205,13 +264,15 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
           _publish(SpeechPhase.draft, text: event.text.trim());
           return;
         }
-        _publish(SpeechPhase.pending, text: event.text.trim());
         if (_sendAllowed) {
           _timer = Timer(
             autoSendDelay,
             () => unawaited(_send(event.captureId)),
           );
         }
+        _publish(SpeechPhase.pending, text: event.text.trim());
+      case SpeechEventKind.interrupted:
+        interrupt();
       case SpeechEventKind.ended:
         if (_receiving) _waitForFinal();
       case SpeechEventKind.error:
@@ -220,6 +281,7 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
             speechErrorMessage(
               SpeechFailure(event.error ?? SpeechFailureCode.interrupted),
             ),
+            permissionDenied: event.error == SpeechFailureCode.permissionDenied,
           );
         }
     }
@@ -228,19 +290,39 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
   void _waitForFinal() {
     if (state.phase == SpeechPhase.finalizing) return;
     _clearTimers();
-    _publish(SpeechPhase.finalizing);
     final id = _active!;
     _timer = Timer(finalTimeout, () {
       if (_current(id)) _fail(strings.recognitionTimedOutTryAgain);
     });
+    _publish(SpeechPhase.finalizing);
+  }
+
+  /// The OS took the gesture or the audio session. Flush the last words as
+  /// a draft. A lost recorder must not block editing for the full ASR timeout.
+  void interrupt() {
+    final id = _active;
+    if (id == null || _interrupted || state.phase == SpeechPhase.submitting) {
+      return;
+    }
+    _interrupted = true;
+    unawaited(stop(forEditing: true));
+    const grace = Duration(seconds: 5);
+    if (_current(id) &&
+        state.phase == SpeechPhase.finalizing &&
+        finalTimeout > grace) {
+      _timer?.cancel();
+      _timer = Timer(grace, () {
+        if (_current(id)) _fail(strings.recordingInterrupted);
+      });
+    }
   }
 
   Future<void> stop({bool released = true, bool forEditing = false}) async {
+    final id = _active;
+    if (id == null) return;
     if (forEditing) _finishAsDraft = true;
     final wasHeld = released && !_sendAllowed;
     if (released) _sendAllowed = true;
-    final id = _active;
-    if (id == null) return;
     if (_finishAsDraft && state.phase == SpeechPhase.pending) {
       cancel(keepDraft: true);
       return;
@@ -256,22 +338,16 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
     }
     if (state.phase != SpeechPhase.recording) return;
     _waitForFinal();
-    try {
-      await _enqueue(() => input.stop(id));
-    } catch (error) {
-      if (_current(id)) _fail(speechErrorMessage(error));
-    }
+    await _whileActive(id, () => input.stop(id));
   }
 
   Future<void> _send(String id) async {
     if (!_current(id) || state.phase != SpeechPhase.pending) return;
     try {
-      // connectivity_plus 在部分 ROM（如部分华为机型）会把可用网络
-      // 误报为 none；预检只作提示信号，不再拦截发送——真实的网络
-      // 失败由请求自身落为可重试的错误，不会丢转写。
-      await hasNetworkRoute();
-      if (!_current(id) || state.phase != SpeechPhase.pending) return;
+      // The local commit must not wait for a platform connectivity query.
+      // A real gateway failure belongs to the turn's normal retry flow.
       _publish(SpeechPhase.submitting);
+      if (!_current(id)) return;
       final accepted = await submit(state.text, id);
       if (!_current(id)) return;
       _active = null;
@@ -286,17 +362,24 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
   }
 
   void _cleanup(String id) {
-    unawaited(_enqueue(() => input.cancel(id)).catchError((Object _) {}));
+    _ended?.complete();
+    _ended = null;
+    _preparing = null;
+    Future<void>.sync(() => input.cancel(id)).ignore();
   }
 
-  void _fail(String problem) {
+  void _fail(String problem, {bool permissionDenied = false}) {
     if (!mounted) return;
     final id = _active;
     if (id == null) return;
     _active = null;
     _clearTimers();
     _cleanup(id);
-    _publish(SpeechPhase.draft, problem: problem);
+    _publish(
+      SpeechPhase.draft,
+      problem: problem,
+      permissionDenied: permissionDenied,
+    );
   }
 
   void cancel({bool keepDraft = false}) {
@@ -325,6 +408,8 @@ class SpeechCaptureController extends StateNotifier<SpeechCaptureState> {
 String speechErrorMessage(Object error) => switch (error) {
   SpeechFailure(code: SpeechFailureCode.permissionDenied) =>
     strings.allowMicrophoneAccessInSystemSettings,
+  SpeechFailure(code: SpeechFailureCode.storage) =>
+    strings.storageIsFullOrUnavailableFreeUp,
   SpeechFailure(code: SpeechFailureCode.localeUnavailable) =>
     strings.selectedLanguageIsUnavailable,
   SpeechFailure(code: SpeechFailureCode.onDeviceUnavailable) =>

@@ -3,6 +3,8 @@ package com.towork.towork
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.system.ErrnoException
+import android.system.OsConstants
 import io.flutter.FlutterInjector
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -29,6 +31,7 @@ class AssetBridge(context: Context, messenger: BinaryMessenger) {
         if (call.method != "copyAsset") return result.notImplemented()
         val asset = call.argument<String>("asset")
         val target = call.argument<String>("target")
+        val requiredBytes = call.argument<Number>("bytes")?.toLong() ?: 0L
         if (asset == null || target == null) {
             return result.error("bad_args", "asset and target are required", null)
         }
@@ -37,6 +40,11 @@ class AssetBridge(context: Context, messenger: BinaryMessenger) {
                 val key = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset(asset)
                 val file = File(target)
                 file.parentFile?.mkdirs()
+                val available = file.parentFile?.usableSpace ?: 0L
+                if (available > 0 && available < requiredBytes) {
+                    main.post { result.error("no_space", null, null) }
+                    return@execute
+                }
                 assets.open(key).use { input ->
                     file.outputStream().use { output ->
                         input.copyTo(output, 1 shl 20)
@@ -45,7 +53,9 @@ class AssetBridge(context: Context, messenger: BinaryMessenger) {
                 }
                 main.post { result.success(null) }
             } catch (error: Exception) {
-                main.post { result.error("copy_failed", error.message, null) }
+                val full = generateSequence<Throwable>(error) { it.cause }
+                    .any { it is ErrnoException && it.errno == OsConstants.ENOSPC }
+                main.post { result.error(if (full) "no_space" else "copy_failed", null, null) }
             }
         }
     }

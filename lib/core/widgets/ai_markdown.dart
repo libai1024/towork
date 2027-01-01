@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 
 import '../../theme/app_colors.dart';
@@ -21,7 +21,7 @@ class AiMarkdown extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final base =
-        baseStyle ?? AppTextStyles.chatBody.copyWith(color: c.labelPrimary);
+        baseStyle ?? AppTextStyles.response.copyWith(color: c.labelPrimary);
     return MarkdownBody(
       data: text,
       fitContent: true,
@@ -32,18 +32,18 @@ class AiMarkdown extends StatelessWidget {
         p: base,
         listBullet: base.copyWith(color: c.labelTertiary),
         h1: base.copyWith(
-          fontSize: 18,
-          height: 26 / 18,
+          fontSize: 22,
+          height: 30 / 22,
           fontWeight: FontWeight.w600,
         ),
         h2: base.copyWith(
-          fontSize: 17,
-          height: 25 / 17,
+          fontSize: 20,
+          height: 28 / 20,
           fontWeight: FontWeight.w600,
         ),
         h3: base.copyWith(
-          fontSize: 16,
-          height: 24 / 16,
+          fontSize: 18,
+          height: 26 / 18,
           fontWeight: FontWeight.w600,
         ),
         h1Padding: const EdgeInsets.only(top: 8),
@@ -56,8 +56,9 @@ class AiMarkdown extends StatelessWidget {
         strong: base.copyWith(fontWeight: FontWeight.w600),
         blockquote: base.copyWith(color: c.labelSecondary),
         blockquoteDecoration: BoxDecoration(
-          color: c.fill1,
-          borderRadius: BorderRadius.circular(8),
+          border: BorderDirectional(
+            start: BorderSide(color: c.fill3, width: 3),
+          ),
         ),
         blockquotePadding: const EdgeInsets.symmetric(
           horizontal: 12,
@@ -71,7 +72,7 @@ class AiMarkdown extends StatelessWidget {
         ),
         codeblockDecoration: const BoxDecoration(),
         codeblockPadding: EdgeInsets.zero,
-        tableHead: AppTextStyles.caption.copyWith(
+        tableHead: AppTextStyles.footnote.copyWith(
           color: c.labelSecondary,
           fontWeight: FontWeight.w500,
         ),
@@ -87,7 +88,7 @@ class AiMarkdown extends StatelessWidget {
           horizontal: 6,
           vertical: 5,
         ),
-        blockSpacing: 8,
+        blockSpacing: 12,
         listIndent: 20,
         horizontalRuleDecoration: BoxDecoration(
           border: Border(top: BorderSide(color: c.separator, width: 0.5)),

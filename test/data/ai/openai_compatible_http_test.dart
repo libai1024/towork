@@ -27,6 +27,42 @@ void main() {
     await server.close(force: true);
   });
 
+  test('同意发送后再次核对目标，已过期时不会发起 HTTP 请求', () async {
+    final events = <String>[];
+    server.listen((request) {
+      events.add('post');
+      request.response.statusCode = 409;
+      unawaited(request.response.close());
+    });
+    final checked = OpenAiCompatibleGateway(
+      authorize: (_, _) async {
+        events.add('consent');
+      },
+      transport: LoopbackTransport(server.port),
+    );
+    addTearDown(checked.close);
+    await expectLater(
+      checked
+          .stream(
+            ModelRequest(
+              profile: profile,
+              messages: const [
+                {'role': 'user', 'content': 'demo'},
+              ],
+            ),
+            apiKey: 'test-only',
+            cancellation: ModelCancellation(),
+            beforeSend: () async {
+              events.add('validate');
+              throw const ModelFailure(ModelFailureCode.configuration);
+            },
+          )
+          .drain<void>(),
+      fails(ModelFailureCode.configuration),
+    );
+    expect(events, ['consent', 'validate']);
+  });
+
   test('connection probe uses real HTTP, no tools/history or persisted Key', () async {
     final handled = server.first.then((request) async {
       expect(request.uri.path, '/v1/chat/completions');
@@ -165,6 +201,26 @@ void main() {
       await handled;
     });
   }
+
+  test(
+    'HTTP 400 with an explicit missing model survives the streaming error path',
+    () async {
+      final handled = server.first.then((request) async {
+        await request.drain<void>();
+        request.response.statusCode = 400;
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(
+          '{"error":{"code":"model_not_found","message":"private upstream message"}}',
+        );
+        await request.response.close();
+      });
+      await expectLater(
+        gateway.testConnection(profile: profile, apiKey: 'test-only'),
+        fails(ModelFailureCode.unavailableModel),
+      );
+      await handled;
+    },
+  );
 
   test('redirect cannot forward the bearer key', () async {
     var requests = 0;

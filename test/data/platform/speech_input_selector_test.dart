@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/data/platform/speech_input_selector.dart';
 import 'package:towork/domain/speech/speech_input.dart';
@@ -49,6 +51,35 @@ void main() {
       expect(events.last.text, '明天开会');
     },
   );
+  test('cancelling backend inspection never opens the mic later', () async {
+    final inspecting = native.inspectGate = Completer<SpeechCapabilities>();
+    final routed = SpeechInputSelector(native, offline);
+    addTearDown(routed.dispose);
+    final first = routed.start('old', locale: 'zh-CN', onDevice: true);
+    await routed.cancel('old');
+    native.inspectGate = null;
+    await routed.start('new', locale: 'zh-CN', onDevice: true);
+    inspecting.complete(native.capabilities);
+    await first;
+    expect(native.starts, ['new']);
+    expect(offline.starts, isEmpty);
+    expect(native.cancels, isEmpty);
+  });
+
+  test(
+    'disposing an undecided route prevents late fallback recording',
+    () async {
+      final inspecting = native.inspectGate = Completer<SpeechCapabilities>();
+      final routed = SpeechInputSelector(native, offline);
+      final first = routed.start('old', locale: 'zh-CN', onDevice: true);
+      await routed.dispose();
+      inspecting.completeError(StateError('native unavailable'));
+      await first;
+      expect(native.starts, isEmpty);
+      expect(offline.starts, isEmpty);
+    },
+  );
+
   test('only the selected backend may emit for a capture', () async {
     final events = <SpeechEvent>[];
     selector.events.listen(events.add);

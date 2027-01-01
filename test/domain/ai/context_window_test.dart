@@ -16,6 +16,59 @@ Matcher failure(ModelFailureCode code) =>
 
 void main() {
   test(
+    'the fifth image discards full turns, including their clock and tools',
+    () {
+      final history = <JsonObject>[
+        message('system', 'policy'),
+        message('user', 'before any image'),
+        message('assistant', 'old reply'),
+        for (var i = 1; i <= 5; i++) ...[
+          message('system', 'clock $i'),
+          {...message('user', 'image $i'), '_towork_attachment_id': 'img_$i'},
+          if (i == 1) ...[
+            {
+              'role': 'assistant',
+              'tool_calls': [call('old')],
+            },
+            {'role': 'tool', 'tool_call_id': 'old', 'content': '{}'},
+          ],
+          message('assistant', 'read $i'),
+        ],
+        message('user', 'compare the last two images'),
+      ];
+      final original = jsonEncode(history);
+      final selected = const ContextWindow().select(history);
+      expect(selected.omittedTurns, 2);
+      expect(selected.messages.first, history.first);
+      expect(selected.messages[1], ContextWindow.notice);
+      expect(selected.messages[2], message('system', 'clock 2'));
+      expect(selected.messages.last, history.last);
+      expect(
+        selected.messages.where((m) => m['_towork_attachment_id'] != null),
+        hasLength(4),
+      );
+      expect(
+        selected.estimatedInputTokens,
+        ContextWindow.estimateInput(selected.messages, []),
+      );
+      expect(jsonEncode(history), original);
+    },
+  );
+
+  test('invalid image references are rejected before hydration', () {
+    for (final invalid in [
+      {...message('assistant', 'data'), '_towork_attachment_id': 'x'},
+      {...message('user', 'data'), '_towork_attachment_id': ''},
+      {...message('user', 'data'), '_towork_attachment_id': 3},
+    ]) {
+      expect(
+        () => const ContextWindow().select([message('user', 'start'), invalid]),
+        failure(ModelFailureCode.protocol),
+      );
+    }
+  });
+
+  test(
     'trims complete oldest turns, retains policy, clock and parallel exchanges',
     () {
       final history = <JsonObject>[

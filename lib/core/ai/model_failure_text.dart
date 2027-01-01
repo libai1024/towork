@@ -24,6 +24,8 @@ String describeModelSettingsError(Object error) => switch (error) {
     ModelFailureCode.quota => strings.quotaOrBalanceExhaustedCheckTheProvider,
     ModelFailureCode.unavailableModel =>
       strings.modelOrEndpointNotFoundCheckYour,
+    ModelFailureCode.provider => strings.modelProviderUnavailable,
+    ModelFailureCode.outputLimit => strings.modelOutputLimitReached,
     ModelFailureCode.cancelled => strings.testCanceled,
     ModelFailureCode.timeout => strings.connectionTimedOutCheckYourNetworkAnd,
     ModelFailureCode.network => strings.connectionFailedTryAgain,

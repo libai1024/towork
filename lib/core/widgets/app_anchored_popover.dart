@@ -17,6 +17,7 @@ class AppAnchoredPopover {
     double maxWidth = 300,
     GlobalKey? anchorKey,
     Color? barrierColor,
+    bool scrollContent = true,
   }) {
     final navigator = Navigator.of(anchorContext);
     final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
@@ -64,6 +65,7 @@ class AppAnchoredPopover {
         initialAnchor: lastAnchor,
         resolveAnchor: resolveAnchor,
         maxWidth: maxWidth,
+        scrollContent: scrollContent,
         builder: builder,
       ),
     );
@@ -75,11 +77,14 @@ class _AnchoredPopover extends StatefulWidget {
     required this.initialAnchor,
     required this.resolveAnchor,
     required this.maxWidth,
+    required this.scrollContent,
     required this.builder,
   });
   final Rect initialAnchor;
   final Rect Function() resolveAnchor;
   final double maxWidth;
+  // Menus with nested levels manage their own independent scroll positions.
+  final bool scrollContent;
   final WidgetBuilder builder;
 
   @override
@@ -124,7 +129,9 @@ class _AnchoredPopoverState extends State<_AnchoredPopover> {
           ),
           child: Material(
             type: MaterialType.transparency,
-            child: SingleChildScrollView(child: widget.builder(context)),
+            child: widget.scrollContent
+                ? SingleChildScrollView(child: widget.builder(context))
+                : widget.builder(context),
           ),
         );
       },

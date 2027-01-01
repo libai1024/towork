@@ -1,38 +1,38 @@
-import 'package:towork/l10n/strings.dart';
-
-import '../../../app/app_preferences_provider.dart';
-import '../../../app/routes.dart';
-
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:towork/l10n/strings.dart';
 
+import '../../../app/app_preferences_provider.dart';
+import '../../../app/providers.dart';
+import '../../../app/routes.dart';
+import '../../../app/workspace_clock.dart';
+import '../../../core/categories/category_catalog.dart';
+import '../../../core/categories/widgets/category_action_sheets.dart';
+import '../../../core/categories/widgets/category_edit_sheet.dart';
+import '../../../core/categories/widgets/category_reordering.dart';
+import '../../../core/membership/membership_badge.dart';
 import '../../../core/widgets/app_avatar.dart';
 import '../../../core/widgets/app_pressable.dart';
-import '../../../core/widgets/plush_edge.dart';
-import '../../../theme/winter_home_palette.dart';
 import '../../../core/widgets/app_toast.dart';
-import '../../../core/membership/membership_badge.dart';
-import '../../../app/providers.dart';
+import '../../../core/widgets/plush_edge.dart';
 import '../../../core/workspace_actions.dart';
 import '../../../domain/models/models.dart';
 import '../../../domain/use_cases/category_actions.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
-import 'workspace_search.dart';
-import '../../../core/categories/category_catalog.dart';
-import '../../../core/categories/widgets/category_action_sheets.dart';
-import '../../../core/categories/widgets/category_edit_sheet.dart';
+import '../../../theme/winter_home_palette.dart';
+import '../view_models/chat_drafts.dart';
 import 'sidebar_controls.dart';
 import 'sidebar_quota_strip.dart';
+import 'workspace_search.dart';
 
-import 'package:flutter/services.dart';
 part 'chat_drawer_categories.dart';
+part 'chat_drawer_history.dart';
 
 List<(IconData, String, String)> get workspaceEntries => [
   (LucideIcons.listTodo, strings.task, AppRoutes.todos),
@@ -43,7 +43,7 @@ List<(IconData, String, String)> get workspaceEntries => [
   (LucideIcons.settings2, strings.settings, AppRoutes.settings),
 ];
 
-/// Shared workspace destinations in two rows of three shortcuts.
+/// Named destinations on phones and a compact grid on desktop.
 class ChatDrawer extends ConsumerStatefulWidget {
   const ChatDrawer({
     super.key,
@@ -52,6 +52,7 @@ class ChatDrawer extends ConsumerStatefulWidget {
     required this.onNewSession,
     this.desktop = false,
     this.onCollapse,
+    this.collapseFocus,
     this.onDismiss,
   });
   final String? currentSessionId;
@@ -59,37 +60,35 @@ class ChatDrawer extends ConsumerStatefulWidget {
   final VoidCallback onNewSession;
   final bool desktop;
   final VoidCallback? onCollapse;
+  final FocusNode? collapseFocus;
   final VoidCallback? onDismiss;
 
   @override
   ConsumerState<ChatDrawer> createState() => _ChatDrawerState();
 }
 
-class _ChatDrawerState extends ConsumerState<ChatDrawer> {
+class _ChatDrawerState extends ConsumerState<ChatDrawer>
+    with CategoryReordering<ChatDrawer> {
   bool _categoriesOpen = true;
   bool _sorting = false;
-  final Set<String> _expanded = {};
-  UiCategoryUndo? _pendingUndo;
-  Timer? _undoTimer;
+  final _sortControl = FocusNode(debugLabel: 'sidebar-category-sort');
+
+  @override
+  bool get sortingCategories => _sorting;
 
   @override
   void dispose() {
-    _undoTimer?.cancel();
-    _pendingUndo?.dispose();
+    _sortControl.dispose();
     super.dispose();
+  }
+
+  void _setSorting(bool value) {
+    setState(() => _sorting = value);
+    if (!value) _sortControl.requestFocus();
   }
 
   void _close() {
     if (!widget.desktop) widget.onDismiss?.call();
-  }
-
-  /// 分类排序的无障碍等价操作：读屏自定义「上移/下移」落到
-  /// [WorkspaceUiCommands.moveWithin]，与拖拽重排同一持久化链路。
-  void _moveWithin(String categoryId, int delta) {
-    workspaceUi(
-      context,
-      () => ref.read(workspaceUiCommandsProvider).moveWithin(categoryId, delta),
-    );
   }
 
   void _go(String route) {
@@ -107,7 +106,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
     final categories = ref.watch(categoryListProvider);
 
     final controlHeight = math.max(
-      44.0,
+      widget.desktop ? 44.0 : 48.0,
       MediaQuery.textScalerOf(context).scale(14) * (20 / 14) + 8,
     );
     final header = SidebarHeader(
@@ -121,92 +120,34 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
         widget.onNewSession();
       },
       onCollapse: widget.onCollapse,
+      collapseFocus: widget.collapseFocus,
     );
-    final content = ListView(
-      key: const ValueKey('sidebar-list'),
+    final content = _sidebarList(
+      c,
+      sessions,
+      route,
       padding: EdgeInsets.fromLTRB(
         winter ? 19 : 12,
         widget.desktop ? (winter ? 7 : 4) : controlHeight + 14,
         winter ? 14 : 12,
         controlHeight + 16,
       ),
-      children: [
-        SidebarQuotaStrip(onOpen: () => _go(AppRoutes.modelAccounts)),
-        GridView.count(
-          key: const ValueKey('sidebar-feature-grid'),
-          padding: winter ? const EdgeInsets.only(top: 12) : EdgeInsets.zero,
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: winter ? 8 : 4,
-          crossAxisSpacing: 4,
-          mainAxisExtent:
-              (winter ? 34 : 40) +
-              MediaQuery.textScalerOf(context).scale(winter ? 20 : 12) * 2,
-          children: [
-            for (final (icon, label, path) in workspaceEntries)
-              _feature(c, icon, label, path, route.path.startsWith(path)),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: AppPressable(
-                semanticLabel: _categoriesOpen
-                    ? context.strings.collapseCategories
-                    : context.strings.expandCategories,
-                onTap: () => setState(() => _categoriesOpen = !_categoriesOpen),
-                child: Row(
-                  children: [
-                    const SizedBox(width: 8),
-                    Text(
-                      context.strings.category,
-                      style: AppTextStyles.footnote.copyWith(
-                        color: c.labelSecondary,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Icon(
-                      _categoriesOpen
-                          ? LucideIcons.chevronDown
-                          : LucideIcons.chevronRight,
-                      size: 12,
-                      color: c.labelTertiary,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            // 排序模式不再只能长按进入：显式按钮对键盘/
-            // 读屏/触屏用户同等可达（长按入口保留）。
-            if (!_sorting)
-              IconButton(
-                tooltip: context.strings.reorderCategoriesBuild,
-                onPressed: _categoriesOpen
-                    ? () => setState(() => _sorting = true)
-                    : null,
-                icon: Icon(
-                  LucideIcons.arrowUpDown,
-                  size: 16,
-                  color: c.labelTertiary,
-                ),
-              ),
-            if (_sorting)
-              TextButton(
-                onPressed: () => setState(() => _sorting = false),
-                child: Text(context.strings.complete),
-              ),
-            IconButton(
-              tooltip: context.strings.newCategory,
-              onPressed: () => CategoryEditSheet.showCreate(context),
-              icon: Icon(
-                LucideIcons.folderPlus,
-                size: 16,
-                color: c.labelTertiary,
-              ),
-            ),
-          ],
+      leading: [
+        SidebarQuotaStrip(onNavigate: _go),
+        _destinations(c, route, winter),
+        SizedBox(height: widget.desktop ? 14 : 6),
+        const Divider(indent: 8, endIndent: 8),
+        const SizedBox(height: 4),
+        SidebarCategoryHeader(
+          open: _categoriesOpen,
+          sorting: _sorting,
+          sortFocus: _sortControl,
+          toggle: () => setState(() {
+            _categoriesOpen = !_categoriesOpen;
+            if (!_categoriesOpen) _sorting = false;
+          }),
+          onSort: _setSorting,
+          onCreate: () => CategoryEditSheet.showCreate(context),
         ),
         if (_categoriesOpen) ...[
           _categoryList(c, categories, route, null),
@@ -223,132 +164,114 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
           child: Text(
             context.strings.chatHistory,
-            style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
+            style: AppTextStyles.footnote.copyWith(
+              color: c.labelSecondary,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
-        if (sessions.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              context.strings.noChatsYet,
-              style: AppTextStyles.footnote.copyWith(color: c.labelTertiary),
-            ),
-          ),
-        for (var i = 0; i < sessions.length; i++) ...[
-          if (i == 0 ||
-              _group(sessions[i].updatedAt) !=
-                  _group(sessions[i - 1].updatedAt))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-              child: Text(
-                _group(sessions[i].updatedAt),
-                style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-              ),
-            ),
-          _row(
-            c,
-            label: sessions[i].title,
-            selected:
-                route.path == '/' && widget.currentSessionId == sessions[i].id,
-            onTap: () {
-              _close();
-              widget.onSessionSelected(sessions[i].id);
-            },
-          ),
-        ],
       ],
     );
-    return Material(
-      color: c.bgSecondary,
-      child: SafeArea(
-        child: Column(
-          children: [
-            if (widget.desktop)
-              Padding(
-                padding: EdgeInsets.fromLTRB(winter ? 19 : 14, 8, 14, 6),
-                child: header,
-              ),
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  content,
-                  IgnorePointer(
-                    child: CustomPaint(
-                      painter: SidebarEdgeFade(
-                        color: c.bgSecondary,
-                        extent: controlHeight + 8,
-                        showTop: !widget.desktop,
-                      ),
-                    ),
-                  ),
-                  if (!widget.desktop)
-                    Positioned(top: 6, left: 14, right: 14, child: header),
-                  Positioned(
-                    bottom: 8,
-                    left: 14,
-                    right: 14,
-                    child: SidebarSearchBar(
-                      desktop: widget.desktop,
-                      height: controlHeight,
-                      onToggleTheme: _toggleTheme,
-                      onSearch: () {
-                        _close();
-                        showWorkspaceSearch(context);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (widget.desktop)
-              Padding(
-                padding: EdgeInsets.fromLTRB(16, 2, 12, winter ? 38 : 12),
-                child: Row(
+    return CallbackShortcuts(
+      bindings: {
+        if (_sorting)
+          const SingleActivator(LogicalKeyboardKey.escape): () =>
+              _setSorting(false),
+      },
+      child: Material(
+        color: c.bgSecondary,
+        child: SafeArea(
+          child: Column(
+            children: [
+              if (widget.desktop)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(winter ? 19 : 14, 8, 14, 6),
+                  child: header,
+                ),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    AppAvatar(
-                      nickname: user.displayName(
-                        context.strings.defaultNickname,
-                      ),
-                      size: 32,
-                      onTap: () => _go(AppRoutes.settings),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: AppPressable(
-                        onTap: () => _go(AppRoutes.settings),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              user.displayName(context.strings.defaultNickname),
-                              style: AppTextStyles.footnote,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 4),
-                            MembershipBadge(
-                              tier: user.tier,
-                              onTap: () => _go(AppRoutes.membership),
-                            ),
-                          ],
+                    content,
+                    IgnorePointer(
+                      child: CustomPaint(
+                        painter: SidebarEdgeFade(
+                          color: c.bgSecondary,
+                          extent: controlHeight + 8,
+                          showTop: !widget.desktop,
                         ),
                       ),
                     ),
-                    IconButton(
-                      tooltip: context.strings.toggleLightOrDarkTheme,
-                      onPressed: _toggleTheme,
-                      icon: Icon(
-                        Theme.of(context).brightness == Brightness.dark
-                            ? LucideIcons.sun
-                            : LucideIcons.moon,
-                        size: 18,
-                        color: c.labelSecondary,
+                    if (!widget.desktop)
+                      Positioned(top: 6, left: 14, right: 14, child: header),
+                    Positioned(
+                      bottom: 8,
+                      left: 14,
+                      right: 14,
+                      child: SidebarSearchBar(
+                        desktop: widget.desktop,
+                        height: controlHeight,
+                        onToggleTheme: _toggleTheme,
+                        onSearch: () {
+                          _close();
+                          showWorkspaceSearch(context);
+                        },
                       ),
                     ),
                   ],
                 ),
               ),
-          ],
+              if (widget.desktop)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16, 2, 12, winter ? 38 : 12),
+                  child: Row(
+                    children: [
+                      AppAvatar(
+                        nickname: user.displayName(
+                          context.strings.defaultNickname,
+                        ),
+                        size: 32,
+                        onTap: () => _go(AppRoutes.settings),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: AppPressable(
+                          onTap: () => _go(AppRoutes.settings),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                user.displayName(
+                                  context.strings.defaultNickname,
+                                ),
+                                style: AppTextStyles.footnote,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 4),
+                              MembershipBadge(
+                                tier: user.tier,
+                                onTap: () => _go(AppRoutes.membership),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: context.strings.toggleLightOrDarkTheme,
+                        onPressed: _toggleTheme,
+                        icon: Icon(
+                          Theme.of(context).brightness == Brightness.dark
+                              ? LucideIcons.sun
+                              : LucideIcons.moon,
+                          size: 18,
+                          color: c.labelSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -411,7 +334,6 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
                   Expanded(
                     child: AppPressable(
                       minSize: 44,
-                      semanticLabel: cat.name,
                       onLongPress: () {
                         HapticFeedback.selectionClick();
                         setState(() => _sorting = true);
@@ -460,56 +382,42 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
                         color: c.labelSecondary,
                       ),
                     ),
-                    ReorderableDragStartListener(
-                      key: ValueKey('category-drag-${cat.id}'),
-                      index: index,
-                      child: Semantics(
-                        label: context.strings.dragToReorder(cat.name),
-                        // 拖拽手势读屏无法完成：提供 上移/下移 自定义
-                        // 操作（走 moveWithin，与拖拽同一落库链路）。
-                        customSemanticsActions: {
-                          if (index > 0)
-                            CustomSemanticsAction(
-                              label: context.strings.moveUp,
-                            ): () =>
-                                _moveWithin(cat.id, -1),
-                          if (index < siblings.length - 1)
-                            CustomSemanticsAction(
-                              label: context.strings.moveDown,
-                            ): () =>
-                                _moveWithin(cat.id, 1),
-                        },
-                        child: SizedBox(
-                          width: 44,
-                          height: 44,
-                          child: Icon(
-                            LucideIcons.gripHorizontal,
-                            size: 18,
-                            color: c.labelTertiary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ] else if (hasChildren)
+                  ],
+                  if (hasChildren)
                     IconButton(
-                      tooltip: context.strings.expandSubcategoriesOf(cat.name),
+                      tooltip: expandedCategories.contains(cat.id)
+                          ? context.strings.collapseSubcategoriesOf(cat.name)
+                          : context.strings.expandSubcategoriesOf(cat.name),
                       onPressed: () => setState(
-                        () => _expanded.contains(cat.id)
-                            ? _expanded.remove(cat.id)
-                            : _expanded.add(cat.id),
+                        () => expandedCategories.contains(cat.id)
+                            ? expandedCategories.remove(cat.id)
+                            : expandedCategories.add(cat.id),
                       ),
                       icon: Icon(
-                        _expanded.contains(cat.id)
+                        expandedCategories.contains(cat.id)
                             ? LucideIcons.chevronDown
                             : LucideIcons.chevronRight,
                         size: 14,
                         color: c.labelTertiary,
                       ),
                     ),
+                  if (_sorting)
+                    ReorderableDragStartListener(
+                      key: ValueKey('category-drag-${cat.id}'),
+                      index: index,
+                      child: categoryMoveHandle(
+                        cat,
+                        Icon(
+                          LucideIcons.gripHorizontal,
+                          size: 18,
+                          color: c.labelSecondary,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
-            if (_expanded.contains(cat.id))
+            if (expandedCategories.contains(cat.id))
               Padding(
                 padding: const EdgeInsets.only(left: 20),
                 child: _categoryList(c, all, route, cat.id),
@@ -563,26 +471,11 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer> {
           undo.dispose();
           return;
         }
-        _undoTimer?.cancel();
-        _pendingUndo?.dispose();
-        _pendingUndo = undo;
-        _undoTimer = Timer(const Duration(seconds: 3), undo.dispose);
-        AppToast.show(
+        showCategoryUndo(
           context,
+          undo,
           message: context.strings.deletedEditcategory(undo.categoryName),
           actionLabel: context.strings.restore,
-          onAction: () async {
-            if (!mounted) return;
-            final result = await workspaceUi(context, undo.undo);
-            if (!mounted) return;
-            _undoTimer?.cancel();
-            if (result != null && result != CategoryUndoResult.restored) {
-              AppToast.show(
-                context,
-                message: context.strings.relatedRecordsHaveChangedAndCannotBe,
-              );
-            }
-          },
         );
       } catch (error) {
         if (mounted) {

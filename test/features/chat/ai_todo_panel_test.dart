@@ -11,7 +11,7 @@ import 'package:towork/domain/chat/todo_panel.dart';
 import 'package:towork/domain/models/models.dart';
 import 'package:towork/features/chat/widgets/ai_todo_panel.dart';
 import 'package:towork/features/chat/widgets/ai_todo_panel_item.dart';
-import 'package:towork/features/chat/widgets/ai_todo_pagination.dart';
+import 'package:towork/core/widgets/ai_panel_pagination.dart';
 import 'package:towork/theme/app_theme.dart';
 
 void main() {
@@ -221,7 +221,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AiTodoPanelItem), findsNWidgets(5));
     expect(find.text('项目事项 0'), findsOneWidget);
-    expect(find.byType(AiTodoPagination), findsNothing);
+    expect(find.byType(AiPanelPagination), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -266,7 +266,7 @@ void main() {
       );
       void expectTightFooter(String lastId) {
         expect(find.text('8 项'), findsNothing);
-        final footer = tester.getRect(find.byType(AiTodoPagination));
+        final footer = tester.getRect(find.byType(AiPanelPagination));
         final last = tester.getRect(find.byKey(ValueKey('panel-todo-$lastId')));
         final card = tester.getRect(
           find.byKey(const ValueKey('ai-todo-panel')),
@@ -292,7 +292,7 @@ void main() {
 
       expectTightFooter('todo-4');
       if (scale == 1) {
-        expect(tester.getSize(find.byType(AiTodoPagination)).height, 36);
+        expect(tester.getSize(find.byType(AiPanelPagination)).height, 36);
       }
       final selector = tester.widget<DropdownButton<int>>(
         find.byKey(const ValueKey('todo-panel-page')),

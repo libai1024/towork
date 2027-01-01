@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/features/settings/settings_page.dart';
-import 'package:towork/features/settings/widgets/settings_shared.dart';
+import 'package:towork/core/widgets/workspace_nav_bar.dart';
 import 'package:towork/app/providers.dart';
+import 'package:towork/app/app_preferences_provider.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
 import 'package:towork/domain/models/models.dart';
 import 'package:towork/shell/router.dart';
 import 'package:towork/app/routes.dart';
@@ -54,6 +56,37 @@ void main() {
     expect(find.text('1.1.2 (4)'), findsOneWidget);
     expect(find.text('开源许可'), findsOneWidget);
   });
+
+  for (final (language, values) in [
+    ('en', ['Always ask', 'Smart confirmation', 'Run automatically']),
+    ('ja', ['毎回確認', 'スマート確認', '自動実行']),
+  ]) {
+    testWidgets('设置页的全部写入权限跟随当前语言 $language', (tester) async {
+      tallSurface(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            initialAppLocationProvider.overrideWithValue(AppRoutes.settings),
+            appPreferencesSnapshotProvider.overrideWith(
+              (_) => AppPreferences(language: language),
+            ),
+            appVersionProvider.overrideWithValue('1.3.2 (24)'),
+          ],
+          child: const ToWorkApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final scope = ProviderScope.containerOf(
+        tester.element(find.byType(SettingsPage)),
+      );
+      for (final option in AiWritePermission.values) {
+        scope.read(aiWritePermissionProvider.notifier).state = option;
+        await tester.pumpAndSettle();
+        expect(find.text(values[option.index]), findsOneWidget);
+        expect(find.text(option.label), findsNothing);
+      }
+    });
+  }
 
   testWidgets('Android 从设置进入真实更新页面', (tester) async {
     tallSurface(tester);
@@ -126,7 +159,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('外观页：紧凑行切换主题及字号', (tester) async {
+  testWidgets('外观页：主题列表与字号分段选择', (tester) async {
     tallSurface(tester);
     await tester.pumpWidget(_wrap(const SettingsPage()));
     await tester.pump();
@@ -150,9 +183,13 @@ void main() {
 
     final standardRow = find.ancestor(
       of: find.text('标准'),
-      matching: find.byType(SheetOptionRow),
+      matching: find.byType(WorkspaceSegmentedControl),
     );
-    expect(tester.getSize(standardRow).height, 44);
+    expect(tester.getSize(standardRow).height, greaterThanOrEqualTo(44));
+    expect(
+      tester.getCenter(find.text('小')).dy,
+      tester.getCenter(find.text('标准')).dy,
+    );
     await tester.tap(find.text('小'));
     await tester.pumpAndSettle();
     expect(ProviderScope.containerOf(el).read(fontScaleProvider), 0.9);

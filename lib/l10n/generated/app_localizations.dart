@@ -157,7 +157,7 @@ abstract class AppLocalizations {
   /// No description provided for @switchedTo.
   ///
   /// In en, this message translates to:
-  /// **'{v0}{v1}. Switched to {v2}.'**
+  /// **'Switched from {v0} to {v2} ({v1}).'**
   String switchedTo(Object v0, Object v1, Object v2);
 
   /// No description provided for @couldntOpenTheLocalWorkspaceYourData.
@@ -760,11 +760,11 @@ abstract class AppLocalizations {
   /// **'End boundary set'**
   String get endBoundarySet;
 
-  /// No description provided for @saveAKimiApiKeyInModel.
+  /// No description provided for @modelApiKeyRequired.
   ///
   /// In en, this message translates to:
-  /// **'Save a Kimi API key in Model connections before sending.'**
-  String get saveAKimiApiKeyInModel;
+  /// **'Save an API key for the current model in Model connections.'**
+  String get modelApiKeyRequired;
 
   /// No description provided for @modelSettingsChangedSendANewRequest.
   ///
@@ -823,7 +823,7 @@ abstract class AppLocalizations {
   /// No description provided for @thisAccountIsOutOfQuotaSelect.
   ///
   /// In en, this message translates to:
-  /// **'This account is out of quota. Select another model and retry.'**
+  /// **'This account is out of quota. Switch models and try again.'**
   String get thisAccountIsOutOfQuotaSelect;
 
   /// No description provided for @theSourceImageIsUnavailableSelectIt.
@@ -843,6 +843,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Model settings changed during the request. Retry with the current model.'**
   String get modelSettingsChangedDuringTheRequestRetry;
+
+  /// No description provided for @modelProviderUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'The model service couldn’t complete the request. Try again later or switch models.'**
+  String get modelProviderUnavailable;
+
+  /// No description provided for @modelOutputLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'The model reached its reply limit. Earlier changes are saved. Retry or switch models.'**
+  String get modelOutputLimitReached;
 
   /// No description provided for @inputOrToolResultsAreTooLong.
   ///
@@ -970,6 +982,12 @@ abstract class AppLocalizations {
   /// **'Confirm {count}'**
   String confirmSelection(int count);
 
+  /// No description provided for @rejectAllPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject all {count}'**
+  String rejectAllPending(Object count);
+
   /// No description provided for @rejectAction.
   ///
   /// In en, this message translates to:
@@ -991,7 +1009,7 @@ abstract class AppLocalizations {
   /// No description provided for @rejectSelected.
   ///
   /// In en, this message translates to:
-  /// **'Reject selected ({v0})'**
+  /// **'Reject {v0}'**
   String rejectSelected(Object v0);
 
   /// No description provided for @refreshChanges.
@@ -999,6 +1017,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refresh changes'**
   String get refreshChanges;
+
+  /// No description provided for @continueWithCurrentModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with current model'**
+  String get continueWithCurrentModel;
+
+  /// No description provided for @continueWithAutoModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with auto selection'**
+  String get continueWithAutoModel;
 
   /// No description provided for @continueLabel.
   ///
@@ -1180,6 +1210,12 @@ abstract class AppLocalizations {
   /// **'Secure storage is unavailable. Unlock the device and try again.'**
   String get secureStorageIsUnavailableUnlockTheDevice;
 
+  /// No description provided for @modelAccountsChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts changed. Nothing was applied. Choose again.'**
+  String get modelAccountsChanged;
+
   /// No description provided for @settingsChangedReloadAndTryAgain.
   ///
   /// In en, this message translates to:
@@ -1231,7 +1267,7 @@ abstract class AppLocalizations {
   /// No description provided for @modelOrEndpointNotFoundCheckYour.
   ///
   /// In en, this message translates to:
-  /// **'Model or endpoint not found. Check your settings (404).'**
+  /// **'Model or endpoint not found. Check the model ID and API URL.'**
   String get modelOrEndpointNotFoundCheckYour;
 
   /// No description provided for @testCanceled.
@@ -1282,35 +1318,41 @@ abstract class AppLocalizations {
   /// **'View task source chat'**
   String get viewTaskSourceChat;
 
+  /// No description provided for @quotaResetsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Resets in {v0}'**
+  String quotaResetsIn(Object v0);
+
+  /// No description provided for @modelPauseStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'{v0}. {v1}.'**
+  String modelPauseStatus(Object v0, Object v1);
+
+  /// No description provided for @cooldownEndsIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause ends in {v0}'**
+  String cooldownEndsIn(Object v0);
+
+  /// No description provided for @cooldownEndsSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause ends soon'**
+  String get cooldownEndsSoon;
+
+  /// No description provided for @quotaPeriodEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Period ended. Refresh to see usage.'**
+  String get quotaPeriodEnded;
+
   /// No description provided for @resetsSoon.
   ///
   /// In en, this message translates to:
   /// **'Resets soon'**
   String get resetsSoon;
-
-  /// No description provided for @resetsInMin.
-  ///
-  /// In en, this message translates to:
-  /// **'Resets in {v0} min'**
-  String resetsInMin(Object v0);
-
-  /// No description provided for @resetsInHr.
-  ///
-  /// In en, this message translates to:
-  /// **'Resets in {v0} hr'**
-  String resetsInHr(Object v0);
-
-  /// No description provided for @resetsInHrMin.
-  ///
-  /// In en, this message translates to:
-  /// **'Resets in {v0} hr {v1} min'**
-  String resetsInHrMin(Object v0, Object v1);
-
-  /// No description provided for @resetsInDays.
-  ///
-  /// In en, this message translates to:
-  /// **'Resets in {v0} days'**
-  String resetsInDays(Object v0);
 
   /// No description provided for @noKey.
   ///
@@ -1324,12 +1366,6 @@ abstract class AppLocalizations {
   /// **'Unavailable'**
   String get unavailable;
 
-  /// No description provided for @reset.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset'**
-  String get reset;
-
   /// No description provided for @restore.
   ///
   /// In en, this message translates to:
@@ -1339,7 +1375,7 @@ abstract class AppLocalizations {
   /// No description provided for @left.
   ///
   /// In en, this message translates to:
-  /// **'{v0}: {v1}% left'**
+  /// **'{v0}, {v1}% left'**
   String left(Object v0, Object v1);
 
   /// No description provided for @balance.
@@ -1351,7 +1387,7 @@ abstract class AppLocalizations {
   /// No description provided for @quotaUsed.
   ///
   /// In en, this message translates to:
-  /// **'{v0} quota: {v1}% used{v2}'**
+  /// **'{v0}, {v1}% used{v2}'**
   String quotaUsed(Object v0, Object v1, Object v2);
 
   /// No description provided for @used.
@@ -1885,7 +1921,7 @@ abstract class AppLocalizations {
   /// No description provided for @scheduledPending.
   ///
   /// In en, this message translates to:
-  /// **'Scheduled: {v0}. Pending: {v1}.'**
+  /// **'Scheduled: {v0}. Pending: {v1}. The system controls delivery.'**
   String scheduledPending(Object v0, Object v1);
 
   /// No description provided for @dueRemindersMayArriveLateEnableExact.
@@ -2197,7 +2233,7 @@ abstract class AppLocalizations {
   /// No description provided for @changesOnlyThisOccurrenceOtherDatesAnd.
   ///
   /// In en, this message translates to:
-  /// **'Changes only this occurrence. Other dates and the recurrence schedule are retained.'**
+  /// **'Other dates and the repeat rule stay the same.'**
   String get changesOnlyThisOccurrenceOtherDatesAnd;
 
   /// No description provided for @changesAddedEditedDeleted.
@@ -2446,23 +2482,23 @@ abstract class AppLocalizations {
   /// **'Time'**
   String get time;
 
-  /// No description provided for @allDay.
-  ///
-  /// In en, this message translates to:
-  /// **'All day'**
-  String get allDay;
-
-  /// No description provided for @clearTime.
-  ///
-  /// In en, this message translates to:
-  /// **'Clear time'**
-  String get clearTime;
-
   /// No description provided for @addTime.
   ///
   /// In en, this message translates to:
   /// **'Add time'**
   String get addTime;
+
+  /// No description provided for @resetDueTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to 18:00'**
+  String get resetDueTime;
+
+  /// No description provided for @clearRelativeReminderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Clearing the due date removes reminders tied to it. Fixed-time reminders stay scheduled.'**
+  String get clearRelativeReminderHint;
 
   /// No description provided for @clearDueDate.
   ///
@@ -2740,6 +2776,18 @@ abstract class AppLocalizations {
   /// **'Repeat on'**
   String get repeatOn;
 
+  /// No description provided for @monthlyDayPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly on day'**
+  String get monthlyDayPrefix;
+
+  /// No description provided for @monthlyDaySuffix.
+  ///
+  /// In en, this message translates to:
+  /// **''**
+  String get monthlyDaySuffix;
+
   /// No description provided for @dayOfMonth.
   ///
   /// In en, this message translates to:
@@ -2877,6 +2925,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Step name'**
   String get stepName;
+
+  /// No description provided for @discardEditsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard these edits?'**
+  String get discardEditsTitle;
+
+  /// No description provided for @discardEditsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing will discard your unsaved changes.'**
+  String get discardEditsNote;
+
+  /// No description provided for @continueEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get continueEditing;
 
   /// No description provided for @discardEdits.
   ///
@@ -4114,16 +4180,16 @@ abstract class AppLocalizations {
   /// **'Archived: {v0}'**
   String archived(Object v0);
 
-  /// No description provided for @dropBetweenTopLevelRowsToReorder.
+  /// No description provided for @categoryMoveHint.
   ///
   /// In en, this message translates to:
-  /// **'Drop between top-level rows to reorder or promote'**
-  String get dropBetweenTopLevelRowsToReorder;
+  /// **'Tap a handle to choose a new position, or drag it.'**
+  String get categoryMoveHint;
 
   /// No description provided for @dropOntoATopLevelRowTo.
   ///
   /// In en, this message translates to:
-  /// **'Drop onto a top-level row to make a subcategory'**
+  /// **'Drop onto a top-level category to create a subcategory.'**
   String get dropOntoATopLevelRowTo;
 
   /// No description provided for @upToTwoCategoryLevels.
@@ -4195,7 +4261,7 @@ abstract class AppLocalizations {
   /// No description provided for @doubleTapToEditHoldAndDrag.
   ///
   /// In en, this message translates to:
-  /// **'. Double-tap to edit. Hold and drag to reorder.'**
+  /// **'. Double-tap to edit. Touch and hold to enter reorder mode.'**
   String get doubleTapToEditHoldAndDrag;
 
   /// No description provided for @collapseSubcategories.
@@ -4288,11 +4354,35 @@ abstract class AppLocalizations {
   /// **'Delete chat'**
   String get deleteChat;
 
-  /// No description provided for @hiWhatsOnYourListToday.
+  /// No description provided for @homeMorning.
   ///
   /// In en, this message translates to:
-  /// **'Hi {v0}, what’s on your list today?'**
-  String hiWhatsOnYourListToday(Object v0);
+  /// **'Good morning, {v0}'**
+  String homeMorning(Object v0);
+
+  /// No description provided for @homeAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Good afternoon, {v0}'**
+  String homeAfternoon(Object v0);
+
+  /// No description provided for @homeEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Good evening, {v0}'**
+  String homeEvening(Object v0);
+
+  /// No description provided for @homeHello.
+  ///
+  /// In en, this message translates to:
+  /// **'Hello, {v0}'**
+  String homeHello(Object v0);
+
+  /// No description provided for @homePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Where should we start?'**
+  String get homePrompt;
 
   /// No description provided for @replyIncomplete.
   ///
@@ -4335,6 +4425,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn’t send. Your text is saved.'**
   String get couldntSendYourTextIsSaved;
+
+  /// No description provided for @openDeviceSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get openDeviceSettings;
 
   /// No description provided for @allowMicrophoneAccessInSystemSettings.
   ///
@@ -4588,6 +4684,12 @@ abstract class AppLocalizations {
   /// **'Chat history'**
   String get chatHistory;
 
+  /// No description provided for @chatDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Draft'**
+  String get chatDraft;
+
   /// No description provided for @noChatsYet.
   ///
   /// In en, this message translates to:
@@ -4606,11 +4708,29 @@ abstract class AppLocalizations {
   /// **'Edit {v0}'**
   String editCategorylist(Object v0);
 
-  /// No description provided for @dragToReorder.
+  /// No description provided for @promoteCategory.
   ///
   /// In en, this message translates to:
-  /// **'Drag to reorder {v0}'**
-  String dragToReorder(Object v0);
+  /// **'Move to top level'**
+  String get promoteCategory;
+
+  /// No description provided for @categoryOrderPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'{index} of {count}'**
+  String categoryOrderPosition(int index, int count);
+
+  /// No description provided for @collapseSubcategoriesOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse subcategories of {v0}'**
+  String collapseSubcategoriesOf(Object v0);
+
+  /// No description provided for @moveCategoryNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Move “{v0}”'**
+  String moveCategoryNamed(Object v0);
 
   /// No description provided for @expandSubcategoriesOf.
   ///
@@ -4677,6 +4797,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Take a look at this image'**
   String get takeALookAtThisImage;
+
+  /// No description provided for @fileBeginningOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the beginning of the file will be sent'**
+  String get fileBeginningOnly;
+
+  /// No description provided for @shortenQuestionForFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Shorten the question to include the file'**
+  String get shortenQuestionForFile;
 
   /// No description provided for @contentTruncated.
   ///
@@ -4785,6 +4917,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Switch to voice'**
   String get switchToVoice;
+
+  /// No description provided for @attachmentsAndModels.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments and models'**
+  String get attachmentsAndModels;
 
   /// No description provided for @addAttachment.
   ///
@@ -4957,7 +5095,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceInputFailedYourTranscriptIsSaved.
   ///
   /// In en, this message translates to:
-  /// **'Voice input failed. Your transcript is saved.'**
+  /// **'Voice input failed. Your text is still in the draft.'**
   String get voiceInputFailedYourTranscriptIsSaved;
 
   /// No description provided for @taskUndone.
@@ -5067,6 +5205,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Release to edit'**
   String get releaseToEdit;
+
+  /// No description provided for @recordingStoppedReleaseToSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording stopped. Release to send.'**
+  String get recordingStoppedReleaseToSend;
 
   /// No description provided for @releaseToSend.
   ///
@@ -5242,6 +5386,24 @@ abstract class AppLocalizations {
   /// **'Exported {v0} rows to {v1}'**
   String exportedRowsTo(Object v0, Object v1);
 
+  /// No description provided for @exportFileSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'File saved'**
+  String get exportFileSaved;
+
+  /// No description provided for @exportRowsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {v0} rows'**
+  String exportRowsSaved(Object v0);
+
+  /// No description provided for @exportPosterSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Poster saved'**
+  String get exportPosterSaved;
+
   /// No description provided for @exportFailedTryAgain.
   ///
   /// In en, this message translates to:
@@ -5272,10 +5434,22 @@ abstract class AppLocalizations {
   /// **'Archive this table?'**
   String get archiveThisTable;
 
+  /// No description provided for @archivedTablesGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Archived'**
+  String get archivedTablesGroup;
+
+  /// No description provided for @restoreTableNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore table “{name}”'**
+  String restoreTableNamed(String name);
+
   /// No description provided for @archivedTablesAreHiddenFromTheList.
   ///
   /// In en, this message translates to:
-  /// **'Archived tables are hidden from the list. Their data is retained.'**
+  /// **'Your data and records are kept. You can restore this table from Archived.'**
   String get archivedTablesAreHiddenFromTheList;
 
   /// No description provided for @deleteTable.
@@ -5343,6 +5517,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'First field Z–A'**
   String get firstFieldZA;
+
+  /// No description provided for @couldntLoadRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load records'**
+  String get couldntLoadRecords;
+
+  /// No description provided for @shortenRecordQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a shorter search term'**
+  String get shortenRecordQuery;
 
   /// No description provided for @noMatchingRecords.
   ///
@@ -5610,7 +5796,7 @@ abstract class AppLocalizations {
   /// No description provided for @archivedTablesAreHiddenArchiveATable.
   ///
   /// In en, this message translates to:
-  /// **'Archived tables are hidden. Archive a table before deleting it.'**
+  /// **'Your data and records are kept. You can restore this table from Archived.'**
   String get archivedTablesAreHiddenArchiveATable;
 
   /// No description provided for @archivedShowcontextsheet.
@@ -5841,6 +6027,42 @@ abstract class AppLocalizations {
   /// **'Default for existing records'**
   String get defaultForExistingRecords;
 
+  /// No description provided for @tableInputTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Use up to {v0} characters'**
+  String tableInputTooLong(Object v0);
+
+  /// No description provided for @tableColumnLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'A table can have up to {v0} fields'**
+  String tableColumnLimit(Object v0);
+
+  /// No description provided for @tableOptionLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Add up to {v0} options'**
+  String tableOptionLimit(Object v0);
+
+  /// No description provided for @tableOptionLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Each option can have up to {v0} characters'**
+  String tableOptionLength(Object v0);
+
+  /// No description provided for @tableBackfillLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'A default can be applied to up to {v0} rows. Turn off Required to add an empty column.'**
+  String tableBackfillLimit(Object v0);
+
+  /// No description provided for @tableOptionSeparators.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate options with commas or line breaks'**
+  String get tableOptionSeparators;
+
   /// No description provided for @fieldNameIsRequired.
   ///
   /// In en, this message translates to:
@@ -6027,6 +6249,24 @@ abstract class AppLocalizations {
   /// **'Created this row'**
   String get createdThisRow;
 
+  /// No description provided for @restoredThisRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored this row'**
+  String get restoredThisRow;
+
+  /// No description provided for @openResultTable.
+  ///
+  /// In en, this message translates to:
+  /// **'Open table “{name}”'**
+  String openResultTable(Object name);
+
+  /// No description provided for @openResultRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Open record “{name}”'**
+  String openResultRow(Object name);
+
   /// No description provided for @deletedThisRow.
   ///
   /// In en, this message translates to:
@@ -6146,6 +6386,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add records or specify which records to update'**
   String get addRecordsOrSpecifyWhichRecordsTo;
+
+  /// No description provided for @automaticImageRoutingNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The app will choose a model that accepts images, send it this image and use that account’s quota.'**
+  String get automaticImageRoutingNotice;
 
   /// No description provided for @theImageWillBeSentToThe.
   ///
@@ -6639,6 +6885,48 @@ abstract class AppLocalizations {
   /// **'Close membership'**
   String get closeMembership;
 
+  /// No description provided for @membershipMoreCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} more credits per month than {name}'**
+  String membershipMoreCredits(String name, String amount);
+
+  /// No description provided for @membershipFewerCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} fewer credits per month than {name}'**
+  String membershipFewerCredits(String name, String amount);
+
+  /// No description provided for @membershipSessionNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies only to this session. No charges.'**
+  String get membershipSessionNotice;
+
+  /// No description provided for @categoryPendingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} pending'**
+  String categoryPendingCount(int count);
+
+  /// No description provided for @categoryWithChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'Including subcategories'**
+  String get categoryWithChildren;
+
+  /// No description provided for @membershipChoosePlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a plan'**
+  String get membershipChoosePlan;
+
+  /// No description provided for @membershipAnnualSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Save ¥{amount} a year'**
+  String membershipAnnualSaving(int amount);
+
   /// No description provided for @currentPlan.
   ///
   /// In en, this message translates to:
@@ -6921,17 +7209,23 @@ abstract class AppLocalizations {
   /// **'No expiration'**
   String get noExpiration;
 
-  /// No description provided for @expiredShowmemorydetailsheet.
+  /// No description provided for @memoryExpiresToday.
   ///
   /// In en, this message translates to:
-  /// **' Expired'**
-  String get expiredShowmemorydetailsheet;
+  /// **'Expires today'**
+  String get memoryExpiresToday;
 
-  /// No description provided for @expires.
+  /// No description provided for @memoryExpiredOn.
   ///
   /// In en, this message translates to:
-  /// **'Expires'**
-  String get expires;
+  /// **'Expired {v0}'**
+  String memoryExpiredOn(Object v0);
+
+  /// No description provided for @memoryExpiresOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {v0}'**
+  String memoryExpiresOn(Object v0);
 
   /// No description provided for @viewOriginalChat.
   ///
@@ -6950,12 +7244,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Long term'**
   String get longTerm;
-
-  /// No description provided for @expiresExpirylabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Expires {v0}-{v1}-{v2}'**
-  String expiresExpirylabel(Object v0, Object v1, Object v2);
 
   /// No description provided for @editMemory.
   ///
@@ -7008,7 +7296,7 @@ abstract class AppLocalizations {
   /// No description provided for @theAiRemembersInformationYouMentionThat.
   ///
   /// In en, this message translates to:
-  /// **'The AI remembers information you mention that is likely to matter later.'**
+  /// **'AI suggestions go to your inbox. Confirm them to use them in search and chats.'**
   String get theAiRemembersInformationYouMentionThat;
 
   /// No description provided for @longTermPreferences.
@@ -7128,8 +7416,8 @@ abstract class AppLocalizations {
   /// No description provided for @deletesAllMemoriesIncludingAiExtractedAnd.
   ///
   /// In en, this message translates to:
-  /// **'Deletes all {v0} memories, including AI-extracted and manually added entries. This cannot be undone.'**
-  String deletesAllMemoriesIncludingAiExtractedAnd(Object v0);
+  /// **'{v0, plural, =1{This deletes 1 memory.} other{This deletes all {v0} memories.}} This includes AI-extracted and manually added entries. This cannot be undone.'**
+  String deletesAllMemoriesIncludingAiExtractedAnd(int v0);
 
   /// No description provided for @holdForOneSecondToConfirmClearing.
   ///
@@ -7146,7 +7434,7 @@ abstract class AppLocalizations {
   /// No description provided for @holdForSecondToClear.
   ///
   /// In en, this message translates to:
-  /// **'Hold for 1 second to clear'**
+  /// **'Hold 1 sec to clear'**
   String get holdForSecondToClear;
 
   /// No description provided for @closeQuickAsk.
@@ -7196,6 +7484,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export Markdown'**
   String get exportMarkdown;
+
+  /// No description provided for @viewFullCell.
+  ///
+  /// In en, this message translates to:
+  /// **'View full text'**
+  String get viewFullCell;
+
+  /// No description provided for @copyTextFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t copy the text. Try again.'**
+  String get copyTextFailed;
 
   /// No description provided for @copyFullText.
   ///
@@ -7256,6 +7556,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Aggregating data'**
   String get aggregatingData;
+
+  /// No description provided for @generateSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate summary'**
+  String get generateSummary;
 
   /// No description provided for @generatingSummary.
   ///
@@ -7827,11 +8133,11 @@ abstract class AppLocalizations {
   /// **'Summary failed. Snapshot retained.'**
   String get summaryFailedSnapshotRetained;
 
-  /// No description provided for @kimiWritesTheSummaryUsingTheFigures.
+  /// No description provided for @reportSummaryDisclosure.
   ///
   /// In en, this message translates to:
-  /// **'Kimi writes the summary using the figures captured in this report.'**
-  String get kimiWritesTheSummaryUsingTheFigures;
+  /// **'The current model receives statistics for this and the previous period and relevant category names. Task and record text is excluded. This may use account credits.'**
+  String get reportSummaryDisclosure;
 
   /// No description provided for @retrySummary.
   ///
@@ -7992,14 +8298,20 @@ abstract class AppLocalizations {
   /// No description provided for @appearanceSkinStandard.
   ///
   /// In en, this message translates to:
-  /// **'Paper and Ink (default)'**
+  /// **'Warm white (default)'**
   String get appearanceSkinStandard;
 
   /// No description provided for @appearanceSkinWinterPlush.
   ///
   /// In en, this message translates to:
-  /// **'Winter Plush'**
+  /// **'Winter Fleece'**
   String get appearanceSkinWinterPlush;
+
+  /// No description provided for @appearanceSkinSummerSurf.
+  ///
+  /// In en, this message translates to:
+  /// **'Summer Surf'**
+  String get appearanceSkinSummerSurf;
 
   /// No description provided for @appearance.
   ///
@@ -8313,6 +8625,12 @@ abstract class AppLocalizations {
   /// **'Reload'**
   String get reloadBuild;
 
+  /// No description provided for @discardEditsAndReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard edits and reload'**
+  String get discardEditsAndReload;
+
   /// No description provided for @couldntReadLocalSettingsTryAgain.
   ///
   /// In en, this message translates to:
@@ -8384,6 +8702,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use this account'**
   String get useThisAccount;
+
+  /// No description provided for @turnOffAutomaticFallbackOnSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Selecting this account turns off automatic fallback'**
+  String get turnOffAutomaticFallbackOnSelection;
 
   /// No description provided for @switchedToOpenmenu.
   ///
@@ -8769,6 +9093,12 @@ abstract class AppLocalizations {
   /// **'Pause memory'**
   String get pauseMemoryBuild;
 
+  /// No description provided for @inputSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Input'**
+  String get inputSettings;
+
   /// No description provided for @inputAndQuickLaunch.
   ///
   /// In en, this message translates to:
@@ -8846,6 +9176,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notification settings'**
   String get notificationSettings;
+
+  /// No description provided for @workspaceDataExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export workspace data'**
+  String get workspaceDataExport;
+
+  /// No description provided for @workspaceDataFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Data export'**
+  String get workspaceDataFiles;
+
+  /// No description provided for @chooseExportData.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what to export'**
+  String get chooseExportData;
+
+  /// No description provided for @plainJsonExportNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Unencrypted JSON. Cannot be used to restore the app. Excludes model settings, chat messages and attachments.'**
+  String get plainJsonExportNotice;
+
+  /// No description provided for @exportTasksAndCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks, steps and categories'**
+  String get exportTasksAndCategories;
+
+  /// No description provided for @exportTablesAndRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Tables and all rows'**
+  String get exportTablesAndRows;
+
+  /// No description provided for @exportReportArchives.
+  ///
+  /// In en, this message translates to:
+  /// **'Report statistics and summaries'**
+  String get exportReportArchives;
+
+  /// No description provided for @exportChatTitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation titles'**
+  String get exportChatTitles;
+
+  /// No description provided for @exportMemoryContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved memories'**
+  String get exportMemoryContent;
+
+  /// No description provided for @exportJsonFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Export JSON'**
+  String get exportJsonFile;
+
+  /// No description provided for @fileSavedExportTimeUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'File exported. The last export time could not be updated.'**
+  String get fileSavedExportTimeUnavailable;
 
   /// No description provided for @dataBackup.
   ///
@@ -8943,6 +9339,24 @@ abstract class AppLocalizations {
   /// **'Fetching models'**
   String get fetchingModels;
 
+  /// No description provided for @noAutomaticModel.
+  ///
+  /// In en, this message translates to:
+  /// **'No account is available for automatic routing. Choose a model manually.'**
+  String get noAutomaticModel;
+
+  /// No description provided for @selectedModelCannotSeeImages.
+  ///
+  /// In en, this message translates to:
+  /// **'This model can’t read images. Choose one that accepts images and try again.'**
+  String get selectedModelCannotSeeImages;
+
+  /// No description provided for @noAutomaticVisionModel.
+  ///
+  /// In en, this message translates to:
+  /// **'No image model is available for automatic routing. Choose one that accepts images.'**
+  String get noAutomaticVisionModel;
+
   /// No description provided for @noAvailableModels.
   ///
   /// In en, this message translates to:
@@ -8984,6 +9398,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Optional, e.g. Home server'**
   String get providerNameHint;
+
+  /// No description provided for @automaticModelIconValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Detected icon, {brand}'**
+  String automaticModelIconValue(Object brand);
+
+  /// No description provided for @manualModelIconValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Manually selected icon, {brand}'**
+  String manualModelIconValue(Object brand);
+
+  /// No description provided for @genericModelBrand.
+  ///
+  /// In en, this message translates to:
+  /// **'Generic'**
+  String get genericModelBrand;
+
+  /// No description provided for @accountActionValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{action}, {account}'**
+  String accountActionValue(Object action, Object account);
 
   /// No description provided for @modelIcon.
   ///
@@ -9056,12 +9494,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Provider'**
   String get provider;
-
-  /// No description provided for @current.
-  ///
-  /// In en, this message translates to:
-  /// **', current'**
-  String get current;
 
   /// No description provided for @locked.
   ///
@@ -9254,6 +9686,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete {v0} tasks?'**
   String deleteTasks(Object v0);
+
+  /// No description provided for @editOnlySelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit selected tasks only'**
+  String get editOnlySelected;
+
+  /// No description provided for @confirmSelectedOccurrences.
+  ///
+  /// In en, this message translates to:
+  /// **'The selection includes recurring tasks. Only selected occurrences will change. Other dates and repeat rules will stay the same.'**
+  String get confirmSelectedOccurrences;
+
+  /// No description provided for @tooManySelectedTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Select up to {v0} tasks at a time'**
+  String tooManySelectedTasks(Object v0);
 
   /// No description provided for @onlySelectedRecurringOccurrencesAreDeletedUndo.
   ///
@@ -9900,7 +10350,7 @@ abstract class AppLocalizations {
   /// No description provided for @daysRecorded.
   ///
   /// In en, this message translates to:
-  /// **'{v0} days recorded'**
+  /// **'Days recorded  {v0}'**
   String daysRecorded(Object v0);
 
   /// No description provided for @changeMetricCurrently.
@@ -9909,10 +10359,28 @@ abstract class AppLocalizations {
   /// **'Change metric, currently {v0}'**
   String changeMetricCurrently(Object v0);
 
+  /// No description provided for @activityByDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity by day'**
+  String get activityByDay;
+
+  /// No description provided for @activityItemUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'item'**
+  String get activityItemUnit;
+
+  /// No description provided for @activityRowUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'row'**
+  String get activityRowUnit;
+
   /// No description provided for @activityHeatmapForPastYear.
   ///
   /// In en, this message translates to:
-  /// **'Activity heatmap for {v0}. Past year: {v1} {v2}.'**
+  /// **'Activity heatmap for {v0}. Total over 52 weeks, {v1} {v2}.'**
   String activityHeatmapForPastYear(Object v0, Object v1, Object v2);
 
   /// No description provided for @less.
@@ -9930,14 +10398,8 @@ abstract class AppLocalizations {
   /// No description provided for @yearBuild.
   ///
   /// In en, this message translates to:
-  /// **'Year: {v0} {v1}'**
+  /// **'52 weeks, {v0} {v1}'**
   String yearBuild(Object v0, Object v1);
-
-  /// No description provided for @monthPaint.
-  ///
-  /// In en, this message translates to:
-  /// **'Month {v0}'**
-  String monthPaint(Object v0);
 
   /// No description provided for @tablesTablename.
   ///
@@ -9948,7 +10410,7 @@ abstract class AppLocalizations {
   /// No description provided for @rowsAdded.
   ///
   /// In en, this message translates to:
-  /// **'{v0}: {v1} rows added'**
+  /// **'{v0}, rows added  {v1}'**
   String rowsAdded(Object v0, Object v1);
 
   /// No description provided for @noActivityThisDay.
@@ -10011,17 +10473,47 @@ abstract class AppLocalizations {
   /// **'Last {v0} weeks: {v1} created, {v2} completed'**
   String lastWeeksCreatedCompleted(Object v0, Object v1, Object v2);
 
-  /// No description provided for @completeComparedWithLastPeriod.
+  /// No description provided for @trendCompletion.
   ///
   /// In en, this message translates to:
-  /// **'{v0}% complete, compared with last period: '**
-  String completeComparedWithLastPeriod(Object v0);
+  /// **'Due task completion rate {v0}% ({v1}/{v2})'**
+  String trendCompletion(Object v0, Object v1, Object v2);
 
-  /// No description provided for @noChange.
+  /// No description provided for @trendCompletionBasis.
   ///
   /// In en, this message translates to:
-  /// **'No change'**
-  String get noChange;
+  /// **'Share of tasks due this period that were completed by period end. Excludes tasks canceled before then.'**
+  String get trendCompletionBasis;
+
+  /// No description provided for @trendNoRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Due task completion rate — No eligible tasks due.'**
+  String get trendNoRate;
+
+  /// No description provided for @trendNoPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'No comparable tasks last period'**
+  String get trendNoPrevious;
+
+  /// No description provided for @trendIncrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Up {v0, plural, =1{1 percentage point} other{{v0} percentage points}} from last period'**
+  String trendIncrease(num v0);
+
+  /// No description provided for @trendDecrease.
+  ///
+  /// In en, this message translates to:
+  /// **'Down {v0, plural, =1{1 percentage point} other{{v0} percentage points}} from last period'**
+  String trendDecrease(num v0);
+
+  /// No description provided for @trendUnchanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Unchanged from last period'**
+  String get trendUnchanged;
 
   /// No description provided for @weekCreatedCompleted.
   ///
@@ -10293,6 +10785,18 @@ abstract class AppLocalizations {
   /// **'Which “{title}” task?'**
   String chooseNamedTask(String title);
 
+  /// No description provided for @undoneChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone — {choice}'**
+  String undoneChoice(Object choice);
+
+  /// No description provided for @skippedMissingChoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped {choice} because the record no longer exists'**
+  String skippedMissingChoice(Object choice);
+
   /// No description provided for @confirmedChoice.
   ///
   /// In en, this message translates to:
@@ -10352,6 +10856,2502 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View source chat (generated by {model})'**
   String viewChatGeneratedBy(String model);
+
+  /// No description provided for @localErrorLog.
+  ///
+  /// In en, this message translates to:
+  /// **'Local error log'**
+  String get localErrorLog;
+
+  /// No description provided for @localErrorLogScopeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs stay on this device, outside workspace backups. No automatic uploads. Only the time, version, entry point, error type and sanitized stack frames are recorded. Keys, messages, paths, audio, transcripts, tasks and memories are excluded.'**
+  String get localErrorLogScopeNotice;
+
+  /// No description provided for @localErrorLogSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 record} other{{count} records}}, {usedKb} / {limitKb} KB'**
+  String localErrorLogSummary(int count, String usedKb, String limitKb);
+
+  /// No description provided for @localErrorLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No local error records.'**
+  String get localErrorLogEmpty;
+
+  /// No description provided for @localErrorLogLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read local error logs. Try again.'**
+  String get localErrorLogLoadFailed;
+
+  /// No description provided for @localErrorLogDegradedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Logging paused after a storage error. You can still view or export saved logs.'**
+  String get localErrorLogDegradedNotice;
+
+  /// No description provided for @localErrorLogExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export logs'**
+  String get localErrorLogExport;
+
+  /// No description provided for @localErrorLogClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear logs'**
+  String get localErrorLogClear;
+
+  /// No description provided for @localErrorLogClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear local error logs?'**
+  String get localErrorLogClearTitle;
+
+  /// No description provided for @localErrorLogClearMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'All error records saved on this device will be removed and cannot be recovered.'**
+  String get localErrorLogClearMessage;
+
+  /// No description provided for @localErrorLogCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Local error logs cleared.'**
+  String get localErrorLogCleared;
+
+  /// No description provided for @localErrorLogClearFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t clear local error logs. Try again.'**
+  String get localErrorLogClearFailed;
+
+  /// No description provided for @localErrorLogEntryMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Main app'**
+  String get localErrorLogEntryMain;
+
+  /// No description provided for @localErrorLogEntryQuickAssist.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Ask'**
+  String get localErrorLogEntryQuickAssist;
+
+  /// No description provided for @localErrorLogSourceFramework.
+  ///
+  /// In en, this message translates to:
+  /// **'Framework'**
+  String get localErrorLogSourceFramework;
+
+  /// No description provided for @localErrorLogSourceAsync.
+  ///
+  /// In en, this message translates to:
+  /// **'Async'**
+  String get localErrorLogSourceAsync;
+
+  /// No description provided for @localErrorLogSourceStartup.
+  ///
+  /// In en, this message translates to:
+  /// **'Startup'**
+  String get localErrorLogSourceStartup;
+
+  /// No description provided for @localErrorLogRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get localErrorLogRetry;
+
+  /// No description provided for @reportDeviceTimezone.
+  ///
+  /// In en, this message translates to:
+  /// **'New reports use the device time zone.'**
+  String get reportDeviceTimezone;
+
+  /// No description provided for @reportTimezoneUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the device time zone in Settings and try again.'**
+  String get reportTimezoneUnavailable;
+
+  /// No description provided for @reportDueRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Due task completion rate'**
+  String get reportDueRate;
+
+  /// No description provided for @reportCarried.
+  ///
+  /// In en, this message translates to:
+  /// **'Carried forward'**
+  String get reportCarried;
+
+  /// No description provided for @reportLegacyBasis.
+  ///
+  /// In en, this message translates to:
+  /// **'Legacy v1'**
+  String get reportLegacyBasis;
+
+  /// No description provided for @reportMissingHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 task has no cancellation date and is treated as cancelled.} other{{count} tasks have no cancellation date and are treated as cancelled.}}'**
+  String reportMissingHistory(int count);
+
+  /// No description provided for @reportDifferentBasis.
+  ///
+  /// In en, this message translates to:
+  /// **'Different calculation methods. No comparison available.'**
+  String get reportDifferentBasis;
+
+  /// No description provided for @reportRateChange.
+  ///
+  /// In en, this message translates to:
+  /// **'{change} percentage points (previously {previous}%)'**
+  String reportRateChange(String change, int previous);
+
+  /// No description provided for @reportCountChange.
+  ///
+  /// In en, this message translates to:
+  /// **'{change} (previously {previous})'**
+  String reportCountChange(String change, int previous);
+
+  /// No description provided for @reportRateLine.
+  ///
+  /// In en, this message translates to:
+  /// **'- {name} {value} ({fraction})'**
+  String reportRateLine(String name, String value, String fraction);
+
+  /// No description provided for @reportEndCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'- Open at period end {open}, including {carried} carried forward'**
+  String reportEndCounts(int open, int carried);
+
+  /// No description provided for @reportNewTaskBasis.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring tasks count on their due dates.'**
+  String get reportNewTaskBasis;
+
+  /// No description provided for @reportCarryBasis.
+  ///
+  /// In en, this message translates to:
+  /// **'Due and still open at period end'**
+  String get reportCarryBasis;
+
+  /// No description provided for @reportOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, {range}, {status}, {rate}, completed {done}, added {created}, {carry} {count}'**
+  String reportOverview(
+    String title,
+    String range,
+    String status,
+    String rate,
+    int done,
+    int created,
+    String carry,
+    int count,
+  );
+
+  /// No description provided for @voiceInputFailedRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice input failed. Try again.'**
+  String get voiceInputFailedRetry;
+
+  /// No description provided for @reportNoRate.
+  ///
+  /// In en, this message translates to:
+  /// **'No comparable rate'**
+  String get reportNoRate;
+
+  /// No description provided for @voiceInterruptedDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording interrupted. Your text is still in the draft.'**
+  String get voiceInterruptedDraft;
+
+  /// No description provided for @reportChooseMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose month'**
+  String get reportChooseMonth;
+
+  /// No description provided for @reportChooseYear.
+  ///
+  /// In en, this message translates to:
+  /// **'{year}'**
+  String reportChooseYear(int year);
+
+  /// No description provided for @reportPreviousYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous year'**
+  String get reportPreviousYear;
+
+  /// No description provided for @reportNextYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Next year'**
+  String get reportNextYear;
+
+  /// No description provided for @reportFinalized.
+  ///
+  /// In en, this message translates to:
+  /// **'Finalized'**
+  String get reportFinalized;
+
+  /// No description provided for @reportDraftState.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get reportDraftState;
+
+  /// No description provided for @reportRevisionNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {revision}'**
+  String reportRevisionNumber(int revision);
+
+  /// No description provided for @reportRevise.
+  ///
+  /// In en, this message translates to:
+  /// **'Create revision'**
+  String get reportRevise;
+
+  /// No description provided for @reportReviseQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a new version?'**
+  String get reportReviseQuestion;
+
+  /// No description provided for @reportRevisionNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Recalculate using current data. Earlier versions stay available. AI summaries are generated separately.'**
+  String get reportRevisionNotice;
+
+  /// No description provided for @reportVersionHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch version'**
+  String get reportVersionHistory;
+
+  /// No description provided for @reportSummaryStale.
+  ///
+  /// In en, this message translates to:
+  /// **'Summary out of date'**
+  String get reportSummaryStale;
+
+  /// No description provided for @reportSummaryStaleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This summary uses earlier figures. Generate a new one to reflect the latest data.'**
+  String get reportSummaryStaleBody;
+
+  /// No description provided for @reportCurrentVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Current version'**
+  String get reportCurrentVersion;
+
+  /// No description provided for @reportOldVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier version'**
+  String get reportOldVersion;
+
+  /// No description provided for @reportWeekBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly breakdown'**
+  String get reportWeekBreakdown;
+
+  /// No description provided for @reportWeekFigures.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {created}, completed {done}'**
+  String reportWeekFigures(int created, int done);
+
+  /// No description provided for @reportMonthlyRoutines.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly routines'**
+  String get reportMonthlyRoutines;
+
+  /// No description provided for @reportNoRoutines.
+  ///
+  /// In en, this message translates to:
+  /// **'No monthly routines were due.'**
+  String get reportNoRoutines;
+
+  /// No description provided for @reportCarryList.
+  ///
+  /// In en, this message translates to:
+  /// **'Carried-over tasks'**
+  String get reportCarryList;
+
+  /// No description provided for @reportCarryNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the selected task changes. Finalized figures stay the same.'**
+  String get reportCarryNotice;
+
+  /// No description provided for @reportMoveDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Reschedule'**
+  String get reportMoveDue;
+
+  /// No description provided for @reportDropTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel task'**
+  String get reportDropTask;
+
+  /// No description provided for @reportDropQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this task?'**
+  String get reportDropQuestion;
+
+  /// No description provided for @reportDropNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” will stay in your list as canceled.'**
+  String reportDropNotice(String name);
+
+  /// No description provided for @reportCarryChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'This task changed. Refresh before trying again.'**
+  String get reportCarryChanged;
+
+  /// No description provided for @reportNotPending.
+  ///
+  /// In en, this message translates to:
+  /// **'No further action needed'**
+  String get reportNotPending;
+
+  /// No description provided for @reportCarriedUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Task updated'**
+  String get reportCarriedUpdated;
+
+  /// No description provided for @reportRevisionConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The report changed. Refresh and try again.'**
+  String get reportRevisionConflict;
+
+  /// No description provided for @reportOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Export report'**
+  String get reportOutput;
+
+  /// No description provided for @reportArchiveReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier archive for this period'**
+  String get reportArchiveReadOnly;
+
+  /// No description provided for @workspaceBackupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup & restore'**
+  String get workspaceBackupTitle;
+
+  /// No description provided for @workspaceBackupLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read local backup status. Try again.'**
+  String get workspaceBackupLoadFailed;
+
+  /// No description provided for @workspaceBackupLastBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'Last backup'**
+  String get workspaceBackupLastBackup;
+
+  /// No description provided for @workspaceBackupNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never backed up'**
+  String get workspaceBackupNever;
+
+  /// No description provided for @workspaceBackupReminderSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup reminders'**
+  String get workspaceBackupReminderSwitch;
+
+  /// No description provided for @workspaceBackupReminderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a reminder here after 14 days without a backup. No automatic uploads.'**
+  String get workspaceBackupReminderHint;
+
+  /// No description provided for @workspaceBackupReminderDueNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a full backup before switching devices or reinstalling.'**
+  String get workspaceBackupReminderDueNever;
+
+  /// No description provided for @workspaceBackupReminderDueDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{It’s been at least a day since your last backup.} other{It’s been at least {days} days since your last backup.}} Save a new copy.'**
+  String workspaceBackupReminderDueDays(int days);
+
+  /// No description provided for @workspaceBackupReminderSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t update the backup reminder setting. Try again.'**
+  String get workspaceBackupReminderSaveFailed;
+
+  /// No description provided for @workspaceBackupCreateHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Create full backup'**
+  String get workspaceBackupCreateHeading;
+
+  /// No description provided for @workspaceBackupBaseScopeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes tasks, categories, recurring series, tables, reports and their attachments.'**
+  String get workspaceBackupBaseScopeNotice;
+
+  /// No description provided for @workspaceBackupIncludeChats.
+  ///
+  /// In en, this message translates to:
+  /// **'Include full chats and chat attachments'**
+  String get workspaceBackupIncludeChats;
+
+  /// No description provided for @workspaceBackupIncludeMemories.
+  ///
+  /// In en, this message translates to:
+  /// **'Include saved memories'**
+  String get workspaceBackupIncludeMemories;
+
+  /// No description provided for @workspaceBackupExclusionNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Backups are unencrypted. Keep them safe. Model keys, error logs, notification IDs and pending AI actions are excluded.'**
+  String get workspaceBackupExclusionNotice;
+
+  /// No description provided for @workspaceBackupSystemBoundaryNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use a full backup to move devices. JSON exports cannot restore a workspace. System backups may be incomplete.'**
+  String get workspaceBackupSystemBoundaryNotice;
+
+  /// No description provided for @workspaceBackupCreateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Create backup'**
+  String get workspaceBackupCreateAction;
+
+  /// No description provided for @workspaceBackupSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved'**
+  String get workspaceBackupSaved;
+
+  /// No description provided for @workspaceBackupRestoreHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from backup'**
+  String get workspaceBackupRestoreHeading;
+
+  /// No description provided for @workspaceBackupRestoreIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Check and preview a backup before confirming the restore.'**
+  String get workspaceBackupRestoreIntro;
+
+  /// No description provided for @workspaceBackupSelectAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose backup file'**
+  String get workspaceBackupSelectAction;
+
+  /// No description provided for @workspaceBackupRecoveryPointHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest automatic recovery point'**
+  String get workspaceBackupRecoveryPointHeading;
+
+  /// No description provided for @workspaceBackupRecoveryPointHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device before the last replacement. Preview before restoring.'**
+  String get workspaceBackupRecoveryPointHint;
+
+  /// No description provided for @workspaceBackupRecoveryPointAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview recovery point'**
+  String get workspaceBackupRecoveryPointAction;
+
+  /// No description provided for @workspaceBackupStagePreparingExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading data and attachments…'**
+  String get workspaceBackupStagePreparingExport;
+
+  /// No description provided for @workspaceBackupStageVerifyingExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking backup…'**
+  String get workspaceBackupStageVerifyingExport;
+
+  /// No description provided for @workspaceBackupStageSavingExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for save destination…'**
+  String get workspaceBackupStageSavingExport;
+
+  /// No description provided for @workspaceBackupStageSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup selected'**
+  String get workspaceBackupStageSelected;
+
+  /// No description provided for @workspaceBackupStageValidating.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking files and records…'**
+  String get workspaceBackupStageValidating;
+
+  /// No description provided for @workspaceBackupStageStaging.
+  ///
+  /// In en, this message translates to:
+  /// **'Verifying restored data…'**
+  String get workspaceBackupStageStaging;
+
+  /// No description provided for @workspaceBackupStageCommitting.
+  ///
+  /// In en, this message translates to:
+  /// **'Switching workspaces…'**
+  String get workspaceBackupStageCommitting;
+
+  /// No description provided for @workspaceBackupPreviewHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Review backup'**
+  String get workspaceBackupPreviewHeading;
+
+  /// No description provided for @workspaceBackupSourceFileLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup file'**
+  String get workspaceBackupSourceFileLabel;
+
+  /// No description provided for @workspaceBackupSourceRecoveryPointLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Local automatic recovery point'**
+  String get workspaceBackupSourceRecoveryPointLabel;
+
+  /// No description provided for @workspaceBackupUnencryptedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Unencrypted'**
+  String get workspaceBackupUnencryptedBadge;
+
+  /// No description provided for @workspaceBackupEncryptedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted backup'**
+  String get workspaceBackupEncryptedBadge;
+
+  /// No description provided for @workspaceBackupMetaVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'App {appVersion} (schema {schemaVersion})'**
+  String workspaceBackupMetaVersion(String appVersion, int schemaVersion);
+
+  /// No description provided for @workspaceBackupSourceIdentityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup user'**
+  String get workspaceBackupSourceIdentityLabel;
+
+  /// No description provided for @workspaceBackupTargetIdentityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Current user'**
+  String get workspaceBackupTargetIdentityLabel;
+
+  /// No description provided for @workspaceBackupIdentityValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{nickname} ({userId})'**
+  String workspaceBackupIdentityValue(String nickname, String userId);
+
+  /// No description provided for @workspaceBackupDifferentIdentityNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring switches to the backup user.'**
+  String get workspaceBackupDifferentIdentityNotice;
+
+  /// No description provided for @workspaceBackupScopeBothIncluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes workspace data, chats, memories and related attachments'**
+  String get workspaceBackupScopeBothIncluded;
+
+  /// No description provided for @workspaceBackupScopeChatsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes workspace data, chats and related attachments. Excludes memories.'**
+  String get workspaceBackupScopeChatsOnly;
+
+  /// No description provided for @workspaceBackupScopeMemoriesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes workspace data, memories and related attachments. Excludes chats.'**
+  String get workspaceBackupScopeMemoriesOnly;
+
+  /// No description provided for @workspaceBackupScopeCoreOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes only workspace data and related attachments. Excludes chats and memories.'**
+  String get workspaceBackupScopeCoreOnly;
+
+  /// No description provided for @workspaceBackupCountTodos.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 task} other{{count} tasks}}'**
+  String workspaceBackupCountTodos(int count);
+
+  /// No description provided for @workspaceBackupCountCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 category} other{{count} categories}}'**
+  String workspaceBackupCountCategories(int count);
+
+  /// No description provided for @workspaceBackupCountSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 series} other{{count} series}}'**
+  String workspaceBackupCountSeries(int count);
+
+  /// No description provided for @workspaceBackupCountTables.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 table} other{{count} tables}}'**
+  String workspaceBackupCountTables(int count);
+
+  /// No description provided for @workspaceBackupCountRows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 row} other{{count} rows}}'**
+  String workspaceBackupCountRows(int count);
+
+  /// No description provided for @workspaceBackupCountReports.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 report} other{{count} reports}}'**
+  String workspaceBackupCountReports(int count);
+
+  /// No description provided for @workspaceBackupCountChats.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 chat} other{{count} chats}}'**
+  String workspaceBackupCountChats(int count);
+
+  /// No description provided for @workspaceBackupCountMemories.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 memory} other{{count} memories}}'**
+  String workspaceBackupCountMemories(int count);
+
+  /// No description provided for @workspaceBackupCountAttachments.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attachment} other{{count} attachments}}'**
+  String workspaceBackupCountAttachments(int count);
+
+  /// No description provided for @workspaceBackupEmptyTargetNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This workspace is empty. You can import directly.'**
+  String get workspaceBackupEmptyTargetNotice;
+
+  /// No description provided for @workspaceBackupReplaceWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This replaces 1 record in the current workspace.} other{This replaces all {count} records in the current workspace.}} Data won’t be merged. A recovery point will be saved and verified on this device first.'**
+  String workspaceBackupReplaceWarning(int count);
+
+  /// No description provided for @workspaceBackupReplaceAcknowledge.
+  ///
+  /// In en, this message translates to:
+  /// **'I agree to replace the entire workspace'**
+  String get workspaceBackupReplaceAcknowledge;
+
+  /// No description provided for @workspaceBackupPostRestoreBoundary.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up your model key again after restoring. Unfinished chats and proposals won’t run automatically. Reminders use this device’s permissions. Delivery depends on the system.'**
+  String get workspaceBackupPostRestoreBoundary;
+
+  /// No description provided for @workspaceBackupConfirmImportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Import into workspace'**
+  String get workspaceBackupConfirmImportAction;
+
+  /// No description provided for @workspaceBackupConfirmReplaceAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace and restore'**
+  String get workspaceBackupConfirmReplaceAction;
+
+  /// No description provided for @workspaceBackupRevalidateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview again'**
+  String get workspaceBackupRevalidateAction;
+
+  /// No description provided for @workspaceBackupCompletedHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace restored'**
+  String get workspaceBackupCompletedHeading;
+
+  /// No description provided for @workspaceBackupCompletedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Restored 1 item.} other{Restored {count} items.}} Set up your key in Models & Usage before using AI.'**
+  String workspaceBackupCompletedSummary(int count);
+
+  /// No description provided for @workspaceBackupCompletedRecoverySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'A local recovery point preserves your previous workspace.'**
+  String get workspaceBackupCompletedRecoverySaved;
+
+  /// No description provided for @workspaceBackupDoneAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get workspaceBackupDoneAction;
+
+  /// No description provided for @workspaceBackupErrUnsupportedVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported backup version. Update ToWork and try again.'**
+  String get workspaceBackupErrUnsupportedVersion;
+
+  /// No description provided for @workspaceBackupErrSizeLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is too large or contains too many files. Choose another.'**
+  String get workspaceBackupErrSizeLimit;
+
+  /// No description provided for @workspaceBackupErrInvalidPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid path or link. Choose an original backup.'**
+  String get workspaceBackupErrInvalidPath;
+
+  /// No description provided for @workspaceBackupErrChecksum.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification failed. Choose an intact backup.'**
+  String get workspaceBackupErrChecksum;
+
+  /// No description provided for @workspaceBackupErrMissingAttachment.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing attachments. Choose a complete backup.'**
+  String get workspaceBackupErrMissingAttachment;
+
+  /// No description provided for @workspaceBackupErrInvalidReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid records or links. Choose another backup.'**
+  String get workspaceBackupErrInvalidReference;
+
+  /// No description provided for @workspaceBackupErrInvalidFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup not recognized. Choose a full backup ZIP file.'**
+  String get workspaceBackupErrInvalidFormat;
+
+  /// No description provided for @workspaceBackupErrBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Workspace in use. Close Quick Assist or wait for tasks to finish, then retry.'**
+  String get workspaceBackupErrBusy;
+
+  /// No description provided for @workspaceBackupErrStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t read or write files. Check free space and permissions.'**
+  String get workspaceBackupErrStorage;
+
+  /// No description provided for @workspaceBackupErrChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The workspace or backup changed. Preview it again.'**
+  String get workspaceBackupErrChanged;
+
+  /// No description provided for @workspaceBackupErrUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup operation failed. Your workspace is unchanged. Try again.'**
+  String get workspaceBackupErrUnknown;
+
+  /// No description provided for @exportPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'Export PDF'**
+  String get exportPdf;
+
+  /// No description provided for @exportPdfSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'PDF saved'**
+  String get exportPdfSaved;
+
+  /// No description provided for @pdfExportFailedTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t export PDF. Try again.'**
+  String get pdfExportFailedTryAgain;
+
+  /// No description provided for @reportSummaryOutdatedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This summary uses earlier figures.'**
+  String get reportSummaryOutdatedNote;
+
+  /// No description provided for @reportSummaryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No summary yet'**
+  String get reportSummaryEmpty;
+
+  /// No description provided for @reportRoutineCompletedColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get reportRoutineCompletedColumn;
+
+  /// No description provided for @reportMetricsDigest.
+  ///
+  /// In en, this message translates to:
+  /// **'Metrics digest'**
+  String get reportMetricsDigest;
+
+  /// No description provided for @reportCarryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t update the task. Try again.'**
+  String get reportCarryFailed;
+
+  /// No description provided for @workspaceBackupAlreadyRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup has already been imported. Your workspace is unchanged.'**
+  String get workspaceBackupAlreadyRestored;
+
+  /// No description provided for @workspaceBackupPointUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t verify the recovery point. You can still create a backup or choose another file.'**
+  String get workspaceBackupPointUnavailable;
+
+  /// No description provided for @workspaceBackupDueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup due'**
+  String get workspaceBackupDueLabel;
+
+  /// No description provided for @workspaceBackupSettingsReplaceWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This replaces the current workspace and its settings. Data won’t be merged. A recovery point will be saved and verified on this device first.'**
+  String get workspaceBackupSettingsReplaceWarning;
+
+  /// No description provided for @todoHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Task history'**
+  String get todoHistoryTitle;
+
+  /// No description provided for @todoHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No completed or canceled tasks'**
+  String get todoHistoryEmpty;
+
+  /// No description provided for @todoHistoryUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Task history changed. Refresh to continue.'**
+  String get todoHistoryUpdated;
+
+  /// No description provided for @todoHistoryLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load task history'**
+  String get todoHistoryLoadFailed;
+
+  /// No description provided for @todoHistoryAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All dates'**
+  String get todoHistoryAllTime;
+
+  /// No description provided for @workspaceBackupIncludeCaptures.
+  ///
+  /// In en, this message translates to:
+  /// **'Include saved Quick Capture transcripts'**
+  String get workspaceBackupIncludeCaptures;
+
+  /// No description provided for @workspaceBackupContainsCaptures.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes transcripts. Recordings and drafts are excluded.'**
+  String get workspaceBackupContainsCaptures;
+
+  /// No description provided for @workspaceBackupNoCaptures.
+  ///
+  /// In en, this message translates to:
+  /// **'Excludes Quick Capture transcripts'**
+  String get workspaceBackupNoCaptures;
+
+  /// No description provided for @recallExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Source changed or unavailable'**
+  String get recallExpired;
+
+  /// No description provided for @recallReadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load. Tap to retry.'**
+  String get recallReadFailed;
+
+  /// No description provided for @recallClarify.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up past records, set a reminder, or save a memory?'**
+  String get recallClarify;
+
+  /// No description provided for @recallDoneOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed on {date}'**
+  String recallDoneOn(String date);
+
+  /// No description provided for @recallConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed memory'**
+  String get recallConfirmed;
+
+  /// No description provided for @recallPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'{month}, {count} completed'**
+  String recallPeriod(String month, int count);
+
+  /// No description provided for @recallLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local keyword search'**
+  String get recallLocal;
+
+  /// No description provided for @recallEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching records'**
+  String get recallEmpty;
+
+  /// No description provided for @routineOrdinalFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'1st'**
+  String get routineOrdinalFirst;
+
+  /// No description provided for @routineOrdinalSecond.
+  ///
+  /// In en, this message translates to:
+  /// **'2nd'**
+  String get routineOrdinalSecond;
+
+  /// No description provided for @routineOrdinalThird.
+  ///
+  /// In en, this message translates to:
+  /// **'3rd'**
+  String get routineOrdinalThird;
+
+  /// No description provided for @routineOrdinalFourth.
+  ///
+  /// In en, this message translates to:
+  /// **'4th'**
+  String get routineOrdinalFourth;
+
+  /// No description provided for @routineOrdinalLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last'**
+  String get routineOrdinalLast;
+
+  /// No description provided for @routineSummaryMonthEnd.
+  ///
+  /// In en, this message translates to:
+  /// **' on the last day'**
+  String get routineSummaryMonthEnd;
+
+  /// No description provided for @routineSummaryLastWorkday.
+  ///
+  /// In en, this message translates to:
+  /// **' on the last workday'**
+  String get routineSummaryLastWorkday;
+
+  /// No description provided for @routineSummaryNthWeekday.
+  ///
+  /// In en, this message translates to:
+  /// **' on the {ordinal} {weekday}'**
+  String routineSummaryNthWeekday(String ordinal, String weekday);
+
+  /// No description provided for @quickCaptureAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick capture'**
+  String get quickCaptureAction;
+
+  /// No description provided for @quickCaptureVoiceAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold to capture'**
+  String get quickCaptureVoiceAction;
+
+  /// No description provided for @quickCaptureSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline quick capture'**
+  String get quickCaptureSheetTitle;
+
+  /// No description provided for @quickCaptureOfflineDisclosure.
+  ///
+  /// In en, this message translates to:
+  /// **'Saves on this device. No model quota used.'**
+  String get quickCaptureOfflineDisclosure;
+
+  /// No description provided for @quickCaptureListeningHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Release to save'**
+  String get quickCaptureListeningHint;
+
+  /// No description provided for @quickCaptureTapToSpeak.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to dictate a task'**
+  String get quickCaptureTapToSpeak;
+
+  /// No description provided for @quickCaptureTextHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting tomorrow at 3 PM'**
+  String get quickCaptureTextHint;
+
+  /// No description provided for @quickCaptureSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save task'**
+  String get quickCaptureSaveAction;
+
+  /// No description provided for @quickCaptureStopAndSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish & save'**
+  String get quickCaptureStopAndSave;
+
+  /// No description provided for @quickCaptureEditDraft.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit as draft'**
+  String get quickCaptureEditDraft;
+
+  /// No description provided for @quickCaptureUseTextInstead.
+  ///
+  /// In en, this message translates to:
+  /// **'Type instead'**
+  String get quickCaptureUseTextInstead;
+
+  /// No description provided for @quickCapturePreviewHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribing, not yet saved'**
+  String get quickCapturePreviewHeading;
+
+  /// No description provided for @quickCaptureDraftPreviewHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsaved draft'**
+  String get quickCaptureDraftPreviewHeading;
+
+  /// No description provided for @quickCaptureInterruptedDraftNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording interrupted. Kept as a draft.'**
+  String get quickCaptureInterruptedDraftNotice;
+
+  /// No description provided for @quickCaptureSaveFailedDraftRetained.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save. Your draft is safe. Try again.'**
+  String get quickCaptureSaveFailedDraftRetained;
+
+  /// No description provided for @quickCaptureSavedSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get quickCaptureSavedSingle;
+
+  /// No description provided for @quickCaptureSavedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Saved 1 task} other{Saved {count} tasks}}'**
+  String quickCaptureSavedCount(int count);
+
+  /// No description provided for @quickCaptureUndoneNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick capture undone'**
+  String get quickCaptureUndoneNotice;
+
+  /// No description provided for @quickCaptureNeedsReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs review'**
+  String get quickCaptureNeedsReview;
+
+  /// No description provided for @quickCaptureRecurringBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Recurring'**
+  String get quickCaptureRecurringBadge;
+
+  /// No description provided for @quickCaptureReminderBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Reminder set'**
+  String get quickCaptureReminderBadge;
+
+  /// No description provided for @quickCaptureClarifyPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm time for “{title}”'**
+  String quickCaptureClarifyPrompt(String title);
+
+  /// No description provided for @quickCaptureClarifyMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} AM'**
+  String quickCaptureClarifyMorning(String time);
+
+  /// No description provided for @quickCaptureClarifyAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} PM'**
+  String quickCaptureClarifyAfternoon(String time);
+
+  /// No description provided for @quickCaptureClarifyEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} PM'**
+  String quickCaptureClarifyEvening(String time);
+
+  /// No description provided for @quickCaptureClarifyKeepReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Decide later'**
+  String get quickCaptureClarifyKeepReview;
+
+  /// No description provided for @quickCaptureEditTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get quickCaptureEditTask;
+
+  /// No description provided for @quickCaptureNewAnother.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture another'**
+  String get quickCaptureNewAnother;
+
+  /// No description provided for @quickCaptureRefineOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Refine with a model (may use quota)'**
+  String get quickCaptureRefineOptional;
+
+  /// No description provided for @quickCaptureSourceHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'From offline quick capture'**
+  String get quickCaptureSourceHeading;
+
+  /// No description provided for @quickCaptureSourceQuickAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Ask voice capture'**
+  String get quickCaptureSourceQuickAsk;
+
+  /// No description provided for @quickCaptureSourceTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick capture tile'**
+  String get quickCaptureSourceTile;
+
+  /// No description provided for @quickCaptureSourceTodoVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks hold-to-speak'**
+  String get quickCaptureSourceTodoVoice;
+
+  /// No description provided for @quickCaptureSourceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text quick capture'**
+  String get quickCaptureSourceText;
+
+  /// No description provided for @quickCaptureSourceSystemShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'System voice shortcut'**
+  String get quickCaptureSourceSystemShortcut;
+
+  /// No description provided for @quickCaptureMarkReviewed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark reviewed'**
+  String get quickCaptureMarkReviewed;
+
+  /// No description provided for @quickCaptureRawTranscriptLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Original text'**
+  String get quickCaptureRawTranscriptLabel;
+
+  /// No description provided for @quickCaptureClearTranscriptAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear transcript'**
+  String get quickCaptureClearTranscriptAction;
+
+  /// No description provided for @quickCaptureClearTranscriptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear the original text?'**
+  String get quickCaptureClearTranscriptTitle;
+
+  /// No description provided for @quickCaptureClearTranscriptMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'This permanently clears the original text. Tasks stay intact.'**
+  String get quickCaptureClearTranscriptMessage;
+
+  /// No description provided for @quickCaptureTranscriptCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Original transcript cleared'**
+  String get quickCaptureTranscriptCleared;
+
+  /// No description provided for @quickCaptureMetricsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Capture stats'**
+  String get quickCaptureMetricsTitle;
+
+  /// No description provided for @quickCaptureMetricsScopeNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats stay on this device and exclude transcripts.'**
+  String get quickCaptureMetricsScopeNotice;
+
+  /// No description provided for @quickCaptureMetricsDenominatorNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Retries count once. Undo rate is based on saved captures.'**
+  String get quickCaptureMetricsDenominatorNote;
+
+  /// No description provided for @quickCaptureMetricsOverall.
+  ///
+  /// In en, this message translates to:
+  /// **'All quick capture entries'**
+  String get quickCaptureMetricsOverall;
+
+  /// No description provided for @quickCaptureMetricsFirstPass.
+  ///
+  /// In en, this message translates to:
+  /// **'First-pass {succeeded}/{total}'**
+  String quickCaptureMetricsFirstPass(int succeeded, int total);
+
+  /// No description provided for @quickCaptureMetricsUndoRate.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo rate {undone}/{committed}'**
+  String quickCaptureMetricsUndoRate(int undone, int committed);
+
+  /// No description provided for @quickCaptureMetricsLatency.
+  ///
+  /// In en, this message translates to:
+  /// **'Median save time {median} ms, average {avg} ms'**
+  String quickCaptureMetricsLatency(int median, int avg);
+
+  /// No description provided for @quickCaptureMetricsLatencyEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No save times yet'**
+  String get quickCaptureMetricsLatencyEmpty;
+
+  /// No description provided for @quickCaptureMetricsCancelledAndInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled {cancelled}, interrupted {interrupted}'**
+  String quickCaptureMetricsCancelledAndInterrupted(
+    int cancelled,
+    int interrupted,
+  );
+
+  /// No description provided for @quickCaptureMetricsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No quick capture metrics yet.'**
+  String get quickCaptureMetricsEmpty;
+
+  /// No description provided for @quickCaptureFailureNoResult.
+  ///
+  /// In en, this message translates to:
+  /// **'No speech recognized'**
+  String get quickCaptureFailureNoResult;
+
+  /// No description provided for @quickCaptureFailurePermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission denied'**
+  String get quickCaptureFailurePermission;
+
+  /// No description provided for @quickCaptureFailureRecognizer.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognizer unavailable'**
+  String get quickCaptureFailureRecognizer;
+
+  /// No description provided for @quickCaptureFailureTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Recognition timed out'**
+  String get quickCaptureFailureTimeout;
+
+  /// No description provided for @quickCaptureFailureTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript too long'**
+  String get quickCaptureFailureTooLong;
+
+  /// No description provided for @quickCaptureFailureStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Local storage write failed'**
+  String get quickCaptureFailureStorage;
+
+  /// No description provided for @quickCaptureFailureConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Task changed'**
+  String get quickCaptureFailureConflict;
+
+  /// No description provided for @quickCaptureFailureCountItem.
+  ///
+  /// In en, this message translates to:
+  /// **'{reason}: {count}'**
+  String quickCaptureFailureCountItem(String reason, int count);
+
+  /// No description provided for @routineModeSpecificDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day of month'**
+  String get routineModeSpecificDay;
+
+  /// No description provided for @routineModeMonthEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Month-end'**
+  String get routineModeMonthEnd;
+
+  /// No description provided for @routineModeLastWorkday.
+  ///
+  /// In en, this message translates to:
+  /// **'Last working day'**
+  String get routineModeLastWorkday;
+
+  /// No description provided for @routineModeNthWeekday.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekday by position'**
+  String get routineModeNthWeekday;
+
+  /// No description provided for @routineWorkdayFallbackNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Years without holiday data use Monday to Friday.'**
+  String get routineWorkdayFallbackNotice;
+
+  /// No description provided for @routineNextThreeDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Next 3 occurrences'**
+  String get routineNextThreeDates;
+
+  /// No description provided for @routineEntryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 monthly routine} other{{count} monthly routines}}'**
+  String routineEntryCount(int count);
+
+  /// No description provided for @routineManageAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage monthly routines'**
+  String get routineManageAction;
+
+  /// No description provided for @routineNewAction.
+  ///
+  /// In en, this message translates to:
+  /// **'New routine'**
+  String get routineNewAction;
+
+  /// No description provided for @routineEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No monthly routines yet'**
+  String get routineEmptyTitle;
+
+  /// No description provided for @routineEmptyBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly tasks appear here. Pause a series or skip a month.'**
+  String get routineEmptyBody;
+
+  /// No description provided for @routineUngrouped.
+  ///
+  /// In en, this message translates to:
+  /// **'Ungrouped'**
+  String get routineUngrouped;
+
+  /// No description provided for @routineGroupLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get routineGroupLabel;
+
+  /// No description provided for @routineGroupHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave blank for no group'**
+  String get routineGroupHint;
+
+  /// No description provided for @routineNextDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {date}'**
+  String routineNextDue(String date);
+
+  /// No description provided for @routinePausedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get routinePausedBadge;
+
+  /// No description provided for @routinePausedUntilDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Resumes {date}'**
+  String routinePausedUntilDate(String date);
+
+  /// No description provided for @routineRecentSixLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent 6 periods'**
+  String get routineRecentSixLabel;
+
+  /// No description provided for @routinePeriodDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get routinePeriodDone;
+
+  /// No description provided for @routinePeriodPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get routinePeriodPaused;
+
+  /// No description provided for @routinePeriodSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get routinePeriodSkipped;
+
+  /// No description provided for @routinePeriodSkippedCatchUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-skipped'**
+  String get routinePeriodSkippedCatchUp;
+
+  /// No description provided for @routinePeriodOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue'**
+  String get routinePeriodOverdue;
+
+  /// No description provided for @routinePeriodUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled'**
+  String get routinePeriodUpcoming;
+
+  /// No description provided for @routineCatchUpLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Missed months'**
+  String get routineCatchUpLabel;
+
+  /// No description provided for @routineCatchUpAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep all as overdue'**
+  String get routineCatchUpAll;
+
+  /// No description provided for @routineCatchUpLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the latest and skip the rest'**
+  String get routineCatchUpLatest;
+
+  /// No description provided for @routineCatchUpShortAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep all missed'**
+  String get routineCatchUpShortAll;
+
+  /// No description provided for @routineCatchUpShortLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest only'**
+  String get routineCatchUpShortLatest;
+
+  /// No description provided for @routineLeadDaysLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in list ahead of due date'**
+  String get routineLeadDaysLabel;
+
+  /// No description provided for @routineLeadDaysValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =0{On due day} =1{1 day early} other{{days} days early}}'**
+  String routineLeadDaysValue(int days);
+
+  /// No description provided for @routinePauseAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get routinePauseAction;
+
+  /// No description provided for @routineResumeAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get routineResumeAction;
+
+  /// No description provided for @routineSkipAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip period'**
+  String get routineSkipAction;
+
+  /// No description provided for @routinePolicyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Group & policy'**
+  String get routinePolicyAction;
+
+  /// No description provided for @routinePauseSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause routine'**
+  String get routinePauseSheetTitle;
+
+  /// No description provided for @routinePauseDisclosure.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused months are hidden, send no reminders and don’t affect completion rates. Past records stay.'**
+  String get routinePauseDisclosure;
+
+  /// No description provided for @routinePausePeriodsOption.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Pause 1 period} other{Pause {count} periods}}'**
+  String routinePausePeriodsOption(int count);
+
+  /// No description provided for @routinePauseIndefiniteOption.
+  ///
+  /// In en, this message translates to:
+  /// **'Until I resume'**
+  String get routinePauseIndefiniteOption;
+
+  /// No description provided for @routinePausedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine paused'**
+  String get routinePausedToast;
+
+  /// No description provided for @routineResumedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine resumed'**
+  String get routineResumedToast;
+
+  /// No description provided for @routineSkippedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped {date}'**
+  String routineSkippedToast(String date);
+
+  /// No description provided for @routinePolicySavedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine settings updated'**
+  String get routinePolicySavedToast;
+
+  /// No description provided for @routineEditCurrentAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit current period'**
+  String get routineEditCurrentAction;
+
+  /// No description provided for @routineEditFutureAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit this and following months'**
+  String get routineEditFutureAction;
+
+  /// No description provided for @todoRefineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AI refine'**
+  String get todoRefineTitle;
+
+  /// No description provided for @todoRefineEntryValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Category, steps, split'**
+  String get todoRefineEntryValue;
+
+  /// No description provided for @todoRefineKindSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Split'**
+  String get todoRefineKindSplit;
+
+  /// No description provided for @todoRefineDisclosure.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends task titles, IDs, versions and due dates to the selected model, plus categories or existing steps as needed. Transcripts stay local. May use quota.'**
+  String get todoRefineDisclosure;
+
+  /// No description provided for @todoRefineGenerateAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Get suggestions'**
+  String get todoRefineGenerateAction;
+
+  /// No description provided for @todoRefineAdoptAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get todoRefineAdoptAction;
+
+  /// No description provided for @todoRefineAdoptSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Apply 1 item} other{Apply {count} items}}'**
+  String todoRefineAdoptSelected(int count);
+
+  /// No description provided for @todoRefineSuggestionHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 suggestion ready to review} other{{count} suggestions ready to review}}'**
+  String todoRefineSuggestionHeading(int count);
+
+  /// No description provided for @todoRefineAppliedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Refinement applied'**
+  String get todoRefineAppliedToast;
+
+  /// No description provided for @todoRefineRejectedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions discarded. Tasks unchanged.'**
+  String get todoRefineRejectedNotice;
+
+  /// No description provided for @todoRefineNoActiveCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a category first.'**
+  String get todoRefineNoActiveCategories;
+
+  /// No description provided for @todoRefineConsentDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing sent. Tasks unchanged.'**
+  String get todoRefineConsentDenied;
+
+  /// No description provided for @todoRefineAccountRestricted.
+  ///
+  /// In en, this message translates to:
+  /// **'Model unavailable. Check your account settings.'**
+  String get todoRefineAccountRestricted;
+
+  /// No description provided for @todoRefineStaleConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Task changed. Generate new suggestions.'**
+  String get todoRefineStaleConflict;
+
+  /// No description provided for @todoRefineSourceUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'The task was undone or deleted. Suggestions expired.'**
+  String get todoRefineSourceUndone;
+
+  /// No description provided for @todoRefineDuplicateIgnored.
+  ///
+  /// In en, this message translates to:
+  /// **'This suggestion was already handled.'**
+  String get todoRefineDuplicateIgnored;
+
+  /// No description provided for @todoRefineInvalidSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid suggestion. Tasks unchanged. Try again.'**
+  String get todoRefineInvalidSuggestion;
+
+  /// No description provided for @todoRefineTargetCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 task} other{{count} tasks}}'**
+  String todoRefineTargetCount(int count);
+
+  /// No description provided for @voiceShortcutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice capture'**
+  String get voiceShortcutTitle;
+
+  /// No description provided for @voiceShortcutAndroidWidgetEntryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice widget'**
+  String get voiceShortcutAndroidWidgetEntryTitle;
+
+  /// No description provided for @voiceShortcutAndroidWidgetEntryDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the voice widget and tap to record. Today still opens your task list.'**
+  String get voiceShortcutAndroidWidgetEntryDetail;
+
+  /// No description provided for @voiceShortcutIosEntryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcuts & Control Center'**
+  String get voiceShortcutIosEntryTitle;
+
+  /// No description provided for @voiceShortcutIosEntryDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Voice Capture to Shortcuts, the Action button or Control Center where supported. Unlock to record in the app.'**
+  String get voiceShortcutIosEntryDetail;
+
+  /// No description provided for @voiceShortcutPermissionPausedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'After granting access, tap to record or type instead.'**
+  String get voiceShortcutPermissionPausedNotice;
+
+  /// No description provided for @voiceShortcutUnsupportedFallbackNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording unavailable. Type to save offline.'**
+  String get voiceShortcutUnsupportedFallbackNotice;
+
+  /// No description provided for @memoryInboxTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Inbox'**
+  String get memoryInboxTab;
+
+  /// No description provided for @memoryInboxPendingBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} memories to review'**
+  String memoryInboxPendingBanner(int count);
+
+  /// No description provided for @memoryInboxOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Review'**
+  String get memoryInboxOpenAction;
+
+  /// No description provided for @memoryInboxEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No memories pending review'**
+  String get memoryInboxEmpty;
+
+  /// No description provided for @memoryInboxHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only confirmed memories appear in search and chat.'**
+  String get memoryInboxHint;
+
+  /// No description provided for @memoryInboxPausedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory is paused. You can discard items or resume memory to confirm them.'**
+  String get memoryInboxPausedNotice;
+
+  /// No description provided for @memoryReviewSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select all'**
+  String get memoryReviewSelectAll;
+
+  /// No description provided for @memoryReviewClearSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect all'**
+  String get memoryReviewClearSelection;
+
+  /// No description provided for @memoryReviewSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 selected} other{{count} selected}}'**
+  String memoryReviewSelectedCount(int count);
+
+  /// No description provided for @memoryReviewConfirmCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm ({count})'**
+  String memoryReviewConfirmCount(int count);
+
+  /// No description provided for @memoryReviewDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Discard 1 pending memory?} other{Discard {count} pending memories?}}'**
+  String memoryReviewDiscardTitle(int count);
+
+  /// No description provided for @memoryReviewDiscardWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. The original records will be kept.'**
+  String get memoryReviewDiscardWarning;
+
+  /// No description provided for @memoryReviewDiscardCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard ({count})'**
+  String memoryReviewDiscardCount(int count);
+
+  /// No description provided for @memoryReviewConfirmedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Confirmed 1 memory} other{Confirmed {count} memories}}'**
+  String memoryReviewConfirmedToast(int count);
+
+  /// No description provided for @memoryReviewDiscardedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Discarded {count}'**
+  String memoryReviewDiscardedToast(int count);
+
+  /// No description provided for @memoryReviewSelectItemSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Select memory “{content}”'**
+  String memoryReviewSelectItemSemantics(String content);
+
+  /// No description provided for @memoryOccurredAtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Occurred'**
+  String get memoryOccurredAtLabel;
+
+  /// No description provided for @memoryOccurredUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get memoryOccurredUnknown;
+
+  /// No description provided for @memoryOccurredWithValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Occurred {date}'**
+  String memoryOccurredWithValue(String date);
+
+  /// No description provided for @memoryEntitiesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Related items'**
+  String get memoryEntitiesLabel;
+
+  /// No description provided for @memoryEntityPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Person'**
+  String get memoryEntityPerson;
+
+  /// No description provided for @memoryEntityProject.
+  ///
+  /// In en, this message translates to:
+  /// **'Project'**
+  String get memoryEntityProject;
+
+  /// No description provided for @memoryEntityTopic.
+  ///
+  /// In en, this message translates to:
+  /// **'Topic'**
+  String get memoryEntityTopic;
+
+  /// No description provided for @memoryEntityOrganization.
+  ///
+  /// In en, this message translates to:
+  /// **'Organization'**
+  String get memoryEntityOrganization;
+
+  /// No description provided for @memoryEntityTodo.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get memoryEntityTodo;
+
+  /// No description provided for @memoryEntityCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Category'**
+  String get memoryEntityCategory;
+
+  /// No description provided for @memoryEntityTable.
+  ///
+  /// In en, this message translates to:
+  /// **'Table'**
+  String get memoryEntityTable;
+
+  /// No description provided for @memoryEntityRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record'**
+  String get memoryEntityRecord;
+
+  /// No description provided for @memorySourceViewMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'View original message'**
+  String get memorySourceViewMessage;
+
+  /// No description provided for @memorySourceViewTodo.
+  ///
+  /// In en, this message translates to:
+  /// **'View original task'**
+  String get memorySourceViewTodo;
+
+  /// No description provided for @memorySourceViewRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'View original record'**
+  String get memorySourceViewRecord;
+
+  /// No description provided for @memorySourceViewUtterance.
+  ///
+  /// In en, this message translates to:
+  /// **'View original words'**
+  String get memorySourceViewUtterance;
+
+  /// No description provided for @memorySourceFromTodo.
+  ///
+  /// In en, this message translates to:
+  /// **'From task \"{title}\"'**
+  String memorySourceFromTodo(String title);
+
+  /// No description provided for @memorySourceUtteranceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Original words'**
+  String get memorySourceUtteranceTitle;
+
+  /// No description provided for @memorySourceUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Original source is no longer available'**
+  String get memorySourceUnavailable;
+
+  /// No description provided for @memoryReviewConflictHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Some memories changed. Nothing was applied. Select again.'**
+  String get memoryReviewConflictHeading;
+
+  /// No description provided for @memoryReviewConflictEpoch.
+  ///
+  /// In en, this message translates to:
+  /// **'Memory changed. Nothing was applied. Select again.'**
+  String get memoryReviewConflictEpoch;
+
+  /// No description provided for @memoryReviewConflictModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Was \"{before}\", now \"{after}\"'**
+  String memoryReviewConflictModified(String before, String after);
+
+  /// No description provided for @memoryReviewConflictRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{before}\" was already reviewed or deleted'**
+  String memoryReviewConflictRemoved(String before);
+
+  /// No description provided for @memoryReviewConflictSourceLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Source for \"{before}\" was deleted and cannot be confirmed'**
+  String memoryReviewConflictSourceLost(String before);
+
+  /// No description provided for @monthlyReviewNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month in review'**
+  String get monthlyReviewNotificationTitle;
+
+  /// No description provided for @monthlyReviewNotificationBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Review your progress for {year}-{month}.'**
+  String monthlyReviewNotificationBody(int year, int month);
+
+  /// No description provided for @monthlyReviewCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{year}-{month} in review'**
+  String monthlyReviewCardTitle(int year, int month);
+
+  /// No description provided for @monthlyReviewCardSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{completed} completed last month, {routines} routines this month'**
+  String monthlyReviewCardSummary(int completed, int routines);
+
+  /// No description provided for @monthlyReviewDismissSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss for this month'**
+  String get monthlyReviewDismissSemantics;
+
+  /// No description provided for @monthlyReviewOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View report'**
+  String get monthlyReviewOpenAction;
+
+  /// No description provided for @monthlyReviewChatSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{completed} completed, {created} created, {carried} carried over'**
+  String monthlyReviewChatSummary(int completed, int created, int carried);
+
+  /// No description provided for @monthlyReviewOpenReportSemantics.
+  ///
+  /// In en, this message translates to:
+  /// **'View the report for {year}-{month}'**
+  String monthlyReviewOpenReportSemantics(int year, int month);
+
+  /// No description provided for @activityTimelineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity Timeline'**
+  String get activityTimelineTitle;
+
+  /// No description provided for @activityTimelineUnitDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get activityTimelineUnitDay;
+
+  /// No description provided for @activityTimelineUnitWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get activityTimelineUnitWeek;
+
+  /// No description provided for @activityTimelineUnitMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get activityTimelineUnitMonth;
+
+  /// No description provided for @activityTimelinePreviousPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous period'**
+  String get activityTimelinePreviousPeriod;
+
+  /// No description provided for @activityTimelineNextPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Next period'**
+  String get activityTimelineNextPeriod;
+
+  /// No description provided for @activityTimelineBackToCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get activityTimelineBackToCurrent;
+
+  /// No description provided for @activityTimelineChooseDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose date'**
+  String get activityTimelineChooseDate;
+
+  /// No description provided for @activityTimelinePeriodCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {created}  Completed {completed}'**
+  String activityTimelinePeriodCounts(int created, int completed);
+
+  /// No description provided for @activityTimelineKindCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get activityTimelineKindCreated;
+
+  /// No description provided for @activityTimelineKindCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get activityTimelineKindCompleted;
+
+  /// No description provided for @activityTimelineKindRescheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescheduled'**
+  String get activityTimelineKindRescheduled;
+
+  /// No description provided for @activityTimelineKindCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Canceled'**
+  String get activityTimelineKindCancelled;
+
+  /// No description provided for @activityTimelineUndoneBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get activityTimelineUndoneBadge;
+
+  /// No description provided for @activityTimelineAllCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'All categories'**
+  String get activityTimelineAllCategories;
+
+  /// No description provided for @activityTimelineSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search tasks, notes, or transcripts'**
+  String get activityTimelineSearchHint;
+
+  /// No description provided for @activityTimelineEmptyPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'No activity in this period'**
+  String get activityTimelineEmptyPeriod;
+
+  /// No description provided for @activityTimelineEmptyFiltered.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching activity'**
+  String get activityTimelineEmptyFiltered;
+
+  /// No description provided for @activityTimelineUpdatedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity updated. Refresh to reload.'**
+  String get activityTimelineUpdatedNotice;
+
+  /// No description provided for @activityTimelineLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load activity. Try again.'**
+  String get activityTimelineLoadFailed;
+
+  /// No description provided for @activityTimelineDueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Due {due}'**
+  String activityTimelineDueLabel(String due);
+
+  /// No description provided for @activityTimelineDueCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date cleared'**
+  String get activityTimelineDueCleared;
+
+  /// No description provided for @activityTimelineViewTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get activityTimelineViewTranscript;
+
+  /// No description provided for @activityTimelineNoTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'No transcript'**
+  String get activityTimelineNoTranscript;
+
+  /// No description provided for @activityTimelineTranscriptCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript cleared'**
+  String get activityTimelineTranscriptCleared;
+
+  /// No description provided for @activityTimelineChatSource.
+  ///
+  /// In en, this message translates to:
+  /// **'From chat'**
+  String get activityTimelineChatSource;
+
+  /// No description provided for @activityTimelineSourceSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Activity Source'**
+  String get activityTimelineSourceSheetTitle;
+
+  /// No description provided for @activityTimelineNoTranscriptDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'No transcript is available for this task.'**
+  String get activityTimelineNoTranscriptDetail;
+
+  /// No description provided for @activityTimelineTranscriptClearedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The transcript was cleared. The task itself is kept.'**
+  String get activityTimelineTranscriptClearedDetail;
+
+  /// No description provided for @activityTimelineSourceDeletedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The original task was deleted.'**
+  String get activityTimelineSourceDeletedNotice;
+
+  /// No description provided for @activityTimelineOpenTask.
+  ///
+  /// In en, this message translates to:
+  /// **'View task details'**
+  String get activityTimelineOpenTask;
+
+  /// No description provided for @activityTimelineOpenChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Open source chat'**
+  String get activityTimelineOpenChat;
+
+  /// No description provided for @activityTimelineClearTranscriptAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear transcript'**
+  String get activityTimelineClearTranscriptAction;
+
+  /// No description provided for @activityTimelineClearTranscriptConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'The transcript will be permanently deleted. The task will be kept.'**
+  String get activityTimelineClearTranscriptConfirm;
+
+  /// No description provided for @activityTimelineCaptureSourceVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice capture transcript'**
+  String get activityTimelineCaptureSourceVoice;
+
+  /// No description provided for @activityTimelineCaptureSourceText.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick capture text'**
+  String get activityTimelineCaptureSourceText;
+
+  /// No description provided for @activityTimelineOnThisDayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On This Day'**
+  String get activityTimelineOnThisDayTitle;
+
+  /// No description provided for @activityTimelineLastMonthToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Last month today'**
+  String get activityTimelineLastMonthToday;
+
+  /// No description provided for @activityTimelineLastYearToday.
+  ///
+  /// In en, this message translates to:
+  /// **'One year ago today'**
+  String get activityTimelineLastYearToday;
+
+  /// No description provided for @activityTimelineDismissForever.
+  ///
+  /// In en, this message translates to:
+  /// **'Don\'t show again'**
+  String get activityTimelineDismissForever;
+
+  /// No description provided for @activityTimelineExportMonthlyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export monthly log'**
+  String get activityTimelineExportMonthlyAction;
+
+  /// No description provided for @activityTimelineExportSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Monthly Markdown'**
+  String get activityTimelineExportSheetTitle;
+
+  /// No description provided for @activityTimelineExportNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This plain-text log excludes deleted and undone activity and quick capture transcripts.'**
+  String get activityTimelineExportNotice;
+
+  /// No description provided for @activityTimelineExportConfirmMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Export {month}'**
+  String activityTimelineExportConfirmMonth(String month);
+
+  /// No description provided for @activityTimelineMarkdownHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly Activity Log {month}'**
+  String activityTimelineMarkdownHeading(String month);
+
+  /// No description provided for @activityTimelineMarkdownRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Period: {range}'**
+  String activityTimelineMarkdownRange(String range);
+
+  /// No description provided for @activityTimelineMarkdownSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Active events: {total} (Added {created} / Completed {completed} / Rescheduled {rescheduled} / Canceled {cancelled})'**
+  String activityTimelineMarkdownSummary(
+    int total,
+    int created,
+    int completed,
+    int rescheduled,
+    int cancelled,
+  );
+
+  /// No description provided for @confirmForgetMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget this memory?\n{content}'**
+  String confirmForgetMemory(String content);
+
+  /// No description provided for @standingMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Standing rule'**
+  String get standingMemory;
+
+  /// No description provided for @memoryScopeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to'**
+  String get memoryScopeLabel;
+
+  /// No description provided for @memoryTopicLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Topic'**
+  String get memoryTopicLabel;
+
+  /// No description provided for @memoryAliasLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Aliases'**
+  String get memoryAliasLabel;
+
+  /// No description provided for @memoryRecallLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall count'**
+  String get memoryRecallLabel;
+
+  /// No description provided for @memoryRhythm.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get memoryRhythm;
+
+  /// No description provided for @memoryRouting.
+  ///
+  /// In en, this message translates to:
+  /// **'Categorization'**
+  String get memoryRouting;
+
+  /// No description provided for @memoryAliasKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminology'**
+  String get memoryAliasKind;
+
+  /// No description provided for @memoryProcedure.
+  ///
+  /// In en, this message translates to:
+  /// **'Workflow'**
+  String get memoryProcedure;
+
+  /// No description provided for @memoryBoundary.
+  ///
+  /// In en, this message translates to:
+  /// **'Things to avoid'**
+  String get memoryBoundary;
+
+  /// No description provided for @memoryReplacesRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaces the previous rule once confirmed'**
+  String get memoryReplacesRule;
 }
 
 class _AppLocalizationsDelegate

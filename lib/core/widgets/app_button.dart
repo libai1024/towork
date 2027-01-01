@@ -3,13 +3,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_radii.dart';
 import '../../theme/app_text_styles.dart';
 import 'app_pressable.dart';
 import 'plush_edge.dart';
 
 enum AppButtonType { primary, secondary, ghost, destructive, chip }
 
-/// Shared capsule action with a 44-point minimum target and a loading state.
+/// Shared action with a 44-point minimum target and a loading state.
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,
@@ -19,6 +20,8 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.expand = false,
     this.enabled = true,
+    this.selected,
+    this.maxLabelLines = 1,
     this.loading = false,
   });
 
@@ -28,6 +31,8 @@ class AppButton extends StatelessWidget {
   final IconData? icon;
   final bool expand;
   final bool enabled;
+  final bool? selected;
+  final int? maxLabelLines;
   final bool loading;
 
   @override
@@ -41,7 +46,7 @@ class AppButton extends StatelessWidget {
         available ? c.onBrand : c.labelTertiary,
       ),
       AppButtonType.secondary => (
-        c.brand.withValues(alpha: .1),
+        c.fill1,
         available ? c.brand : c.labelTertiary,
       ),
       AppButtonType.ghost => (
@@ -49,8 +54,8 @@ class AppButton extends StatelessWidget {
         available ? c.brand : c.labelTertiary,
       ),
       AppButtonType.destructive => (
-        c.fill1,
-        available ? c.labelPrimary : c.labelTertiary,
+        c.overdueSurface,
+        available ? c.overdueForeground : c.labelTertiary,
       ),
       AppButtonType.chip => (
         c.fill2,
@@ -58,9 +63,11 @@ class AppButton extends StatelessWidget {
       ),
     };
     final compact = type == AppButtonType.chip;
-    final radius = BorderRadius.circular(999);
+    final radius = AppRadii.brFull;
     final shape = RoundedSuperellipseBorder(borderRadius: radius);
     return Semantics(
+      container: true,
+      selected: selected,
       liveRegion: loading,
       value: loading ? context.strings.processing : null,
       child: AppPressable(
@@ -73,7 +80,7 @@ class AppButton extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),
           padding: EdgeInsets.symmetric(
-            horizontal: compact ? 12 : 16,
+            horizontal: compact ? 12 : 18,
             vertical: 8,
           ),
           decoration: ShapeDecoration(color: bg, shape: shape),
@@ -89,12 +96,20 @@ class AppButton extends StatelessWidget {
                 const SizedBox(width: 7),
               ],
               Flexible(
-                child: Text(
-                  label,
-                  style: (compact ? AppTextStyles.footnote : AppTextStyles.body)
-                      .copyWith(color: fg, fontWeight: FontWeight.w600),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
+                child: ExcludeSemantics(
+                  child: Text(
+                    label,
+                    style:
+                        (compact
+                                ? AppTextStyles.footnote
+                                : AppTextStyles.controlTitle)
+                            .copyWith(color: fg, fontWeight: FontWeight.w600),
+                    textAlign: TextAlign.center,
+                    overflow: maxLabelLines == null
+                        ? TextOverflow.visible
+                        : TextOverflow.ellipsis,
+                    maxLines: maxLabelLines,
+                  ),
                 ),
               ),
             ],

@@ -1,6 +1,6 @@
 # ToWork 对话组件清单
 
-核对版本为安卓官网 1.2.0（18），源码 `66fbc34`。主对话和半屏快问共用 `ChatThread`。纯对话模式开放快捷提问，Agent 模式另开放待办展示与业务工具。[主对话](../../lib/features/chat/widgets/chat_thread.dart) / [半屏快问](../../lib/shell/quick_assist_panel.dart) / [模式与工具](../../lib/app/local_chat_runtime.dart)
+2026 年 12 月 28 日按安卓 1.3.2 的实现核对。主对话和半屏快问共用 `ChatThread`。纯对话模式开放快捷提问，Agent 模式另开放待办展示与业务工具。[主对话](../../lib/features/chat/widgets/chat_thread.dart) / [半屏快问](../../lib/shell/quick_assist_panel.dart) / [模式与工具](../../lib/app/local_chat_runtime.dart)
 
 ## AI 可以直接点名展示的组件
 
@@ -8,6 +8,7 @@
 |---|---|---|---|
 | 快捷提问 | `show_question` | “先让我选本周要优先处理的项目” | 2–6 个选项。单选即发送，多选确认后发送，支持补充文字。回答后收起，可展开回看。 |
 | 待办清单 | `show_todo_list` | “列出今天到期的待办” | 一个标题和一个范围。支持今日、紧急、逾期、本周、进行中、无日期、全部或指定待办。每页 5 条，可以勾选、编辑、跳页。 |
+| 表格查询 | `show_data_rows` | “列出采购账本里还没付款的记录” | 只读筛选、翻页和查看详情。每页最多五条，点表名或详情标题可进入原始记录。修改需要另行确认。 |
 | 分组待办总览 | `show_todo_overview` | “把今天、逾期和本周的待办分组给我看” | 1–5 组，默认今日、紧急、逾期、本周。切组保持卡片高度，每组独立记页码。 |
 
 清单成员按生成时的 ID 保存，勾选和编辑同步真实待办。拆解步骤复用多选提问，写入已选步骤走 `todo_update.add_steps`。[展示工具](../../lib/agent/tools/todo_panel_tool.dart) / [提问协议](../../lib/agent/tools/question_tool.dart) / [步骤协议](../../lib/agent/todo_step_agent_edit.dart)
@@ -22,9 +23,10 @@
 | 重复待办确认 | 涉及重复系列的变更进入审批 | 显示生效范围和受影响的待办，可展开详情。 |
 | 表结构确认 | `data_table_create` 或 `data_table_update` | 展示表名、字段、类型和必填状态，突出新增、修改或移除的字段，确认后写入。 |
 | 表记录确认 | `data_row_create`、`data_row_update` 或 `data_row_delete` | 展示目标表和改动字段的前后值。图片识别结果含不确定字段时显示复核提示，确认后写入。 |
+| 表格写入结果 | 已提交的表结构或记录回执 | 按表分组，可打开最新数据。删除后关闭失效入口，恢复后重新可用。撤销本轮后保留已拒绝、已跳过和已撤销的决策。 |
 | 运行状态与回复尾部 | 等待、完成、失败、中断或撤销 | 按状态提供复制、撤销、刷新差异、继续或重试。一次回复的多个结果共用运行状态。 |
 
-待办、重复系列、表结构和表记录共用审批外壳。计算、日历、待办统计、记忆检索和业务表查询返回数据，当前没有对应的独立展示卡。消息枚举中的 `dataWriteCard` 分支返回空组件，正式表格审批走 `AgentRunCard`。[Markdown](../../lib/core/widgets/ai_markdown.dart) / [待办回执](../../lib/data/local/chat_todo_results.dart) / [审批外壳](../../lib/core/agent/agent_run_card.dart) / [表结构](../../lib/core/agent/agent_table_preview.dart) / [变更预览](../../lib/core/agent/agent_change_preview.dart)
+待办、重复系列、表结构和表记录共用审批外壳。计算、日历、待办统计和记忆检索返回数据，当前没有对应的独立展示卡。消息枚举中的 `dataWriteCard` 分支返回空组件，正式表格审批走 `AgentRunCard`。[Markdown](../../lib/core/widgets/ai_markdown.dart) / [写入回执](../../lib/data/local/chat_turn_results.dart) / [表格结果](../../lib/core/agent/agent_table_results.dart) / [审批外壳](../../lib/core/agent/agent_run_card.dart) / [表结构](../../lib/core/agent/agent_table_preview.dart) / [变更预览](../../lib/core/agent/agent_change_preview.dart)
 
 ## 建议的优化顺序
 
@@ -36,7 +38,7 @@
 
 ## 下一阶段组件取舍
 
-本轮确认卡修订基于 `f155cf8`。目前三个直接展示工具覆盖文字选择、待办清单和分组总览。以下是设计候选，优先级依据交互成本，尚无线上使用频率统计。
+本轮确认卡修订基于 `f155cf8`。快捷提问的记录选择和业务表查询卡已经接入。下表保留原评审样例，回归时按真实记录、变更权限和重开后的状态逐项核对。
 
 | 顺序 | 方案 | 第一组评审样例 | 行为与边界 |
 |---|---|---|---|

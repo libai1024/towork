@@ -1,14 +1,15 @@
-import '../domain/attachments/local_image.dart';
-
 import 'dart:async';
 import 'dart:convert';
 
 import '../domain/ai/agent_run.dart';
 import '../domain/ai/context_window.dart';
 import '../domain/ai/model_gateway.dart';
+import '../domain/attachments/image_tool_scope.dart';
+import '../domain/attachments/local_image.dart';
 import '../domain/chat/chat_question.dart';
 import '../domain/settings/app_preferences.dart';
 import '../domain/workspace/workspace_commands.dart';
+import 'record_tool_scope.dart';
 
 /// A finite, interactive model/tool loop. Returns at confirmation boundaries.
 /// Protocol messages are durable; text deltas are provisional and never receipts.
@@ -17,7 +18,8 @@ class AgentRunner {
     required this.gateway,
     required this.store,
     required this.tools,
-    this.maxRounds = 8,
+    this.maxRounds = AgentRun.defaultMaxRounds,
+    this.attemptCeiling,
     this.maxTokens = 4096,
     this.maxContextBytes = 1024 * 1024,
     this.contextWindow = const ContextWindow(),
@@ -40,6 +42,9 @@ class AgentRunner {
   final AgentRunStore store;
   final AgentToolExecutor tools;
   final int maxRounds;
+
+  /// Last request allowed in a single user action, across automatic failover.
+  final int? attemptCeiling;
   final int maxTokens;
   final int maxContextBytes;
   final ContextWindow contextWindow;
@@ -66,9 +71,8 @@ class AgentRunner {
         run.revision != expectedRevision) {
       throw const AgentFailure(AgentFailureCode.conflict);
     }
-    if (run.round >= maxRounds ||
-        (run.failureCode?.endsWith('budget') == true ||
-            run.failureCode == 'model_contextBudget')) {
+    cancellation?.checkCancelled();
+    if (run.retryBudgetExhausted(maxRounds)) {
       throw const AgentFailure(AgentFailureCode.budget);
     }
     final history = <JsonObject>[...run.history];
@@ -209,13 +213,21 @@ class AgentRunner {
             expectedRevision: run.revision,
           );
         }
-        if (run.round >= maxRounds ||
+        if (run.usage.length >= maxRounds ||
             utf8.encode(jsonEncode(run.history)).length > maxContextBytes) {
           throw const ModelFailure(ModelFailureCode.budget);
         }
+        if (attemptCeiling != null && run.round >= attemptCeiling!) {
+          if (run.status != AgentRunStatus.generating) return run;
+          return await store.save(
+            run.next(AgentRunStatus.interrupted),
+            expectedRevision: run.revision,
+          );
+        }
+        final schemas = RecordToolScope.schemasFor(run.history, tools.schemas);
         final selected = contextWindow.select(
           run.history,
-          tools: tools.schemas,
+          tools: schemas,
           outputReserve: maxTokens,
           previouslyOmittedTurns: run.historyOmittedTurns,
         );
@@ -234,7 +246,7 @@ class AgentRunner {
           ModelRequest(
             profile: run.profile,
             messages: selected.messages,
-            tools: tools.schemas,
+            tools: schemas,
             maxTokens: maxTokens,
           ),
           apiKey,
@@ -301,18 +313,29 @@ class AgentRunner {
               error.code == AgentFailureCode.storage)) {
         rethrow;
       }
-      final code = switch (error) {
-        ModelFailure failure => 'model_${failure.code.name}',
-        AgentFailure failure => 'agent_${failure.code.name}',
-        WorkspaceFailure failure => 'workspace_${failure.code.name}',
-        PreferenceFailure _ => 'preferences_unavailable',
-        AttachmentFailure failure => 'attachment_${failure.code.name}',
-        _ => 'internal',
-      };
+      final code = signal.configurationChanged
+          ? 'model_configuration'
+          : switch (error) {
+              ModelFailure failure => 'model_${failure.code.name}',
+              AgentFailure failure => 'agent_${failure.code.name}',
+              WorkspaceFailure failure => 'workspace_${failure.code.name}',
+              PreferenceFailure _ => 'preferences_unavailable',
+              AttachmentFailure failure => 'attachment_${failure.code.name}',
+              _ => 'internal',
+            };
+      // A denied transmission can be retried, unlike an explicit stop.
       final cancelled =
-          signal.isCancelled ||
-          (error is ModelFailure && error.code == ModelFailureCode.cancelled) ||
-          (error is AgentFailure && error.code == AgentFailureCode.cancelled);
+          !signal.configurationChanged &&
+          (signal.isCancelled || code == 'agent_cancelled');
+      // Until the user's decision commits, stopping or switching the
+      // connection must not discard a durable confirmation card.
+      if (run.status == AgentRunStatus.awaitingConfirmation &&
+          (cancelled ||
+              code == 'model_cancelled' ||
+              code == 'model_configuration')) {
+        signal.checkCancelled();
+        rethrow;
+      }
       return store.save(
         run.next(
           cancelled ? AgentRunStatus.cancelled : AgentRunStatus.failed,
@@ -352,7 +375,8 @@ class AgentRunner {
         message['role'] != 'assistant' ||
         calls is! List ||
         calls.isEmpty ||
-        run.history.any((m) => m['_towork_attachment_id'] != null)) {
+        ContextWindow.hasImages(run.history) ||
+        ImageToolScope.isClarification(run.history)) {
       return null;
     }
     final ids = <String>{};

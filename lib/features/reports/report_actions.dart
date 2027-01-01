@@ -1,7 +1,5 @@
 import 'package:towork/l10n/strings.dart';
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +10,7 @@ import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_pressable.dart';
 import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/clipboard_feedback.dart';
 import '../../app/providers.dart';
 import '../../domain/models/models.dart';
 import '../../theme/app_colors.dart';
@@ -61,11 +60,14 @@ class ReportMenuRow extends StatelessWidget {
 
 /// 复制全文：复制 Markdown 源码（纯客户端行为）。
 void copyReportMarkdown(BuildContext context, Report report) {
-  Clipboard.setData(ClipboardData(text: report.contentMarkdown));
-  AppToast.show(context, message: context.strings.copiedAsMarkdown);
+  copyTextWithFeedback(
+    context,
+    report.contentMarkdown,
+    success: context.strings.copiedAsMarkdown,
+  );
 }
 
-/// 导出 Markdown：报告全文写入应用支持目录/exports 下的 .md 文件。
+/// The native dialog only appears after the complete document is ready.
 Future<void> exportReportMarkdown(
   BuildContext context,
   WidgetRef ref,
@@ -74,12 +76,21 @@ Future<void> exportReportMarkdown(
   // 页面可能在写盘期间关闭：先捕获 presenter，事后仍能给出反馈。
   final present = AppToast.presenter(context);
   try {
-    final directory = await ref.read(exportsDirectoryProvider.future);
-    final file = File(
-      '${directory.path}/report_${report.id}_${DateTime.now().millisecondsSinceEpoch}.md',
-    );
-    file.writeAsStringSync(report.contentMarkdown);
-    present(strings.exported(file.uri.pathSegments.last));
+    final route = ModalRoute.of(context);
+    final receipt = await ref
+        .read(fileExportProvider)
+        .save(
+          (directory) =>
+              writeReportMarkdown(directory, report.id, report.contentMarkdown),
+          active: () => context.mounted && route?.isCurrent != false,
+        );
+    if (receipt != null) {
+      present(
+        receipt.picked
+            ? strings.exportFileSaved
+            : strings.exported(receipt.name),
+      );
+    }
   } catch (_) {
     present(strings.exportFailedTryAgain);
   }

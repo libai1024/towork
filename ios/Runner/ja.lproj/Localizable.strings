@@ -2,3 +2,8 @@
 "consentBody" = "今回のリクエストに必要な会話、選択した添付ファイル、タスク、テーブル、メモリ、レポートを%@に送信します。許可は「設定」→「プライバシーと権限」で取り消せます。";
 "deny" = "今は許可しない";
 "allow" = "許可";
+"shortcut.voiceCapture.title" = "音声で1件記録";
+"shortcut.voiceCapture.shortTitle" = "音声記録";
+"shortcut.voiceCapture.description" = "ToWork を開いて音声でタスクをオフライン記録します。";
+"control.voiceCapture.title" = "音声で記録";
+"control.voiceCapture.description" = "ロック解除後に ToWork を開いて音声でタスクを記録します。";

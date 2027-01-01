@@ -1,5 +1,3 @@
-import 'dart:ui' show Color;
-
 import '../../domain/models/models.dart';
 import '../../domain/ai/provider_catalog.dart';
 import '../../domain/workspace/workspace_commands.dart';
@@ -11,14 +9,7 @@ Map<String, Object?> todoWorkspaceData(Todo todo) => {
   'priority': todo.priority.name,
   'due_at': todo.dueAt?.toUtc().toIso8601String(),
   'remind_at': todo.remindAt?.toUtc().toIso8601String(),
-  'remind_rules': [
-    for (final r in todo.remindRules)
-      {
-        'id': r.id,
-        'offset_minutes': r.offsetMinutes,
-        'absolute_at': r.absoluteAt?.toUtc().toIso8601String(),
-      },
-  ],
+  'remind_rules': [for (final rule in todo.remindRules) rule.toJson()],
   'repeat_rule': todo.repeatRule,
   'repeat_timezone': todo.repeatTimezone,
   'series_id': todo.seriesId,
@@ -34,11 +25,13 @@ Map<String, Object?> todoWorkspaceData(Todo todo) => {
   'steps': [for (final step in todo.steps) step.toJson()],
   'tags': todo.tags,
   'sort_order': todo.sortOrder,
+  if (todo.cancelledAt != null)
+    'cancelled_at': todo.cancelledAt!.toUtc().toIso8601String(),
   'completed_at': todo.completedAt?.toUtc().toIso8601String(),
 };
 Map<String, Object?> categoryWorkspaceData(Category category) => {
   'name': category.name,
-  'color_value': category.color.toARGB32(),
+  'color_value': category.colorValue,
   'icon_key': category.iconKey,
   'parent_id': category.parentId,
   'sort_order': category.sortOrder,
@@ -87,13 +80,14 @@ Todo workspaceTodo(WorkspaceEntity e) => Todo(
   sortOrder: e.data['sort_order']! as int,
   createdAt: e.createdAt.toLocal(),
   updatedAt: e.updatedAt.toLocal(),
+  cancelledAt: _date(e.data['cancelled_at']),
   completedAt: _date(e.data['completed_at']),
 );
 Category workspaceCategory(WorkspaceEntity e) => Category(
   id: e.id,
   version: e.version,
   name: e.data['name']! as String,
-  color: Color(e.data['color_value']! as int),
+  colorValue: e.data['color_value']! as int,
   iconKey: e.data['icon_key']! as String,
   parentId: e.data['parent_id'] as String?,
   sortOrder: e.data['sort_order']! as int,

@@ -15,23 +15,40 @@ class ChatAutoScroll extends StatefulWidget {
     required this.latestUserId,
     required this.child,
     this.bottomInset = 8,
+    this.initiallyFollow = true,
+    this.onFollowingChanged,
+    this.onJumpToLatest,
   });
   final ScrollController controller;
   final String sessionId;
   final String? latestUserId;
   final Widget child;
   final double bottomInset;
+  final bool initiallyFollow;
+  final ValueChanged<bool>? onFollowingChanged;
+  final VoidCallback? onJumpToLatest;
 
   @override
   State<ChatAutoScroll> createState() => _ChatAutoScrollState();
 }
 
 class _ChatAutoScrollState extends State<ChatAutoScroll> {
+  static const _atEnd = 1.0;
   bool _following = true, _scheduled = false, _applying = false;
 
   @override
   void initState() {
     super.initState();
+    _following = widget.initiallyFollow;
+    if (!_following) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !widget.controller.hasClients) return;
+        final position = widget.controller.position;
+        if (position.hasContentDimensions && position.extentAfter < _atEnd) {
+          _setFollowing(true);
+        }
+      });
+    }
     _schedule();
   }
 
@@ -43,6 +60,12 @@ class _ChatAutoScrollState extends State<ChatAutoScroll> {
       _following = true;
     }
     _schedule();
+  }
+
+  void _setFollowing(bool value) {
+    if (_following == value) return;
+    setState(() => _following = value);
+    widget.onFollowingChanged?.call(value);
   }
 
   void _schedule() {
@@ -62,13 +85,23 @@ class _ChatAutoScrollState extends State<ChatAutoScroll> {
 
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth != 0 || _applying) return false;
-    if (notification is UserScrollNotification) {
-      final following =
-          notification.direction == ScrollDirection.idle &&
-          notification.metrics.extentAfter < 80;
-      if (_following != following) setState(() => _following = following);
-      _schedule();
+    // A small deliberate scroll still means "let me read". Keyboard and
+    // scrollbar movement can emit updates without a user direction event.
+    final idle =
+        notification is ScrollEndNotification ||
+        (notification is UserScrollNotification &&
+            notification.direction == ScrollDirection.idle);
+    if (!idle &&
+        notification is! UserScrollNotification &&
+        notification is! ScrollUpdateNotification &&
+        !(notification is ScrollStartNotification &&
+            notification.dragDetails != null)) {
+      return false;
     }
+    // Extent after is zero throughout a bottom overscroll. Reattach as soon
+    // as the finger reaches the end, before a stream can advance it again.
+    _setFollowing(notification.metrics.extentAfter < _atEnd);
+    _schedule();
     return false;
   }
 
@@ -97,10 +130,12 @@ class _ChatAutoScrollState extends State<ChatAutoScroll> {
                 icon: LucideIcons.arrowDown,
                 iconSize: 18,
                 label: context.strings.scrollToLatest,
-                onTap: () {
-                  setState(() => _following = true);
-                  _schedule();
-                },
+                onTap:
+                    widget.onJumpToLatest ??
+                    () {
+                      _setFollowing(true);
+                      _schedule();
+                    },
               ),
             ),
           ),

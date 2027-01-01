@@ -1,16 +1,13 @@
+import 'package:flutter/material.dart';
 import 'package:towork/l10n/strings.dart';
 
-import 'dart:math' as math;
-
-import 'package:flutter/material.dart';
-
 import '../../app/membership_plan.dart';
-import '../../core/membership/membership_mark.dart';
-import '../../core/membership/membership_style.dart';
 import '../../core/widgets/app_pressable.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 
+/// All tiers stay in view. Short tier labels match the account badge and
+/// the full musical name is read together with the level.
 class MembershipSelector extends StatelessWidget {
   const MembershipSelector({
     super.key,
@@ -25,93 +22,84 @@ class MembershipSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final color = MembershipStyle.of(context, tier);
-    final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+    final scale = MediaQuery.textScalerOf(context).scale(15);
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 280);
+        : const Duration(milliseconds: 180);
     return LayoutBuilder(
       builder: (context, bounds) {
-        final width = math.max(bounds.maxWidth, 4 * (63 * scale + 8));
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: width,
-            child: Stack(
+        final columns = bounds.maxWidth >= 4 * (scale * 2.4 + 16) ? 4 : 2;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.fill1,
+            borderRadius: BorderRadius.circular(columns == 4 ? 28 : 21),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Positioned.fill(
-                  child: AnimatedAlign(
-                    duration: duration,
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment(-1 + tier * 2 / 3, 0),
-                    child: FractionallySizedBox(
-                      widthFactor: .25,
-                      heightFactor: 1,
-                      child: AnimatedContainer(
-                        key: const ValueKey('membership-selection-highlight'),
-                        duration: duration,
-                        curve: Curves.easeOutCubic,
-                        decoration: BoxDecoration(
-                          color: color.background,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < 4; i++)
-                      Expanded(
-                        child: Semantics(
-                          selected: tier == i,
-                          child: AppPressable(
-                            semanticLabel: context.strings.selectLabelBuild2(
-                              family.englishName(i),
-                            ),
-                            onTap: () => onChanged(i),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  MembershipMark(
-                                    plan: MembershipPlan(
-                                      family: family,
-                                      tier: i,
-                                    ),
-                                    size: 20,
+                for (int start = 0; start < 4; start += columns)
+                  Row(
+                    children: [
+                      for (int i = start; i < start + columns; i++)
+                        Expanded(
+                          child: Semantics(
+                            selected: tier == i,
+                            inMutuallyExclusiveGroup: true,
+                            value: membershipLevels[i],
+                            child: AppPressable(
+                              key: ValueKey(
+                                'membership-level-${membershipLevels[i]}',
+                              ),
+                              semanticLabel: context.strings.selectLabelBuild2(
+                                family.englishName(i),
+                              ),
+                              onTap: () => onChanged(i),
+                              borderRadius: BorderRadius.circular(22),
+                              child: ExcludeSemantics(
+                                child: AnimatedContainer(
+                                  duration: duration,
+                                  curve: Curves.easeOutCubic,
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 6,
+                                  ),
+                                  constraints: const BoxConstraints(
+                                    minHeight: 44,
+                                  ),
+                                  decoration: BoxDecoration(
                                     color: tier == i
-                                        ? color.foreground
-                                        : c.labelSecondary,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    family.englishName(i),
-                                    style: AppTextStyles.caption.copyWith(
-                                      fontWeight: FontWeight.w600,
+                                        ? c.bgPrimary
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(22),
+                                    border: Border.all(
                                       color: tier == i
-                                          ? color.foreground
-                                          : c.labelPrimary,
+                                          ? c.separator
+                                          : Colors.transparent,
+                                      width: MediaQuery.highContrastOf(context)
+                                          ? 1.5
+                                          : .5,
                                     ),
                                   ),
-                                  Text(
+                                  child: Text(
                                     membershipLevels[i],
-                                    style: AppTextStyles.caption.copyWith(
+                                    style: AppTextStyles.controlTitle.copyWith(
+                                      fontWeight: tier == i
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
                                       color: tier == i
-                                          ? color.foreground
+                                          ? c.labelPrimary
                                           : c.labelSecondary,
                                     ),
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
               ],
             ),
           ),

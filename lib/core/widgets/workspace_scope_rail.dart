@@ -115,15 +115,18 @@ class _WorkspaceScopeRailState extends State<WorkspaceScopeRail> {
               widthFactor: 1,
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  color: item.id == selectedId ? c.fill2 : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  color: item.id == selectedId ? c.brand : Colors.transparent,
                 ),
                 child: Wrap(
                   alignment: WrapAlignment.center,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 4,
+                  spacing: 6,
                   children: [
                     Text(
                       item.label,
@@ -131,7 +134,7 @@ class _WorkspaceScopeRailState extends State<WorkspaceScopeRail> {
                       overflow: TextOverflow.ellipsis,
                       style: AppTextStyles.footnote.copyWith(
                         color: item.id == selectedId
-                            ? c.labelPrimary
+                            ? c.onBrand
                             : c.labelSecondary,
                         fontWeight: item.id == selectedId
                             ? FontWeight.w600
@@ -142,7 +145,9 @@ class _WorkspaceScopeRailState extends State<WorkspaceScopeRail> {
                       Text(
                         '${item.count}',
                         style: AppTextStyles.caption.copyWith(
-                          color: c.labelSecondary,
+                          color: item.id == selectedId
+                              ? c.onBrand
+                              : c.labelSecondary,
                         ),
                       ),
                   ],
@@ -180,7 +185,7 @@ class _WorkspaceScopeRailState extends State<WorkspaceScopeRail> {
       );
     }
     return SizedBox(
-      width: 86,
+      width: 104,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(6, 4, 4, 88),
         children: [...entries, ?add],

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>ToWork · 逐页设计评审</title>
+<style>/* DESIGN */</style>
+</head>
+<body>
+<div id="review">
+  <header class="headbar">
+    <button id="brand" title="回到对话首页"></button>
+    <span class="edition">移动端设计评审</span>
+    <div class="toolbar">
+      <button id="theme"></button><button id="saved"></button>
+      <button id="export"><span></span>导出偏好</button>
+    </div>
+  </header>
+  <div class="workspace">
+    <aside class="toc">
+      <label class="lookup"><span></span><input type="search" id="search" placeholder="查找 28 个场景" aria-label="查找页面或场景"></label>
+      <nav id="index" aria-label="所有场景"></nav>
+    </aside>
+    <main id="main">
+      <div class="pager">
+        <select id="picker" aria-label="场景"></select>
+        <div class="caption">
+          <span id="group"></span>
+          <h1 id="scene-title"></h1>
+        </div>
+        <div class="cycle"><button id="back" aria-label="上一页"></button><span id="page"></span><button id="forward" aria-label="下一页"></button></div>
+      </div>
+      <div id="modes" class="choices"></div>
+      <div id="extras"></div>
+      <div id="grid"></div>
+      <div id="decision"></div>
+      <label class="notes" for="notes"><span>评审笔记</span><textarea id="notes" rows="2" maxlength="800" placeholder="可以组合不同方案，也可以记下希望保留的现有交互。"></textarea></label>
+      <div class="foot">三套方案均为静态设计稿，使用合成内容。可逐页标记偏好、记录意见，再导出 Markdown。<span id="persist"></span></div>
+      <details class="sources">
+        <summary>查看设计参考和实测范围</summary>
+        <p>对话与设置参考了 <a href="https://screensdesign.com/apps/claude-by-anthropic/" target="_blank" rel="noopener noreferrer">Claude 的 iPhone 操作记录</a>。订阅对照了引导流程、设置里的升级页和 <a href="https://note.com/kurasi_lab/n/n078d9351ab3b" target="_blank" rel="noopener noreferrer">用户拍下的四档选择页</a>。输入、模型菜单和侧栏也参考了 <a href="https://9to5google.com/2026/11/23/claude-android-material-3-update/" target="_blank" rel="noopener noreferrer">Android 实机画面</a>。参考链接需要联网。</p>
+        <p>待办、日程、报告、数据表和记忆按 ToWork 的使用流程独立设计。建议方向供下一步选稿，应用当前实现见「Android 实测」。测试使用独立数据库与合成内容，截图只包含 Flutter 应用画面。</p>
+      </details>
+    </main>
+  </div>
+</div>
+<dialog id="modal"><div class="dialog-bar"><strong></strong><button id="exit" aria-label="关闭"></button></div><div id="detail"></div></dialog>
+<!-- LICENSE -->
+<script id="payload" type="application/json">/* DATA */</script>
+<script>/* JS */</script>
+</body></html>

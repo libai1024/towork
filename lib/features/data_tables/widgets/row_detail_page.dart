@@ -9,17 +9,22 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/routes.dart';
 import '../../../core/widgets/app_empty_state.dart';
+import '../../../core/widgets/app_button.dart';
+import '../../../core/widgets/clipboard_feedback.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/workspace_nav_bar.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../app/providers.dart';
 import '../../../domain/models/models.dart';
+import '../../../domain/text_limits.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import 'badges.dart';
 import 'field_editors.dart';
 import 'formatters.dart';
+import 'optional_boolean_field.dart';
+import 'full_cell_text.dart';
 import 'repository_command.dart';
 import 'history_sheet.dart';
 import 'local_image_import_page.dart';
@@ -35,13 +40,13 @@ class RowDetailPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AppColors.of(context);
-    ref.watch(dataTableProvider);
-    final repo = ref.read(dataTableProvider.notifier);
-    final table = repo.tableById(tableId);
-    DataRow? row;
-    for (final r in repo.rowsOf(tableId)) {
-      if (r.id == rowId) row = r;
-    }
+    final snapshot = ref.watch(dataTableProvider);
+    final table = snapshot.tables
+        .where((table) => table.id == tableId)
+        .firstOrNull;
+    final row = snapshot.rows
+        .where((row) => row.tableId == tableId && row.id == rowId)
+        .firstOrNull;
 
     if (table == null || table.archived || row == null) {
       return Scaffold(
@@ -57,16 +62,13 @@ class RowDetailPage extends ConsumerWidget {
       );
     }
 
-    final firstField = table.columns.isEmpty ? null : table.columns.first.name;
-    final title = row.values[firstField] ?? context.strings.recordDetails;
-
     return Scaffold(
       backgroundColor: c.bgGround,
       body: SafeArea(
         child: Column(
           children: [
             WorkspaceNavBar(
-              title: title,
+              title: context.strings.recordDetails,
               onBack: () => context.popOrGo(AppRoutes.dataTable(tableId)),
               actions: [
                 WorkspaceToolbarGroup(
@@ -75,57 +77,71 @@ class RowDetailPage extends ConsumerWidget {
                       icon: LucideIcons.history,
                       label: context.strings.changeHistory,
                       onTap: () =>
-                          showRowHistorySheet(context, table: table, row: row!),
+                          showRowHistorySheet(context, table: table, row: row),
                     ),
                   ],
                 ),
               ],
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-                children: [
-                  Container(
-                    decoration: BoxDecoration(
-                      color: c.bgPrimary,
-                      borderRadius: AppRadii.brLg,
-                    ),
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < table.columns.length; i++) ...[
-                          if (i > 0)
-                            Divider(
-                              indent: 16,
-                              height: 0.5,
-                              thickness: 0.5,
-                              color: c.separator,
-                            ),
-                          _FieldRow(
-                            table: table,
-                            row: row,
-                            column: table.columns[i],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (ref.watch(localWorkspaceSessionProvider) != null)
-                    RowImageSources(rowId: row.id),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        context.strings.updated(relativeTime(row.updatedAt)),
-                        style: AppTextStyles.caption.copyWith(
-                          color: c.labelTertiary,
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                    sliver: DecoratedSliver(
+                      decoration: BoxDecoration(
+                        color: c.fill1,
+                        borderRadius: AppRadii.brPanel,
+                      ),
+                      sliver: SliverList.separated(
+                        itemCount: table.columns.length,
+                        separatorBuilder: (_, _) => Divider(
+                          indent: 16,
+                          endIndent: 16,
+                          height: .5,
+                          thickness: .5,
+                          color: c.separator,
+                        ),
+                        itemBuilder: (context, i) => _FieldRow(
+                          table: table,
+                          row: row,
+                          column: table.columns[i],
                         ),
                       ),
-                      if (row.source == DataChangeSource.ai) ...[
-                        const SizedBox(width: 6),
-                        const AiBadge(),
-                      ],
-                    ],
+                    ),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                      child: Column(
+                        children: [
+                          if (ref.watch(localWorkspaceSessionProvider) != null)
+                            RowImageSources(
+                              rowId: row.id,
+                              version: row.version,
+                            ),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                context.strings.updated(
+                                  relativeTime(row.updatedAt),
+                                ),
+                                style: AppTextStyles.caption.copyWith(
+                                  color: c.labelTertiary,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                              if (row.source == DataChangeSource.ai)
+                                const AiBadge(),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -157,9 +173,11 @@ class _FieldRow extends ConsumerWidget {
     final label = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          column.name,
-          style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+        Flexible(
+          child: Text(
+            column.name,
+            style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+          ),
         ),
         if (column.isRequired)
           Text(
@@ -170,64 +188,115 @@ class _FieldRow extends ConsumerWidget {
     );
 
     if (isBool) {
-      final value = raw == 'true';
+      void save(String value) {
+        runDataCommand(context, () async {
+          await ref
+              .read(businessUiCommandsProvider)
+              .updateCell(table, row, column.name, value);
+          if (!context.mounted) return;
+          HapticFeedback.lightImpact();
+          AppToast.show(context, message: context.strings.saved);
+        });
+      }
+
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Row(
-          children: [
-            Expanded(child: label),
-            Switch(
-              value: value,
-              activeTrackColor: c.brand,
-              onChanged: (v) {
-                runDataCommand(context, () async {
-                  await ref
-                      .read(businessUiCommandsProvider)
-                      .updateCell(table, row, column.name, boolRaw(v));
-                  if (!context.mounted) return;
-                  HapticFeedback.lightImpact();
-                  AppToast.show(context, message: context.strings.saved);
-                });
-              },
-            ),
-          ],
-        ),
+        child: column.isRequired
+            ? Row(
+                children: [
+                  Expanded(child: label),
+                  Switch(
+                    value: raw == 'true',
+                    activeTrackColor: c.brand,
+                    onChanged: (v) => save(boolRaw(v)),
+                  ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  label,
+                  const SizedBox(height: 6),
+                  OptionalBooleanField(value: raw, onChanged: save),
+                ],
+              ),
       );
     }
 
     final display = formatCellValue(column, raw);
-    return AppPressable(
+    final longText =
+        (column.fieldType == DataFieldType.text ||
+            column.fieldType == DataFieldType.selection) &&
+        (display.length > 48 || display.contains('\n'));
+    final primary = column == table.columns.first;
+    final stacked =
+        primary ||
+        longText ||
+        column.name.length > 8 ||
+        display.length > 16 ||
+        MediaQuery.textScalerOf(context).scale(16) >= 22;
+    final style = (primary ? AppTextStyles.display : AppTextStyles.body)
+        .copyWith(color: display.isEmpty ? c.labelTertiary : c.labelPrimary);
+    final value = Text(
+      display.isEmpty ? context.strings.notSet : shortenLabel(display, 200),
+      style: isNumericColumn(column) ? tabularStyle(style) : style,
+      textAlign: stacked ? TextAlign.start : TextAlign.end,
+      maxLines: longText ? 4 : null,
+      overflow: longText ? TextOverflow.ellipsis : null,
+    );
+    final arrow = Icon(
+      LucideIcons.chevronRight,
+      size: 16,
+      color: c.labelQuaternary,
+    );
+    final editor = AppPressable(
       onTap: () => _edit(context, ref),
-      borderRadius: AppRadii.brLg,
+      onLongPress: raw.isEmpty
+          ? null
+          : () => copyTextWithFeedback(context, raw),
+      borderRadius: AppRadii.brPanel,
       semanticLabel: context.strings.editCategorylist(column.name),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Expanded(flex: 2, child: label),
-            Expanded(
-              flex: 3,
-              child: Text(
-                display.isEmpty ? context.strings.notSet : display,
-                style: isNumericColumn(column)
-                    ? tabularStyle(
-                        AppTextStyles.body.copyWith(color: c.labelPrimary),
-                      )
-                    : AppTextStyles.body.copyWith(
-                        color: display.isEmpty
-                            ? c.labelTertiary
-                            : c.labelPrimary,
-                      ),
-                textAlign: TextAlign.right,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+        padding: EdgeInsets.fromLTRB(16, 16, 16, longText ? 0 : 16),
+        child: stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: label),
+                      const SizedBox(width: 8),
+                      arrow,
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  value,
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(flex: 2, child: label),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 3, child: value),
+                  const SizedBox(width: 4),
+                  arrow,
+                ],
               ),
-            ),
-            const SizedBox(width: 4),
-            Icon(LucideIcons.chevronRight, size: 16, color: c.labelQuaternary),
-          ],
-        ),
       ),
+    );
+    if (!longText) return editor;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        editor,
+        AppButton(
+          label: context.strings.viewFullCell,
+          type: AppButtonType.ghost,
+          icon: LucideIcons.expand,
+          onPressed: () =>
+              showFullCellText(context, label: column.name, value: raw),
+        ),
+      ],
     );
   }
 
@@ -236,9 +305,12 @@ class _FieldRow extends ConsumerWidget {
       context,
       column: column,
       current: row.values[column.name],
-      onSave: (value) => ref
-          .read(businessUiCommandsProvider)
-          .updateCell(table, row, column.name, value),
+      onSave: (value) async {
+        if (value == (row.values[column.name] ?? '')) return;
+        await ref
+            .read(businessUiCommandsProvider)
+            .updateCell(table, row, column.name, value);
+      },
     );
     if (result == null || !context.mounted) return;
     if (result == (row.values[column.name] ?? '')) return;

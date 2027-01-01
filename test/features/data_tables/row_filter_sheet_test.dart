@@ -93,6 +93,40 @@ Future<void> _openSheet(WidgetTester tester, Widget home) async {
 }
 
 void main() {
+  for (final size in [const Size(844, 390), const Size(320, 544)]) {
+    testWidgets('键盘与大字号下保留筛选输入且可应用 ${size.width}', (tester) async {
+      final applied = <List<RowFilterCondition>>[];
+      await _openSheet(tester, _sheetLauncher(_filterableTable(), applied.add));
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      tester.view.physicalSize = size;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('添加条件'));
+      await tester.pumpAndSettle();
+      final input = find.byType(TextField);
+      await tester.ensureVisible(input);
+      await tester.enterText(input, '保留');
+      await tester.pumpAndSettle();
+      for (final inset in [size.height - 154, 0.0, size.height - 154]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(tester.testTextInput.isVisible, isTrue);
+        expect(tester.widget<TextField>(input).controller!.text, '保留');
+        await tester.ensureVisible(input);
+        await tester.pumpAndSettle();
+        expect(input.hitTestable(), findsOneWidget);
+        expect(find.text('应用筛选').hitTestable(), findsOneWidget);
+      }
+      await tester.tap(find.text('应用筛选'));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(applied.single.single.value, '保留');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('演示模式下表详情页不显示筛选条件入口', (tester) async {
     final repo = _seededRepo();
     tester.view.physicalSize = const Size(430, 932);
@@ -247,8 +281,7 @@ void main() {
     await tester.tap(find.text('添加条件'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), ' 茅台 ');
-    // 先等输入触发的重建落盘，再点操作 chip，避免读到旧条件对象。
-    await tester.pumpAndSettle();
+    // 同一帧切换操作也必须读取最新的输入。
     // 两张卡都有“包含”操作；第二张卡在树中靠后。
     await tester.tap(find.text('包含').last);
     await tester.pumpAndSettle();
@@ -266,6 +299,48 @@ void main() {
     expect(status.op, 'eq');
     expect(status.value, '待办');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('删除同列的第一条条件，保留第二条的输入内容和操作', (tester) async {
+    final applied = <List<RowFilterCondition>>[];
+    await _openSheet(tester, _sheetLauncher(_filterableTable(), applied.add));
+    for (final keyword in ['第一项', '第二项']) {
+      await tester.tap(find.text('添加条件'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, keyword);
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(_chip('包含').last);
+    await tester.pumpAndSettle();
+    await tester.tap(_pressable('移除此条件').first);
+    await tester.pumpAndSettle();
+    final controller = tester
+        .widget<TextField>(find.byType(TextField))
+        .controller!;
+    expect(controller.text, '第二项');
+    await tester.tap(find.text('应用筛选'));
+    await tester.pumpAndSettle();
+    final condition = applied.single.single;
+    expect(condition.op, 'contains');
+    expect(condition.value, '第二项');
+  });
+
+  testWidgets('重复点击已选列，保留已经填写的条件', (tester) async {
+    final applied = <List<RowFilterCondition>>[];
+    await _openSheet(tester, _sheetLauncher(_filterableTable(), applied.add));
+    await tester.tap(find.text('添加条件'));
+    await tester.pumpAndSettle();
+    await tester.tap(_chip('包含'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), ' 保留 ');
+    await tester.pump();
+    await tester.tap(_chip('名称'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('应用筛选'));
+    await tester.pumpAndSettle();
+    expect(applied.single, hasLength(1));
+    expect(applied.single.single.op, 'contains');
+    expect(applied.single.single.value, '保留');
   });
 
   testWidgets('未填值的条件不参与应用', (tester) async {

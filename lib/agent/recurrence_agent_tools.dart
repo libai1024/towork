@@ -24,6 +24,47 @@ class RecurrenceAgentTools {
     'remind_rules',
   };
 
+  static const routineArgs = {
+    'routine_group',
+    'routine_catch_up',
+    'routine_lead_days',
+  };
+
+  static RoutineConfig? _parseRoutineArgs(JsonObject args) {
+    if (!args.keys.any(routineArgs.contains)) return null;
+    final rawGroup = args['routine_group'];
+    String? group;
+    if (rawGroup != null) {
+      if (rawGroup is! String ||
+          rawGroup.trim().isEmpty ||
+          rawGroup.length > 80 ||
+          rawGroup.contains('\u0000')) {
+        throw const AgentFailure(AgentFailureCode.invalid);
+      }
+      group = rawGroup.trim();
+    }
+    final rawCatchUp = args['routine_catch_up'];
+    var catchUp = RoutineCatchUp.all;
+    if (rawCatchUp != null) {
+      catchUp = switch (rawCatchUp) {
+        'all' => RoutineCatchUp.all,
+        'latest' => RoutineCatchUp.latest,
+        _ => throw const AgentFailure(AgentFailureCode.invalid),
+      };
+    }
+    final rawLead = args['routine_lead_days'];
+    var leadDays = RoutineConfig.defaultMonthlyLeadDays;
+    if (rawLead != null) {
+      if (rawLead is! int ||
+          rawLead < 0 ||
+          rawLead > RoutineConfig.maxLeadDays) {
+        throw const AgentFailure(AgentFailureCode.invalid);
+      }
+      leadDays = rawLead;
+    }
+    return RoutineConfig(group: group, catchUp: catchUp, leadDays: leadDays);
+  }
+
   static void _keys(
     JsonObject args,
     Set<String> allowed,
@@ -40,6 +81,7 @@ class RecurrenceAgentTools {
     required JsonObject args,
     required String callId,
     required String planId,
+    bool requireReview = false,
     required String inputId,
     required String sourceModel,
     String? sourceProvider,
@@ -66,7 +108,11 @@ class RecurrenceAgentTools {
             ],
             if (name == 'todo_repeat_update') 'patch',
           };
-    _keys(args, {...required, if (create) ...fields}, required);
+    _keys(args, {
+      ...required,
+      if (create) ...fields,
+      if (create || start) ...routineArgs,
+    }, required);
     final id = create ? 'at_$planId' : args['id'];
     if (id is! String) throw const AgentFailure(AgentFailureCode.invalid);
     validateWorkspaceId(id);
@@ -155,6 +201,7 @@ class RecurrenceAgentTools {
         timezone: args['repeat_timezone']! as String,
         operationId: planId,
         through: through,
+        routine: _parseRoutineArgs(args),
       );
     } else if (deleting) {
       command = planner.delete(id, scope: scope, operationId: planId);
@@ -211,6 +258,7 @@ class RecurrenceAgentTools {
           ? 'current'
           : 'current_and_future',
       'target_id': id,
+      if (requireReview) 'requires_review': true,
       'recurrence_intent': {
         'args': args,
         'plan_id': planId,
@@ -253,6 +301,7 @@ class RecurrenceAgentTools {
       name: call['name']! as String,
       args: args,
       callId: call['tool_call_id']! as String,
+      requireReview: call['requires_review'] == true,
       planId: intent['plan_id']! as String,
       inputId: intent['input_id']! as String,
       sourceModel: intent['source_model'] as String? ?? '',

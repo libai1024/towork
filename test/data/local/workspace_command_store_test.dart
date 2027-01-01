@@ -69,6 +69,126 @@ void main() {
       throwsA(isA<WorkspaceFailure>().having((e) => e.code, 'code', code));
 
   test(
+    'only cancelling writes the time, restore and undo preserve history',
+    () async {
+      var at = now;
+      store = SqliteWorkspaceCommandStore(db, clock: () => at);
+      await run('new', [todo('t')]);
+      await run('cancel', [
+        todo('t', version: 1, patch: {'status': 'cancelled'}),
+      ]);
+      final initial = workspaceTodo((await store.load()).todos.single);
+      expect(initial.cancelledAt?.toUtc(), now);
+      at = now.add(const Duration(days: 8));
+      await run('rename', [
+        todo(
+          't',
+          version: 2,
+          patch: todoWorkspaceData(initial.copyWith(title: '新标题')),
+        ),
+      ]);
+      expect(
+        workspaceTodo((await store.load()).todos.single).cancelledAt?.toUtc(),
+        now,
+      );
+      await run('resume', [
+        todo('t', version: 3, patch: {'status': 'pending'}),
+      ]);
+      expect(
+        (await store.load()).todos.single.data,
+        isNot(contains('cancelled_at')),
+      );
+      await store.undo('resume', operationId: 'undo_resume');
+      expect(
+        workspaceTodo((await store.load()).todos.single).cancelledAt?.toUtc(),
+        now,
+      );
+      await expectLater(
+        run('forge', [
+          todo('t', version: 5, patch: {'cancelled_at': at.toIso8601String()}),
+        ]),
+        failure(WorkspaceFailureCode.validation),
+      );
+      await run('done', [
+        todo('t', version: 5, patch: {'status': 'done'}),
+      ]);
+      expect(
+        workspaceTodo((await store.load()).todos.single).cancelledAt,
+        isNull,
+      );
+    },
+  );
+
+  test(
+    'legacy cancellation uses only contiguous audit evidence, never edit time',
+    () async {
+      await run('add', [todo('t')]);
+      await run('cancel', [
+        todo('t', version: 1, patch: {'status': 'cancelled'}),
+      ]);
+      await db.customStatement(
+        "UPDATE work_todos SET payload=json_remove(payload, '\$.cancelled_at')",
+      );
+      store = SqliteWorkspaceCommandStore(
+        db,
+        clock: () => now.add(const Duration(days: 20)),
+      );
+      await run('rename', [
+        todo('t', version: 2, patch: {'title': '保留旧时间'}),
+      ]);
+      expect(
+        workspaceTodo((await store.load()).todos.single).cancelledAt?.toUtc(),
+        now,
+      );
+      expect(
+        workspaceTodo((await store.watch().first).todos.single).cancelledAt
+            ?.toUtc(),
+        now,
+      );
+      expect(
+        (await db.select(db.workTodos).getSingle()).payload,
+        isNot(contains('cancelled_at')),
+      );
+      await db.customStatement(
+        "DELETE FROM workspace_operations WHERE operation_id='cancel'",
+      );
+      expect(
+        workspaceTodo((await store.load()).todos.single).cancelledAt,
+        isNull,
+      );
+    },
+  );
+
+  test('损坏的历史不影响加载，缺少取消前状态时保留未知时间', () async {
+    await run('add', [todo('t')]);
+    await run('cancel', [
+      todo('t', version: 1, patch: {'status': 'cancelled'}),
+    ]);
+    await db.customStatement(
+      "UPDATE work_todos SET payload=json_remove(payload, '\$.cancelled_at')",
+    );
+    // A malformed item in a different receipt must not break a valid chain.
+    await db.customStatement(
+      "UPDATE workspace_operations SET changes=? WHERE operation_id='add'",
+      [
+        jsonEncode(['broken', null, 7]),
+      ],
+    );
+    expect(
+      workspaceTodo((await store.load()).todos.single).cancelledAt?.toUtc(),
+      now,
+    );
+    // A gap in the cancellation evidence leaves the original time unknown.
+    await db.customStatement(
+      "UPDATE workspace_operations SET changes=json_remove(changes, '\$[0].before.data.status') WHERE operation_id='cancel'",
+    );
+    expect(
+      workspaceTodo((await store.watch().first).todos.single).cancelledAt,
+      isNull,
+    );
+  });
+
+  test(
     'repeat timezone survives codec, reopen, rule edits and atomic undo',
     () async {
       await run('repeat-create', [
@@ -119,7 +239,7 @@ void main() {
     () async {
       for (final (index, patch) in <Map<String, Object?>>[
         {'repeat_rule': 'FREQ=DAILY;INTERVAL=0'},
-        {'repeat_rule': 'FREQ=MONTHLY;BYDAY=1MO'},
+        {'repeat_rule': 'FREQ=MONTHLY;BYDAY=6MO'},
         {'repeat_rule': 'FREQ=DAILY', 'repeat_timezone': 'PST'},
       ].indexed) {
         await expectLater(
@@ -139,7 +259,7 @@ void main() {
       await run('legacy-create', [todo('legacy')]);
       final data = {...(await store.load()).todos.single.data};
       data.remove('repeat_timezone');
-      data['repeat_rule'] = 'FREQ=MONTHLY;BYDAY=1MO';
+      data['repeat_rule'] = 'FREQ=MONTHLY;BYDAY=6MO';
       await db.customStatement(
         'UPDATE work_todos SET payload = ? WHERE id = ?',
         [jsonEncode(data), 'legacy'],
@@ -151,7 +271,7 @@ void main() {
       ]);
       expect(
         (await store.load()).todos.single.data['repeat_rule'],
-        'FREQ=MONTHLY;BYDAY=1MO',
+        'FREQ=MONTHLY;BYDAY=6MO',
       );
       await run('legacy-reset', [
         todo('legacy', version: 2, patch: {'repeat_rule': 'FREQ=DAILY'}),

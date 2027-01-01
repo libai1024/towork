@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_capture_widget_title">音声で記録</string>
+    <string name="voice_capture_widget_subtitle">タップして録音</string>
+    <string name="voice_capture_widget_description">ホーム画面から1タップでタスクを音声記録</string>
+    <string name="voice_capture_widget_content_description">音声で記録、タップして ToWork で録音を開始</string>
+</resources>

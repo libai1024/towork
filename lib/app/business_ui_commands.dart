@@ -98,18 +98,7 @@ class BusinessUiCommands {
       );
     }
     final id = newWorkspaceId('table');
-    final localColumns = [
-      for (final f in columns)
-        DataColumnDef(
-          id: newWorkspaceId('field'),
-          name: f.name,
-          type: f.type,
-          isRequired: f.isRequired,
-          enumOptions: f.enumOptions,
-          unit: f.unit,
-          scale: f.scale,
-        ),
-    ];
+    final localColumns = columns.map(_newField).toList();
     final draft = DataTableDef(
       id: id,
       name: name,
@@ -122,18 +111,7 @@ class BusinessUiCommands {
         'description': description,
         'icon_key': iconKey,
         'type_id': typeId,
-        'fields': [
-          for (final f in localColumns)
-            {
-              'id': f.id,
-              'name': f.name,
-              'type': f.fieldType.name,
-              'required': f.isRequired,
-              'options': f.enumOptions,
-              'unit': f.unit,
-              if (f.fieldType == DataFieldType.money) 'scale': f.scale,
-            },
-        ],
+        'fields': localColumns.map(_fieldEntry).toList(),
       }),
       for (final values in seedRows)
         _action(WorkspaceEntityKind.dataRow, newWorkspaceId('row'), {
@@ -158,13 +136,42 @@ class BusinessUiCommands {
     'archived': true,
   }, () => store.archiveTable(table.id));
 
-  int fieldUsageCount(DataTableDef table, String fieldKey) =>
-      store.fieldUsageCount(table.id, fieldKey);
+  Future<void> unarchiveTable(DataTableDef table) => _changeTable(table, {
+    'archived': false,
+  }, () => store.unarchiveTable(table.id));
+
+  Iterable<WorkspaceEntity> _rows(DataTableDef table) => session!
+      .snapshot
+      .dataRows
+      .where((row) => row.data['table_id'] == table.id);
+
+  Iterable<WorkspaceEntity> _rowsWithField(
+    DataTableDef table,
+    String fieldKey,
+  ) =>
+      _rows(table)
+          .where((row) => (row.data['values']! as Map).containsKey(fieldKey));
+
+  // Production also needs to remove explicit null cells. The display
+  // projection intentionally omits those, so count the stored keys.
+  int fieldUsageCount(DataTableDef table, String fieldKey) => session == null
+      ? store.fieldUsageCount(table.id, fieldKey)
+      : _rowsWithField(table, fieldKey).length;
 
   /// Production rows store values keyed by field ID; a field edit changes the
   /// table entity and, when needed, row values in one atomic command.
-  Map<String, Object?> _fieldEntry(DataColumnDef field, {String? id}) => {
-    'id': id ?? field.id,
+  DataColumnDef _newField(DataColumnDef field) => DataColumnDef(
+    id: newWorkspaceId('field'),
+    name: field.name,
+    type: field.type,
+    isRequired: field.isRequired,
+    enumOptions: field.enumOptions,
+    unit: field.unit,
+    scale: field.scale,
+  );
+
+  Map<String, Object?> _fieldEntry(DataColumnDef field) => {
+    'id': field.id,
     'name': field.name,
     'type': field.fieldType.name,
     'required': field.isRequired,
@@ -220,20 +227,12 @@ class BusinessUiCommands {
     }
     _tableCurrent(table);
     final entity = _tableEntity(table);
-    final id = newWorkspaceId('field');
-    final entry = _fieldEntry(field, id: id);
+    final added = _newField(field);
     final fields = [
       ...(entity.data['fields']! as List).cast<Map<String, Object?>>(),
-      entry,
+      _fieldEntry(added),
     ];
-    final rows = session!.snapshot.entities.values
-        .where(
-          (e) =>
-              e.kind == WorkspaceEntityKind.dataRow &&
-              !e.isDeleted &&
-              e.data['table_id'] == table.id,
-        )
-        .toList();
+    final rows = _rows(table);
     // A required field must not leave existing rows invalid; the same atomic
     // command backfills every row with the user-provided value.
     if (field.isRequired &&
@@ -242,25 +241,15 @@ class BusinessUiCommands {
       throw const WorkspaceFailure(WorkspaceFailureCode.validation);
     }
     final appliesBackfill = backfillValue != null && backfillValue.isNotEmpty;
+    if (appliesBackfill && rows.length + 1 > WorkspaceCommand.maxActions) {
+      throw const WorkspaceFailure(WorkspaceFailureCode.validation);
+    }
     // [businessInputValues] parses the UI string into the canonical cell form
     // (bool/datetime/decimal) against the post-change schema.
     final backfill = !appliesBackfill
         ? const <String, Object?>{}
         : businessInputValues(
-            table.copyWith(
-              columns: [
-                ...table.columns,
-                DataColumnDef(
-                  name: field.name,
-                  type: field.type,
-                  isRequired: field.isRequired,
-                  enumOptions: field.enumOptions,
-                  unit: field.unit,
-                  id: id,
-                  scale: field.scale,
-                ),
-              ],
-            ),
+            table.copyWith(columns: [...table.columns, added]),
             {field.name: backfillValue},
           );
     final receipt = await _commit([
@@ -268,13 +257,16 @@ class BusinessUiCommands {
         'fields': fields,
         'schema_version': (entity.data['schema_version']! as int) + 1,
       }, version: entity.version),
-      for (final row in rows)
-        _action(WorkspaceEntityKind.dataRow, row.id, {
-          'values': {
-            ...row.data['values']! as Map<String, Object?>,
-            ...backfill,
-          },
-        }, version: row.version),
+      // Adding an empty column is a schema-only operation. Do not touch
+      // row versions, update times, history or the transaction action limit.
+      if (appliesBackfill)
+        for (final row in rows)
+          _action(WorkspaceEntityKind.dataRow, row.id, {
+            'values': {
+              ...row.data['values']! as Map<String, Object?>,
+              ...backfill,
+            },
+          }, version: row.version),
     ]);
     return _undoable(receipt);
   });
@@ -310,18 +302,8 @@ class BusinessUiCommands {
     if (fields.length == original.length) {
       throw const WorkspaceFailure(WorkspaceFailureCode.validation);
     }
-    final affected = session!.snapshot.entities.values
-        .where(
-          (e) =>
-              e.kind == WorkspaceEntityKind.dataRow &&
-              !e.isDeleted &&
-              e.data['table_id'] == table.id &&
-              (e.data['values']! as Map).containsKey(fieldKey),
-        )
-        .toList();
-    // FC1 bounds one command at 500 actions; refuse a doomed batch up front
-    // with a specific message instead of the generic limit failure.
-    if (affected.length + 1 > 500) {
+    final affected = _rowsWithField(table, fieldKey).toList();
+    if (affected.length + 1 > WorkspaceCommand.maxActions) {
       throw const WorkspaceFailure(WorkspaceFailureCode.validation);
     }
     final receipt = await _commit([
@@ -374,17 +356,8 @@ class BusinessUiCommands {
           );
         }
         _tableCurrent(table);
-        final rows = session!.snapshot.entities.values
-            .where(
-              (e) =>
-                  e.kind == WorkspaceEntityKind.dataRow &&
-                  !e.isDeleted &&
-                  e.data['table_id'] == table.id,
-            )
-            .toList();
-        // Same FC1 action bound as field removal; refuse oversized batches up
-        // front with a readable failure.
-        if (rows.length + 1 > 500) {
+        final rows = _rows(table).toList();
+        if (rows.length + 1 > WorkspaceCommand.maxActions) {
           throw const WorkspaceFailure(WorkspaceFailureCode.validation);
         }
         final receipt = await _commit([
@@ -436,6 +409,7 @@ class BusinessUiCommands {
       table,
       e.data['values']! as Map<String, Object?>,
     ),
+    createdAt: e.createdAt.toLocal(),
     updatedAt: e.updatedAt.toLocal(),
     source: e.data['source'] == 'ai'
         ? DataChangeSource.ai
@@ -506,7 +480,11 @@ class BusinessUiCommands {
       store.rollbackTo(row.id, log.id);
       return;
     }
-    if (log.rowId != row.id || log.persistedValues == null) {
+    final table = store.tableById(row.tableId);
+    if (table == null ||
+        !log.canRestoreTo(table) ||
+        log.rowId != row.id ||
+        log.persistedValues == null) {
       throw const WorkspaceFailure(WorkspaceFailureCode.validation);
     }
     await _commit([

@@ -38,14 +38,32 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
     return MemoryEntry(
       id: record.id,
       content: record.content,
-      type: kind?.semanticType ?? MemoryType.fact,
+      type: MemoryKind.resolve(record.kindId)?.semanticType ?? MemoryType.fact,
       customTypeId: kind == null ? record.kindId : null,
       source: record.source == MemoryPersistSource.ai
           ? MemorySource.ai
           : MemorySource.manual,
-      sourceSessionId: record.sourceSessionId,
+      reviewStatus: record.reviewStatus,
+      occurredAt: record.occurredAt,
+      entities: record.entities,
+      sourceMessageId: record.sourceMessageId,
+      sourceSessionId: record.sourceTarget.sessionId ?? record.sourceSessionId,
+      sourceSessionTitle: record.sourceTarget.sessionTitle,
+      sourceTodoId: record.sourceTodoId,
+      sourceRecordId: record.sourceRecordId,
+      sourceCaptureId: record.sourceCaptureId,
+      sourceTarget: record.sourceTarget,
       confidence: record.confidence,
       expiresAt: record.expiresAt,
+      topicKey: record.topicKey,
+      scope: record.scope,
+      aliases: record.aliases,
+      pinned: record.pinned,
+      useCount: record.useCount,
+      lastUsedAt: record.lastUsedAt,
+      supersededBy: record.supersededBy,
+      correction: record.replaces != null,
+      version: record.version,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     );
@@ -67,13 +85,25 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
     required String content,
     required MemoryType type,
     String? customTypeId,
+    DateTime? occurredAt,
+    List<MemoryEntityRef> entities = const [],
     DateTime? expiresAt,
+    String? topicKey,
+    String scope = 'global',
+    List<String> aliases = const [],
+    bool pinned = false,
   }) async {
     final kindId = customTypeId ?? type.name;
     final write = await _persistence.remember(
       content: content,
       kindId: kindId,
+      occurredAt: occurredAt,
+      entities: entities,
       expiresAt: expiresAt,
+      topicKey: topicKey,
+      scope: scope,
+      aliases: aliases,
+      pinned: pinned,
     );
     await load();
     return state.firstWhere((e) => e.id == write.memoryId);
@@ -84,10 +114,42 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
       entry.id,
       content: entry.content,
       kindId: _kindId(entry),
+      occurredAt: entry.occurredAt,
       expiresAt: entry.expiresAt,
-      expectedVersion: _versions[entry.id],
+      pinned: entry.pinned,
+      expectedVersion: entry.version,
     );
     await load();
+  }
+
+  /// Submits a versioned batch confirm or discard. Reloads the latest list on
+  /// both success and conflict so stale views refresh immediately.
+  Future<void> reviewBatch(
+    List<MemoryVersionTarget> targets,
+    MemoryReviewDecision decision,
+  ) async {
+    try {
+      await _persistence.reviewBatch(
+        targets,
+        decision: decision,
+        expectedEpoch: _epoch,
+      );
+      await load();
+    } catch (_) {
+      try {
+        await load();
+      } catch (_) {}
+      rethrow;
+    }
+  }
+
+  Future<MemorySourceTarget> resolveSource(String id) async {
+    final resolved = await _persistence.resolveSource(id);
+    final current = state.where((e) => e.id == id).firstOrNull;
+    if (current?.sourceTarget?.available != resolved.available) {
+      await load();
+    }
+    return resolved;
   }
 
   /// Production undo re-remembers the content under a new id; epoch guards in
@@ -139,6 +201,11 @@ final setMemoryPausedProvider = Provider<Future<void> Function(bool)>((ref) {
         await preferences.save({'memory_paused': value});
       } else {
         await persistence.setPaused(value);
+        // Pausing advances the epoch. Refresh the open inbox before its next
+        // versioned action, including discards that remain available while paused.
+        if (alive && ref.exists(memoryVaultProvider)) {
+          await ref.read(memoryVaultProvider).valueOrNull?.load();
+        }
       }
       if (alive) ref.invalidate(memoryPausedViewProvider);
     });

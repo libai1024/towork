@@ -1,7 +1,11 @@
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:flutter/material.dart' hide DataRow;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/chat/business_panel_page.dart';
+import 'package:towork/app/navigation_requests.dart';
+import 'package:towork/app/routes.dart';
+import 'package:towork/core/agent/agent_table_results.dart';
 import 'package:towork/data/repositories/category_repository.dart';
 import 'package:towork/l10n/strings.dart';
 import 'package:towork/app/providers.dart';
@@ -122,8 +126,12 @@ void main() {
   ) async {
     final categories = CategoryRepository(
       initial: [
-        const Category(id: 'property', name: '物业', color: Colors.blue),
-        const Category(id: 'office', name: '行政', color: Colors.green),
+        Category(
+          id: 'property',
+          name: '物业',
+          colorValue: Colors.blue.toARGB32(),
+        ),
+        Category(id: 'office', name: '行政', colorValue: Colors.green.toARGB32()),
       ],
     );
     await mount(
@@ -247,6 +255,76 @@ void main() {
     },
   );
 
+  testWidgets('写入卡只展示已提交的行，读取当前值并交接精确的表与行', (t) async {
+    final destinations = <String>[];
+    final navigation = AppNavigationRequests()..attach(destinations.add);
+    final table = DataTableDef(
+      id: 'ledger',
+      name: '支出',
+      createdAt: now,
+      columns: [DataColumnDef(id: 'amount', name: '金额', type: 'money')],
+    );
+    final rows = [
+      for (var i = 0; i < 7; i++)
+        DataRow(
+          id: 'row_$i',
+          tableId: table.id,
+          values: {'金额': '$i.00'},
+          updatedAt: now,
+        ),
+    ];
+    final data = DataTableRepository(
+      initial: DataTableBundle(tables: [table], rows: rows, logs: []),
+    );
+    await mount(
+      t,
+      AgentTableResults(
+        changes: [
+          (tableId: table.id, rowId: null, created: false, deleted: false),
+          for (final row in rows.skip(1))
+            (tableId: table.id, rowId: row.id, created: true, deleted: false),
+        ],
+      ),
+      [
+        dataTableProvider.overrideWith((_) => data),
+        appNavigationRequestsProvider.overrideWithValue(navigation),
+      ],
+    );
+    expect(find.text('支出'), findsOneWidget);
+    expect(find.textContaining('¥0.00'), findsNothing);
+    expect(find.textContaining('¥1.00'), findsOneWidget);
+    expect(find.textContaining('¥6.00'), findsNothing);
+    data.renameTable('ledger', '出行费用');
+    data.updateCell('row_1', '金额', '12345.61');
+    await t.pumpAndSettle();
+    expect(find.text('出行费用'), findsOneWidget);
+    expect(find.textContaining('¥12,345.61'), findsOneWidget);
+    final first = find.byKey(const ValueKey('result-row-row_1'));
+    await t.tap(find.byKey(const ValueKey('result-table-ledger')));
+    await t.tap(first);
+    await t.pumpAndSettle();
+    expect(destinations, [
+      AppRoutes.dataTable('ledger'),
+      AppRoutes.dataRow('ledger', 'row_1'),
+    ]);
+    data.deleteRow('row_1');
+    await t.pumpAndSettle();
+    expect(first, findsNothing);
+    expect(find.text('这条记录已删除'), findsOneWidget);
+    data.insertRowRaw(rows[1]);
+    await t.pumpAndSettle();
+    expect(first, findsOneWidget);
+    expect(find.textContaining('¥1.00'), findsOneWidget);
+    await t.tap(find.bySemanticsLabel('下一页'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('¥6.00'), findsOneWidget);
+    data.archiveTable('ledger');
+    await t.pumpAndSettle();
+    expect(find.text('数据表不存在或已归档'), findsOneWidget);
+    expect(find.byKey(const ValueKey('result-table-ledger')), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets(
     'five rows per page, opens the precise row and requests approval',
     (t) async {
@@ -255,7 +333,7 @@ void main() {
         'type': 'business_rows',
         'query': <String, Object?>{
           'table_id': 'book',
-          'field_ids': ['sku', 'status'],
+          'field_ids': ['sku', 'status', 'instant'],
         },
         'action': {'field_id': 'status', 'value': '已付款'},
       })!;
@@ -265,6 +343,7 @@ void main() {
         createdAt: now,
         columns: [
           DataColumnDef(id: 'sku', name: '项目', type: 'text'),
+          DataColumnDef(id: 'instant', name: '登记时间', type: 'datetime'),
           DataColumnDef(
             id: 'status',
             name: '状态',
@@ -278,11 +357,16 @@ void main() {
           DataRow(
             id: 'r$i',
             tableId: 'book',
-            values: {'项目': '物品 $i', '状态': '未付款'},
+            values: {
+              '项目': '物品 $i',
+              '状态': '未付款',
+              if (i == 4 || i == 6) '登记时间': '2026-01-01T16:00:00.000Z',
+            },
             updatedAt: now,
           ),
       ];
       (String, String)? selected;
+      final paths = <String>[];
       await mount(
         t,
         AiBusinessPanel(
@@ -299,6 +383,9 @@ void main() {
               initial: DataTableBundle(tables: [table], rows: rows, logs: []),
             ),
           ),
+          appNavigationRequestsProvider.overrideWithValue(
+            AppNavigationRequests()..attach(paths.add),
+          ),
           businessPanelPageProvider.overrideWith(
             (_, key) async => (
               total: 7,
@@ -307,6 +394,11 @@ void main() {
           ),
         ],
       );
+      final local = DateFormat('yyyy-MM-dd HH:mm')
+          .format(DateTime.utc(2026, 1, 1, 16).toLocal());
+      expect(find.text(local), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('open-business-table-book')));
+      expect(paths, [AppRoutes.dataTable('book')]);
       expect(find.text('物品 4'), findsOneWidget);
       expect(find.text('物品 5'), findsNothing);
       await t.tap(find.bySemanticsLabel('下一页'));
@@ -314,6 +406,9 @@ void main() {
       await t.tap(find.text('物品 6'));
       await t.pumpAndSettle();
       expect(selected, isNull);
+      await t.tap(find.byKey(const ValueKey('open-business-row-r6')));
+      expect(paths.last, AppRoutes.dataRow('book', 'r6'));
+      expect(find.text(local), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('business-propose')));
       await t.pumpAndSettle();
       expect(selected, ('将「物品 6」的状态改为已付款。', 'r6'));

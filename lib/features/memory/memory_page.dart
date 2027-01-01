@@ -1,8 +1,6 @@
 import 'package:towork/l10n/repository_messages.dart';
 import 'package:towork/l10n/strings.dart';
 
-import '../../app/memory_persistence_provider.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,14 +9,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../app/memory_persistence_provider.dart';
 import '../../app/providers.dart';
+import '../../app/workspace_clock.dart';
 import '../../app/memory_type_providers.dart';
 import '../../app/routes.dart';
-import '../../app/workspace_state.dart';
+import '../../core/widgets/app_confirm_dialog.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/app_pressable.dart';
 import '../../core/widgets/app_skeleton.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/clipboard_feedback.dart';
 import '../../core/widgets/workspace_bottom_bar.dart';
 import '../../core/widgets/workspace_dock_layer.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
@@ -30,8 +31,11 @@ import '../../theme/app_text_styles.dart';
 import 'view_models/memory_library.dart';
 import 'widgets/memory_detail_sheet.dart';
 import 'widgets/memory_edit_sheet.dart';
+import 'widgets/memory_inbox_view.dart';
+import 'widgets/memory_kind_label.dart';
 import 'widgets/memory_list_row.dart';
 import 'widgets/memory_sheets.dart';
+import 'widgets/memory_source_navigation.dart';
 import 'widgets/memory_type_sheet.dart';
 
 part 'memory_list_content.dart';
@@ -57,6 +61,9 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
   void Function()? _detachVault;
   List<MemoryEntry> _vaultEntries = const [];
   bool _vaultSynced = false;
+  final Set<String> _selectedPending = <String>{};
+  MemoryBatchConflictBannerData? _reviewConflict;
+  bool _reviewingBatch = false;
 
   @override
   void dispose() {
@@ -78,9 +85,14 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     _vault = vault;
     _vaultEntries = const [];
     _vaultSynced = false;
+    _selectedPending.clear();
+    _reviewConflict = null;
     if (vault != null) {
       _detachVault = vault.addListener((entries) {
         if (!mounted) return;
+        _selectedPending.retainWhere(
+          (id) => entries.any((e) => e.id == id && e.isPendingReview),
+        );
         if (_vaultSynced) {
           setState(() => _vaultEntries = entries);
         } else {
@@ -95,6 +107,8 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
       switch (failure.code) {
         MemoryPersistenceFailureCode.paused =>
           context.strings.memoryIsPausedResumeItInSettings,
+        MemoryPersistenceFailureCode.sourceUnavailable =>
+          context.strings.memorySourceUnavailable,
         MemoryPersistenceFailureCode.validation =>
           context.strings.invalidContentOrType,
         _ => context.strings.couldntSaveTryAgain,
@@ -159,181 +173,112 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     }
   }
 
-  Future<void> _openEditor({MemoryEntry? existing}) async {
-    final vault = _vault;
-    if (existing == null) {
-      if (await _memoryPaused()) {
-        if (mounted) {
-          AppToast.show(
-            context,
-            message: context.strings.resumeMemoryToAddAnItem,
-          );
+  void _dismissConflict() => setState(() => _reviewConflict = null);
+  void _openInbox() => setState(() => _typeFilter = 'inbox');
+
+  void _togglePendingSelection(String id) {
+    setState(() {
+      if (!_selectedPending.remove(id)) _selectedPending.add(id);
+    });
+  }
+
+  void _toggleSelectAllPending(List<MemoryEntry> visible) {
+    setState(() {
+      final allSelected =
+          visible.isNotEmpty &&
+          visible.every((entry) => _selectedPending.contains(entry.id));
+      if (allSelected) {
+        for (final entry in visible) {
+          _selectedPending.remove(entry.id);
         }
+      } else {
+        for (final entry in visible) {
+          _selectedPending.add(entry.id);
+        }
+      }
+    });
+  }
+
+  Future<void> _reviewSelected(
+    List<MemoryEntry> visible,
+    MemoryReviewDecision decision,
+  ) async {
+    final targets = [
+      for (final entry in visible)
+        if (_selectedPending.contains(entry.id)) entry,
+    ];
+    if (targets.isEmpty) return;
+    await _reviewEntries(targets, decision);
+  }
+
+  Future<void> _reviewEntries(
+    List<MemoryEntry> targets,
+    MemoryReviewDecision decision,
+  ) async {
+    final vault = _vault;
+    if (vault == null || _reviewingBatch || targets.isEmpty) return;
+    if (decision == MemoryReviewDecision.discard) {
+      final l = context.strings;
+      final accepted = await showAppConfirmDialog(
+        context,
+        title: l.memoryReviewDiscardTitle(targets.length),
+        message: l.memoryReviewDiscardWarning,
+        confirmLabel: l.memoryReviewDiscardCount(targets.length),
+        destructive: true,
+      );
+      if (!accepted || !mounted || _reviewingBatch || vault != _vault) return;
+    }
+    final beforeById = {for (final entry in targets) entry.id: entry.content};
+    final versionTargets = <MemoryVersionTarget>[
+      for (final entry in targets)
+        (id: entry.id, expectedVersion: entry.version),
+    ];
+    setState(() {
+      _reviewingBatch = true;
+      _reviewConflict = null;
+    });
+    try {
+      await vault.reviewBatch(versionTargets, decision);
+      if (!mounted) return;
+      setState(() {
+        _reviewingBatch = false;
+        for (final entry in targets) {
+          _selectedPending.remove(entry.id);
+        }
+      });
+      final l = context.strings;
+      AppToast.show(
+        context,
+        message: decision == MemoryReviewDecision.confirm
+            ? l.memoryReviewConfirmedToast(targets.length)
+            : l.memoryReviewDiscardedToast(targets.length),
+      );
+    } on MemoryPersistenceFailure catch (failure) {
+      if (!mounted) return;
+      if (failure.code == MemoryPersistenceFailureCode.versionConflict ||
+          failure.code == MemoryPersistenceFailureCode.sourceUnavailable ||
+          failure.code == MemoryPersistenceFailureCode.epochChanged) {
+        setState(() {
+          _reviewingBatch = false;
+          _selectedPending.clear();
+          _reviewConflict = MemoryBatchConflictBannerData(
+            epochChanged:
+                failure.code == MemoryPersistenceFailureCode.epochChanged,
+            items: [
+              for (final item in failure.conflicts)
+                (
+                  id: item.id,
+                  before: beforeById[item.id] ?? item.id,
+                  reason: item.reason,
+                  after: item.currentContent,
+                ),
+            ],
+          );
+        });
         return;
       }
-    }
-    if (!mounted) return;
-    final production = vault != null;
-    final draft = await showMemoryEditSheet(
-      context,
-      existing: existing,
-      // 生产模式仅内建 4 类；自定义类型是演示目录的能力。
-      kinds: vault == null ? ref.read(memoryTypesProvider) : MemoryKind.builtIn,
-      initialKindId: _typeFilter == 'all' ? null : _typeFilter,
-      onSave: production ? (value) => _saveVaultDraft(existing, value) : null,
-    );
-    if (draft == null || !mounted) return;
-    // 生产模式已在 onSave 内落库并提示；此处只服务演示内存 store。
-    if (production) return;
-    final repo = ref.read(memoryListProvider.notifier);
-    if (existing == null) {
-      repo.addManual(
-        content: draft.content,
-        type: draft.type,
-        customTypeId: draft.customTypeId,
-        expiresAt: draft.expiresAt,
-      );
-      AppToast.show(context, message: context.strings.remembered);
-    } else {
-      repo.updateEntry(
-        existing.copyWith(
-          content: draft.content,
-          type: draft.type,
-          customTypeId: draft.customTypeId,
-          expiresAt: draft.expiresAt,
-          updatedAt: DateTime.now(),
-        ),
-      );
-      AppToast.show(context, message: context.strings.updatedOpeneditor);
-    }
-  }
-
-  /// 生产模式保存：成功后弹层才关闭；失败由弹层保留输入并已弹出提示。
-  Future<bool> _saveVaultDraft(MemoryEntry? existing, MemoryDraft draft) {
-    return _runVault(
-      (v) => existing == null
-          ? v.addManual(
-              content: draft.content,
-              type: draft.type,
-              customTypeId: draft.customTypeId,
-              expiresAt: draft.expiresAt,
-            )
-          : v.updateEntry(
-              existing.copyWith(
-                content: draft.content,
-                type: draft.type,
-                customTypeId: draft.customTypeId,
-                expiresAt: draft.expiresAt,
-                updatedAt: DateTime.now(),
-              ),
-            ),
-      successMessage: existing == null
-          ? context.strings.remembered
-          : context.strings.updatedOpeneditor,
-    );
-  }
-
-  Future<void> _openDetail(MemoryEntry entry) async {
-    final kinds = _vault == null
-        ? ref.read(memoryTypesProvider)
-        : MemoryKind.builtIn;
-    final matching = kinds.where((kind) => kind.id == entry.typeScopeId);
-    final action = await showMemoryDetailSheet(
-      context,
-      entry: entry,
-      typeLabel: matching.isEmpty
-          ? localizedBuiltin(entry.typeLabel)
-          : matching.first.isBuiltIn
-          ? localizedBuiltin(matching.first.label)
-          : matching.first.label,
-    );
-    if (!mounted || action == null) return;
-    switch (action) {
-      case MemoryDetailAction.edit:
-        await _openEditor(existing: entry);
-      case MemoryDetailAction.delete:
-        await _deleteEntry(entry);
-      case MemoryDetailAction.source:
-        _openSourceSession(entry);
-      case MemoryDetailAction.copy:
-        await copyMemoryContent(entry.content);
-        if (mounted) AppToast.show(context, message: context.strings.copied);
-    }
-  }
-
-  Future<void> _deleteEntry(MemoryEntry entry) async {
-    final confirmed = await showDeleteMemoryConfirm(context);
-    if (!confirmed || !mounted) return;
-    HapticFeedback.mediumImpact();
-    final vault = _vault;
-    if (vault == null) {
-      final repository = ref.read(memoryListProvider.notifier);
-      final removed = repository.removeById(entry.id);
-      if (removed == null) return;
-      AppToast.show(
-        context,
-        message: context.strings.deleted,
-        actionLabel: context.strings.undo,
-        duration: const Duration(seconds: 5),
-        onAction: () {
-          if (repository.mounted) repository.insertAt(removed.$2, removed.$1);
-        },
-      );
-      return;
-    }
-    final deleted = await _runVault((v) => v.remove(entry.id));
-    if (!deleted || !mounted) return;
-    // 生产撤销 = 重新记住内容（新 ID），由 addManual 走完整写入校验。
-    AppToast.show(
-      context,
-      message: context.strings.deleted,
-      actionLabel: context.strings.rememberAgain,
-      duration: const Duration(seconds: 5),
-      onAction: () => unawaited(() async {
-        try {
-          await vault.addManual(
-            content: entry.content,
-            type: entry.type,
-            customTypeId: entry.customTypeId,
-            expiresAt: entry.expiresAt,
-          );
-        } on MemoryPersistenceFailure catch (failure) {
-          if (mounted) {
-            AppToast.show(context, message: _vaultFailureMessage(failure));
-          }
-        }
-      }()),
-    );
-  }
-
-  Future<void> _onLongPressMenu(MemoryEntry entry) async {
-    HapticFeedback.mediumImpact();
-    final action = await showMemoryActionSheet(context);
-    if (action == null || !mounted) return;
-    switch (action) {
-      case MemoryCardAction.edit:
-        await _openEditor(existing: entry);
-      case MemoryCardAction.copy:
-        await copyMemoryContent(entry.content);
-        if (mounted) AppToast.show(context, message: context.strings.copied);
-      case MemoryCardAction.delete:
-        await _deleteEntry(entry);
-    }
-  }
-
-  void _openSourceSession(MemoryEntry entry) {
-    final sessionId = entry.sourceSessionId;
-    final sessions = ref.read(sessionListProvider);
-    final exists = sessionId != null && sessions.any((s) => s.id == sessionId);
-    if (exists) {
-      ref.read(currentSessionIdProvider.notifier).state = sessionId;
-      context.go(AppRoutes.home);
-    } else {
-      // 来源会话已删除（§6.4）。
-      AppToast.show(
-        context,
-        message: context.strings.originalChatNoLongerExists,
-      );
+      setState(() => _reviewingBatch = false);
+      AppToast.show(context, message: _vaultFailureMessage(failure));
     }
   }
 
@@ -371,6 +316,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     );
   }
 
+  /// Opens source and retention filters and applies changes if confirmed.
   Future<void> _openMoreFilters() async {
     final result = await showMoreFilterSheet(
       context,
@@ -385,6 +331,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     }
   }
 
+  /// Dispatches library-wide filter, rules, and hold-to-clear actions.
   Future<void> _openMore() async {
     final action = await showMemoryLibraryMenu(context);
     if (!mounted) return;
@@ -421,7 +368,7 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     final library = MemoryLibrary(
       entries: all,
       kinds: kinds,
-      now: DateTime.now(),
+      now: ref.watch(workspaceClockProvider).now,
       selectedId: _typeFilter,
       query: _query,
       source: _sourceFilter,
@@ -429,96 +376,102 @@ class _MemoryPageState extends ConsumerState<MemoryPage> {
     );
     return Scaffold(
       backgroundColor: c.bgGround,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(64),
-        child: SafeArea(
-          bottom: false,
-          child: WorkspaceNavBar(
-            title: context.strings.memoryLibrary,
-            onBack: () =>
-                context.canPop() ? context.pop() : context.go(AppRoutes.home),
-            actions: [
-              WorkspaceToolbarGroup(
-                children: [
-                  WorkspaceToolbarAction(
-                    icon: paused ? LucideIcons.shieldOff : LucideIcons.brain,
-                    label: context.strings.memoryOffModeIs(
-                      paused ? context.strings.onLabel : context.strings.close,
-                    ),
-                    active: paused,
-                    onTap: ready && pauseView.hasValue && !pauseView.hasError
-                        ? () => _togglePaused(paused)
-                        : null,
-                  ),
-                  WorkspaceToolbarAction(
-                    icon: LucideIcons.ellipsis,
-                    label: context.strings.moreActions,
-                    active:
-                        _sourceFilter != null ||
-                        _expiryFilter != MemoryExpiryFilter.all,
-                    onTap: ready ? _openMore : null,
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
       body: SafeArea(
-        top: false,
-        child: WorkspaceDockLayer(
-          content: (_, clearance) => Column(
-            children: [
-              if (paused) _pausedBanner(c),
-              Expanded(
-                child: WorkspaceScopeLayout(
-                  items: [
-                    WorkspaceScopeItem(
-                      id: 'all',
-                      label: context.strings.allLabel,
-                      count: library.counts['all'],
-                    ),
-                    for (final kind in kinds)
-                      WorkspaceScopeItem(
-                        id: kind.id,
-                        label: kind.isBuiltIn
-                            ? localizedBuiltin(kind.label)
-                            : kind.label,
-                        count: library.counts[kind.id],
+        child: Column(
+          children: [
+            WorkspaceNavBar(
+              title: context.strings.memoryLibrary,
+              onBack: () =>
+                  context.canPop() ? context.pop() : context.go(AppRoutes.home),
+              actions: [
+                WorkspaceToolbarGroup(
+                  children: [
+                    WorkspaceToolbarAction(
+                      icon: paused ? LucideIcons.shieldOff : LucideIcons.brain,
+                      label: context.strings.memoryOffModeIs(
+                        paused
+                            ? context.strings.onLabel
+                            : context.strings.close,
                       ),
+                      active: paused,
+                      onTap: ready && pauseView.hasValue && !pauseView.hasError
+                          ? () => _togglePaused(paused)
+                          : null,
+                    ),
+                    WorkspaceToolbarAction(
+                      icon: LucideIcons.ellipsis,
+                      label: context.strings.moreActions,
+                      active:
+                          _sourceFilter != null ||
+                          _expiryFilter != MemoryExpiryFilter.all,
+                      onTap: ready ? _openMore : null,
+                    ),
                   ],
-                  selectedId: _typeFilter,
-                  onSelected: (id) => setState(() => _typeFilter = id),
-                  onAdd: ready && vault == null ? _addType : null,
-                  child: vaultAsync.hasError
-                      ? AppEmptyState(
-                          icon: LucideIcons.cloudOff,
-                          title: context.strings.couldntLoadMemories,
-                          actionLabel: context.strings.retry,
-                          onAction: () => ref.invalidate(memoryVaultProvider),
-                        )
-                      : !vaultAsync.hasValue
-                      ? _skeleton(clearance)
-                      : _list(library, all.isEmpty, clearance),
+                ),
+              ],
+            ),
+            Expanded(
+              child: WorkspaceDockLayer(
+                content: (_, clearance) => Column(
+                  children: [
+                    if (paused) _pausedBanner(c),
+                    Expanded(
+                      child: WorkspaceScopeLayout(
+                        items: [
+                          if (vault != null || library.totalPendingCount > 0)
+                            WorkspaceScopeItem(
+                              id: 'inbox',
+                              label: context.strings.memoryInboxTab,
+                              count: library.counts['inbox'],
+                            ),
+                          WorkspaceScopeItem(
+                            id: 'all',
+                            label: context.strings.allLabel,
+                            count: library.counts['all'],
+                          ),
+                          for (final kind in kinds)
+                            WorkspaceScopeItem(
+                              id: kind.id,
+                              label: kind.displayLabel,
+                              count: library.counts[kind.id],
+                            ),
+                        ],
+                        selectedId: _typeFilter,
+                        onSelected: (id) => setState(() => _typeFilter = id),
+                        onAdd: ready && vault == null ? _addType : null,
+                        child: vaultAsync.hasError
+                            ? AppEmptyState(
+                                icon: LucideIcons.cloudOff,
+                                title: context.strings.couldntLoadMemories,
+                                actionLabel: context.strings.retry,
+                                onAction: () =>
+                                    ref.invalidate(memoryVaultProvider),
+                              )
+                            : !vaultAsync.hasValue
+                            ? _skeleton(clearance)
+                            : _list(library, all.isEmpty, paused, clearance),
+                      ),
+                    ),
+                  ],
+                ),
+                dock: WorkspaceBottomBar(
+                  searchController: _searchController,
+                  focusNode: _searchFocus,
+                  hint: context.strings.searchMemories,
+                  addLabel: context.strings.newMemory,
+                  onAdd: ready ? _openEditor : null,
+                  onClear: _clearSearch,
+                  onSearchChanged: (value) {
+                    setState(() {});
+                    _debounce?.cancel();
+                    _debounce = Timer(const Duration(milliseconds: 250), () {
+                      if (mounted) setState(() => _query = value);
+                    });
+                  },
                 ),
               ),
-            ],
-          ),
-          dock: WorkspaceBottomBar(
-            searchController: _searchController,
-            focusNode: _searchFocus,
-            hint: context.strings.searchMemories,
-            addLabel: context.strings.newMemory,
-            onAdd: ready ? _openEditor : null,
-            onClear: _clearSearch,
-            onSearchChanged: (value) {
-              setState(() {});
-              _debounce?.cancel();
-              _debounce = Timer(const Duration(milliseconds: 250), () {
-                if (mounted) setState(() => _query = value);
-              });
-            },
-          ),
+            ),
+          ],
         ),
       ),
     );

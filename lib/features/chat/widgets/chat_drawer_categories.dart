@@ -18,7 +18,6 @@ extension _ChatDrawerCategories on _ChatDrawerState {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final palette = WinterHomePalette.of(context);
     return AppPressable(
-      semanticLabel: label,
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: Container(
@@ -41,8 +40,12 @@ extension _ChatDrawerCategories on _ChatDrawerState {
         child: Row(
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 18, color: c.labelSecondary),
-              const SizedBox(width: 8),
+              Icon(
+                icon,
+                size: widget.desktop ? 18 : 20,
+                color: muted ? c.labelSecondary : c.labelPrimary,
+              ),
+              SizedBox(width: widget.desktop ? 8 : 14),
             ],
             Expanded(
               child: Text(
@@ -50,34 +53,57 @@ extension _ChatDrawerCategories on _ChatDrawerState {
                 style: AppTextStyles.body.copyWith(
                   color: muted ? c.labelTertiary : c.labelPrimary,
                 ),
-                maxLines: 1,
+                maxLines: widget.desktop ? 1 : null,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            if (trailing != null)
+            if (trailing != null) ...[
+              const SizedBox(width: 6),
               Text(
                 trailing,
-                style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
+                style: AppTextStyles.caption.copyWith(color: c.accentText),
               ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  String _group(DateTime date) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final days = today
-        .difference(DateTime(date.year, date.month, date.day))
-        .inDays;
-    return days <= 0
-        ? context.strings.today
-        : days == 1
-        ? context.strings.yesterdayGroup
-        : days < 7
-        ? context.strings.lastDays
-        : context.strings.earlier;
+  Widget _destinations(AppColors c, Uri route, bool winter) {
+    if (!widget.desktop) {
+      return Column(
+        key: const ValueKey('sidebar-destinations'),
+        children: [
+          for (final (icon, label, path) in workspaceEntries)
+            _row(
+              c,
+              icon: icon,
+              label: label,
+              onTap: () => _go(path),
+              selected: route.path.startsWith(path),
+            ),
+        ],
+      );
+    }
+    final style = winter ? AppTextStyles.body : AppTextStyles.footnote;
+    final size = MediaQuery.textScalerOf(context).scale(style.fontSize!);
+    // Reserve two *scaled* lines plus the icon, gap and vertical breathing room.
+    final extent = (winter ? 34 : 32) + (size * style.height!).ceil() * 2;
+    return GridView.count(
+      key: const ValueKey('sidebar-feature-grid'),
+      padding: winter ? const EdgeInsets.only(top: 12) : EdgeInsets.zero,
+      crossAxisCount: 3,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: winter ? 8 : 2,
+      crossAxisSpacing: 4,
+      mainAxisExtent: extent.toDouble(),
+      children: [
+        for (final (icon, label, path) in workspaceEntries)
+          _feature(c, icon, label, path, route.path.startsWith(path)),
+      ],
+    );
   }
 
   Widget _feature(
@@ -89,12 +115,15 @@ extension _ChatDrawerCategories on _ChatDrawerState {
   ) {
     final winter = widget.desktop && PlushEdgeScope.referenceHomeOf(context);
     return AppPressable(
-      semanticLabel: label,
       borderRadius: BorderRadius.circular(10),
       onTap: () => _go(path),
       child: Container(
         decoration: BoxDecoration(
-          color: selected ? c.fill2 : Colors.transparent,
+          color: selected
+              ? c.fill2
+              : winter
+              ? Colors.transparent
+              : c.bgSecondary,
           borderRadius: BorderRadius.circular(10),
         ),
         child: Column(
@@ -102,26 +131,26 @@ extension _ChatDrawerCategories on _ChatDrawerState {
           children: [
             Icon(
               icon,
-              size: 21,
+              size: 22,
               color: selected
                   ? c.labelPrimary
                   : winter
                   ? c.labelPrimary.withValues(alpha: .88)
                   : c.labelSecondary,
             ),
-            const SizedBox(height: 7),
+            const SizedBox(height: 6),
             Text(
               label,
               maxLines: 2,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
-              style: (winter ? AppTextStyles.body : AppTextStyles.caption)
+              style: (winter ? AppTextStyles.body : AppTextStyles.footnote)
                   .copyWith(
                     color: selected
                         ? c.labelPrimary
                         : winter
                         ? WinterHomePalette.of(context).secondary
-                        : c.labelSecondary,
+                        : c.labelPrimary,
                     fontWeight: winter ? FontWeight.w500 : null,
                   ),
             ),

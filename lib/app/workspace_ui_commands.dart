@@ -137,7 +137,7 @@ class WorkspaceUiCommands {
           newTodos,
           (e) => e.id,
           (e) => e.version,
-          todoWorkspaceData,
+          (todo) => workspaceWriteFields(todoWorkspaceData(todo)),
         );
         if (actions.isEmpty) return UiWorkspaceChange(value, () async {});
         final receipt = await local.execute(
@@ -314,6 +314,27 @@ class WorkspaceUiCommands {
 
   Future<void> updateTodo(Todo todo) async {
     await run((t, c) => t.updateTodo(todo));
+  }
+
+  /// A detail picker can outlive the blur save of its title or note. Apply
+  /// its choice to the receipt of that save, never to the captured snapshot.
+  /// Changes to other properties still require reviewing the latest record.
+  Todo forPropertyEdit(Todo displayed) {
+    final current = todos.byId(displayed.id);
+    if (current == null) {
+      throw const WorkspaceFailure(WorkspaceFailureCode.notFound);
+    }
+    if (!identical(current, displayed)) {
+      final rebased = displayed.copyWith(
+        title: current.title,
+        note: current.note,
+      );
+      if (canonicalWorkspaceJson(todoWorkspaceData(rebased)) !=
+          canonicalWorkspaceJson(todoWorkspaceData(current))) {
+        throw const WorkspaceFailure(WorkspaceFailureCode.versionConflict);
+      }
+    }
+    return current;
   }
 
   Future<UiWorkspaceChange<int>> editTodoFields(

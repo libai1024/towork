@@ -1,6 +1,5 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/cupertino.dart';
 
 import '../../widgets/glass_surface.dart';
 
@@ -10,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../widgets/app_button.dart';
 import '../../widgets/app_pressable.dart';
 import '../../widgets/app_sheet.dart';
+import '../../widgets/app_switch.dart';
 import '../../../app/providers.dart';
 import '../../workspace_actions.dart';
 import '../../../domain/workspace/workspace_commands.dart';
@@ -148,7 +148,7 @@ class _CategoryEditSheetState extends ConsumerState<CategoryEditSheet> {
         if (editing == null) {
           return repo.createCategory(
             name: name,
-            color: _color,
+            colorValue: _color.toARGB32(),
             iconKey: _iconKey,
             parentId: _parentId,
           );
@@ -159,7 +159,7 @@ class _CategoryEditSheetState extends ConsumerState<CategoryEditSheet> {
         repo.updateCategory(
           editing.id,
           name: name,
-          color: _color,
+          colorValue: _color.toARGB32(),
           iconKey: _iconKey,
         );
         if (_parentId != editing.parentId &&
@@ -430,23 +430,12 @@ class _CategoryEditSheetState extends ConsumerState<CategoryEditSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          height: 48,
-          child: Row(
-            children: [
-              Text(
-                context.strings.archiveCategory,
-                style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-              ),
-              const Spacer(),
-              CupertinoSwitch(
-                value: _archived,
-                activeTrackColor: c.brand,
-                inactiveTrackColor: c.fill3,
-                onChanged: (v) => setState(() => _archived = v),
-              ),
-            ],
-          ),
+        AppSwitchRow(
+          minSize: 48,
+          label: context.strings.archiveCategory,
+          style: AppTextStyles.body.copyWith(color: c.labelPrimary),
+          value: _archived,
+          onChanged: _saving ? null : (v) => setState(() => _archived = v),
         ),
         Text(
           context.strings.hidesThisCategoryWhenCreatingTasksIts,

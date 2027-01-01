@@ -27,14 +27,14 @@ class PlushEdgeScope extends InheritedWidget {
 
   final bool quietInwardEdges;
 
-  static bool _quietInwardEdges(BuildContext context) =>
+  static bool isHomeOf(BuildContext context) =>
       context
           .dependOnInheritedWidgetOfExactType<PlushEdgeScope>()
           ?.quietInwardEdges ??
       false;
 
   static bool referenceHomeOf(BuildContext context) =>
-      AppSkinTheme.edgeOf(context) != null && _quietInwardEdges(context);
+      AppSkinTheme.edgeOf(context) != null && isHomeOf(context);
 
   @override
   bool updateShouldNotify(PlushEdgeScope oldWidget) =>

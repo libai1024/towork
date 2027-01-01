@@ -86,9 +86,11 @@ class BusinessQueries {
     'type_id': table.data['type_id'],
     'field_count': fields(table).length,
   };
+  static const maxQueryLength = 200;
+
   static String search(Map<String, Object?> args) {
     final query = args['query'] ?? '';
-    if (query is! String || query.length > 200) _invalid();
+    if (query is! String || query.length > maxQueryLength) _invalid();
     return query.toLowerCase();
   }
 

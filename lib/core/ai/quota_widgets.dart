@@ -10,28 +10,47 @@ import '../../domain/settings/model_accounts.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radii.dart';
 import '../../theme/app_text_styles.dart';
+import 'model_account_labels.dart';
 
 /// 额度的文字与进度条表达，设置页、模型选择器和侧栏共用，保证三处说法一致。
 
 /// 「2 小时 5 分后重置」。已过期或未知时返回 null。
-String? quotaResetLabel(DateTime? resetAt, DateTime now) {
-  if (resetAt == null) return null;
+String? quotaResetLabel(
+  DateTime? resetAt,
+  DateTime now, {
+  bool cooldown = false,
+}) {
+  if (resetAt == null || !resetAt.isAfter(now)) return null;
   final left = resetAt.difference(now);
-  if (left.isNegative) return null;
-  if (left.inMinutes < 1) return strings.resetsSoon;
-  if (left.inHours < 1) return strings.resetsInMin(left.inMinutes);
-  if (left.inHours < 24) {
-    final minutes = left.inMinutes % 60;
-    return minutes == 0
-        ? strings.resetsInHr(left.inHours)
-        : strings.resetsInHrMin(left.inHours, minutes);
+  if (left.inMinutes < 1) {
+    return cooldown ? strings.cooldownEndsSoon : strings.resetsSoon;
   }
-  return strings.resetsInDays(left.inDays);
+  final duration = [
+    if (left.inDays > 0) strings.windowDays(left.inDays),
+    if (left.inHours % 24 > 0) strings.windowHours(left.inHours % 24),
+    if (left.inDays == 0 && left.inMinutes % 60 > 0)
+      strings.windowMinutes(left.inMinutes % 60),
+  ].join(strings.localeName == 'ja' ? '' : ' ');
+  return cooldown
+      ? strings.cooldownEndsIn(duration)
+      : strings.quotaResetsIn(duration);
+}
+
+/// Keep the extremes honest. Rounding partial credit to 0% or 100% would
+/// contradict the routing decision for the very last request.
+String quotaPercent(double ratio) {
+  if (ratio <= 0) return '0';
+  if (ratio >= 1) return '100';
+  if (ratio < .01) return '<1';
+  if (ratio > .99) return '>99';
+  return (ratio * 100).round().toString();
 }
 
 /// 余额文本：`¥12.34`。未知币种按原样跟在后面。
 String balanceLabel(double balance, String? currency) {
-  final amount = balance.toStringAsFixed(2);
+  final amount = balance != 0 && balance.abs() < .01
+      ? balance.toStringAsPrecision(3)
+      : balance.toStringAsFixed(2);
   return switch (currency) {
     'CNY' || null => '¥$amount',
     'USD' => '\$$amount',
@@ -44,34 +63,36 @@ String balanceLabel(double balance, String? currency) {
 String accountStatusLabel(ModelAccount account, DateTime now) {
   if (!account.hasCredential) return strings.noKey;
   if (account.coolingAt(now)) {
-    final until = quotaResetLabel(account.cooldownUntil, now);
-    final reason = account.cooldownReason ?? strings.unavailable;
-    return until == null
-        ? reason
-        : '$reason ${until.replaceAll(strings.reset, strings.restore)}';
+    final until = quotaResetLabel(account.cooldownUntil, now, cooldown: true);
+    final reason = modelPauseReason(account.cooldownReason);
+    return until == null ? reason : strings.modelPauseStatus(reason, until);
   }
-  final quota = account.quota;
+  final quota = account.quota?.currentAt(now);
   if (quota != null) {
+    if (quota.balanceDepleted) {
+      return strings.balance(balanceLabel(quota.balance!, quota.currency));
+    }
     final tightest = quota.tightest;
     if (tightest != null) {
-      final left = (tightest.remainingRatio * 100).round();
+      final left = quotaPercent(tightest.remainingRatio);
       return strings.left(_windowLabel(tightest.label), left);
     }
     if (quota.balance != null) {
       return strings.balance(balanceLabel(quota.balance!, quota.currency));
     }
+    if (account.quota!.hasModelReading) return strings.quotaPeriodEnded;
   }
   return account.descriptor.accessLabel;
 }
 
-/// 额度是否值得警示：剩余不足两成、已用尽，或处于冷却。
+/// 额度是否值得警示：剩余不超过两成、已用尽，或处于冷却。
 bool accountNeedsAttention(ModelAccount account, DateTime now) {
   if (!account.hasCredential || account.coolingAt(now)) return true;
-  final quota = account.quota;
+  final quota = account.quota?.currentAt(now);
   if (quota == null) return false;
   if (quota.exhausted) return true;
   final tightest = quota.tightest;
-  return tightest != null && tightest.remainingRatio < .2;
+  return tightest != null && tightest.usedRatio >= .8;
 }
 
 /// 细进度条：已用部分为陶土橙，接近用尽时转为警示色。
@@ -125,42 +146,42 @@ class QuotaWindowMeter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final used = (window.usedRatio.clamp(0.0, 1.0) * 100).round();
+    if (!window.isCurrentAt(now)) return const SizedBox.shrink();
+    final used = quotaPercent(window.usedRatio);
     final reset = quotaResetLabel(window.resetAt, now);
     final style = AppTextStyles.caption.copyWith(color: c.labelSecondary);
     return Semantics(
       label: context.strings.quotaUsed(
         _windowLabel(window.label),
         used,
-        reset == null ? '' : '，$reset',
+        reset == null ? '' : ' $reset',
       ),
       excludeSemantics: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 6,
-                  children: [
-                    Text(
-                      _windowLabel(window.label),
-                      style: style.copyWith(color: c.labelPrimary),
-                    ),
-                    if (!dense && reset != null) Text(reset, style: style),
-                  ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 2,
+              children: [
+                Text(
+                  _windowLabel(window.label),
+                  style: style.copyWith(color: c.labelPrimary),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                context.strings.used(used),
-                style: style.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                if (!dense && reset != null) Text(reset, style: style),
+                Text(
+                  context.strings.used(used),
+                  style: style.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           SizedBox(height: dense ? 2 : 4),
           QuotaMeter(usedRatio: window.usedRatio),
@@ -186,32 +207,37 @@ class AccountQuotaBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final quota = account.quota;
+    final quota = account.quota?.currentAt(now);
     final caption = AppTextStyles.caption.copyWith(color: c.labelSecondary);
-    if (quota == null) {
+    if (quota == null || !quota.hasReading) {
       return Text(
-        account.descriptor.quota == QuotaSource.none
+        account.quota?.hasReading == true
+            ? context.strings.quotaPeriodEnded
+            : account.descriptor.quota == QuotaSource.none
             ? context.strings.checkQuotaInTheProviderConsole
             : context.strings.quotaNotCheckedYet,
         style: caption,
       );
     }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (!quota.hasModelReading && account.quota!.hasModelReading)
+          Text(context.strings.quotaPeriodEnded, style: caption),
         for (var i = 0; i < quota.windows.length; i++) ...[
           if (i > 0) SizedBox(height: dense ? 4 : 6),
           QuotaWindowMeter(window: quota.windows[i], now: now, dense: dense),
         ],
         if (quota.balance != null) ...[
           if (quota.windows.isNotEmpty) SizedBox(height: dense ? 4 : 6),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            runSpacing: 2,
             children: [
-              Expanded(
-                child: Text(context.strings.accountBalance, style: caption),
-              ),
-              const SizedBox(width: 6),
+              Text(context.strings.accountBalance, style: caption),
               Text(
                 balanceLabel(quota.balance!, quota.currency),
                 style: AppTextStyles.body.copyWith(
@@ -235,6 +261,7 @@ class CompactQuotaWindows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (windows.isEmpty) return const SizedBox.shrink();
     final sorted = [...windows];
     int order(QuotaWindow window) => switch (window.label) {
       '5 小时' => 0,
@@ -246,7 +273,8 @@ class CompactQuotaWindows extends StatelessWidget {
     sorted.sort((a, b) => order(a).compareTo(order(b)));
     return LayoutBuilder(
       builder: (context, bounds) {
-        final minCell = MediaQuery.textScalerOf(context).scale(62);
+        final caption = AppTextStyles.caption.fontSize!;
+        final minCell = MediaQuery.textScalerOf(context).scale(caption) * 7;
         final width = math.max(
           bounds.maxWidth,
           minCell * sorted.length + 8 * (sorted.length - 1),
@@ -285,7 +313,7 @@ class _QuotaCell extends StatelessWidget {
       '每月' => context.strings.monthly,
       _ => _windowLabel(window.label),
     };
-    final value = '${(window.remainingRatio * 100).round()}%';
+    final value = '${quotaPercent(window.remainingRatio)}%';
     final caption = AppTextStyles.caption.copyWith(
       color: colors.labelSecondary,
     );
@@ -334,7 +362,8 @@ String _windowLabel(String value) {
   if (value == '周期额度') return strings.periodQuota;
   final duration = RegExp(r'^(\d+) (天|小时|分钟)$').firstMatch(value);
   if (duration == null) return localizedBuiltin(value);
-  final count = int.parse(duration[1]!);
+  final count = int.tryParse(duration[1]!);
+  if (count == null || count <= 0) return strings.quota;
   return switch (duration[2]) {
     '天' => strings.windowDays(count),
     '小时' => strings.windowHours(count),

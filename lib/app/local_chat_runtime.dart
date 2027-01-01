@@ -13,8 +13,12 @@ import '../data/local/agent_tool_executor.dart';
 import '../data/local/app_database.dart';
 import '../data/local/chat_persistence.dart';
 import '../data/local/model_account_store.dart';
+import '../data/platform/device_time_zone.dart';
 import '../domain/ai/agent_run.dart';
+import '../domain/ai/context_window.dart';
 import '../domain/ai/model_gateway.dart';
+import '../domain/ai/model_transmission.dart';
+import '../domain/attachments/image_tool_scope.dart';
 import '../domain/chat/local_chat.dart';
 import '../domain/models/chat.dart';
 import '../domain/repositories/chat_store.dart';
@@ -33,62 +37,114 @@ final liveChatConfigurationProvider = StreamProvider<ModelConfiguration>((ref) {
 class LocalChatProjection extends ChatStore {
   LocalChatProjection() : super([]);
   LocalChatSnapshot data = LocalChatSnapshot([], []);
-  final Map<String, List<ChatMessage>> _messages = {};
+  final _messages = <String, List<ChatMessage>>{};
+  final _sessions = <String, ChatSession>{};
+  final _messageIndex = <String, ChatMessage>{};
+  final _runs = <String, LocalChatTurn>{};
+  final _lastTurn = <String, LocalChatTurn>{};
+  final _conversations = <String, LocalConversation>{};
+  final _turns = <String, LocalChatTurn>{};
+
   @override
   List<ChatMessage> messagesOf(String sessionId) =>
-      List.unmodifiable(_messages[sessionId] ?? []);
+      _messages[sessionId] ?? const [];
   @override
-  ChatSession? sessionById(String? id) =>
-      state.where((s) => s.id == id).firstOrNull;
+  ChatSession? sessionById(String? id) => _sessions[id];
   @override
-  ChatMessage? messageById(String? id) =>
-      _messages.values.expand((m) => m).where((m) => m.id == id).firstOrNull;
-  LocalChatTurn? turn(String runId) =>
-      data.turns.where((t) => t.run.id == runId).firstOrNull;
-  LocalConversation? conversation(String id) =>
-      data.conversations.where((s) => s.id == id).firstOrNull;
+  ChatMessage? messageById(String? id) => _messageIndex[id];
+  LocalChatTurn? turn(String runId) => _runs[runId];
+  LocalChatTurn? turnForInput(String? inputId) => _turns[inputId];
+  LocalChatTurn? lastTurn(String? sessionId) => _lastTurn[sessionId];
+  LocalConversation? conversation(String id) => _conversations[id];
+
   void accept(LocalChatSnapshot value) {
     if (!mounted) return;
-    final sessions = {for (final s in data.conversations) s.id: s};
-    final turns = {for (final t in data.turns) t.inputId: t};
+    final dirty = <String>{};
     for (final s in value.conversations) {
-      if ((sessions[s.id]?.revision ?? 0) <= s.revision) sessions[s.id] = s;
+      final old = _conversations[s.id];
+      if (old == null ||
+          old.revision < s.revision ||
+          (old.revision == s.revision && old.deletedAt == null)) {
+        _conversations[s.id] = s;
+      }
     }
+    final removed = {...data.deletedInputIds, ...value.deletedInputIds};
+    bool hidden(LocalChatTurn turn) {
+      if (_conversations[turn.sessionId]?.deletedAt != null) {
+        removed.add(turn.inputId);
+      }
+      return removed.contains(turn.inputId);
+    }
+
+    // An older watch snapshot can arrive after the deletion was committed.
+    _turns.removeWhere((_, turn) => hidden(turn));
     for (final t in value.turns) {
-      final old = turns[t.inputId];
+      if (hidden(t)) continue;
+      final old = _turns[t.inputId];
       if (old == null ||
           t.run.revision > old.run.revision ||
           (t.run.revision == old.run.revision &&
               (old.undoneAt == null || t.undoneAt != null))) {
-        turns[t.inputId] = t;
+        _turns[t.inputId] = t;
+        // Undo and result receipts update the controls, not the projected
+        // message text. The UI still receives a fresh list of sessions.
+        if (old == null ||
+            !identical(old.run, t.run) ||
+            old.sessionId != t.sessionId ||
+            old.content != t.content ||
+            old.historyStart != t.historyStart ||
+            old.position != t.position ||
+            old.createdAt != t.createdAt) {
+          dirty.add(t.sessionId);
+          if (old != null) dirty.add(old.sessionId);
+        }
       }
     }
-    data = LocalChatSnapshot(sessions.values, turns.values);
-    _messages.clear();
-    final projected = <ChatSession>[];
-    for (final s in sessions.values.where((s) => s.deletedAt == null)) {
-      final ordered = turns.values.where((t) => t.sessionId == s.id).toList()
-        ..sort((a, b) => a.position.compareTo(b.position));
-      final messages = ordered.expand((t) => t.messages).toList();
-      _messages[s.id] = messages;
-      projected.add(
-        ChatSession(
-          id: s.id,
-          title: s.title,
-          createdAt: s.createdAt,
-          updatedAt: s.updatedAt,
-          modelId: ordered.lastOrNull?.run.profile.model ?? '',
-          lastMessagePreview:
-              messages
-                  .where((m) => m.type == ChatMessageType.text)
-                  .lastOrNull
-                  ?.content ??
-              '',
-        ),
+    data = LocalChatSnapshot(
+      _conversations.values,
+      _turns.values,
+      deletedInputIds: removed,
+    );
+    final grouped = <String, List<LocalChatTurn>>{};
+    _runs.clear();
+    _lastTurn.clear();
+    for (final turn in _turns.values) {
+      (grouped[turn.sessionId] ??= []).add(turn);
+      _runs[turn.run.id] = turn;
+    }
+    _sessions.clear();
+    _messageIndex.clear();
+    for (final s in _conversations.values) {
+      if (s.deletedAt != null) {
+        _messages.remove(s.id);
+        continue;
+      }
+      final ordered = grouped[s.id] ?? [];
+      ordered.sort((a, b) => a.position.compareTo(b.position));
+      if (ordered.isNotEmpty) _lastTurn[s.id] = ordered.last;
+      if (dirty.contains(s.id) || !_messages.containsKey(s.id)) {
+        _messages[s.id] = List.unmodifiable(ordered.expand((t) => t.messages));
+      }
+      final messages = _messages[s.id]!;
+      for (final message in messages) {
+        _messageIndex[message.id] = message;
+      }
+      _sessions[s.id] = ChatSession(
+        id: s.id,
+        title: s.title,
+        createdAt: s.createdAt,
+        updatedAt: s.updatedAt,
+        modelId: ordered.lastOrNull?.run.profile.model ?? '',
+        lastMessagePreview:
+            messages.reversed
+                .where((m) => m.type == ChatMessageType.text)
+                .firstOrNull
+                ?.content ??
+            '',
       );
     }
-    projected.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    state = projected;
+    state = _sessions.values.toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
   Never _readonly() => throw StateError('Use awaited chat commands');
@@ -115,6 +171,7 @@ class LocalChatRuntime {
     LocalChatSnapshot initial,
     this.initialConfiguration, {
     this.attachments,
+    this.authorizeInput,
     ModelAccountService? accounts,
   }) : persistence = ChatPersistence(
          db,
@@ -143,6 +200,7 @@ class LocalChatRuntime {
   final ModelAccountService accounts;
   final ModelConfiguration initialConfiguration;
   final Future<AttachmentStore> Function()? attachments;
+  final AuthorizeModelTransmission? authorizeInput;
   final ChatPersistence persistence;
   final SqliteAgentRunStore runs;
   final projection = LocalChatProjection();
@@ -169,24 +227,40 @@ class LocalChatRuntime {
     }
   }
 
-  AgentRunner runner(bool agentEnabled, {void Function(int)? onRoundStart}) {
+  AgentRunner runner(
+    bool agentEnabled, {
+    bool? automatic,
+    int? attemptCeiling,
+    void Function(int)? onRoundStart,
+  }) {
     final executor = SqliteAgentToolExecutor(
       db,
+      deviceTimezone: readDeviceTimeZone,
       requireCurrentConfiguration: true,
+      automaticRouting: automatic,
     );
     return AgentRunner(
-      gateway: _ConfiguredGateway(settings, attachments),
+      gateway: _ConfiguredGateway(this, automatic),
       store: runs,
       tools: agentEnabled ? executor : _ChatOnlyTools(executor),
       // 参数写错或版本过期时让模型自己改两次，而不是让用户重说。
       maxCorrections: agentEnabled ? 2 : 0,
+      attemptCeiling: attemptCeiling,
       onRoundStart: onRoundStart,
     );
   }
 
-  /// 把失败的运行改绑到给定配置，供「换模型重试」与自动换用使用。
-  Future<AgentRun> rebind(AgentRun run, ModelProfile profile) =>
-      runs.rebind(run.id, expectedRevision: run.revision, profile: profile);
+  /// Apply a verified retry, explicit continuation or automatic fallback.
+  Future<AgentRun> rebind(
+    AgentRun run,
+    ModelProfile profile, {
+    bool? automaticRouting,
+  }) => runs.rebind(
+    run.id,
+    expectedRevision: run.revision,
+    profile: profile,
+    automaticRouting: automaticRouting,
+  );
 
   Future<AgentRun> refreshProposal(
     String id, {
@@ -203,39 +277,53 @@ class LocalChatRuntime {
 }
 
 class _ConfiguredGateway implements ModelGateway {
-  const _ConfiguredGateway(this.settings, this.attachments);
-  final ModelSettingsService settings;
-  final Future<AttachmentStore> Function()? attachments;
+  const _ConfiguredGateway(this.runtime, this.automatic);
+  final LocalChatRuntime runtime;
+  final bool? automatic;
+
+  Future<void> _validate(ModelProfile profile) => runtime.db.transaction(
+    () =>
+        SqliteModelAccountStore(runtime.db)
+            .requireSelection(profile, automatic: automatic),
+  );
+
   @override
   Stream<ModelEvent> stream(
     ModelRequest request, {
     required String apiKey,
     ModelCancellation? cancellation,
   }) async* {
-    final config = await settings.store.readConfiguration();
-    if (config.version != request.profile.revision ||
-        config.credentialRef == null ||
-        config.profile.model != request.profile.model ||
-        config.profile.product != request.profile.product ||
-        config.profile.region != request.profile.region ||
-        config.profile.baseUrl != request.profile.baseUrl) {
-      throw const ModelFailure(ModelFailureCode.configuration);
-    }
     var outgoing = request;
-    if (request.messages.any((m) => m['_towork_attachment_id'] != null)) {
+    if (ContextWindow.hasImages(request.messages) ||
+        ImageToolScope.isClarification(request.messages)) {
+      final attachments = runtime.attachments;
       if (attachments == null) {
         throw const ModelFailure(ModelFailureCode.configuration);
       }
-      outgoing = await (await attachments!()).hydrate(request);
+      outgoing = await prepareModelTransmission(cancellation, () async {
+        final store = await attachments();
+        return store.hydrate(request, cancellation: cancellation);
+      });
     }
-    if (cancellation?.isCancelled ?? false) {
-      throw const ModelFailure(ModelFailureCode.cancelled);
+    // Never keep a database transaction open during file I/O or consent.
+    Future<void> validate() => _validate(request.profile);
+    await prepareModelTransmission(cancellation, validate);
+    cancellation?.checkCancelled();
+    final gateway = runtime.settings.gateway;
+    if (gateway is DeferredModelGateway) {
+      yield* gateway.stream(
+        outgoing,
+        apiKey: apiKey,
+        cancellation: cancellation,
+        beforeSend: validate,
+      );
+    } else {
+      yield* gateway.stream(
+        outgoing,
+        apiKey: apiKey,
+        cancellation: cancellation,
+      );
     }
-    yield* settings.gateway.stream(
-      outgoing,
-      apiKey: apiKey,
-      cancellation: cancellation,
-    );
   }
 }
 

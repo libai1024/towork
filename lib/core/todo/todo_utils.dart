@@ -1,8 +1,12 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/category_color.dart';
+import '../../domain/local_calendar.dart';
 import '../../domain/models/models.dart';
 import '../../domain/recurrence/recurrence_rule.dart';
+
+export '../../domain/local_calendar.dart';
 
 part 'todo_recurrence_labels.dart';
 
@@ -62,40 +66,27 @@ class TodoGroup {
   final Color? dotColor;
 }
 
-DateTime dayOnly(DateTime t) => DateTime(t.year, t.month, t.day);
-
-bool isSameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
-
-/// 本周起点（周一）。
-DateTime weekStart(DateTime now) =>
-    dayOnly(now).subtract(Duration(days: now.weekday - 1));
-
-/// 本周终点（周日）。
-DateTime weekEnd(DateTime now) => weekStart(now).add(const Duration(days: 6));
-
-bool _hasTime(DateTime t) => t.hour != 0 || t.minute != 0;
-
 String twoDigits(int v) => v.toString().padLeft(2, '0');
 
 String timeLabel(DateTime t) => '${twoDigits(t.hour)}:${twoDigits(t.minute)}';
 
-/// 截止智能文案（03 §3.2 C 区）：今天 15:00 / 明天 15:00 / 9月25日 / 2027-01-05。
-String dueSmartLabel(DateTime due, DateTime now) {
+/// 截止智能文案（03 §3.2 C 区）：今天 15:00 / 明天 15:00 / 9月25日 15:00 / 2027-01-05 15:00。
+String dueSmartLabel(DateTime instant, DateTime now) {
+  final due = instant.toLocal();
   final day = dayOnly(due);
   final today = dayOnly(now);
-  final suffix = _hasTime(due) ? ' ${timeLabel(due)}' : '';
+  final suffix = ' ${timeLabel(due)}';
   if (day == today) return strings.todayDuesmartlabel(suffix);
-  if (day == today.add(const Duration(days: 1))) {
+  if (day == dayOnly(today, offset: 1)) {
     return strings.tomorrowDuesmartlabel(suffix);
   }
-  if (day == today.subtract(const Duration(days: 1))) {
+  if (day == dayOnly(today, offset: -1)) {
     return strings.yesterday(suffix);
   }
-  if (due.year == now.year) {
+  if (due.year == today.year) {
     return strings.formattedValueDuesmartlabel(due.month, due.day, suffix);
   }
-  return '${due.year}-${twoDigits(due.month)}-${twoDigits(due.day)}';
+  return '${due.year}-${twoDigits(due.month)}-${twoDigits(due.day)}$suffix';
 }
 
 /// 徽标语义色（02 §3.4）：逾期 red / 今天 orange / 已完成弱化 / 默认 fill。
@@ -133,14 +124,15 @@ String? countdownLabel(Todo todo, DateTime now) {
 }
 
 /// 相对时间（溯源卡片、元信息）：今天 14:02 / 昨天 09:30 / 9月15日 / 2025-12-03。
-String relativeTimeLabel(DateTime t, DateTime now) {
+String relativeTimeLabel(DateTime instant, DateTime now) {
+  final t = instant.toLocal();
   final day = dayOnly(t);
   final today = dayOnly(now);
   if (day == today) return strings.todayRelativetimelabel(timeLabel(t));
-  if (day == today.subtract(const Duration(days: 1))) {
+  if (day == dayOnly(today, offset: -1)) {
     return strings.yesterdayRelativetimelabel(timeLabel(t));
   }
-  if (t.year == now.year) return strings.formattedValue(t.month, t.day);
+  if (t.year == today.year) return strings.formattedValue(t.month, t.day);
   return '${t.year}-${twoDigits(t.month)}-${twoDigits(t.day)}';
 }
 
@@ -152,7 +144,39 @@ String metaTimeLabel(DateTime t) =>
 // 过滤与分组
 // ---------------------------------------------------------------------------
 
-/// 应用快速过滤 + 分类范围 + 搜索词。
+/// Default list visibility for pre-generated recurring slots:
+/// - Ordinary (non-series) items, completed/cancelled items and overdue items
+///   are always visible.
+/// - Daily series show up to today (0 days ahead).
+/// - Monthly series show up to [seriesLeadDays] (default 7 calendar days ahead).
+/// - Weekly/yearly series show up to 7 calendar days ahead.
+bool isWithinAdvanceWindow(
+  Todo todo,
+  DateTime now, {
+  Map<String, int> seriesLeadDays = const {},
+}) {
+  if (todo.seriesId == null ||
+      !todo.isActive ||
+      todo.dueAt == null ||
+      todo.isOverdue(now)) {
+    return true;
+  }
+  final days = calendarDaysBetween(now, todo.dueAt!);
+  if (days <= 0) return true;
+  final custom = seriesLeadDays[todo.seriesId!];
+  if (custom != null) return days <= custom;
+  final freq = RecurrenceRule.tryParse(todo.repeatRule ?? '')?.frequency;
+  final lead = switch (freq) {
+    RecurrenceFrequency.daily => 0,
+    RecurrenceFrequency.monthly => 7,
+    RecurrenceFrequency.weekly => 7,
+    RecurrenceFrequency.yearly => 7,
+    null => 7,
+  };
+  return days <= lead;
+}
+
+/// 应用快速过滤 + 分类范围 + 搜索词 + 暂停与提前显示窗口。
 List<Todo> filterTodos(
   List<Todo> todos,
   TodoQuickFilter filter,
@@ -160,8 +184,19 @@ List<Todo> filterTodos(
   Set<String>? categoryIds,
   String query = '',
   bool showCompleted = true,
+  Set<String> pausedTodoIds = const {},
+  Map<String, int> seriesLeadDays = const {},
+  bool applyAdvanceWindow = true,
 }) {
   Iterable<Todo> r = todos;
+  if (pausedTodoIds.isNotEmpty) {
+    r = r.where((t) => !pausedTodoIds.contains(t.id));
+  }
+  if (applyAdvanceWindow) {
+    r = r.where(
+      (t) => isWithinAdvanceWindow(t, now, seriesLeadDays: seriesLeadDays),
+    );
+  }
   if (categoryIds != null) {
     r = r.where(
       (t) => t.categoryId != null && categoryIds.contains(t.categoryId),
@@ -202,8 +237,22 @@ List<Todo> filterTodos(
 }
 
 /// 过滤 Chip 计数（活跃口径，与 Chip 文字右侧小计数一致）。
-int countForFilter(List<Todo> todos, TodoQuickFilter filter, DateTime now) =>
-    filterTodos(todos, filter, now, showCompleted: false).length;
+int countForFilter(
+  List<Todo> todos,
+  TodoQuickFilter filter,
+  DateTime now, {
+  Set<String> pausedTodoIds = const {},
+  Map<String, int> seriesLeadDays = const {},
+  bool applyAdvanceWindow = true,
+}) => filterTodos(
+  todos,
+  filter,
+  now,
+  showCompleted: false,
+  pausedTodoIds: pausedTodoIds,
+  seriesLeadDays: seriesLeadDays,
+  applyAdvanceWindow: applyAdvanceWindow,
+).length;
 
 int _priorityRank(TodoPriority p) => switch (p) {
   TodoPriority.urgent => 0,
@@ -293,7 +342,7 @@ List<TodoGroup> groupTodos(
       return fromBuckets(defs);
     case TodoGroupBy.due:
       final today = dayOnly(now);
-      final tomorrow = today.add(const Duration(days: 1));
+      final tomorrow = dayOnly(today, offset: 1);
       final sunday = weekEnd(now);
       final overdue = <Todo>[];
       final todayL = <Todo>[];

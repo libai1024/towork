@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/appearance_skin_provider.dart';
 import '../app/providers.dart';
+import '../app/voice_shortcuts/voice_shortcut_coordinator.dart';
 import 'quick_assist_panel.dart';
 import '../theme/app_theme.dart';
 import 'app_frame.dart';
@@ -32,19 +33,26 @@ class QuickAssistApp extends ConsumerWidget {
   );
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp(
-    onGenerateTitle: (context) => context.strings.toworkQuickAsk,
-    debugShowCheckedModeBanner: false,
-    locale: preferredLocale(
-      ref.watch(appPreferencesSnapshotProvider.select((p) => p.language)),
-    ),
-    supportedLocales: AppLocalizations.supportedLocales,
-    localizationsDelegates: appLocalizationDelegates,
-    localeListResolutionCallback: resolveAppLocale,
-    theme: AppTheme.lightFor(ref.watch(currentAppearanceSkinProvider)),
-    darkTheme: AppTheme.darkFor(ref.watch(currentAppearanceSkinProvider)),
-    themeMode: ref.watch(themeModeProvider),
-    builder: (context, child) => AppFrame(systemUi: systemUi, child: child),
-    home: home,
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(voiceShortcutBootstrapProvider);
+    return MaterialApp(
+      onGenerateTitle: (context) => context.strings.toworkQuickAsk,
+      debugShowCheckedModeBanner: false,
+      locale: preferredLocale(
+        ref.watch(appPreferencesSnapshotProvider.select((p) => p.language)),
+      ),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: appLocalizationDelegates,
+      localeListResolutionCallback: resolveAppLocale,
+      theme: AppTheme.lightFor(ref.watch(currentAppearanceSkinProvider)),
+      darkTheme: AppTheme.darkFor(ref.watch(currentAppearanceSkinProvider)),
+      themeMode: ref.watch(themeModeProvider),
+      themeAnimationDuration: AppFrame.themeDuration(
+        context,
+        ref.watch(currentAppearanceSkinProvider),
+      ),
+      builder: (context, child) => AppFrame(systemUi: systemUi, child: child),
+      home: home,
+    );
+  }
 }

@@ -84,7 +84,7 @@ with open(sys.argv[1], "w") as f:
     json.dump(manifest, f, ensure_ascii=False, indent=2)
 PY
 
-python3 tool/generate_android_patches.py "$STAGE"
+python3 tool/generate_android_patches.py "$STAGE" "$APKSIGNER"
 
 echo "版本 $VERSION_NAME ($VERSION_CODE) $GIT_REV $FILE $((SIZE / 1024 / 1024)) MB"
 echo "sha256 $SHA256"

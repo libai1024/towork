@@ -1,4 +1,5 @@
 import 'package:towork/l10n/strings.dart';
+import 'package:flutter/cupertino.dart' show CupertinoPage;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../core/widgets/app_empty_state.dart';
 import '../core/widgets/plush_edge.dart';
 import '../core/widgets/workspace_reading_pane.dart';
+import '../features/activity/activity_timeline_page.dart';
 import '../features/categories/categories_page.dart';
 import '../features/chat/chat_page.dart';
 import '../features/data_tables/data_table_detail_page.dart';
@@ -15,6 +17,7 @@ import '../features/data_tables/widgets/row_detail_page.dart';
 import '../features/memory/memory_page.dart';
 import '../features/reports/report_detail_page.dart';
 import '../features/reports/reports_page.dart';
+import '../features/routines/routines_page.dart';
 import '../features/settings/model_accounts_page.dart';
 import 'membership_sheet_page.dart';
 import '../features/settings/appearance_page.dart';
@@ -24,6 +27,7 @@ import 'model_account_sheet_page.dart';
 import '../features/settings/local_profile_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/update/update_page.dart';
+import '../features/update/version_history_page.dart';
 import '../features/todo/todo_list_page.dart';
 import '../features/visualization/visualization_page.dart';
 import '../theme/app_spacing.dart';
@@ -31,8 +35,9 @@ import '../app/navigation_requests.dart';
 import '../app/routes.dart';
 import '../app/apple_distribution.dart';
 import 'workspace_shell.dart';
-import 'winter_home_frame.dart';
+import 'home_skin_frame.dart';
 import 'startup_update_notice.dart';
+import 'voice_shortcut_host.dart';
 
 /// Null preserves GoRouter's platform-provided initial location.
 final initialAppLocationProvider = Provider<String?>((ref) => null);
@@ -46,14 +51,97 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   // 应用层的跳转请求（通知点击、快捷唤醒）由路由器接管；应用层不反向
   // 依赖外壳。
   final requests = ref.read(appNavigationRequestsProvider);
-  void go(String location) => router.go(location);
-  requests.attach(go);
+  final entry = _WorkspaceEntry(router);
+  final go = entry.open;
+  requests.attach(
+    go,
+    currentPage: entry.currentPage,
+    preservesPage: entry.preservesPage,
+  );
   ref.onDispose(() {
     requests.detach(go);
+    entry.dispose();
     router.dispose();
   });
   return router;
 });
+
+/// A reminder is a temporary visit. Keep the original chat (including its
+/// scroll position) underneath and replace only a previous task destination.
+class _WorkspaceEntry {
+  _WorkspaceEntry(this.router);
+
+  final GoRouter router;
+  String? _pending;
+  bool _scheduled = false;
+  bool _disposed = false;
+
+  bool _taskEntry(String location) {
+    final uri = Uri.tryParse(location);
+    return uri != null &&
+        uri.path == AppRoutes.todos &&
+        (uri.queryParameters.containsKey('notice') ||
+            uri.queryParameters.containsKey('todayEntry'));
+  }
+
+  bool _reviewEntry(String location) {
+    final uri = Uri.tryParse(location);
+    return uri != null &&
+        uri.path == AppRoutes.reports &&
+        uri.queryParameters.containsKey('reviewMonth') &&
+        uri.queryParameters.containsKey('notice');
+  }
+
+  bool _transientEntry(String location) =>
+      _taskEntry(location) || _reviewEntry(location);
+
+  Object? currentPage() => router.routerDelegate.currentConfiguration.isEmpty
+      ? null
+      : router.state.pageKey;
+
+  bool preservesPage(String location, Object? page) {
+    if (!_transientEntry(location)) return false;
+    final targetPath = Uri.tryParse(location)?.path;
+    return currentPage() != page ||
+        page == null ||
+        router.state.uri.path != targetPath;
+  }
+
+  void open(String location) {
+    if (!_transientEntry(location)) {
+      _pending = null;
+      router.go(location);
+      return;
+    }
+    // At a cold start there is no root page yet. A burst of platform intents
+    // before that first frame only needs to open the most recent target.
+    _pending = location;
+    if (_scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      final target = _pending;
+      _pending = null;
+      if (_disposed || target == null) return;
+      if (router.routerDelegate.currentConfiguration.isEmpty) {
+        open(target);
+        return;
+      }
+      final targetPath = Uri.tryParse(target)?.path;
+      if (router.state.uri.path == targetPath) {
+        router.pushReplacement<void>(target);
+      } else {
+        router.push<void>(target);
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void dispose() {
+    _disposed = true;
+    _pending = null;
+  }
+}
 
 GoRouter createAppRouter({String? initialLocation}) => GoRouter(
   initialLocation: initialLocation,
@@ -62,8 +150,10 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
     ShellRoute(
       builder: (context, state, child) => PlushEdgeScope(
         quietInwardEdges: state.uri.path == AppRoutes.home,
-        child: WinterHomeFrame(
-          child: StartupUpdateNotice(child: WorkspaceShell(child: child)),
+        child: HomeSkinFrame(
+          child: VoiceShortcutHost(
+            child: StartupUpdateNotice(child: WorkspaceShell(child: child)),
+          ),
         ),
       ),
       routes: [
@@ -83,6 +173,21 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
             key: state.pageKey,
             categoryId: state.uri.queryParameters['categoryId'],
           ),
+        ),
+        GoRoute(
+          name: AppRouteNames.activityTimeline,
+          path: AppRoutes.activityTimeline,
+          builder: (context, state) => ActivityTimelinePage(
+            key: state.pageKey,
+            initialUnit: state.uri.queryParameters['unit'],
+            initialDate: state.uri.queryParameters['date'],
+            initialCategoryId: state.uri.queryParameters['categoryId'],
+          ),
+        ),
+        GoRoute(
+          name: AppRouteNames.routines,
+          path: AppRoutes.routines,
+          builder: (context, state) => const RoutinesPage(),
         ),
         GoRoute(
           name: AppRouteNames.categories,
@@ -159,7 +264,10 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
             GoRoute(
               name: AppRouteNames.update,
               path: 'update',
-              builder: (context, state) => const UpdatePage(),
+              builder: (context, state) =>
+                  Theme.of(context).platform == TargetPlatform.iOS
+                  ? const VersionHistoryPage()
+                  : const UpdatePage(),
             ),
             GoRoute(
               name: AppRouteNames.localProfile,
@@ -179,6 +287,11 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
             GoRoute(
               name: AppRouteNames.quickAssist,
               path: 'quick-assist',
+              // The default-assistant and launcher integrations are Android-only.
+              redirect: (context, state) =>
+                  Theme.of(context).platform == TargetPlatform.iOS
+                  ? AppRoutes.settings
+                  : null,
               builder: (context, state) => const QuickAssistSettingsPage(),
             ),
             GoRoute(
@@ -203,25 +316,35 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
             GoRoute(
               name: AppRouteNames.appearance,
               path: 'appearance',
-              pageBuilder: (context, state) => CustomTransitionPage<void>(
-                key: state.pageKey,
-                transitionDuration: AppMotion.enter,
-                reverseTransitionDuration: AppMotion.exit,
-                child: const AppearancePage(),
-                transitionsBuilder: (context, animation, secondary, child) {
-                  if (MediaQuery.disableAnimationsOf(context)) return child;
-                  final curved = animation.drive(
-                    CurveTween(curve: Curves.easeOut),
+              pageBuilder: (context, state) {
+                if (Theme.of(context).platform == TargetPlatform.iOS &&
+                    !MediaQuery.disableAnimationsOf(context)) {
+                  return CupertinoPage<void>(
+                    key: state.pageKey,
+                    title: context.strings.appearance,
+                    child: const AppearancePage(),
                   );
-                  return SlideTransition(
-                    position: Tween(
-                      begin: const Offset(1, 0),
-                      end: Offset.zero,
-                    ).animate(curved),
-                    child: FadeTransition(opacity: curved, child: child),
-                  );
-                },
-              ),
+                }
+                return CustomTransitionPage<void>(
+                  key: state.pageKey,
+                  transitionDuration: AppMotion.enter,
+                  reverseTransitionDuration: AppMotion.exit,
+                  child: const AppearancePage(),
+                  transitionsBuilder: (context, animation, secondary, child) {
+                    if (MediaQuery.disableAnimationsOf(context)) return child;
+                    final curved = animation.drive(
+                      CurveTween(curve: Curves.easeOut),
+                    );
+                    return SlideTransition(
+                      position: Tween(
+                        begin: const Offset(1, 0),
+                        end: Offset.zero,
+                      ).animate(curved),
+                      child: FadeTransition(opacity: curved, child: child),
+                    );
+                  },
+                );
+              },
             ),
           ],
         ),

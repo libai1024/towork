@@ -24,7 +24,7 @@ class AppFieldLabel extends StatelessWidget {
           ),
         ),
       ),
-      const SizedBox(height: 4),
+      const SizedBox(height: 6),
       Semantics(label: label, child: child),
     ],
   );

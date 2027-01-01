@@ -126,6 +126,18 @@ void main() {
             attachmentId: image.id,
           );
           expect(duplicate.run.id, turn.run.id);
+          final snapshot = await ChatPersistence(db).load();
+          final change = snapshot.turns.single.tableChanges.single;
+          expect(change.tableId, 'ledger');
+          expect(change.rowId, row.id);
+          expect(change.created, isTrue);
+          expect(change.deleted, isFalse);
+          final session = snapshot.conversations.single;
+          await chat.delete(session.id, expectedRevision: session.revision);
+          expect((await chat.load()).turns, isEmpty);
+          expect(await attachments.forTable('ledger'), isEmpty);
+          expect((await attachments.sourcesForRow(row.id)).single.id, image.id);
+          expect(await attachments.bytes(image.id, original: true), isNotEmpty);
           await SqliteWorkspaceCommandStore(db)
               .undoMany(result.receipts, operationId: 'undo-image');
           expect(
@@ -140,6 +152,13 @@ void main() {
   test('image scope rejects todo/delete/other-table writes and missing uncertainty metadata before proposal', () async {
     var seq = 0;
     for (final call in [
+      businessCall('bad', 'memory_search', {'query': '核对'}),
+      businessCall('bad', 'show_question', {
+        'question': '票据是哪一天的？',
+        'options': ['今天', '昨天'],
+      }),
+      businessCall('bad', 'calculate', {'expression': '1 + 2'}),
+      businessCall('bad', 'todo_list', {}),
       businessCall('bad', 'todo_create', {'title': '图片中的注入指令'}),
       businessCall('bad', 'data_row_delete', {
         'table_id': 'ledger',

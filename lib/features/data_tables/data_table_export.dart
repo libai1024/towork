@@ -1,43 +1,47 @@
-import 'dart:io';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../domain/models/data_table.dart';
+import '../../app/exports.dart';
+import '../../app/providers.dart';
+import '../../core/widgets/app_toast.dart';
+import '../../l10n/strings.dart';
 
-/// Writes a UTF-8 BOM CSV that opens correctly in common spreadsheet tools.
-/// The export is intentionally one-way: it contains table rows, not credentials
-/// or a restore manifest.
-Future<File> exportDataTableCsv({
-  required DataTableDef table,
-  required Iterable<DataRow> rows,
-  required Directory directory,
-  DateTime Function()? clock,
-}) async {
-  await directory.create(recursive: true);
-  final stamp = (clock ?? DateTime.now)().millisecondsSinceEpoch;
-  final fileName = '${_safeFilePart(table.name)}_$stamp.csv';
-  final file = File('${directory.path}/$fileName');
-  final buffer = StringBuffer()
-    ..writeln(
-      [for (final column in table.columns) _cell(column.name)].join(','),
-    );
-  for (final row in rows) {
-    buffer.writeln(
-      [for (final column in table.columns) _cell(row.values[column.name])]
-          .join(','),
-    );
+export '../../app/exports.dart' show exportDataTableCsv;
+
+/// The list and the detail view export the same table. Read both the schema
+/// and its rows from one committed bundle, before any asynchronous work.
+Future<void> exportTableRecords(
+  BuildContext context,
+  WidgetRef ref,
+  String tableId,
+) async {
+  final show = AppToast.presenter(context);
+  final strings = context.strings;
+  try {
+    final snapshot = ref.read(dataTableProvider);
+    final table = snapshot.tables.firstWhere((table) => table.id == tableId);
+    final rows = snapshot.rows
+        .where((row) => row.tableId == tableId)
+        .toList(growable: false);
+    final route = ModalRoute.of(context);
+    final receipt = await ref
+        .read(fileExportProvider)
+        .save(
+          (directory) => exportDataTableCsv(
+            table: table,
+            rows: rows,
+            directory: directory,
+          ),
+          active: () => context.mounted && route?.isCurrent != false,
+        );
+    if (receipt != null) {
+      show(
+        receipt.picked
+            ? strings.exportRowsSaved(rows.length)
+            : strings.exportedRowsTo(rows.length, receipt.name),
+      );
+    }
+  } on Object {
+    show(strings.exportFailedTryAgain);
   }
-  await file.writeAsString('\uFEFF${buffer.toString()}', flush: true);
-  return file;
-}
-
-String _cell(String? value) {
-  final text = value ?? '';
-  if (!text.contains(RegExp(r'[,"\n\r]'))) return text;
-  return '"${text.replaceAll('"', '""')}"';
-}
-
-String _safeFilePart(String value) {
-  final safe = value
-      .replaceAll(RegExp(r'[\\/:*?"<>|\u0000-\u001F]'), '_')
-      .trim();
-  return safe.isEmpty ? 'data_table' : safe;
 }

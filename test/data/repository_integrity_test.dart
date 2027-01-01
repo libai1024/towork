@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart' show Colors;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:towork/app/providers.dart'
@@ -15,6 +14,7 @@ import 'package:towork/domain/repositories/data_table_bundle.dart';
 import 'package:towork/domain/repositories/repository_error.dart';
 
 final _now = DateTime(2026, 9, 23, 12);
+const _blue = 0xFF2196F3;
 final _rejected = isA<RepositoryException>();
 
 DataTableRepository _tableRepo() => DataTableRepository(
@@ -231,16 +231,16 @@ void main() {
     'category deletion promotes archived children without orphaning them',
     () {
       final repo = CategoryRepository(
-        initial: [
-          const Category(id: 'parent', name: 'parent', color: Colors.blue),
-          const Category(
+        initial: const [
+          Category(id: 'parent', name: 'parent', colorValue: _blue),
+          Category(
             id: 'child',
             name: 'child',
-            color: Colors.blue,
+            colorValue: _blue,
             parentId: 'parent',
             archived: true,
           ),
-          const Category(id: 'other', name: 'other', color: Colors.blue),
+          Category(id: 'other', name: 'other', colorValue: _blue),
         ],
       );
       addTearDown(repo.dispose);
@@ -258,25 +258,25 @@ void main() {
     expect(
       () => repo.createCategory(
         name: 'orphan',
-        color: Colors.blue,
+        colorValue: _blue,
         parentId: 'missing',
       ),
       throwsA(_rejected),
     );
     expect(repo.snapshot, isEmpty);
-    repo.add(const Category(id: 'parent', name: 'parent', color: Colors.blue));
+    repo.add(const Category(id: 'parent', name: 'parent', colorValue: _blue));
     repo.add(
       const Category(
         id: 'child',
         name: 'child',
         parentId: 'parent',
-        color: Colors.blue,
+        colorValue: _blue,
       ),
     );
     expect(
       () => repo.createCategory(
         name: 'third',
-        color: Colors.blue,
+        colorValue: _blue,
         parentId: 'child',
       ),
       throwsA(_rejected),

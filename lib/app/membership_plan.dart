@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -32,7 +33,10 @@ enum MembershipFamily {
       'assets/membership/${englishName(tier).toLowerCase()}.$extension';
 }
 
-const membershipCredits = ['100', '500', '3,000', '10,000'];
+const membershipCreditAmounts = [100, 500, 3000, 10000];
+final membershipCredits = List<String>.unmodifiable(
+  membershipCreditAmounts.map(NumberFormat.decimalPattern('en_US').format),
+);
 const membershipLevels = ['Free', 'Beta', 'Pro', 'Max'];
 
 int membershipTierForLabel(String label) {

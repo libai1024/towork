@@ -1,5 +1,6 @@
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/recurrence/routine_policy.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import '../../domain/workspace/workspace_validation.dart';
 import '../agent_time.dart';
@@ -107,6 +108,7 @@ class TodoStatsTool implements AgentReadTool {
     var open = 0, overdue = 0, dueToday = 0, dueWeek = 0, noDue = 0;
     var completed = 0, onTime = 0, late = 0;
     for (final todo in context.snapshot.todos) {
+      if (isPausedTodoEntity(context.snapshot, todo)) continue;
       final data = todo.data;
       final categoryId = data['category_id'] as String?;
       if (scope != null && !scope.contains(categoryId)) continue;

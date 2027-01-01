@@ -19,6 +19,8 @@ import 'agent_tool_registry.dart';
 import 'business_agent_tools.dart';
 import 'agent_tool_changes.dart';
 import 'recurrence_agent_tools.dart';
+import 'record_tool_scope.dart';
+import 'report_agent_tools.dart';
 
 /// The model can only propose these schemas. IDs, provenance and permissions are
 /// supplied by trusted application code, never by arbitrary model patches.
@@ -48,6 +50,7 @@ class TodoAgentTools {
     DateTime now, {
     Map<String, Object?> precomputed = const {},
     Duration? localOffset,
+    bool reviewTodoWrites = false,
   }) {
     final context = AgentToolContext(
       snapshot: snapshot,
@@ -97,16 +100,8 @@ class TodoAgentTools {
         throw const AgentFailure(AgentFailureCode.invalid);
       }
       if (record != null &&
-          AgentToolRegistry.read(name) == null &&
-          !BusinessQueries.names.contains(name) &&
-          !{'todo_get', 'todo_list', 'category_list'}.contains(name)) {
-        final valid =
-            args['id'] == record.id &&
-            (record.tableId == null
-                ? {'todo_update', 'todo_complete', 'todo_delete'}.contains(name)
-                : {'data_row_update', 'data_row_delete'}.contains(name) &&
-                      args['table_id'] == record.tableId);
-        if (!valid) throw const AgentFailure(AgentFailureCode.invalid);
+          !RecordToolScope.allows(record, name, arguments: args)) {
+        throw const AgentFailure(AgentFailureCode.invalid);
       }
       if (AgentToolRegistry.read(name) case final tool?) {
         calls.add({
@@ -186,6 +181,27 @@ class TodoAgentTools {
           throw const AgentFailure(AgentFailureCode.invalid);
         }
         MemoryAgentTools.validateCall(name, args);
+        if (name == 'memory_forget' && result['error'] == null) {
+          final target = MemoryAgentTools.validateForget(args);
+          if (!targets.add('memory:${target.id}')) {
+            throw const AgentFailure(AgentFailureCode.invalid);
+          }
+          calls.add({
+            'tool_call_id': raw['id'],
+            'name': name,
+            'operation': 'delete',
+            'requires_review': true,
+            'target_id': target.id,
+            'memory_intent': {
+              'id': target.id,
+              'expected_version': target.expectedVersion,
+            },
+            'before': {
+              'data': {'title': result['content']},
+            },
+          });
+          continue;
+        }
         calls.add({
           'tool_call_id': raw['id'],
           'name': name,
@@ -194,8 +210,40 @@ class TodoAgentTools {
         });
         continue;
       }
+      if (name == ReportAgentTools.name) {
+        ReportAgentTools.validateArgs(args);
+        final prepared = precomputed[raw['id']];
+        if (prepared is Map<String, Object?>) {
+          if (prepared['report_intent']
+              case final Map<String, Object?> intent) {
+            if (!targets.add('report:${intent['target_month']}')) {
+              throw const AgentFailure(AgentFailureCode.invalid);
+            }
+            calls.add(prepared);
+          } else {
+            calls.add({
+              'tool_call_id': raw['id'],
+              'name': name,
+              'operation': 'query',
+              'result': prepared['result'],
+            });
+          }
+        } else {
+          if (!targets.add('report:${args['month']}')) {
+            throw const AgentFailure(AgentFailureCode.invalid);
+          }
+          calls.add({
+            'tool_call_id': raw['id'],
+            'name': name,
+            'operation': 'query',
+            'result': const <String, Object?>{},
+          });
+        }
+        continue;
+      }
       if (RecurrenceAgentTools.names.contains(name)) {
         final call = RecurrenceAgentTools.prepare(
+          requireReview: record != null,
           name: name! as String,
           args: args,
           callId: raw['id']! as String,
@@ -317,7 +365,8 @@ class TodoAgentTools {
             : 'edit',
         'before': before?.toJson(),
         'after': deleting ? null : afterData,
-        if (record != null ||
+        if (reviewTodoWrites ||
+            record != null ||
             patch.containsKey('steps') ||
             (complete &&
                 (before?.data['steps'] as List? ?? []).any(
@@ -338,7 +387,7 @@ class TodoAgentTools {
           patch: deleting
               ? {}
               : {
-                  ...afterData,
+                  ...workspaceWriteFields(afterData),
                   if (patch.containsKey('steps')) 'steps': patch['steps'],
                 },
         ).toJson(),

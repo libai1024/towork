@@ -5,7 +5,7 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 
-/// 报告类型徽标：高 20，r-xs，fill1 底 + caption labelSecondary。
+/// 报告类型徽标：最小高度 20，r-xs，fill1 底 + caption labelSecondary。
 class ReportTypeBadge extends StatelessWidget {
   const ReportTypeBadge({super.key, required this.label});
 
@@ -15,7 +15,7 @@ class ReportTypeBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Container(
-      height: 20,
+      constraints: const BoxConstraints(minHeight: 20),
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(color: c.fill1, borderRadius: AppRadii.brXs),
       alignment: Alignment.center,
@@ -35,7 +35,7 @@ class AiBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Container(
-      height: 20,
+      constraints: const BoxConstraints(minHeight: 20),
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(color: c.fill1, borderRadius: AppRadii.brFull),
       child: Row(

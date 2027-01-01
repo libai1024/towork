@@ -92,6 +92,11 @@ class TodoRepository extends TodoStore {
             ? todo.copyWith(
                 title: requireText(todo.title, '待办标题'),
                 updatedAt: _clock(),
+                cancelledAt: todo.status != TodoStatus.cancelled
+                    ? null
+                    : e.status == TodoStatus.cancelled
+                    ? e.cancelledAt
+                    : _clock(),
                 completedAt: todo.status == TodoStatus.done
                     ? (todo.completedAt ?? _clock())
                     : null,

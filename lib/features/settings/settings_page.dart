@@ -6,12 +6,11 @@ import '../../app/backup_export.dart';
 import '../../app/exports.dart';
 import '../../app/memory_persistence_provider.dart';
 import '../../app/model_settings_provider.dart';
+import '../../app/model_status_clock.dart';
 import '../../app/notification_provider.dart';
 import '../../app/routes.dart';
 import '../../app/update/update_provider.dart';
-
-import 'dart:convert';
-import 'dart:io';
+import '../../app/workspace_backup_contract.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -36,9 +35,14 @@ import '../../core/ai/model_identity.dart';
 import '../../core/ai/quota_widgets.dart';
 import 'assistant_preferences_page.dart';
 import 'quick_assist_settings_page.dart';
+import 'widgets/data_export_sheet.dart';
 import 'widgets/settings_shared.dart';
 import 'widgets/apple_privacy_rows.dart';
+import 'widgets/capture_metrics_sheet.dart';
+import 'widgets/local_error_log_sheet.dart';
 import 'widgets/speech_diagnostics_sheet.dart';
+import 'widgets/workspace_backup_preview.dart';
+import 'widgets/workspace_backup_sheet.dart';
 import '../../core/notifications/notification_diagnostics_sheet.dart';
 
 part 'settings_morning_time.dart';
@@ -52,8 +56,11 @@ class SettingsPage extends ConsumerStatefulWidget {
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
+enum _ExportStage { selecting, writing }
+
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  bool _exporting = false;
+  _ExportStage? _exportStage;
+  bool get _exporting => _exportStage == _ExportStage.writing;
   final _searchController = TextEditingController();
 
   @override
@@ -62,54 +69,60 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     super.dispose();
   }
 
-  void _back() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppRoutes.home);
-    }
-  }
+  void _back() => context.canPop() ? context.pop() : context.go(AppRoutes.home);
 
-  /// 一键导出：先写临时文件并校验后原子发布，避免中断留下截断备份。
   Future<void> _export() async {
-    if (_exporting) return;
-    setState(() => _exporting = true);
-    File? temporary;
+    if (_exportStage != null) return;
+    final writer = ref.read(workspaceExportWriterProvider);
+    final prefs = ref.read(appPreferencesControllerProvider);
+    final files = ref.read(fileExportProvider);
+    final route = ModalRoute.of(context);
+    FocusScope.of(context).unfocus();
+    _exportStage = _ExportStage.selecting;
     try {
-      final directory = await ref.read(exportsDirectoryProvider.future);
-      final name =
-          'towork_backup_${DateTime.now().millisecondsSinceEpoch}.json';
-      final file = File('${directory.path}/$name');
-      temporary = File('${file.path}.part');
-      final payload = const JsonEncoder.withIndent('  ')
-          .convert(_backupPayload());
-      temporary.writeAsStringSync(payload, flush: true);
-      final decoded = jsonDecode(temporary.readAsStringSync());
-      if (decoded is! Map<String, Object?> || decoded['app'] != 'ToWork') {
-        throw const FormatException('invalid export payload');
+      final sections = writer == null
+          ? null
+          : await chooseExportSections(context);
+      if (!mounted || (writer != null && sections == null)) return;
+      setState(() => _exportStage = _ExportStage.writing);
+      final receipt = await files.save(
+        (directory) => writer == null
+            ? writeDemoExport(directory, _demoPayload())
+            : writer(directory, sections!),
+        active: () => mounted && route?.isCurrent != false,
+      );
+      if (receipt == null || !mounted) return;
+      try {
+        await prefs.save({
+          'last_export_at': DateTime.now().millisecondsSinceEpoch,
+        });
+      } on Object {
+        if (mounted) {
+          AppToast.show(
+            context,
+            message: context.strings.fileSavedExportTimeUnavailable,
+          );
+        }
+        return;
       }
-      temporary.renameSync(file.path);
-      temporary = null;
-      await ref.read(appPreferencesControllerProvider).save({
-        'last_export_at': DateTime.now().millisecondsSinceEpoch,
-      });
-      if (!mounted) return;
-      AppToast.show(context, message: context.strings.exported(name));
-    } catch (_) {
-      if (temporary != null) {
-        try {
-          if (temporary.existsSync()) temporary.deleteSync();
-        } catch (_) {}
+      if (mounted) {
+        AppToast.show(
+          context,
+          message: receipt.picked
+              ? context.strings.exportFileSaved
+              : context.strings.exported(receipt.name),
+        );
       }
+    } on Object {
       if (mounted) {
         AppToast.show(context, message: context.strings.exportFailedTryAgain);
       }
     } finally {
-      if (mounted) setState(() => _exporting = false);
+      if (mounted) setState(() => _exportStage = null);
     }
   }
 
-  Map<String, Object?> _backupPayload() => buildBackupPayload(
+  Map<String, Object?> _demoPayload() => buildDemoExport(
     todos: ref.read(todoListProvider),
     categories: ref.read(categoryListProvider),
     sessions: ref.read(sessionListProvider),
@@ -135,26 +148,33 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // 构建
-  // -------------------------------------------------------------------------
-
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final user = ref.watch(userProfileProvider);
+    final liveExport = ref.watch(workspaceExportWriterProvider) != null;
+    final hasBackup = ref.watch(workspaceBackupActionsProvider) != null;
     final writePermission = ref.watch(aiWritePermissionProvider);
     final memoryPause = ref.watch(memoryPausedViewProvider);
     final lastExportAt = ref.watch(
       appPreferencesSnapshotProvider.select((p) => p.lastExportAt),
     );
     final version = ref.watch(appVersionProvider);
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    final canUpdate =
+        !ios && ref.watch(installedAppProvider).valueOrNull?.canUpdate == true;
     final assistEntries = ref.watch(assistEntryStatusProvider).valueOrNull;
-    final activeAccount = ref.watch(liveModelAccountsProvider)?.active;
+    final modelAccounts = ref.watch(liveModelAccountsProvider);
+    final activeAccount = modelAccounts?.active;
+    final automatic = ref.watch(
+      appPreferencesSnapshotProvider.select((p) => p.autoRoute),
+    );
     final modelSummary = activeAccount == null
         ? context.strings.addKey
-        : '${activeAccount.providerLabel} '
-              '${accountStatusLabel(activeAccount, DateTime.now().toUtc())}';
+        : automatic
+        ? context.strings.automaticFallback
+        : '${modelAccounts!.providerName(activeAccount)} '
+              '${accountStatusLabel(activeAccount, watchModelStatusTime(ref, [activeAccount]))}';
 
     final sections = <Widget>[
       SettingsSectionTitle(label: context.strings.accountBuild, topGap: 8),
@@ -216,7 +236,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             compact: true,
             icon: LucideIcons.penLine,
             title: context.strings.aiWritePermissions,
-            value: writePermission.label,
+            value: localizedBuiltin(writePermission.label),
             valueColor: c.labelSecondary,
             showChevron: true,
             onTap: () => showAiWritePermissionSheet(context, ref),
@@ -231,11 +251,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         ],
       ),
-      SettingsSectionTitle(label: context.strings.inputAndQuickLaunch),
+      SettingsSectionTitle(
+        label: ios
+            ? context.strings.inputSettings
+            : context.strings.inputAndQuickLaunch,
+      ),
       SettingsGroupCard(
         flat: true,
         children: [
-          if (assistEntries?.supported ?? false)
+          if (!ios && (assistEntries?.supported ?? false))
             SettingsRow(
               compact: true,
               icon: LucideIcons.zap,
@@ -255,6 +279,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: const SpeechDiagnosticsSheet(),
             ),
           ),
+          captureMetricsSettingsRow(context),
           SettingsRow(
             compact: true,
             icon: LucideIcons.mic,
@@ -280,6 +305,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         title: mode == ChatInputMode.voice
                             ? context.strings.voice
                             : context.strings.keyboard,
+                        singleChoice: true,
                         selected: mode == current,
                         onTap: () async {
                           Navigator.of(context).pop();
@@ -306,18 +332,27 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         ],
       ),
-      SettingsSectionTitle(label: context.strings.notifications),
-      _buildNotificationSettings(),
+      if (!ios || ref.watch(notificationServiceProvider).supported) ...[
+        SettingsSectionTitle(label: context.strings.notifications),
+        _buildNotificationSettings(),
+      ],
       SettingsSectionTitle(label: context.strings.appearance),
       _appearanceSettingsGroup(context, ref),
-      SettingsSectionTitle(label: context.strings.dataBackup),
+      SettingsSectionTitle(
+        label: liveExport || hasBackup
+            ? context.strings.workspaceDataFiles
+            : context.strings.dataBackup,
+      ),
       SettingsGroupCard(
         flat: true,
         children: [
+          if (hasBackup) workspaceBackupSettingsRow(context, ref),
           SettingsRow(
             compact: true,
             icon: LucideIcons.download,
-            title: context.strings.exportData,
+            title: liveExport
+                ? context.strings.workspaceDataExport
+                : context.strings.exportData,
             showChevron: !_exporting,
             onTap: _exporting ? null : _export,
             trailing: _exporting
@@ -349,15 +384,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           SettingsRow(
             compact: true,
             icon: LucideIcons.info,
-            title:
-                ref.watch(installedAppProvider).valueOrNull?.canUpdate == true
+            title: canUpdate
                 ? context.strings.checkForUpdates
                 : context.strings.version,
             value: version,
-            showChevron:
-                ref.watch(installedAppProvider).valueOrNull?.canUpdate == true,
-            onTap:
-                ref.watch(installedAppProvider).valueOrNull?.canUpdate == true
+            showChevron: ios || canUpdate,
+            onTap: ios || canUpdate
                 ? () => context.push(AppRoutes.update)
                 : null,
           ),
@@ -372,6 +404,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               applicationVersion: version,
             ),
           ),
+          localErrorLogSettingsRow(context),
         ],
       ),
     ];
@@ -421,12 +454,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     for (var i = 0; i + 1 < sections.length; i += 2) {
       final title = sections[i] as SettingsSectionTitle;
       final group = sections[i + 1] as SettingsGroupCard;
-      final entireGroup = title.label.toLowerCase().contains(query);
+      final entireGroup =
+          title.label.toLowerCase().contains(query) ||
+          (title.label == context.strings.workspaceDataFiles &&
+              context.strings.dataBackup.toLowerCase().contains(query));
       final rows = group.children.where((child) {
         if (entireGroup) return true;
         final searchable = switch (child) {
-          SettingsRow(:final title, :final value, :final semanticLabel) =>
-            '$title ${value ?? ''} ${semanticLabel ?? ''}',
+          SettingsRow(
+            :final key,
+            :final title,
+            :final value,
+            :final semanticLabel,
+          ) =>
+            '$title ${value ?? ''} ${semanticLabel ?? ''}'
+                '${key == workspaceBackupEntryKey ? ' ${workspaceBackupSearchAliases(context)}' : ''}',
           SettingsSwitchRow(:final title) => title,
           _ => null,
         };
@@ -438,6 +480,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         SettingsGroupCard(
           flat: true,
           dividerIndent: group.dividerIndent,
+          footer: group.footer,
           children: rows,
         ),
       ]);
@@ -445,18 +488,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return matches;
   }
 
-  String _exportLabel(int millis) {
-    if (millis <= 0) return context.strings.neverExported;
-    final t = DateTime.fromMillisecondsSinceEpoch(millis);
-    final hm =
-        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-    final now = DateTime.now();
-    final day = DateTime(t.year, t.month, t.day);
-    final today = DateTime(now.year, now.month, now.day);
-    if (day == today) return context.strings.todayRelativetimelabel(hm);
-    if (day == today.subtract(const Duration(days: 1))) {
-      return context.strings.yesterdayRelativetimelabel(hm);
-    }
-    return context.strings.formattedValueExportlabel(t.month, t.day, hm);
-  }
+  String _exportLabel(int millis) => formatWorkspaceTimestamp(
+    context,
+    millis <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(millis),
+    neverLabel: context.strings.neverExported,
+  );
 }

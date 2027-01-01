@@ -7,6 +7,7 @@ import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import 'app_database.dart';
+import 'workspace_database_lock.dart';
 
 class SqliteAgentRunStore implements AgentRunStore {
   SqliteAgentRunStore(this.db);
@@ -61,7 +62,7 @@ class SqliteAgentRunStore implements AgentRunStore {
           utf8.encode(canonicalWorkspaceJson({...run.toJson()}..remove('id'))),
         )
         .toString();
-    return db.transaction(() async {
+    return db.transactionWithBusyRetry(() async {
       final old =
           await (db.select(db.agentRunRows)..where(
                 (r) =>
@@ -93,20 +94,50 @@ class SqliteAgentRunStore implements AgentRunStore {
     });
   });
 
+  /// Failed runs are terminal, so a window can delete the chat or undo the
+  /// receipts while another window is still choosing a model for a retry.
+  /// Check inside the transaction that actually reopens or rebinds the run.
+  Future<void> _checkRetry(String id) async {
+    final closed = await db
+        .customSelect(
+          '''
+      SELECT 1 FROM chat_turns t
+      LEFT JOIN chat_conversations c ON c.id = t.session_id
+      WHERE t.run_id = ? AND
+        (c.id IS NULL OR c.deleted_at IS NOT NULL OR t.undone_at IS NOT NULL)
+      LIMIT 1
+      ''',
+          variables: [Variable<String>(id)],
+        )
+        .getSingleOrNull();
+    if (closed != null) throw const AgentFailure(AgentFailureCode.conflict);
+  }
+
   @override
   Future<AgentRun> save(
     AgentRun next, {
     required int expectedRevision,
     String? decisionDigest,
+    int approvedForgetCount = 0,
   }) => _guard(
-    () => db.transaction(() async {
+    () => db.transactionWithBusyRetry(() async {
       final old = await read(next.id);
       if (old.revision != expectedRevision ||
           next.revision != expectedRevision + 1 ||
           old.sessionId != next.sessionId ||
           old.inputId != next.inputId ||
           old.historyOmittedTurns != next.historyOmittedTurns ||
-          old.memoryWriteEpoch != next.memoryWriteEpoch ||
+          (approvedForgetCount == 0
+              ? old.memoryWriteEpoch != next.memoryWriteEpoch
+              : (old.status != AgentRunStatus.awaitingConfirmation ||
+                    decisionDigest == null ||
+                    old.memoryWriteEpoch == null ||
+                    approvedForgetCount < 1 ||
+                    next.memoryWriteEpoch !=
+                        old.memoryWriteEpoch! + approvedForgetCount ||
+                    (await db.select(db.localMemoryState).getSingle()).epoch !=
+                        next.memoryWriteEpoch)) ||
+          old.automaticRouting != next.automaticRouting ||
           canonicalWorkspaceJson(old.toJson()['profile']) !=
               canonicalWorkspaceJson(next.toJson()['profile']) ||
           (old.isTerminal &&
@@ -133,6 +164,7 @@ class SqliteAgentRunStore implements AgentRunStore {
           ).every((e) => e)) {
         throw const AgentFailure(AgentFailureCode.conflict);
       }
+      if (old.status == AgentRunStatus.failed) await _checkRetry(old.id);
       final count =
           await (db.update(db.agentRunRows)..where(
                 (r) =>
@@ -151,22 +183,21 @@ class SqliteAgentRunStore implements AgentRunStore {
     }),
   );
 
-  /// 把失败的运行改绑到当前模型配置，使「换个模型重试」成为可能。
-  ///
-  /// 这是唯一允许改变运行所属模型的入口，且只对已失败的运行开放：
-  /// 进行中或等待确认的运行仍然绑定原配置，配置一变就按冲突处理。
+  /// AgentRun.rebound restricts changes to failed or explicitly resumed turns.
+  /// Validate deletion, undo and revision under this same write transaction.
   Future<AgentRun> rebind(
     String id, {
     required int expectedRevision,
     required ModelProfile profile,
+    bool? automaticRouting,
   }) => _guard(
-    () => db.transaction(() async {
+    () => db.transactionWithBusyRetry(() async {
       final old = await read(id);
-      if (old.revision != expectedRevision ||
-          old.status != AgentRunStatus.failed) {
+      if (old.revision != expectedRevision) {
         throw const AgentFailure(AgentFailureCode.conflict);
       }
-      final next = old.rebound(profile);
+      await _checkRetry(old.id);
+      final next = old.rebound(profile, automaticRouting: automaticRouting);
       final count =
           await (db.update(db.agentRunRows)..where(
                 (r) => r.id.equals(id) & r.revision.equals(expectedRevision),
@@ -210,7 +241,7 @@ class SqliteAgentRunStore implements AgentRunStore {
   /// Call only at application startup after the previous process has ended.
   /// Never use this as a concurrent-worker lease or silently replay network work.
   Future<int> interruptAbandonedGenerations() => _guard(
-    () => db.transaction(() async {
+    () => db.transactionWithBusyRetry(() async {
       final rows = await (db.select(
         db.agentRunRows,
       )..where((r) => r.status.equals(AgentRunStatus.generating.name))).get();

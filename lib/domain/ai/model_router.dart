@@ -1,6 +1,17 @@
 import '../settings/model_accounts.dart';
 import 'model_gateway.dart';
 
+/// 手动指定的已知纯文字模型。未知能力的自定义模型仍由用户决定。
+class SelectedModelCannotSeeImages implements Exception {
+  const SelectedModelCannotSeeImages();
+}
+
+/// 自动路由没有可用候选。用户可以明确选择一个账户再发送。
+class AutomaticModelUnavailable implements Exception {
+  const AutomaticModelUnavailable({required this.needsVision});
+  final bool needsVision;
+}
+
 /// 一次失败后路由该怎么办。
 class FailoverAdvice {
   const FailoverAdvice({required this.cooldown, required this.reason});
@@ -36,27 +47,15 @@ abstract final class ModelRouter {
           account.coolingAt(now)) {
         continue;
       }
-      final quota = account.quota;
-      if (quota != null && quota.exhausted) {
-        final recovers = quota.recoversAt;
-        // 重置时间已过说明缓存过期，额度多半已恢复。
-        if (recovers == null || recovers.isAfter(now)) continue;
-      }
+      final quota = account.quota?.currentAt(now);
+      if (quota != null && quota.exhausted) continue;
       final preset = account.descriptor.preset(account.profile.model);
       var penalty = 0;
       if (needsVision) {
         if (preset != null && !preset.vision) continue;
         if (preset == null) penalty += 2;
       }
-      // 已过重置时间的窗口是过期缓存，不再据此降级。
-      final nearly =
-          quota?.windows.any(
-            (window) =>
-                window.usedRatio >= nearlySpent &&
-                (window.resetAt == null || window.resetAt!.isAfter(now)),
-          ) ??
-          false;
-      if (nearly) penalty += 1;
+      if ((quota?.tightest?.usedRatio ?? 0) >= nearlySpent) penalty += 1;
       scored.add((penalty, account));
     }
     scored.sort((a, b) {
@@ -66,6 +65,19 @@ abstract final class ModelRouter {
     });
     return [for (final item in scored) item.$2];
   }
+
+  /// 旧版本将原因保存在账户行里。仅额度不足允许余额查询解除冷却。
+  static bool isQuotaReason(String? reason) =>
+      reason == adviceFor(ModelFailureCode.quota)!.reason;
+
+  /// 切换模型能解决原模型不存在或无权访问的问题。额度、密钥和
+  /// 服务商限流属于账户，不能靠切换模型绕过。
+  static bool clearsModelCooldown(ModelAccount before, ModelProfile after) =>
+      before.profile.model != after.model &&
+      (before.cooldownReason ==
+              adviceFor(ModelFailureCode.unavailableModel)!.reason ||
+          before.cooldownReason ==
+              adviceFor(ModelFailureCode.forbidden)!.reason);
 
   /// 哪些失败值得换一个账户重试。
   ///

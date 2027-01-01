@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/app/model_settings_provider.dart';
 import 'package:towork/app/routes.dart';
 import 'package:towork/core/ai/brand_logos.dart';
@@ -12,6 +13,7 @@ import 'package:towork/shell/router.dart';
 import 'package:towork/features/settings/widgets/model_action_button.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/settings/model_account_service.dart';
+import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/domain/settings/model_settings_service.dart';
 import 'package:towork/features/settings/model_connection_page.dart';
 import 'package:towork/theme/app_theme.dart';
@@ -158,6 +160,215 @@ void main() {
       expect(find.byKey(ValueKey('account-$id')), findsOneWidget);
     },
   );
+
+  testWidgets('编辑期间另一端改名换图标，保存保留双方内容并允许重新加载', (tester) async {
+    final original = (await accounts.save(
+      profile: ModelProfile(
+        product: ProviderKind.custom,
+        baseUrl: 'https://relay.example.com/v1',
+        model: 'shared-id',
+      ),
+      display: ModelDisplay(name: '原名称'),
+      newKey: 'local-fixture',
+    )).active!;
+    await mount(tester);
+    final name = find.byKey(const ValueKey('custom-provider-name'));
+    await tester.enterText(name, '我的草稿');
+    await tester.pump();
+    await accounts.save(
+      id: original.id,
+      profile: original.profile,
+      display: ModelDisplay(name: '另一端的名称', icons: {'shared-id': 'qwen'}),
+    );
+    await tester.tap(find.byKey(const ValueKey('model-save')));
+    await tester.pumpAndSettle();
+    final stored = (await accounts.load()).active!;
+    expect(stored.display.name, '另一端的名称');
+    expect(stored.display.icons, {'shared-id': 'qwen'});
+    expect(find.text('我的草稿'), findsOneWidget);
+    expect(find.text('配置已变化，请重新载入后再操作'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('model-reload')));
+    await tester.pumpAndSettle();
+    expect(find.text('另一端的名称'), findsOneWidget);
+    expect(find.text('我的草稿'), findsNothing);
+  });
+
+  testWidgets('新增备用供应商保留原手选、模型版本和新账户的独立图标', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    final before = await accounts.save(
+      profile: ModelProfile(
+        product: ProviderKind.custom,
+        baseUrl: 'https://primary.test/v1',
+        model: 'deepseek-chat',
+      ),
+      display: ModelDisplay(name: '生产', icons: const {'deepseek-chat': 'qwen'}),
+      newKey: 'fixture-key',
+    );
+    await mountAccounts(tester);
+    Finder key(String name) => find.byKey(ValueKey(name));
+    Future<void> tap(String name) async {
+      await tester.ensureVisible(key(name));
+      await tester.tap(key(name));
+      await tester.pumpAndSettle();
+    }
+
+    await tap('account-add');
+    await tap('provider-field');
+    await tap('provider-custom');
+    await tester.enterText(key('custom-provider-name'), '备用');
+    await tester.enterText(
+      key('custom-base-url-input'),
+      'https://backup.test/v1',
+    );
+    await tester.enterText(key('model-key-input'), 'fixture-backup');
+    await tester.enterText(key('model-name-input'), 'deepseek-chat');
+    await tester.pumpAndSettle();
+    await tap('model-icon-picker');
+    await tap('model-icon-claude');
+    await tap('model-save');
+    final after = await accounts.load();
+    expect(after.accounts, hasLength(2));
+    expect(after.activeId, before.activeId);
+    expect(after.configuration.version, before.configuration.version);
+    expect(after.active!.display.icons, const {'deepseek-chat': 'qwen'});
+    final backup = after.accounts.last;
+    expect(backup.display.name, '备用');
+    expect(backup.display.icons, const {'deepseek-chat': 'claude'});
+    expect(backup.credentialRef, isNot(before.active!.credentialRef));
+    expect(find.byTooltip('当前使用'), findsOneWidget);
+    await tap('account-${backup.id}');
+    expect(
+      tester.widget<TextField>(key('custom-provider-name')).controller!.text,
+      '备用',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('自动换用时不把上一次手选账户标成当前使用', (tester) async {
+    final snapshot = await accounts.save(
+      profile: ModelProfile(
+        product: ProviderKind.custom,
+        baseUrl: 'https://manual.test/v1',
+        model: 'hand-picked',
+      ),
+      newKey: 'fixture-manual',
+      autoRoute: false,
+      display: ModelDisplay(name: '仅人工选择'),
+    );
+    await accounts.save(
+      profile: ModelProfile(
+        product: ProviderKind.custom,
+        baseUrl: 'https://auto.test/v1',
+        model: 'auto-choice',
+      ),
+      newKey: 'fixture-auto',
+    );
+    await mountAccounts(tester);
+    final card = find.byKey(ValueKey('account-${snapshot.activeId}'));
+    final scope = ProviderScope.containerOf(tester.element(card));
+    expect(find.byTooltip('当前使用'), findsOneWidget);
+    await scope.read(appPreferencesControllerProvider).save({
+      'auto_route': true,
+    });
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('当前使用'), findsNothing);
+    expect(tester.getSemantics(card).label, isNot(contains('当前使用')));
+    expect(tester.getSemantics(card).label, contains('仅手动'));
+    final more = find.descendant(of: card, matching: find.byTooltip('更多操作'));
+    final action = find.descendant(
+      of: more,
+      matching: find.bySemanticsLabel('更多操作，仅人工选择'),
+    );
+    expect(action, findsOneWidget);
+    expect(
+      tester.getSemantics(action),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    await tester.tap(
+      find.descendant(of: card, matching: find.byTooltip('更多操作')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('设为当前使用'), findsOneWidget);
+    await tester.tap(find.text('设为当前使用'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('当前使用'), findsOneWidget);
+    expect(scope.read(appPreferencesSnapshotProvider).autoRoute, isFalse);
+    expect((await accounts.load()).activeId, snapshot.activeId);
+  });
+
+  testWidgets('设置首页跟随自动换用开关显示模式或手选名称', (tester) async {
+    final data = await accounts.save(
+      profile: ModelProfile(
+        product: ProviderKind.custom,
+        baseUrl: 'https://test.example/v1',
+        model: 'private',
+      ),
+      newKey: 'fixture',
+      display: ModelDisplay(name: '上一次的手选'),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          initialAppLocationProvider.overrideWithValue(AppRoutes.settings),
+          liveModelAccountsProvider.overrideWithValue(data),
+        ],
+        child: const ToWorkApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final row = find.widgetWithText(SettingsRow, '模型与额度');
+    String? value() => tester.widget<SettingsRow>(row).value;
+    final scope = ProviderScope.containerOf(tester.element(row));
+    expect(value(), contains('上一次的手选'));
+    await scope.read(appPreferencesControllerProvider).save({
+      'auto_route': true,
+    });
+    await tester.pumpAndSettle();
+    expect(value(), '自动换用');
+    await scope.read(appPreferencesControllerProvider).save({
+      'auto_route': false,
+    });
+    await tester.pumpAndSettle();
+    expect(value(), contains('上一次的手选'));
+  });
+
+  testWidgets('从设置中固定账户会关闭自动换用，卡片和操作菜单保留同名账户编号', (tester) async {
+    for (final host in ['a', 'b']) {
+      await accounts.save(
+        profile: ModelProfile(
+          product: ProviderKind.custom,
+          baseUrl: 'https://$host.example.com/v1',
+          model: 'same-id',
+        ),
+        display: ModelDisplay(name: '研发'),
+        newKey: 'fixture-key',
+      );
+    }
+    final second = (await accounts.load()).accounts.last;
+    await mountAccounts(tester);
+    final card = find.byKey(ValueKey('account-${second.id}'));
+    final scope = ProviderScope.containerOf(tester.element(card));
+    await scope.read(appPreferencesControllerProvider).save({
+      'auto_route': true,
+    });
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: card, matching: find.text('研发 (2)')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.descendant(of: card, matching: find.byTooltip('更多操作')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('研发 (2) same-id'), findsOneWidget);
+    expect(find.text('选择后关闭自动换用'), findsOneWidget);
+    await tester.tap(find.text('设为当前使用'));
+    await tester.pumpAndSettle();
+    expect(scope.read(appPreferencesSnapshotProvider).autoRoute, isFalse);
+    expect((await accounts.load()).activeId, second.id);
+  });
 
   testWidgets('probe feedback stays centered without moving the account form', (
     tester,
@@ -310,6 +521,9 @@ void main() {
       await tap('model-icon-compatible');
       expect(preview(), AiBrand.compatible);
       await tester.tapAt(const Offset(32, 100));
+      await tester.pumpAndSettle();
+      expect(find.text('放弃这次编辑？'), findsOneWidget);
+      await tester.tap(find.text('放弃编辑'));
       await tester.pumpAndSettle();
       await tap('account-${saved.id}');
       expect(preview(), AiBrand.qwen);
@@ -535,6 +749,69 @@ void main() {
       expect(find.text('fixture-secret'), findsNothing);
     },
   );
+  for (final cached in [false, true]) {
+    testWidgets('连接测试挂起时可打开${cached ? "缓存" : "新"}目录，迟到的测试不干扰新模型', (
+      tester,
+    ) async {
+      await mount(tester);
+      Finder key(String id) => find.byKey(ValueKey(id));
+      Future<void> tap(String id) async {
+        await tester.ensureVisible(key(id));
+        await tester.tap(key(id));
+        await tester.pumpAndSettle();
+      }
+
+      await tap('provider-field');
+      await tap('provider-custom');
+      await tester.enterText(
+        key('custom-base-url-input'),
+        'https://office.test/v1',
+      );
+      await tester.enterText(key('model-key-input'), 'test-only');
+      await tester.enterText(key('model-name-input'), 'missing-model');
+      await tester.pumpAndSettle();
+      if (cached) {
+        await tap('model-fetch');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('选择已获取的模型'), findsOneWidget);
+      }
+      final stale = Completer<void>();
+      gateway.waitForResponse = stale;
+      await tap('model-test');
+      expect(gateway.calls, 1);
+      expect(find.byTooltip('取消测试'), findsOneWidget);
+      await tap('model-fetch');
+      expect(
+        find.widgetWithText(SheetOptionRow, 'second-model'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(SheetOptionRow, 'second-model'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('测试连接'), findsOneWidget);
+      expect(gateway.directoryCalls, 1);
+      expect(
+        tester.widget<TextField>(key('model-name-input')).controller!.text,
+        'second-model',
+      );
+
+      final current = Completer<void>();
+      gateway.waitForResponse = current;
+      await tap('model-test');
+      expect(gateway.calls, 2);
+      expect(gateway.request!.profile.model, 'second-model');
+      stale.complete();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('取消测试'), findsOneWidget);
+      expect(find.textContaining('连接成功'), findsNothing);
+      expect(find.text('已取消测试'), findsNothing);
+      current.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('连接成功（未保存）'), findsOneWidget);
+      expect(vault.values, isEmpty);
+    });
+  }
+
   testWidgets('cancelled late response does not become successful', (
     tester,
   ) async {
@@ -548,6 +825,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('model-test')));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('取消测试'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('测试连接'), findsOneWidget);
+    expect(find.text('已取消测试'), findsOneWidget);
     gateway.waitForResponse!.complete();
     await tester.pumpAndSettle();
     expect(find.text('已取消测试'), findsOneWidget);

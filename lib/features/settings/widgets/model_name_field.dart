@@ -22,6 +22,7 @@ class ModelNameField extends StatefulWidget {
     required this.enabled,
     required this.onChanged,
     required this.load,
+    this.onBrowse,
     required this.credentialsRevision,
     required this.icons,
     required this.onIconChanged,
@@ -34,6 +35,7 @@ class ModelNameField extends StatefulWidget {
   final void Function(String, String?) onIconChanged;
   final Future<List<String>> Function(ModelCancellation)? load;
   final VoidCallback onChanged;
+  final VoidCallback? onBrowse;
   @override
   State<ModelNameField> createState() => _ModelNameFieldState();
 }
@@ -52,17 +54,19 @@ class _ModelNameFieldState extends State<ModelNameField> {
 
   Future<void> _browse() async {
     final load = widget.load;
-    if (load == null) return;
+    if (!widget.enabled || load == null) return;
+    widget.onBrowse?.call();
     final revision = widget.credentialsRevision;
     final choice = await AppSheet.show<String>(
       context,
       title: context.strings.availableModels,
+      compactForKeyboard: true,
       child: ModelDirectorySheet(
         product: widget.descriptor.kind,
         icons: widget.icons,
         load: load,
         cached: _cached,
-        current: widget.controller.text,
+        current: widget.controller.text.trim(),
         onLoaded: (items) {
           if (mounted && revision == widget.credentialsRevision) {
             setState(() => _cached = items);
@@ -70,7 +74,10 @@ class _ModelNameFieldState extends State<ModelNameField> {
         },
       ),
     );
-    if (!mounted || choice == null || revision != widget.credentialsRevision) {
+    if (!mounted ||
+        !widget.enabled ||
+        choice == null ||
+        revision != widget.credentialsRevision) {
       return;
     }
     setState(() => _custom = widget.descriptor.preset(choice) == null);
@@ -81,6 +88,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
 
   Future<void> _pickIcon() async {
     final id = widget.controller.text.trim();
+    final revision = widget.credentialsRevision;
     if (id.isEmpty) return;
     FocusScope.of(context).unfocus();
     final choice = await AppSheet.show<String>(
@@ -91,6 +99,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
     if (!mounted ||
         choice == null ||
         !widget.enabled ||
+        revision != widget.credentialsRevision ||
         widget.controller.text.trim() != id) {
       return;
     }
@@ -102,23 +111,27 @@ class _ModelNameFieldState extends State<ModelNameField> {
     if (product != ProviderKind.custom) return ProviderLogo(product, size: 14);
     final id = widget.controller.text.trim();
     final brand = modelBrand(product, id, widget.icons);
-    return IconButton(
-      key: const ValueKey('model-icon-picker'),
-      tooltip: context.strings.changeModelIcon,
-      onPressed: widget.enabled && id.isNotEmpty ? _pickIcon : null,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-      icon: Semantics(
-        value: brand == AiBrand.compatible
-            ? context.strings.genericModelIcon
-            : brandLabel(brand),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            BrandLogo(brand: brand, size: 18),
-            const SizedBox(width: 2),
-            if (id.isNotEmpty) const Icon(LucideIcons.chevronDown, size: 12),
-          ],
+    return Tooltip(
+      message: context.strings.changeModelIcon,
+      excludeFromSemantics: true,
+      child: IconButton(
+        key: const ValueKey('model-icon-picker'),
+        onPressed: widget.enabled && id.isNotEmpty ? _pickIcon : null,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+        icon: Semantics(
+          label: context.strings.changeModelIcon,
+          value: brand == AiBrand.compatible
+              ? context.strings.genericModelIcon
+              : brandLabel(brand),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BrandLogo(brand: brand, size: 18),
+              const SizedBox(width: 2),
+              if (id.isNotEmpty) const Icon(LucideIcons.chevronDown, size: 12),
+            ],
+          ),
         ),
       ),
     );
@@ -135,7 +148,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
             children: [
               for (final preset in widget.descriptor.models)
                 SheetOptionRow(
-                  title: preset.label,
+                  title: widget.descriptor.choiceLabel(preset.id),
                   leading: ProviderLogo(widget.descriptor.kind),
                   selected: !_custom && preset.id == widget.controller.text,
                   onTap: () => Navigator.of(sheet).pop(preset.id),
@@ -177,7 +190,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
                     : ProviderLogo(widget.descriptor.kind, size: 14),
                 value: _custom
                     ? context.strings.customModel
-                    : widget.descriptor.preset(widget.controller.text)?.label,
+                    : widget.descriptor.choiceLabel(widget.controller.text),
                 showChevron: true,
                 enabled: widget.enabled,
                 onTap: _choose,
@@ -202,7 +215,7 @@ class _ModelNameFieldState extends State<ModelNameField> {
             ? context.strings.fetchModelList
             : context.strings.selectAFetchedModel,
         icon: _cached == null ? LucideIcons.download : LucideIcons.listChecks,
-        onPressed: widget.load == null ? null : _browse,
+        onPressed: !widget.enabled || widget.load == null ? null : _browse,
       ),
     ],
   );

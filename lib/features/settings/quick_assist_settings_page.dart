@@ -187,6 +187,15 @@ class _QuickAssistSettingsPageState
                             detail:
                                 context.strings.selectQuickAskOrVoiceQuickAsk,
                           ),
+                          _Entry(
+                            icon: LucideIcons.mic,
+                            title: context
+                                .strings
+                                .voiceShortcutAndroidWidgetEntryTitle,
+                            detail: context
+                                .strings
+                                .voiceShortcutAndroidWidgetEntryDetail,
+                          ),
                         ],
                       ),
                     ],
@@ -217,18 +226,15 @@ class _Entry extends StatelessWidget {
       label: '$title：$detail',
       child: ExcludeSemantics(
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: 7,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: Icon(icon, size: 18, color: c.labelSecondary),
+                child: Icon(icon, size: 20, color: c.labelSecondary),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -6,7 +6,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
 /** Quick Settings tile that opens the quick panel. */
-class QuickAskTileService : TileService() {
+open class QuickAskTileService : TileService() {
     override fun onStartListening() {
         qsTile?.apply {
             state = Tile.STATE_INACTIVE
@@ -19,8 +19,10 @@ class QuickAskTileService : TileService() {
         if (isLocked) unlockAndRun(::open) else open()
     }
 
+    protected open fun panelIntent() = AssistActivity.intent(this, "tile")
+
     private fun open() {
-        val intent = AssistActivity.intent(this, "tile")
+        val intent = panelIntent()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(
                 PendingIntent.getActivity(
@@ -35,4 +37,9 @@ class QuickAskTileService : TileService() {
             startActivityAndCollapse(intent)
         }
     }
+}
+
+/** Separate tile for offline recording. Quick Ask still opens the panel. */
+class QuickCaptureTileService : QuickAskTileService() {
+    override fun panelIntent() = AssistActivity.voiceCaptureIntent(this, "tile")
 }

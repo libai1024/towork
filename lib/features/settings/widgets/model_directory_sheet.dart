@@ -35,7 +35,9 @@ class ModelDirectorySheet extends StatefulWidget {
 
 class _ModelDirectorySheetState extends State<ModelDirectorySheet> {
   final _search = TextEditingController();
-  List<String> _items = [];
+  final _scroll = ScrollController();
+  List<({String id, String search})> _items = const [];
+  List<String> _matches = const [];
   String? _error;
   ModelCancellation? _request;
   @override
@@ -44,8 +46,22 @@ class _ModelDirectorySheetState extends State<ModelDirectorySheet> {
     if (widget.cached == null) {
       _fetch();
     } else {
-      _items = widget.cached!;
+      _accept(widget.cached!);
     }
+  }
+
+  void _accept(List<String> ids) {
+    _items = [for (final id in ids) (id: id, search: id.toLowerCase())];
+    _filter();
+  }
+
+  void _filter() {
+    final query = _search.text.trim().toLowerCase();
+    _matches = [
+      for (final item in _items)
+        if (query.isEmpty || item.search.contains(query)) item.id,
+    ];
+    if (_scroll.hasClients && _scroll.offset != 0) _scroll.jumpTo(0);
   }
 
   Future<void> _fetch() async {
@@ -59,7 +75,7 @@ class _ModelDirectorySheetState extends State<ModelDirectorySheet> {
       final items = await widget.load(request);
       if (!mounted || request.isCancelled) return;
       widget.onLoaded(items);
-      setState(() => _items = items);
+      setState(() => _accept(items));
     } catch (error) {
       if (!mounted || request.isCancelled) return;
       setState(
@@ -78,21 +94,18 @@ class _ModelDirectorySheetState extends State<ModelDirectorySheet> {
   void dispose() {
     _request?.cancel();
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final query = _search.text.trim().toLowerCase();
-    final matches = _items
-        .where((id) => id.toLowerCase().contains(query))
-        .toList();
     final status =
         _error ??
         (_request != null
             ? context.strings.fetchingModels
-            : matches.isEmpty
-            ? (query.isEmpty
+            : _matches.isEmpty
+            ? (_search.text.trim().isEmpty
                   ? context.strings.noAvailableModels
                   : context.strings.noMatchingModels)
             : null);
@@ -103,27 +116,33 @@ class _ModelDirectorySheetState extends State<ModelDirectorySheet> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (status != null)
-              Semantics(
-                liveRegion: true,
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Text(
-                    status,
-                    style: AppTextStyles.footnote.copyWith(
-                      color: AppColors.of(context).labelSecondary,
-                    ),
-                  ),
-                ),
-              ),
             Flexible(
               child: ListView.builder(
-                shrinkWrap: true,
-                itemCount: matches.length,
+                controller: _scroll,
+                padding: EdgeInsets.zero,
+                shrinkWrap: _matches.length < 7,
+                itemCount: _matches.length + (status == null ? 0 : 1),
                 itemBuilder: (context, index) {
-                  final id = matches[index];
+                  if (status != null && index == 0) {
+                    return Semantics(
+                      liveRegion: true,
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(
+                          status,
+                          style: AppTextStyles.footnote.copyWith(
+                            color: AppColors.of(context).labelSecondary,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  final id = _matches[status == null ? index : index - 1];
                   return SheetOptionRow(
                     title: id,
+                    semanticValue: widget.product == ProviderKind.custom
+                        ? modelIconValue(context.strings, id, widget.icons)
+                        : null,
                     leading: BrandLogo(
                       brand: modelBrand(widget.product, id, widget.icons),
                     ),
@@ -138,9 +157,13 @@ class _ModelDirectorySheetState extends State<ModelDirectorySheet> {
                 Expanded(
                   child: WorkspaceSearchField(
                     controller: _search,
+                    literal: true,
                     hint: context.strings.searchModels,
-                    onChanged: (_) => setState(() {}),
-                    onClear: () => setState(_search.clear),
+                    onChanged: (_) => setState(_filter),
+                    onClear: () => setState(() {
+                      _search.clear();
+                      _filter();
+                    }),
                   ),
                 ),
                 ModelActionButton(

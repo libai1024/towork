@@ -75,6 +75,13 @@ void main() {
               'options': <Object?>[],
             },
             {
+              'id': 'instant',
+              'name': '登记时间',
+              'type': 'datetime',
+              'required': false,
+              'options': <Object?>[],
+            },
+            {
               'id': dateId,
               'name': '日期',
               'type': 'date',
@@ -114,6 +121,9 @@ void main() {
                 titleId: '项目${i.toString().padLeft(4, '0')}',
                 amountId: '$i.50',
                 countId: '$i',
+                if (i == 0) 'instant': '2026-01-01T16:00:00.000001Z',
+                if (i == 1) 'instant': '2026-01-01T16:00:00Z',
+                if (i == 2) 'instant': '2026-01-01T16:00:00.001Z',
                 dateId: '2026-01-${((i % 28) + 1).toString().padLeft(2, '0')}',
                 stageId: i % 2 == 0 ? '进行中' : '已完成',
                 if (i % 3 == 0) paidId: true,
@@ -165,6 +175,92 @@ void main() {
       expect(pages, (rowCount / 13).ceil());
     },
   );
+
+  test('recent table pages do not reuse ID-ordered chat cursors', () async {
+    await commit([
+      WorkspaceMutation(
+        actionId: 'recent',
+        kind: WorkspaceEntityKind.dataRow,
+        entityId: 'row_987',
+        mutation: WorkspaceMutationKind.update,
+        expectedVersion: 1,
+        patch: {
+          'values': {titleId: '最新记录', stageId: '已完成'},
+        },
+      ),
+    ], 100);
+    final tables = await store.loadTables();
+    final args = {
+      'table_id': tableId,
+      'limit': 1,
+      'filters': [
+        {'field_id': stageId, 'op': 'eq', 'value': '已完成'},
+      ],
+    };
+    final recent = await SqliteRowQuery.rows(
+      db,
+      tables,
+      args,
+      recentFirst: true,
+    );
+    final byId = await rows(args);
+    String id(Map<String, Object?> result) =>
+        ((result['items'] as List).single as Map)['id'] as String;
+    expect(id(recent), 'row_987');
+    expect(id(byId), 'row_1');
+    final next = {...args, 'page_token': recent['next_page_token']};
+    expect((await rows(next))['error'], 'cursor_stale');
+    final second = await SqliteRowQuery.rows(
+      db,
+      tables,
+      next,
+      recentFirst: true,
+    );
+    expect(id(second), isNot('row_987'));
+    expect(second['total'], rowCount ~/ 2);
+  });
+
+  test('跨日的日期时间按同一瞬间筛选排序，展示描述符重开仍指向该瞬间', () async {
+    Map<String, Object?> args(String op, String value) => {
+      'table_id': tableId,
+      'field_ids': ['instant'],
+      'sort_field_id': 'instant',
+      'filters': [
+        {'field_id': 'instant', 'op': op, 'value': value},
+      ],
+    };
+    Future<List<Object?>> ids(String op, String value) async {
+      final page = await rows(args(op, value));
+      return (page['items'] as List).map((row) => (row as Map)['id']).toList();
+    }
+
+    const midnight = '2026-01-02T00:00:00+08:00';
+    expect(await ids('eq', midnight), ['row_1']);
+    expect(await ids('ge', midnight), ['row_1', 'row_0', 'row_2']);
+    expect(await ids('gt', '2026-01-01T16:00:00.000Z'), ['row_0', 'row_2']);
+    expect(await ids('lt', '2026-01-01T12:00:00.000001-04:00'), ['row_1']);
+    final page = await SqliteRowQuery.display(
+      db,
+      await store.loadTables(),
+      args('eq', midnight),
+    );
+    final query = (page['ui'] as Map)['query'] as Map;
+    final filter = (query['filters'] as List).single as Map;
+    expect(filter['value'], '2026-01-01T16:00:00.000Z');
+    expect(page['total'], 1);
+    for (final bad in [
+      '2026-02-30T00:00:00Z',
+      '2026-01-01T00:00:00+99:99',
+      '2026-01-01T24:00:00+08:00',
+      '2026-01-01T12:00:00',
+      '昨天',
+    ]) {
+      await expectLater(
+        rows(args('eq', bad)),
+        throwsA(isA<WorkspaceFailure>()),
+      );
+    }
+  });
 
   test(
     'typed filters push down: money scale, numeric range, enum, boolean, date',
@@ -386,12 +482,6 @@ void main() {
         run = (await SqliteAgentRunStore(db).read('sql-read-run'));
         thrown = error;
       }
-      File('/tmp/towork-dbg-run.json').writeAsString(
-        jsonEncode({
-          'thrown': thrown.runtimeType.toString(),
-          'run': run.toJson(),
-        }),
-      );
       expect(run.status, AgentRunStatus.succeeded, reason: '$thrown');
       expect(run.receipts, isEmpty);
       final toolResult = jsonDecode(results.single) as Map;

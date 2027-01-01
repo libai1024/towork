@@ -9,18 +9,21 @@ import 'widgets/settings_input_field.dart';
 import 'widgets/model_name_field.dart';
 import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/sheet_form_guard.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/settings/model_account_service.dart';
 import '../../domain/settings/model_accounts.dart';
+import '../../domain/settings/model_settings.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 import '../../core/ai/model_failure_text.dart';
 import 'widgets/settings_shared.dart';
 import 'widgets/model_provider_fields.dart';
 import 'widgets/model_action_button.dart';
-import 'widgets/settings_editor_header.dart';
+import 'widgets/settings_editor_layout.dart';
 
 part 'model_connection_pickers.dart';
+part 'model_connection_draft.dart';
 
 /// 模型账户编辑页：服务商、区域、模型、Key，以及保存前后的通断测试。
 ///
@@ -49,38 +52,15 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
   ModelAccount? _account;
   ProviderKind _product = ProviderKind.kimiCode;
   ProviderRegion _region = ProviderRegion.china;
-  bool _loading = true;
+  bool _loading = false;
   bool _loaded = false;
-  bool _busy = false;
-  bool _dirty = false;
-  int _inputRevision = 0;
+  bool _needsReload = false;
+  bool _saving = false;
+  final _drafts = <ProviderKind, ({String model, ProviderRegion region})>{};
   int _credentialsRevision = 0;
   String? _feedback;
   VoidCallback? _dismissTestToast;
   ModelCancellation? _cancellation;
-
-  ProviderDescriptor get _descriptor => ProviderCatalog.of(_product);
-  bool get _fieldsEnabled => !_busy || _cancellation != null;
-  bool get _endpointUnchanged {
-    final saved = _account?.profile;
-    return saved != null &&
-        saved.product == _product &&
-        saved.region == _region &&
-        (saved.baseUrl ?? '') ==
-            (_descriptor.needsBaseUrl ? _baseUrl.text.trim() : '');
-  }
-
-  bool get _canFetch {
-    final validEndpoint =
-        !_descriptor.needsBaseUrl ||
-        ModelProfile.isValidCustomBaseUrl(_baseUrl.text.trim());
-    return validEndpoint &&
-        _loaded &&
-        (_key.text.trim().isNotEmpty ||
-            (_account?.hasCredential == true && _endpointUnchanged));
-  }
-
-  bool get _canTest => _canFetch && _model.text.trim().isNotEmpty;
 
   Future<List<String>> _fetchModels(ModelCancellation cancellation) =>
       _service!.availableModels(
@@ -110,6 +90,7 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
   }
 
   Future<void> _load() async {
+    if (_loading || _busy) return;
     setState(() {
       _loading = true;
       _feedback = null;
@@ -119,11 +100,15 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
       final snapshot = await service.load();
       if (!mounted) return;
       _service = service;
-      final target = widget.create
+      final id = _account?.id ?? widget.accountId;
+      final target = widget.create && id == null
           ? null
-          : widget.accountId != null
-          ? snapshot.byId(widget.accountId!)
+          : id != null
+          ? snapshot.byId(id)
           : snapshot.active;
+      if (id != null && target == null) {
+        throw const SettingsFailure(SettingsFailureCode.conflict);
+      }
       _accept(target);
     } catch (error) {
       if (mounted) {
@@ -141,6 +126,7 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
   void _accept(ModelAccount? account) {
     setState(() {
       _loaded = true;
+      _needsReload = false;
       _account = account;
       _providerName.text = account?.display.name ?? '';
       _icons
@@ -157,66 +143,69 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
       }
       _credentialsRevision++;
       _key.clear();
-      _dirty = false;
+      _drafts.clear();
     });
   }
 
-  void _edited({bool credentials = false}) => setState(() {
+  // Detach immediately, even if the underlying transport ignores cancellation.
+  // A late result must not replace feedback or unlock a newer request.
+  void _cancelTest({bool announce = false}) {
     _dismissTestToast?.call();
-    if (credentials) _credentialsRevision++;
-    _cancellation?.cancel();
-    _inputRevision++;
-    _dirty = true;
-    _feedback = null;
-  });
+    final pending = _cancellation;
+    if (pending == null) return;
+    setState(() => _cancellation = null);
+    pending.cancel();
+    if (announce) _showTestResult(context.strings.testCanceled);
+  }
 
-  ModelProfile _draft() => ModelProfile(
-    model: _model.text.trim(),
-    product: _product,
-    region: _region,
-    disableThinking: _account?.profile.disableThinking ?? true,
-    baseUrl: _descriptor.needsBaseUrl ? _baseUrl.text.trim() : null,
-  );
+  void _edited({bool credentials = false}) {
+    _cancelTest();
+    setState(() {
+      if (credentials) _credentialsRevision++;
+      if (!_needsReload) _feedback = null;
+    });
+  }
 
   Future<void> _save() async {
     final service = _service;
-    if (_busy || service == null) return;
+    if (service == null || !_canSave) return;
     _dismissTestToast?.call();
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
-      _busy = true;
+      _saving = true;
       _feedback = null;
     });
     try {
       final creating = _account == null;
-      final before = creating ? await service.load() : null;
       final snapshot = await service.save(
         id: _account?.id,
+        expectedAccount: _account,
         profile: _draft(),
-        display: _product == ProviderKind.custom
-            ? ModelDisplay(name: _providerName.text, icons: _icons)
-            : null,
+        display: _product == ProviderKind.custom ? _display : null,
         newKey: _key.text.isEmpty ? null : _key.text,
-        // 新添加的账户立即成为当前账户：加完就能用。
-        activate: creating,
       );
       if (!mounted) return;
-      final known = {
-        for (final a in before?.accounts ?? const <ModelAccount>[]) a.id,
-      };
+      // The store appends new rows inside its write transaction. Only the
+      // first connection becomes active until a user selects another one.
       final saved = creating
-          ? snapshot.accounts.where((a) => !known.contains(a.id)).firstOrNull
+          ? snapshot.accounts.last
           : snapshot.byId(_account!.id);
       _accept(saved);
-      if (ModalRoute.of(context)?.isCurrent == true) {
-        await Navigator.of(context).maybePop();
+      if (ModalRoute.isCurrentOf(context) == true &&
+          Navigator.canPop(context)) {
+        Navigator.of(context).pop();
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _feedback = describeModelSettingsError(error));
+        setState(() {
+          _needsReload =
+              error is SettingsFailure &&
+              error.code == SettingsFailureCode.conflict;
+          _feedback = describeModelSettingsError(error);
+        });
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -224,14 +213,10 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
     final service = _service;
     if (_busy || !_canTest || service == null) return;
     _dismissTestToast?.call();
-    final inputRevision = _inputRevision;
     final isDraft = _dirty || _account == null;
     final cancellation = ModelCancellation();
     final clock = Stopwatch()..start();
-    setState(() {
-      _busy = true;
-      _cancellation = cancellation;
-    });
+    setState(() => _cancellation = cancellation);
     try {
       final result = isDraft
           ? await service.testDraft(
@@ -241,22 +226,19 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
               key: _key.text.isEmpty ? null : _key.text,
             )
           : await service.test(_account!.id, cancellation);
-      if (!mounted || inputRevision != _inputRevision) return;
+      if (!mounted || !identical(_cancellation, cancellation)) return;
       final tokens = result.usage?['total_tokens'];
       _showTestResult(
         '${isDraft ? context.strings.connectedUnsaved : context.strings.connected} ${clock.elapsedMilliseconds} ms'
         '${tokens is num ? ' $tokens tokens' : ''}',
       );
     } catch (error) {
-      if (mounted && inputRevision == _inputRevision) {
+      if (mounted && identical(_cancellation, cancellation)) {
         _showTestResult(describeModelSettingsError(error));
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _cancellation = null;
-        });
+      if (mounted && identical(_cancellation, cancellation)) {
+        setState(() => _cancellation = null);
       }
     }
   }
@@ -267,209 +249,191 @@ class _ModelConnectionPageState extends ConsumerState<ModelConnectionPage> {
   }
 
   void _selectProduct(ProviderKind product) {
-    if (_product == product) return;
-    _dismissTestToast?.call();
-    setState(() {
-      _product = product;
-      _model.text = _descriptor.models.firstOrNull?.id ?? '';
-      // Key 不跟随到另一个服务商。
-      _key.clear();
-      _cancellation?.cancel();
-      _inputRevision++;
-      _dirty = true;
-      _feedback = null;
-    });
+    if (!mounted || !_fieldsEnabled || product == _product) return;
+    _drafts[_product] = (model: _model.text, region: _region);
+    final prior = _drafts.remove(product);
+    _product = product;
+    _region = prior?.region ?? _initialRegion(product);
+    _model.text = prior?.model ?? _initialModel(product);
+    _key.clear();
+    _edited(credentials: true);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final descriptor = _descriptor;
-    return Material(
-      key: const ValueKey('model-account-sheet'),
-      color: c.bgGround,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      clipBehavior: Clip.antiAlias,
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SettingsEditorHeader(
-              handleKey: const ValueKey('model-sheet-header'),
-              saveKey: const ValueKey('model-save'),
-              saveLabel: context.strings.save,
-              title: _account != null || widget.accountId != null
-                  ? context.strings.editModelAccount
-                  : context.strings.addModelAccount,
-              onClose: () => context.popOrGo(AppRoutes.modelAccounts),
-              saving: _busy && _cancellation == null,
-              onSave: _loaded && _dirty && !_busy && _canTest ? _save : null,
-            ),
-            Flexible(
-              child: _loading
-                  ? const Padding(
-                      padding: EdgeInsets.all(12),
-                      child: CircularProgressIndicator.adaptive(),
-                    )
-                  : Align(
-                      alignment: Alignment.topCenter,
-                      heightFactor: 1,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 640),
-                        child: ListView(
-                          shrinkWrap: true,
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-                          children: [
-                            if (_loaded) ...[
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: c.bgPrimary,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Column(
-                                  children: [
-                                    ModelProviderField(
-                                      descriptor: descriptor,
-                                      enabled: _fieldsEnabled,
-                                      onTap: _pickProduct,
-                                    ),
-                                    if (descriptor.regional)
-                                      SettingsRow(
-                                        title: context.strings.serviceRegion,
-                                        value: _region == ProviderRegion.china
-                                            ? context.strings.china
-                                            : context.strings.international,
-                                        showChevron: true,
-                                        enabled: _fieldsEnabled,
-                                        onTap: _pickRegion,
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              if (descriptor.needsBaseUrl) ...[
-                                const SizedBox(height: 8),
-                                SettingsInputField(
-                                  fieldKey: const ValueKey(
-                                    'custom-provider-name',
-                                  ),
-                                  label: context.strings.customProviderName,
-                                  hint: context.strings.providerNameHint,
-                                  controller: _providerName,
-                                  enabled: _fieldsEnabled,
-                                  maxLength: 48,
-                                  onChanged: (_) => _edited(),
-                                ),
-                                const SizedBox(height: 8),
-                                SettingsInputField(
-                                  fieldKey: const ValueKey(
-                                    'custom-base-url-input',
-                                  ),
-                                  label: context.strings.apiEndpoint,
-                                  hint: 'https://example.com/v1',
-                                  controller: _baseUrl,
-                                  enabled: _fieldsEnabled,
-                                  maxLength: 200,
-                                  keyboardType: TextInputType.url,
-                                  onChanged: (_) {
-                                    _key.clear();
-                                    _edited(credentials: true);
-                                  },
-                                ),
-                              ],
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: SettingsInputField(
-                                      fieldKey: const ValueKey(
-                                        'model-key-input',
-                                      ),
-                                      label: 'API Key',
-                                      hint:
-                                          _account?.hasCredential == true &&
-                                              _endpointUnchanged
-                                          ? context
-                                                .strings
-                                                .savedLeaveBlankToKeep
-                                          : context.strings.enterKey,
-                                      controller: _key,
-                                      secret: true,
-                                      enabled: _fieldsEnabled,
-                                      onChanged: (_) =>
-                                          _edited(credentials: true),
-                                    ),
-                                  ),
-                                  ModelActionButton(
-                                    key: const ValueKey('model-test'),
-                                    label: _cancellation != null
-                                        ? context.strings.cancelTest
-                                        : context.strings.testConnection,
-                                    icon: _cancellation != null
-                                        ? LucideIcons.square
-                                        : LucideIcons.plug,
-                                    onPressed: _cancellation != null
-                                        ? _cancellation!.cancel
-                                        : !_busy && _canTest
-                                        ? _test
-                                        : null,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              ModelNameField(
-                                key: ValueKey(_product),
-                                descriptor: descriptor,
-                                controller: _model,
-                                enabled: _fieldsEnabled,
-                                onChanged: _edited,
-                                load: _canFetch && !_busy ? _fetchModels : null,
-                                credentialsRevision: _credentialsRevision,
-                                icons: _icons,
-                                onIconChanged: (model, icon) {
-                                  if (icon == null) {
-                                    _icons.remove(model);
-                                  } else {
-                                    _icons[model] = icon;
-                                  }
-                                  _edited();
-                                },
-                              ),
-                              if (descriptor.notice != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: ModelProviderNotice(
-                                    text: descriptor.notice!,
-                                  ),
-                                ),
-                            ],
-                            if (_feedback != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: Semantics(
-                                  liveRegion: true,
-                                  child: Text(
-                                    _feedback!,
-                                    key: const ValueKey('model-feedback'),
-                                    style: AppTextStyles.body.copyWith(
-                                      color: c.labelPrimary,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (!_loaded)
-                              Center(
-                                child: TextButton(
-                                  onPressed: _busy ? null : _load,
-                                  child: Text(context.strings.reloadBuild),
-                                ),
-                              ),
-                          ],
+    return SheetFormGuard(
+      isSaving: () => _saving,
+      hasChanges: _hasDraft,
+      onClose: () => context.popOrGo(AppRoutes.modelAccounts),
+      child: Material(
+        key: const ValueKey('model-account-sheet'),
+        color: c.bgGround,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        clipBehavior: Clip.antiAlias,
+        child: SafeArea(
+          top: false,
+          child: SettingsEditorLayout(
+            handleKey: const ValueKey('model-sheet-header'),
+            saveKey: const ValueKey('model-save'),
+            saveLabel: context.strings.save,
+            title: _account != null || widget.accountId != null
+                ? context.strings.editModelAccount
+                : context.strings.addModelAccount,
+            saving: _saving,
+            onSave: _canSave ? _save : null,
+
+            children: [
+              if (_loading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(12),
+                    child: CircularProgressIndicator.adaptive(),
+                  ),
+                )
+              else ...[
+                if (_loaded) ...[
+                  Container(
+                    decoration: BoxDecoration(
+                      color: c.bgPrimary,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      children: [
+                        ModelProviderField(
+                          descriptor: descriptor,
+                          enabled: _fieldsEnabled,
+                          onTap: _pickProduct,
+                        ),
+                        if (descriptor.regional)
+                          SettingsRow(
+                            title: context.strings.serviceRegion,
+                            value: _region == ProviderRegion.china
+                                ? context.strings.china
+                                : context.strings.international,
+                            showChevron: true,
+                            enabled: _fieldsEnabled,
+                            onTap: _pickRegion,
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (descriptor.needsBaseUrl) ...[
+                    const SizedBox(height: 8),
+                    SettingsInputField(
+                      fieldKey: const ValueKey('custom-provider-name'),
+                      label: context.strings.customProviderName,
+                      hint: context.strings.providerNameHint,
+                      controller: _providerName,
+                      enabled: _fieldsEnabled,
+                      maxLength: 48,
+                      onChanged: (_) => _edited(),
+                    ),
+                    const SizedBox(height: 8),
+                    SettingsInputField(
+                      fieldKey: const ValueKey('custom-base-url-input'),
+                      label: context.strings.apiEndpoint,
+                      hint: 'https://example.com/v1',
+                      controller: _baseUrl,
+                      enabled: _fieldsEnabled,
+                      maxLength: 200,
+                      keyboardType: TextInputType.url,
+                      onChanged: (_) {
+                        _key.clear();
+                        _edited(credentials: true);
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SettingsInputField(
+                          fieldKey: const ValueKey('model-key-input'),
+                          label: 'API Key',
+                          hint:
+                              _account?.hasCredential == true &&
+                                  _endpointUnchanged
+                              ? context.strings.savedLeaveBlankToKeep
+                              : context.strings.enterKey,
+                          controller: _key,
+                          secret: true,
+                          enabled: _fieldsEnabled,
+                          onChanged: (_) => _edited(credentials: true),
+                        ),
+                      ),
+                      ModelActionButton(
+                        key: const ValueKey('model-test'),
+                        label: _cancellation != null
+                            ? context.strings.cancelTest
+                            : context.strings.testConnection,
+                        icon: _cancellation != null
+                            ? LucideIcons.square
+                            : LucideIcons.plug,
+                        onPressed: _cancellation != null
+                            ? () => _cancelTest(announce: true)
+                            : !_busy && _canTest
+                            ? _test
+                            : null,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ModelNameField(
+                    key: ValueKey(_product),
+                    descriptor: descriptor,
+                    controller: _model,
+                    enabled: _fieldsEnabled,
+                    onChanged: _edited,
+                    load: _canFetch ? _fetchModels : null,
+                    onBrowse: _cancelTest,
+                    credentialsRevision: _credentialsRevision,
+                    icons: _icons,
+                    onIconChanged: (model, icon) {
+                      if (icon == null) {
+                        _icons.remove(model);
+                      } else {
+                        _icons[model] = icon;
+                      }
+                      _edited();
+                    },
+                  ),
+                  if (descriptor.notice != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: ModelProviderNotice(text: descriptor.notice!),
+                    ),
+                ],
+                if (_feedback != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        _feedback!,
+                        key: const ValueKey('model-feedback'),
+                        style: AppTextStyles.body.copyWith(
+                          color: c.labelPrimary,
                         ),
                       ),
                     ),
-            ),
-          ],
+                  ),
+                if (!_loaded || _needsReload)
+                  Center(
+                    child: TextButton(
+                      key: const ValueKey('model-reload'),
+                      onPressed: _busy ? null : _load,
+                      child: Text(
+                        _needsReload
+                            ? context.strings.discardEditsAndReload
+                            : context.strings.reloadBuild,
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
         ),
       ),
     );

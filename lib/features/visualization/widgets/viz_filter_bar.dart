@@ -1,6 +1,7 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 
+import '../../../app/category_color.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
@@ -40,7 +41,10 @@ class VizFilterBar extends StatelessWidget {
       liveRegion: true,
       label: announcement,
       child: SizedBox(
-        height: 52,
+        height: (MediaQuery.textScalerOf(context).scale(14) + 24).clamp(
+          52.0,
+          double.infinity,
+        ),
         child: Stack(
           children: [
             ListView(
@@ -117,10 +121,12 @@ class _FilterChip extends StatelessWidget {
       behavior: HitTestBehavior.translucent,
       semanticLabel: semanticLabel ?? label,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
         curve: Curves.easeOut,
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: selected ? c.labelPrimary : c.fill1,
           borderRadius: AppRadii.brFull,

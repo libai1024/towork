@@ -1,12 +1,8 @@
-import 'package:towork/l10n/strings.dart';
-
-import '../../app/business_ui_commands.dart';
-import '../../app/exports.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:towork/l10n/strings.dart';
 
 import '../../app/providers.dart';
 import '../../app/routes.dart';
@@ -24,14 +20,10 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_radii.dart';
 import '../../theme/app_text_styles.dart';
 import 'application/data_table_library.dart';
-import 'data_table_export.dart';
-import 'widgets/badges.dart';
-import 'widgets/confirm_dialog.dart';
+import 'data_table_list_tile.dart';
 import 'widgets/data_table_type_sheet.dart';
-import 'widgets/field_editors.dart';
 import 'widgets/formatters.dart';
 import 'widgets/new_table_sheet.dart';
-import 'widgets/repository_command.dart';
 
 /// A compact type index beside a live table library; controls float over content.
 class DataTablesPage extends ConsumerStatefulWidget {
@@ -168,29 +160,28 @@ class _DataTablesPageState extends ConsumerState<DataTablesPage> {
                   child: ListView(
                     padding: EdgeInsets.fromLTRB(16, 0, 16, clearance),
                     children: [
-                      SizedBox(
-                        height: 36,
-                        child: Row(
-                          children: [
-                            Text(
-                              context.strings.tables(library.tables.length),
-                              style: AppTextStyles.caption.copyWith(
-                                color: c.labelSecondary,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+                        child: DefaultTextStyle(
+                          style: AppTextStyles.footnote.copyWith(
+                            color: c.labelSecondary,
+                          ),
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            spacing: 12,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                context.strings.tables(library.tables.length),
                               ),
-                            ),
-                            const Spacer(),
-                            Text(
-                              context.strings.recentlyUpdated,
-                              style: AppTextStyles.caption.copyWith(
-                                color: c.labelSecondary,
-                              ),
-                            ),
-                          ],
+                              Text(context.strings.recentlyUpdated),
+                            ],
+                          ),
                         ),
                       ),
                       if (library.tables.isEmpty)
-                        SizedBox(
-                          height: 240,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 240),
                           child: AppEmptyState(
                             icon: filter.query.isNotEmpty
                                 ? LucideIcons.search
@@ -200,16 +191,21 @@ class _DataTablesPageState extends ConsumerState<DataTablesPage> {
                                 : context.strings.noTablesYet,
                             actionLabel: filter.query.isNotEmpty
                                 ? context.strings.clearSearch
-                                : null,
+                                : context.strings.newTable,
                             onAction: filter.query.isNotEmpty
                                 ? _clearSearch
-                                : null,
+                                : () => _createTable(),
                           ),
                         ),
                       for (var i = 0; i < library.tables.length; i++) ...[
                         if (i > 0)
-                          Divider(height: 1, thickness: .5, color: c.separator),
-                        _TableListTile(summary: library.tables[i]),
+                          Divider(
+                            indent: 54,
+                            height: 1,
+                            thickness: .5,
+                            color: c.separator,
+                          ),
+                        DataTableListTile(summary: library.tables[i]),
                       ],
                     ],
                   ),
@@ -224,257 +220,6 @@ class _DataTablesPageState extends ConsumerState<DataTablesPage> {
                 ),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TableListTile extends ConsumerWidget {
-  const _TableListTile({required this.summary});
-
-  final DataTableSummary summary;
-  DataTableDef get table => summary.table;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = AppColors.of(context);
-    final pending = summary.pendingCount;
-    final lastUpdate = summary.updatedAt;
-    final sub = context.strings.fieldsRows(
-      table.columns.length,
-      summary.rowCount,
-      relativeTime(lastUpdate),
-    );
-
-    return AppPressable(
-      onTap: () => context.push(AppRoutes.dataTable(table.id)),
-      onLongPress: () => _showContextSheet(context, ref),
-      borderRadius: AppRadii.brLg,
-      semanticLabel: pending > 0
-          ? context.strings.fieldsRowsAiChangesToReview(
-              table.name,
-              table.columns.length,
-              summary.rowCount,
-              pending,
-            )
-          : context.strings.fieldsRowsBuild(
-              table.name,
-              table.columns.length,
-              summary.rowCount,
-            ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 50),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
-          child: Row(
-            children: [
-              Icon(tableIcon(table.iconKey), size: 20, color: c.labelSecondary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      table.name,
-                      style: AppTextStyles.body.copyWith(
-                        color: c.labelPrimary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      sub,
-                      style: AppTextStyles.caption.copyWith(
-                        color: c.labelSecondary,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-              ),
-              if (pending > 0) ...[
-                AiBadge(count: pending),
-                const SizedBox(width: 6),
-              ],
-              Icon(
-                LucideIcons.chevronRight,
-                size: 16,
-                color: c.labelQuaternary,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _exportTable(
-    DataTableDef table,
-    WidgetRef ref,
-    BuildContext context,
-  ) async {
-    try {
-      final directory = await ref.read(exportsDirectoryProvider.future);
-      final file = await exportDataTableCsv(
-        table: table,
-        rows: ref.read(dataTableProvider.notifier).rowsOf(table.id),
-        directory: directory,
-      );
-      if (context.mounted) {
-        AppToast.show(
-          context,
-          message: context.strings.csvExported(file.uri.pathSegments.last),
-        );
-      }
-    } catch (_) {
-      if (context.mounted) {
-        AppToast.show(context, message: context.strings.exportFailedTryAgain);
-      }
-    }
-  }
-
-  void _showContextSheet(BuildContext context, WidgetRef ref) {
-    final c = AppColors.of(context);
-    AppSheet.show<void>(
-      context,
-      title: table.name,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _SheetAction(
-            icon: LucideIcons.pencil,
-            label: context.strings.rename,
-            onTap: () async {
-              Navigator.of(context).pop();
-              await _rename(context, ref);
-            },
-          ),
-          _SheetAction(
-            icon: LucideIcons.folder,
-            label: context.strings.changeType,
-            onTap: () async {
-              Navigator.of(context).pop();
-              final selected = await showDataTableTypePicker(
-                context,
-                selectedId: table.typeId,
-              );
-              if (selected == null || !context.mounted) return;
-              await runDataCommand(
-                context,
-                () => ref
-                    .read(businessUiCommandsProvider)
-                    .assignType(table, selected.id),
-              );
-            },
-          ),
-          _SheetAction(
-            icon: LucideIcons.copy,
-            label: context.strings.copyTableStructure,
-            onTap: () {
-              runDataCommand(context, () async {
-                final copy = await ref
-                    .read(businessUiCommandsProvider)
-                    .createTable(
-                      name: context.strings.copy(table.name),
-                      iconKey: table.iconKey,
-                      description: table.description,
-                      columns: table.columns,
-                      typeId: table.typeId,
-                    );
-                if (!context.mounted) return;
-                Navigator.of(context).pop();
-                AppToast.show(
-                  context,
-                  message: context.strings.createdCopy(copy.name),
-                );
-              });
-            },
-          ),
-          _SheetAction(
-            icon: LucideIcons.upload,
-            label: context.strings.exportCsv,
-            onTap: () {
-              Navigator.of(context).pop();
-              _exportTable(table, ref, context);
-            },
-          ),
-          _SheetAction(
-            icon: LucideIcons.archive,
-            label: context.strings.archive,
-            color: c.labelPrimary,
-            onTap: () async {
-              Navigator.of(context).pop();
-              final confirmed = await showAppConfirmDialog(
-                context,
-                title: context.strings.archiveThisTable,
-                message: context.strings.archivedTablesAreHiddenArchiveATable,
-                confirmLabel: context.strings.archive,
-                destructive: true,
-              );
-              if (!confirmed || !context.mounted) return;
-              await runDataCommand(context, () async {
-                await ref.read(businessUiCommandsProvider).archiveTable(table);
-                if (!context.mounted) return;
-                AppToast.show(
-                  context,
-                  message: context.strings.archivedShowcontextsheet(table.name),
-                );
-              });
-            },
-          ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _rename(BuildContext context, WidgetRef ref) async {
-    final name = await showFieldEditor(
-      context,
-      column: DataColumnDef(name: context.strings.rename, type: 'text'),
-      current: table.name,
-      onSave: (value) =>
-          ref.read(businessUiCommandsProvider).renameTable(table, value),
-    );
-    if (name != null && name != table.name && context.mounted) {
-      AppToast.show(context, message: context.strings.renamedTo(name));
-    }
-  }
-}
-
-class _SheetAction extends StatelessWidget {
-  const _SheetAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final fg = color ?? c.labelPrimary;
-    return AppPressable(
-      onTap: onTap,
-      semanticLabel: label,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: color ?? c.labelSecondary),
-            const SizedBox(width: 12),
-            Text(label, style: AppTextStyles.body.copyWith(color: fg)),
           ],
         ),
       ),

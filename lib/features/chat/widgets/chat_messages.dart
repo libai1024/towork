@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 
 import '../../../core/widgets/reply_copy_button.dart';
 import '../../../core/widgets/plush_edge.dart';
-import '../../../app/workspace_state.dart' show desktopBreakpoint;
+import '../../../app/workspace_state.dart' show usesDesktopWorkspace;
 import '../../../theme/winter_home_palette.dart';
+import '../../../theme/summer_surf_palette.dart';
 
 import 'package:intl/intl.dart';
 
+import '../../../domain/local_calendar.dart';
 import '../../../domain/models/models.dart';
 
 export 'ai_todo_card.dart';
@@ -16,32 +18,28 @@ import '../../../core/widgets/ai_markdown.dart';
 import '../../../theme/app_text_styles.dart';
 
 /// 截止时间展示：今天 15:00 / 明天 15:00 / 9月24日 09:00。
-String formatDue(DateTime due) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final day = DateTime(due.year, due.month, due.day);
+String formatDue(DateTime instant, {DateTime? now}) {
+  final today = dayOnly(now ?? DateTime.now());
+  final due = instant.toLocal();
+  final day = dayOnly(due);
   final time = DateFormat('HH:mm').format(due);
   if (day == today) return strings.todayRelativetimelabel(time);
-  if (day == today.add(const Duration(days: 1))) {
+  if (day == dayOnly(today, offset: 1)) {
     return strings.tomorrowFormatdue(time);
   }
-  if (day == today.add(const Duration(days: 2))) {
+  if (day == dayOnly(today, offset: 2)) {
     return strings.dayAfterTomorrow(time);
   }
   return strings.formattedValueExportlabel(due.month, due.day, time);
 }
 
 /// 相对时间：09:12 / 昨天 / 周三 / 9月18日。
-String formatRelative(DateTime time) {
-  final now = DateTime.now();
-  final today = DateTime(now.year, now.month, now.day);
-  final day = DateTime(time.year, time.month, time.day);
-  if (day == today) return DateFormat('HH:mm').format(time);
-  if (day == today.subtract(const Duration(days: 1))) {
-    return strings.yesterdayGroup;
-  }
-  final diff = today.difference(day).inDays;
-  if (diff < 7) {
+String formatRelative(DateTime instant, {DateTime? now}) {
+  final time = instant.toLocal();
+  final diff = calendarDaysBetween(time, now ?? DateTime.now());
+  if (diff == 0) return DateFormat('HH:mm').format(time);
+  if (diff == 1) return strings.yesterdayGroup;
+  if (diff > 1 && diff < 7) {
     final names = [
       strings.monFormatrelative,
       strings.tueFormatrelative,
@@ -66,8 +64,8 @@ class UserBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final winter = PlushEdgeScope.referenceHomeOf(context);
-    final wide =
-        winter && MediaQuery.sizeOf(context).width >= desktopBreakpoint;
+    final surf = SummerSurfPalette.maybeOf(context);
+    final wide = winter && usesDesktopWorkspace(MediaQuery.sizeOf(context));
     final palette = WinterHomePalette.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final outline = !wide && dark ? palette.hairline : palette.bubbleLine;
@@ -83,13 +81,15 @@ class UserBubble extends StatelessWidget {
                   : winter
                   ? 17
                   : 14,
-              vertical: wide ? 8 : 7,
+              vertical: winter ? 8 : 11,
             ),
             decoration: BoxDecoration(
               color: winter && dark
                   ? palette.bubble
-                  : (!winter ? c.fill1 : null),
-              gradient: winter && !dark
+                  : (!winter && surf == null ? c.fill1 : null),
+              gradient: surf != null
+                  ? surf.bubble
+                  : winter && !dark
                   ? LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
@@ -100,7 +100,13 @@ class UserBubble extends StatelessWidget {
                       ],
                     )
                   : null,
-              border: winter && dark
+              border: surf != null
+                  ? Border.all(
+                      color: surf.rim,
+                      width: .8,
+                      strokeAlign: BorderSide.strokeAlignOutside,
+                    )
+                  : winter && dark
                   ? Border.all(color: outline, width: .9)
                   : null,
               boxShadow: winter
@@ -126,7 +132,7 @@ class UserBubble extends StatelessWidget {
                             ),
                           ]
                   : null,
-              borderRadius: BorderRadius.circular(winter ? 999 : 20),
+              borderRadius: BorderRadius.circular(winter ? 26 : 20),
             ),
             child: Text(
               message.content,
@@ -170,7 +176,7 @@ class AiTextMessage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (message.content.isEmpty)
-            const _ThinkingIndicator()
+            const SelectionContainer.disabled(child: _ThinkingIndicator())
           else
             _StreamingText(
               text: message.content,
@@ -330,18 +336,14 @@ class _StreamingTextState extends State<_StreamingText>
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final wide =
-        PlushEdgeScope.referenceHomeOf(context) &&
-        MediaQuery.sizeOf(context).width >= desktopBreakpoint;
-    final style = AppTextStyles.chatBody.copyWith(
-      color: c.labelPrimary,
-      fontSize: wide ? 16.5 : null,
-    );
+    final style = AppTextStyles.response.copyWith(color: c.labelPrimary);
     final content = AiMarkdown(text: widget.text, baseStyle: style);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        widget.streaming ? content : SelectionArea(child: content),
+        SelectionContainer.maybeOf(context) == null
+            ? SelectionArea(child: content)
+            : content,
         if (widget.streaming)
           AnimatedBuilder(
             animation: _cursor,

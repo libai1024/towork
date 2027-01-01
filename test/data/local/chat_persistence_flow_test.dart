@@ -87,6 +87,13 @@ void main() {
     expect(turn.run.status, AgentRunStatus.queued);
   });
 
+  test('自动会话标题保留完整的最后一个组合字符', () async {
+    final head = '${'字' * 15}👩‍👩‍👦‍👦';
+    await firstTurn('long_title', '$head接下来的文字');
+    final conversation = (await persistence.load()).conversations.single;
+    expect(conversation.title, '$head…');
+  });
+
   test('同 inputId 同参数重放幂等；内容不同则冲突', () async {
     final turn = await firstTurn('i1', '同样的话');
     final replay = await firstTurn('i1', '同样的话');
@@ -223,6 +230,37 @@ void main() {
     expect(loaded.createdTodoIds, ['todo_a'], reason: '创建的待办计入；编辑与业务行不计入');
   });
 
+  test(
+    'a long receipt history preserves results across query batches',
+    () async {
+      final turn = await firstTurn('long_receipts');
+      final ids = List.generate(1517, (index) => 'step_$index');
+      await advance(turn.run, [
+        AgentRunStatus.generating,
+        AgentRunStatus.succeeded,
+      ], receipts: ids);
+      for (final index in [0, 499, 500, 1500, 1516]) {
+        await seedReceipt(
+          ids[index],
+          jsonEncode([
+            {
+              'before': null,
+              'after': {'kind': 'todo', 'id': 'todo_$index'},
+            },
+          ]),
+        );
+      }
+      final result = (await persistence.load()).turns.single;
+      expect(result.createdTodoIds, [
+        'todo_0',
+        'todo_499',
+        'todo_500',
+        'todo_1500',
+        'todo_1516',
+      ]);
+    },
+  );
+
   test('completion results use net receipt state, deduplicate and disappear after undo', () async {
     final turn = await firstTurn('i1');
     await advance(
@@ -314,6 +352,65 @@ void main() {
     expect(second.run.status, AgentRunStatus.queued);
   });
 
+  final conflict = throwsA(
+    isA<AgentFailure>().having(
+      (e) => e.code,
+      'code',
+      AgentFailureCode.conflict,
+    ),
+  );
+
+  Future<AgentRun> deletedFailure() async {
+    final turn = await firstTurn('removed', '已经删除的内容');
+    final failed = await advance(turn.run, [
+      AgentRunStatus.generating,
+      AgentRunStatus.failed,
+    ]);
+    final session = (await persistence.load()).conversations.single;
+    await persistence.delete(session.id, expectedRevision: session.revision);
+    return failed;
+  }
+
+  test('删除只保留会话标识，旧消息不参与加载或续聊，重用输入 ID 会冲突', () async {
+    final failed = await deletedFailure();
+    final live = await firstTurn('new_chat', '还在的对话');
+    final reopened = await ChatPersistence(db).load();
+    expect(reopened.turns.single.sessionId, live.sessionId);
+    final removed = reopened.conversations.singleWhere(
+      (s) => s.id == failed.sessionId,
+    );
+    expect(removed.deletedAt, isNotNull);
+    expect(removed.title, isEmpty);
+    await expectLater(firstTurn('removed', '已经删除的内容'), conflict);
+    await expectLater(persistence.undo(failed.id), conflict);
+    expect((await runs.read(failed.id)).history.last['content'], '已经删除的内容');
+  });
+
+  test('删除和重试竞争时，过期的运行不能重新发给模型', () async {
+    final failed = await deletedFailure();
+    await expectLater(
+      runs.save(
+        failed.next(AgentRunStatus.interrupted),
+        expectedRevision: failed.revision,
+      ),
+      conflict,
+    );
+    expect((await runs.read(failed.id)).revision, failed.revision);
+  });
+
+  test('删除与模型切换竞争时，不能把已删除的图片和会话改绑', () async {
+    final failed = await deletedFailure();
+    await expectLater(
+      runs.rebind(
+        failed.id,
+        expectedRevision: failed.revision,
+        profile: ModelProfile(model: 'changed'),
+      ),
+      conflict,
+    );
+    expect((await runs.read(failed.id)).profile.model, 'fixture');
+  });
+
   test('软删除的会话不能续聊', () async {
     final turn = await firstTurn('i1');
     await (db.update(db.chatConversations)
@@ -348,6 +445,15 @@ void main() {
     expect(aTurns.last.position, greaterThan(aTurns.first.position));
     expect(bTurns, hasLength(1));
     expect(a2.sessionId, a1.sessionId);
+  });
+
+  test('提示词省略初始占位名，用户主动保存的同名昵称按正常称呼处理', () async {
+    final first = await db.loadOrCreateProfile();
+    final before = await firstTurn('before');
+    expect(before.run.history.toString(), isNot(contains('用户称呼：本地用户')));
+    await db.renameProfile('本地用户', expectedVersion: first.version);
+    final after = await firstTurn('after');
+    expect(after.run.history.toString(), contains('用户称呼：本地用户'));
   });
 
   test('系统提示写入常识默认与时间基准', () async {
@@ -481,6 +587,33 @@ void main() {
       expect(text, isNot(contains('不该出现的待办')));
       expect(text, contains('本次仅对话，可用 show_question 提问'));
       expect(text, isNot(contains('语音转写')));
+    });
+
+    test('恢复旧会话时替换历史策略，只使用当前的来源核验和记忆确认规则', () async {
+      final old = await firstTurn('old_policy_input', '记得上次交房租的时间吗');
+      final saved = await advance(old.run, [
+        AgentRunStatus.generating,
+        AgentRunStatus.succeeded,
+      ]);
+      final payload =
+          jsonDecode(jsonEncode(saved.toJson())) as Map<String, dynamic>;
+      const stale = '历史提示词版本 12，不含来源核验';
+      payload['history'][0]['content'] = stale;
+      await (db.update(db.agentRunRows)..where((r) => r.id.equals(old.run.id)))
+          .write(AgentRunRowsCompanion(payload: Value(jsonEncode(payload))));
+      expect((await runs.read(saved.id)).history.first['content'], stale);
+      final resumed = await ChatPersistence(db).prepare(
+        inputId: 'reopen_policy',
+        sessionId: old.sessionId,
+        content: '上一次呢',
+        profile: profile,
+        agentEnabled: true,
+      );
+      final policy = resumed.run.history.first['content'];
+      expect(policy, AgentPrompt.policy());
+      expect(policy, contains('回顾只引用本次有效来源'));
+      expect(policy, contains('用户确认后才生效'));
+      expect(jsonEncode(resumed.run.history), isNot(contains(stale)));
     });
 
     test('续聊：固定规则始终只有一份且在最前，上一轮的快照压成一行', () async {

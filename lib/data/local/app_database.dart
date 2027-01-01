@@ -4,13 +4,19 @@ import 'dart:io';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 
+import 'report_tables.dart';
 import 'workspace_database_lock.dart';
+import 'workspace_evolution.dart';
+import 'workspace_schema_upgrade.dart';
 
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/settings/model_settings.dart';
 import '../../domain/settings/local_profile.dart';
 
+export 'report_tables.dart';
+
 part 'app_database.g.dart';
+part 'credential_queue.dart';
 
 class ProviderConfigurations extends Table {
   IntColumn get id => integer()();
@@ -282,6 +288,10 @@ class LocalAttachments extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+@TableIndex(
+  name: 'local_memories_active_topic',
+  columns: {#topicKey, #scope, #deletedAt},
+)
 class LocalMemories extends Table {
   TextColumn get id => text()();
   IntColumn get epoch => integer()();
@@ -293,28 +303,20 @@ class LocalMemories extends Table {
   TextColumn get sourceRecordId => text().nullable()();
   RealColumn get confidence => real()();
   IntColumn get expiresAt => integer().nullable()();
+  TextColumn get topicKey => text().nullable()();
+  TextColumn get scope => text().withDefault(const Constant('global'))();
+  TextColumn get aliases => text().withDefault(const Constant('[]'))();
+  BoolColumn get pinned => boolean().withDefault(const Constant(false))();
+  TextColumn get supersededBy => text().nullable()();
+  IntColumn get useCount => integer().withDefault(const Constant(0))();
+  IntColumn get lastUsedAt => integer().nullable()();
+  // A proposed correction never mutates its confirmed target before review.
+  TextColumn get replacesId => text().nullable()();
+  IntColumn get replacesVersion => integer().nullable()();
   IntColumn get version => integer()();
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
   IntColumn get deletedAt => integer().nullable()();
-  @override
-  Set<Column<Object>> get primaryKey => {id};
-}
-
-/// Immutable report snapshots (FC5): metrics and their exact denominators
-/// are frozen at capture; summaries and renders reference, never rewrite.
-class LocalReports extends Table {
-  TextColumn get id => text()();
-  TextColumn get kind => text()();
-  IntColumn get startAt => integer()();
-  IntColumn get endAt => integer()();
-  TextColumn get timezone => text()();
-  TextColumn get snapshot => text()();
-  TextColumn get status => text()();
-  TextColumn get summary => text().nullable()();
-  TextColumn get templateId => text().nullable()();
-  IntColumn get createdAt => integer()();
-  IntColumn get updatedAt => integer()();
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -354,6 +356,8 @@ class LocalMemoryState extends Table {
     LocalMemories,
     LocalMemoryState,
     LocalReports,
+    ReportPeriods,
+    ReportRevisions,
   ],
 )
 class AppDatabase extends _$AppDatabase
@@ -366,205 +370,12 @@ class AppDatabase extends _$AppDatabase
     ),
   );
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => currentWorkspaceSchema;
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: _migrate,
-    onUpgrade: (m, from, to) => _migrate(m),
+    onCreate: migrateWorkspace,
+    onUpgrade: (m, from, to) => migrateWorkspace(m),
   );
-
-  // 两个引擎可能同时发现旧版本。拿到 SQLite 写锁后重新读取版本，
-  // 并把 schema 与 user_version 放在同一个事务内提交。
-  Future<void> _migrate(Migrator m) async {
-    await beginWorkspaceMigration(customStatement);
-    try {
-      final row = await customSelect('PRAGMA user_version').getSingle();
-      final version = row.data.values.single as int;
-      if (version == 0) {
-        await m.createAll();
-      } else if (version != schemaVersion) {
-        await _upgrade(m, version, schemaVersion);
-      }
-      await customStatement('PRAGMA user_version = $schemaVersion');
-      await customStatement('COMMIT');
-    } catch (_) {
-      await customStatement('ROLLBACK');
-      rethrow;
-    }
-  }
-
-  Future<void> _upgrade(Migrator m, int from, int to) async {
-    if (from < 1 || from > 12 || to != 13) {
-      throw const SettingsFailure(SettingsFailureCode.storage);
-    }
-    final unexpected = from < 5
-        ? await customSelect(
-            "SELECT name FROM sqlite_master WHERE name IN ('agent_run_rows', 'agent_run_events')",
-          ).get()
-        : const <QueryRow>[];
-    if (unexpected.isNotEmpty) {
-      throw const SettingsFailure(SettingsFailureCode.storage);
-    }
-    if (from < 2) await m.createTable(localProfiles);
-    if (from < 3) {
-      await m.createTable(workTodos);
-      await m.createTable(workCategories);
-      await m.createTable(workspaceOperations);
-      // CREATE TABLE IF NOT EXISTS alone can accept an incompatible table left
-      // by a failed/unrecognized migration. Check required audit columns before
-      // advancing user_version; any failure rolls the whole migration back.
-      await customSelect(
-        'SELECT operation_id, request_digest, source, undo_of, receipt, changes, '
-        'committed_at FROM workspace_operations LIMIT 0',
-      ).get();
-      for (final index in allSchemaEntities.whereType<Index>()) {
-        if (const {
-          'work_todos_category',
-          'work_todos_due',
-          'work_categories_parent',
-        }.contains(index.entityName)) {
-          await m.createIndex(index);
-        }
-      }
-    }
-    if (from < 4) await m.createTable(appPreferenceRows);
-    await customSelect(
-      'SELECT singleton_id, version, payload FROM app_preference_rows LIMIT 0',
-    ).get();
-    if (from < 5) {
-      await m.createTable(agentRunRows);
-      await m.createTable(agentRunEvents);
-    }
-    await customSelect(
-      'SELECT id, session_id, input_id, revision, status, initial_request, '
-      'payload FROM agent_run_rows LIMIT 0',
-    ).get();
-    await customSelect(
-      'SELECT run_id, sequence, payload FROM agent_run_events LIMIT 0',
-    ).get();
-    if (from < 6) {
-      final unexpectedChat = await customSelect(
-        "SELECT name FROM sqlite_master WHERE name IN ('chat_conversations', 'chat_turns')",
-      ).get();
-      if (unexpectedChat.isNotEmpty) {
-        throw const SettingsFailure(SettingsFailureCode.storage);
-      }
-      await m.createTable(chatConversations);
-      await m.createTable(chatTurns);
-    }
-    if (from < 7) {
-      final unexpectedSeries = await customSelect(
-        "SELECT name FROM sqlite_master WHERE name = 'work_todo_series'",
-      ).get();
-      if (unexpectedSeries.isNotEmpty) {
-        throw const SettingsFailure(SettingsFailureCode.storage);
-      }
-      await m.createTable(workTodoSeries);
-      // When upgrading a pre-v3 database, createTable already used v7 columns.
-      if (from >= 3) {
-        await m.addColumn(workTodos, workTodos.seriesId);
-        await m.addColumn(workTodos, workTodos.occurrenceKey);
-        await m.addColumn(workTodos, workTodos.occurrenceIndex);
-      }
-      for (final index in allSchemaEntities.whereType<Index>()) {
-        if (index.entityName.startsWith('work_todos_occurrence')) {
-          await m.createIndex(index);
-        }
-      }
-    }
-    if (from < 8) {
-      final unexpectedJobs = await customSelect(
-        "SELECT name FROM sqlite_master WHERE name IN ('local_job_rows', 'notification_attempts')",
-      ).get();
-      if (unexpectedJobs.isNotEmpty) {
-        throw const SettingsFailure(SettingsFailureCode.storage);
-      }
-      await m.createTable(localJobRows);
-      await m.createTable(notificationAttempts);
-    }
-    if (from < 9) {
-      final unexpectedData = await customSelect(
-        "SELECT name FROM sqlite_master WHERE name IN ('work_data_tables', 'work_data_rows', 'work_table_types', 'work_data_tables_type', 'work_data_rows_table')",
-      ).get();
-      if (unexpectedData.isNotEmpty) {
-        throw const SettingsFailure(SettingsFailureCode.storage);
-      }
-      await m.createTable(workDataTables);
-      await m.createTable(workDataRows);
-      await m.createTable(workTableTypes);
-      for (final index in allSchemaEntities.whereType<Index>()) {
-        if (index.entityName.startsWith('work_data_')) {
-          await m.createIndex(index);
-        }
-      }
-    }
-    if (from < 10) {
-      final unexpectedAttachments = await customSelect(
-        "SELECT name FROM sqlite_master WHERE name = 'local_attachments'",
-      ).get();
-      if (unexpectedAttachments.isNotEmpty) {
-        throw const SettingsFailure(SettingsFailureCode.storage);
-      }
-      await m.createTable(localAttachments);
-    }
-    if (from < 11) {
-      final unexpectedMemories = await customSelect(
-        "SELECT name FROM sqlite_master WHERE name IN ('local_memories', 'local_memory_state')",
-      ).get();
-      if (unexpectedMemories.isNotEmpty) {
-        throw const SettingsFailure(SettingsFailureCode.storage);
-      }
-      await m.createTable(localMemories);
-      await m.createTable(localMemoryState);
-    }
-    if (from < 12) {
-      final unexpectedReports = await customSelect(
-        "SELECT name FROM sqlite_master WHERE name = 'local_reports'",
-      ).get();
-      if (unexpectedReports.isNotEmpty) {
-        throw const SettingsFailure(SettingsFailureCode.storage);
-      }
-      await m.createTable(localReports);
-    }
-    if (from < 13) {
-      final unexpectedAccounts = await customSelect(
-        "SELECT name FROM sqlite_master WHERE name = 'provider_accounts'",
-      ).get();
-      if (unexpectedAccounts.isNotEmpty) {
-        throw const SettingsFailure(SettingsFailureCode.storage);
-      }
-      await m.createTable(providerAccounts);
-      await m.addColumn(
-        providerConfigurations,
-        providerConfigurations.accountId,
-      );
-      // 已有的单一配置成为第一个账户，Key 引用原样沿用，无需重新填写。
-      final existing = await customSelect(
-        'SELECT product, region, model, disable_thinking, credential_ref '
-        'FROM provider_configurations WHERE id = 1',
-      ).getSingleOrNull();
-      if (existing != null) {
-        await customStatement(
-          'INSERT INTO provider_accounts (id, product, region, model, '
-          'base_url, disable_thinking, credential_ref, position, '
-          'auto_route) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1)',
-          [
-            migratedAccountId,
-            existing.read<String>('product'),
-            existing.read<String>('region'),
-            existing.read<String>('model'),
-            await customBaseUrl(),
-            existing.read<bool>('disable_thinking') ? 1 : 0,
-            existing.readNullable<String>('credential_ref'),
-          ],
-        );
-        await customStatement(
-          'UPDATE provider_configurations SET account_id = ? WHERE id = 1',
-          [migratedAccountId],
-        );
-      }
-    }
-  }
 
   /// 升级时由原有单一配置生成的账户 ID。
   static const migratedAccountId = 'acct_primary';
@@ -587,7 +398,7 @@ class AppDatabase extends _$AppDatabase
         LocalProfilesCompanion.insert(
           singletonId: const Value(1),
           localUserId: createLocalUserId(),
-          nickname: '本地用户',
+          nickname: LocalProfile.initialNickname,
           version: 1,
           createdAt: DateTime.now().toUtc(),
         ),
@@ -694,21 +505,20 @@ class AppDatabase extends _$AppDatabase
 
   int _clockVersion() => DateTime.now().toUtc().microsecondsSinceEpoch;
 
+  late final _credentials = _CredentialQueue(this);
   @override
-  Future<void> stageCredential(String reference) async {
-    await into(credentialCleanup)
-        .insert(CredentialCleanupCompanion.insert(reference: reference));
-  }
-
+  Future<void> stageCredential(String reference, {Duration? protection}) =>
+      _credentials.stage(reference, protection);
   @override
-  Future<List<String>> pendingCleanup() async =>
-      (await select(credentialCleanup).get()).map((r) => r.reference).toList();
+  Future<void> abandonCredential(String reference) =>
+      _credentials.abandon(reference);
   @override
-  Future<void> finishCleanup(String reference) async {
-    await (delete(
-      credentialCleanup,
-    )..where((r) => r.reference.equals(reference))).go();
-  }
+  Future<List<String>> pendingCleanup() => _credentials.pending();
+  @override
+  Future<void> finishCleanup(String reference) =>
+      _credentials.finish(reference);
+  Future<void> requireStagedCredential(String reference) =>
+      _credentials.requireLive(reference);
 
   /// 当前配置关联的账户 ID。
   Future<String?> activeAccountId() async {
@@ -720,21 +530,8 @@ class AppDatabase extends _$AppDatabase
 
   /// 某个 Key 引用不再被当前配置或任何账户使用时，排队等待从系统
   /// 安全存储里删除。仍在使用的引用绝不排队。
-  Future<void> releaseCredential(String? reference) async {
-    if (reference == null) return;
-    final config = await (select(
-      providerConfigurations,
-    )..where((r) => r.id.equals(1))).getSingleOrNull();
-    if (config?.credentialRef == reference) return;
-    final holders = await (select(
-      providerAccounts,
-    )..where((r) => r.credentialRef.equals(reference))).get();
-    if (holders.isNotEmpty) return;
-    await into(credentialCleanup).insert(
-      CredentialCleanupCompanion.insert(reference: reference),
-      mode: InsertMode.insertOrIgnore,
-    );
-  }
+  Future<void> releaseCredential(String? reference) =>
+      _credentials.release(reference);
 
   /// 写入当前配置行。调用方负责版本检查与事务。
   Future<void> writeActiveConfiguration(
@@ -766,6 +563,9 @@ class AppDatabase extends _$AppDatabase
     final old = await readConfiguration();
     if (old.version != expectedVersion || next.version != expectedVersion + 1) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    if (next.credentialRef != null && next.credentialRef != old.credentialRef) {
+      await requireStagedCredential(next.credentialRef!);
     }
     // 直接编辑当前配置时，同步它背后的账户；还没有账户就建一个，
     // 这样账户列表始终包含正在使用的那一个。

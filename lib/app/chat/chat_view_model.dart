@@ -1,43 +1,23 @@
-import 'package:towork/l10n/strings.dart';
-
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:towork/l10n/strings.dart';
 
-import '../app_preferences_provider.dart';
-import '../dependencies.dart';
-import '../workspace_state.dart';
-import '../providers.dart';
-import '../workspace_ui_commands.dart';
-import '../local_chat_runtime.dart';
-import '../local_workspace_session.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/chat/record_target.dart';
-import 'live_chat_view_model.dart';
-import '../../domain/repositories/chat_gateway.dart';
 import '../../domain/models/models.dart';
+import '../../domain/text_limits.dart';
+import '../../domain/repositories/chat_gateway.dart';
+import '../app_preferences_provider.dart';
+import '../dependencies.dart';
+import '../local_chat_runtime.dart';
+import '../local_workspace_session.dart';
+import '../providers.dart';
+import '../workspace_state.dart';
+import '../workspace_ui_commands.dart';
+import 'live_chat_view_model.dart';
 
-class ChatGenerationState {
-  const ChatGenerationState({
-    this.isGenerating = false,
-    this.messageId,
-    this.error,
-    this.sessionId,
-    this.runId,
-    this.streamingText = '',
-    this.isSavingInput = false,
-    this.notice,
-  });
-  final bool isGenerating;
-  final String? messageId;
-  final Object? error;
-  final String? sessionId, runId;
-  final String streamingText;
-  final bool isSavingInput;
-
-  /// 需要让用户知道、但不是错误的事件（例如自动换用了另一个模型）。
-  final String? notice;
-}
+part 'chat_generation_state.dart';
 
 enum ChatTodoRestoreResult { restored, conflict, unavailable }
 
@@ -66,11 +46,23 @@ class _ChatRequest {
   final bool agentEnabled;
 }
 
+/// Emitted only when a successful first send assigns the new conversation
+/// its ID. Ordinary navigation to a saved chat must leave the draft behind.
+final chatSessionCreatedProvider = StateProvider<String?>((ref) => null);
+
 /// Shared for the workspace lifetime. Navigating to another tool may keep a
 /// reply running, but selecting another conversation explicitly cancels it.
 final chatViewModelProvider =
     StateNotifierProvider<ChatViewModel, ChatGenerationState>((ref) {
       final runtime = ref.watch(localChatRuntimeProvider);
+      void selectSession(String? id) {
+        final current = ref.read(currentSessionIdProvider.notifier);
+        if (id != null && current.state == null) {
+          ref.read(chatSessionCreatedProvider.notifier).state = id;
+        }
+        current.state = id;
+      }
+
       final controller = runtime == null
           ? ChatViewModel(
               chats: ref.watch(sessionListProvider.notifier),
@@ -78,21 +70,22 @@ final chatViewModelProvider =
               gateway: ref.watch(chatGatewayProvider),
               workspace: ref.watch(workspaceUiCommandsProvider),
               currentSession: () => ref.read(currentSessionIdProvider),
-              selectSession: (id) =>
-                  ref.read(currentSessionIdProvider.notifier).state = id,
+              selectSession: selectSession,
             )
           : LiveChatViewModel(
               runtime: runtime,
               localWorkspace: ref.watch(localWorkspaceSessionProvider),
-              autoRoute: () =>
-                  ref.read(appPreferencesSnapshotProvider).autoRoute,
+              autoRoute: ref
+                  .watch(appPreferencesControllerProvider)
+                  .readAutoRoute,
               todos: ref.watch(todoListProvider.notifier),
               currentSession: () => ref.read(currentSessionIdProvider),
-              selectSession: (id) =>
-                  ref.read(currentSessionIdProvider.notifier).state = id,
+              selectSession: selectSession,
             );
       ref.listen(currentSessionIdProvider, (previous, next) {
-        if (previous != next) controller.cancel();
+        if (previous != next && !controller.snapshot.separateSession) {
+          controller.cancel();
+        }
       });
       return controller;
     });
@@ -138,6 +131,8 @@ class ChatViewModel extends StateNotifier<ChatGenerationState> {
 
   ChatGenerationState get snapshot => state;
 
+  /// A separate session is saved to history without taking over the open
+  /// conversation, its draft or a pending send. Only live workspaces persist.
   Future<bool> sendPersisted(
     String input, {
     required String model,
@@ -148,7 +143,9 @@ class ChatViewModel extends StateNotifier<ChatGenerationState> {
     RecordTarget? recordTarget,
     int? replacePendingRevision,
     bool fromVoice = false,
-  }) async => send(input, model: model, agentEnabled: agentEnabled);
+    bool separateSession = false,
+  }) async =>
+      !separateSession && send(input, model: model, agentEnabled: agentEnabled);
   Future<void> renameSessionPersisted(String id, String title) async =>
       _chats.renameSession(id, title);
   Future<void> deleteSessionPersisted(String id) async =>
@@ -157,6 +154,7 @@ class ChatViewModel extends StateNotifier<ChatGenerationState> {
     String id, {
     AgentApproval? approval,
     bool retry = false,
+    ResumeModelSelection? selection,
   }) async => throw UnsupportedError('Persistent Agent required');
   Future<void> cancelRun(String id) async =>
       throw UnsupportedError('Persistent Agent required');
@@ -172,11 +170,7 @@ class ChatViewModel extends StateNotifier<ChatGenerationState> {
     if (_chats.sessionById(sessionId) == null) {
       final session = _chats.createSession();
       sessionId = session.id;
-      final runes = text.runes.toList();
-      _chats.renameSession(
-        session.id,
-        runes.length > 12 ? '${String.fromCharCodes(runes.take(12))}…' : text,
-      );
+      _chats.renameSession(session.id, shortenLabel(text, 12));
       _selectSession(session.id);
     }
     _sessionId = sessionId!;

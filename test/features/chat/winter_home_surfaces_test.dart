@@ -43,10 +43,7 @@ Future<void> mount(
           (_) => AppPreferences(theme: brightness.name, language: 'zh'),
         ),
         prefetchOfflineSpeechProvider.overrideWithValue(() {}),
-        if (input != null) ...[
-          speechInputProvider.overrideWithValue(input),
-          speechNetworkRouteProvider.overrideWithValue(() async => true),
-        ],
+        if (input != null) ...[speechInputProvider.overrideWithValue(input)],
       ],
       child: const RepaintBoundary(key: stage, child: ToWorkApp()),
     ),
@@ -56,7 +53,7 @@ Future<void> mount(
 
 void main() {
   final composer = find.byKey(const ValueKey('chat-composer'));
-  final voice = find.byType(WinterVoiceInset);
+  final voice = find.byType(VoicePrompt);
   final menu = find.byKey(const ValueKey('chat-header-menu'));
   final rail = find.byKey(const ValueKey('chat-header-glass'));
   final sidebar = find.byKey(const ValueKey('sidebar-home-toolbar'));
@@ -116,11 +113,11 @@ void main() {
             expect(ink, colors.overdueForeground);
           } else if (light) {
             final palette = WinterHomePalette.light;
+            expect(background, palette.composer);
             expect(
-              background,
-              Color.lerp(palette.composer, palette.warmMarker, .25),
+              ink,
+              Color.lerp(colors.labelPrimary, palette.secondary, .32),
             );
-            expect(ink, Color.lerp(colors.labelPrimary, palette.secondary, .4));
           } else {
             expect(background, WinterHomePalette.dark.rail);
             expect(ink, colors.labelPrimary);
@@ -130,10 +127,32 @@ void main() {
           expect(a > b ? a / b : b / a, greaterThan(4.5));
         }
 
+        void checkWing(Finder wing, String target) {
+          final label = tester.widget<Text>(
+            find.descendant(
+              of: find.byKey(ValueKey(target)),
+              matching: find.byType(Text),
+            ),
+          );
+          final ink = label.style!.color!.computeLuminance() + .05;
+          final face = tester
+              .widgetList<DecoratedBox>(
+                find.descendant(of: wing, matching: find.byType(DecoratedBox)),
+              )
+              .map((box) => box.decoration)
+              .whereType<ShapeDecoration>()
+              .firstWhere((shape) => shape.gradient != null);
+          for (final color in face.gradient!.colors) {
+            final b = color.computeLuminance() + .05;
+            expect(ink > b ? ink / b : b / ink, greaterThanOrEqualTo(4.5));
+          }
+        }
+
         checkTranscript();
         await hold.moveTo(left);
         await tester.pumpAndSettle();
         checkTranscript(cancelling: true);
+        checkWing(cancel, 'voice-target-cancel');
         expect(
           tester.widget<RecordingSurface>(cancel).interaction.pressed,
           isTrue,
@@ -150,6 +169,7 @@ void main() {
           tester.widget<RecordingSurface>(edit).interaction.pressed,
           isTrue,
         );
+        checkWing(edit, 'voice-target-revise');
         expect(find.text('松开编辑'), findsOneWidget);
         await hold.up();
         await tester.pump();
@@ -173,13 +193,31 @@ void main() {
         for (final surface in [menu, rail, composer]) {
           expectFelt(tester, surface);
         }
-        expect(tester.getSize(voice).height, greaterThanOrEqualTo(48));
+        expect(
+          tester.getSize(find.byKey(const ValueKey('voice-input'))).height,
+          greaterThanOrEqualTo(48),
+        );
         expect(
           tester.getRect(composer).contains(tester.getCenter(voice)),
           isTrue,
         );
         expect(tester.getRect(menu).right, lessThan(tester.getRect(rail).left));
 
+        for (final action in ['add-attachment', 'switch-to-keyboard']) {
+          final button = find.byKey(ValueKey(action));
+          expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(48));
+          final discs = tester
+              .widgetList<DecoratedBox>(
+                find.descendant(
+                  of: button,
+                  matching: find.byType(DecoratedBox),
+                ),
+              )
+              .map((e) => e.decoration)
+              .whereType<BoxDecoration>()
+              .where((d) => d.shape == BoxShape.circle);
+          expect(discs.single.color, Colors.transparent);
+        }
         // The greeting used to clip all pile above the face, leaving only a
         // uniform shadow along the flat middle of its upper rim.
         final rect = tester.getRect(composer);

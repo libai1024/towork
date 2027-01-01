@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/core/todo/todo_utils.dart';
 import 'package:towork/core/todo/recurrence_preview.dart';
+import 'package:towork/l10n/strings.dart';
 import 'package:towork/theme/app_theme.dart';
 
 void main() {
   test('visual parser refuses lossy mappings and retains valid values', () {
     for (final raw in [
-      'FREQ=MONTHLY;BYDAY=1MO',
+      'FREQ=MONTHLY;BYDAY=6MO',
       'FREQ=MONTHLY',
       'FREQ=DAILY;COUNT=100',
       'FREQ=DAILY;UNTIL=20260924T120000',
@@ -78,6 +79,52 @@ void main() {
       expect(find.textContaining('没有后续日期'), findsOneWidget);
       await show('FREQ=HOURLY', DateTime.utc(2026, 9, 24, 1));
       expect(find.text('当前规则或时区暂不支持预览'), findsOneWidget);
+    },
+  );
+  test('monthly modes round-trip through RepeatSpec cleanly', () {
+    for (final rule in [
+      'FREQ=MONTHLY;BYMONTHDAY=10',
+      'FREQ=MONTHLY;BYMONTHDAY=31',
+      'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1',
+      'FREQ=MONTHLY;BYDAY=1MO',
+      'FREQ=MONTHLY;BYDAY=-1FR',
+    ]) {
+      final spec = RepeatSpec.fromRrule(rule);
+      expect(spec, isNotNull, reason: rule);
+      expect(spec!.toRrule(), rule);
+    }
+    expect(
+      RepeatSpec.fromRrule('FREQ=MONTHLY;BYMONTHDAY=-1')!.monthlyMode,
+      MonthlyRepeatMode.monthEnd,
+    );
+    expect(
+      RepeatSpec.fromRrule('FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1')!.toRrule(),
+      'FREQ=MONTHLY;BYDAY=-1FR',
+    );
+    expect(RepeatSpec.fromRrule('FREQ=MONTHLY;BYDAY=-3MO'), isNull);
+  });
+  testWidgets(
+    'includeAnchor previews first three dates and shows fallback notice for future workday years',
+    (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: RecurrencePreview(
+              rule: 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1',
+              anchor: DateTime.utc(2027, 12, 31, 1),
+              timezone: 'Asia/Shanghai',
+              includeAnchor: true,
+            ),
+          ),
+        ),
+      );
+      expect(find.text(strings.routineNextThreeDates), findsOneWidget);
+      expect(find.text('2027/12/31 09:00'), findsOneWidget);
+      expect(find.text('2028/01/31 09:00'), findsOneWidget);
+      expect(find.text('2028/02/29 09:00'), findsOneWidget);
+      expect(find.text(strings.routineWorkdayFallbackNotice), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 }

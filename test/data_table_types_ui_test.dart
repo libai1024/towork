@@ -54,6 +54,27 @@ Future<GoRouter> mount(WidgetTester tester, DataTableRepository repo) async {
 }
 
 void main() {
+  testWidgets('已归档的数据表可在重新进页后恢复，保留记录与分类', (tester) async {
+    final repo = DataTableRepository(clock: () => DateTime(2026, 9, 23));
+    const id = 'dt_archive';
+    final rows = repo.rowsOf(id).map((row) => row.id).toList();
+    final type = repo.tableById(id)!.typeId;
+    repo.archiveTable(id);
+    await mount(tester, repo);
+    expect(find.text('档案接收记录'), findsNothing);
+    await tester.tap(find.text('已归档'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('restore-table-dt_archive')));
+    await tester.pumpAndSettle();
+    expect(repo.tableById(id)!.archived, isFalse);
+    expect(repo.tableById(id)!.typeId, type);
+    expect(repo.rowsOf(id).map((row) => row.id), rows);
+    expect(
+      find.byKey(const ValueKey('restore-table-dt_archive')),
+      findsNothing,
+    );
+  });
+
   testWidgets('new type selects its scope and new tables inherit it', (
     tester,
   ) async {

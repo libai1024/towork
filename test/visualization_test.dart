@@ -32,7 +32,7 @@ void main() {
     expect(find.textContaining('口径：'), findsOneWidget);
     expect(find.text('少'), findsOneWidget);
     expect(find.text('多'), findsOneWidget);
-    expect(find.textContaining('全年'), findsOneWidget);
+    expect(find.textContaining('近 52 周'), findsOneWidget);
   });
 
   testWidgets('口径切换弹底部单选 Sheet', (tester) async {
@@ -51,7 +51,7 @@ void main() {
     await tester.tap(find.text('新增数据条数'));
     await tester.pumpAndSettle();
     expect(find.text('口径：数据'), findsOneWidget);
-    expect(find.textContaining('全年'), findsOneWidget);
+    expect(find.textContaining('近 52 周'), findsOneWidget);
   });
 
   testWidgets('四个视图切换：日历/分布/趋势各自渲染', (tester) async {

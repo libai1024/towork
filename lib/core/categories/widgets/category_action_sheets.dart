@@ -38,40 +38,40 @@ Future<CategoryAction?> showCategoryActions(
       padding: const EdgeInsets.only(bottom: 16),
       children: [
         if (isRoot)
-          _ActionRow(
+          CategoryActionRow(
             icon: LucideIcons.cornerDownRight,
             label: context.strings.newSubcategory,
             action: CategoryAction.newChild,
           ),
-        _ActionRow(
+        CategoryActionRow(
           icon: LucideIcons.penLine,
           label: context.strings.rename,
           action: CategoryAction.rename,
         ),
         if (canSort)
-          _ActionRow(
+          CategoryActionRow(
             icon: LucideIcons.arrowUpDown,
             label: context.strings.reorder,
             action: CategoryAction.sort,
           ),
-        _ActionRow(
+        CategoryActionRow(
           icon: LucideIcons.arrowUp,
           label: context.strings.moveUp,
           action: CategoryAction.moveUp,
           enabled: canMoveUp,
         ),
-        _ActionRow(
+        CategoryActionRow(
           icon: LucideIcons.arrowDown,
           label: context.strings.moveDown,
           action: CategoryAction.moveDown,
           enabled: canMoveDown,
         ),
-        _ActionRow(
+        CategoryActionRow(
           icon: LucideIcons.archive,
           label: context.strings.archive,
           action: CategoryAction.archive,
         ),
-        _ActionRow(
+        CategoryActionRow(
           icon: LucideIcons.trash2,
           label: context.strings.deleteLabel,
           action: CategoryAction.delete,
@@ -91,12 +91,12 @@ Future<ArchivedAction?> showArchivedActions(BuildContext context) {
       shrinkWrap: true,
       padding: const EdgeInsets.only(bottom: 16),
       children: [
-        _ActionRow(
+        CategoryActionRow(
           icon: LucideIcons.archiveRestore,
           label: context.strings.restoreCategory,
           action: ArchivedAction.restore,
         ),
-        _ActionRow(
+        CategoryActionRow(
           icon: LucideIcons.trash2,
           label: context.strings.deletePermanently,
           action: ArchivedAction.delete,
@@ -106,8 +106,9 @@ Future<ArchivedAction?> showArchivedActions(BuildContext context) {
   );
 }
 
-class _ActionRow<T> extends StatelessWidget {
-  const _ActionRow({
+class CategoryActionRow<T> extends StatelessWidget {
+  const CategoryActionRow({
+    super.key,
     required this.icon,
     required this.label,
     required this.action,
@@ -126,16 +127,20 @@ class _ActionRow<T> extends StatelessWidget {
     return AppPressable(
       onTap: enabled ? () => Navigator.of(context).pop(action) : null,
       behavior: HitTestBehavior.opaque,
-      semanticLabel: label,
-      child: SizedBox(
-        height: 52,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
               Icon(icon, size: 20, color: color),
               const SizedBox(width: 12),
-              Text(label, style: AppTextStyles.body.copyWith(color: color)),
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppTextStyles.body.copyWith(color: color),
+                ),
+              ),
             ],
           ),
         ),

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart'
@@ -93,6 +94,16 @@ const _tiny = AsrModelSpec(
   files: {'model.int8.onnx': 4096, 'tokens.txt': 64},
 );
 
+final _pinned = AsrModelSpec(
+  id: 'pinned',
+  family: AsrModelFamily.senseVoice,
+  assetDir: 'assets/asr/pinned',
+  repo: 'org/test',
+  modelFile: 'tiny.onnx',
+  files: const {'tiny.onnx': 128},
+  sha256: {'tiny.onnx': sha256.convert(_bytes(128)).toString()},
+);
+
 void main() {
   late Directory dir;
 
@@ -101,6 +112,219 @@ void main() {
   });
   tearDown(() async {
     if (await dir.exists()) await dir.delete(recursive: true);
+  });
+
+  test(
+    'bundled specs pin all recognition files, including the vocabulary',
+    () async {
+      for (final spec in [
+        AsrModelSpec.senseVoiceInt8,
+        AsrModelSpec.sileroVad,
+      ]) {
+        expect(spec.sha256.keys, unorderedEquals(spec.files.keys));
+        for (final entry in spec.files.entries) {
+          final asset = File('${spec.assetDir}/${entry.key}');
+          expect(await asset.length(), entry.value);
+          if (entry.key.endsWith('.onnx')) {
+            expect(
+              File('tool/fetch_asr_models.sh').readAsStringSync(),
+              contains('${asset.path}|${spec.sha256[entry.key]}|'),
+            );
+          } else {
+            expect(
+              (await sha256.bind(asset.openRead()).first).toString(),
+              spec.sha256[entry.key],
+            );
+          }
+        }
+      }
+    },
+  );
+
+  test(
+    'a verified upgrade adopts the original model without copying it again',
+    () async {
+      final store = OfflineAsrModelStore(Dio(), root: dir, spec: _pinned);
+      final installed = File(store.modelPath);
+      await installed.parent.create(recursive: true);
+      await installed.writeAsBytes(_bytes(128));
+      final previous = await installed.lastModified();
+      expect(store.isReady, isFalse);
+      final loads = <String>[];
+      await store.installFromAssets((path) async {
+        loads.add(path);
+        return ByteData(128);
+      });
+      expect(loads, isEmpty);
+      expect(await installed.lastModified(), previous);
+      expect(store.isReady, isTrue);
+      expect(
+        OfflineAsrModelStore(Dio(), root: dir, spec: _pinned).isReady,
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'same-length damage is rejected and repaired on fresh install and upgrade',
+    () async {
+      final store = OfflineAsrModelStore(Dio(), root: dir, spec: _pinned);
+      final model = File(store.modelPath);
+      await model.parent.create(recursive: true);
+      await model.writeAsBytes(Uint8List(128));
+      expect(store.isReady, isFalse);
+      await expectLater(
+        store.installFromAssets((_) async => ByteData(128)),
+        throwsStateError,
+      );
+      expect(store.isReady, isFalse);
+      await store.installFromAssets(
+        (_) async => ByteData.sublistView(_bytes(128)),
+      );
+      expect(store.isReady, isTrue);
+      expect(await model.readAsBytes(), _bytes(128));
+      await model.writeAsBytes(Uint8List(128));
+      await model.setLastModified(DateTime.utc(2020));
+      final reopened = OfflineAsrModelStore(Dio(), root: dir, spec: _pinned);
+      expect(reopened.isReady, isFalse);
+      await reopened.installFromAssets(
+        (_) async => ByteData.sublistView(_bytes(128)),
+      );
+      expect(reopened.isReady, isTrue);
+      expect(await model.readAsBytes(), _bytes(128));
+    },
+  );
+
+  test('use verified iOS files in place and remove only redundant app-owned copies', () async {
+    final bundle = await dir.createTemp('bundle-');
+    final store = OfflineAsrModelStore(Dio(), root: dir, spec: _pinned);
+    final old = File(store.modelPath);
+    await old.parent.create(recursive: true);
+    await old.writeAsBytes(_bytes(128));
+    await File('${old.path}.verified').writeAsString('legacy');
+    final other = File('${old.parent.path}/other.bin');
+    await other.writeAsBytes([42]);
+    final signed = File('${bundle.path}/tiny.onnx');
+    await signed.writeAsBytes(_bytes(128));
+    expect(
+      await store.useVerifiedBundle((asset, size, sha) async {
+        expect(asset, 'assets/asr/pinned/tiny.onnx');
+        expect(size, 128);
+        expect(sha, _pinned.sha256.values.single);
+        return signed.path;
+      }),
+      isTrue,
+    );
+    expect(store.usesBundledFiles, isTrue);
+    expect(store.modelPath, signed.path);
+    expect(store.isReady, isTrue);
+    await store.installFromAssets((_) => throw StateError('no heap load'));
+    await store.download();
+    await store.removeRedundantCopy();
+    expect(await other.readAsBytes(), [42]);
+    expect(await old.exists(), isFalse);
+    expect(await File('${old.path}.verified').exists(), isFalse);
+    expect(bundle.listSync(), hasLength(1));
+    expect(store.isReady, isTrue);
+    await store.delete();
+    expect(await signed.readAsBytes(), _bytes(128));
+  });
+
+  test(
+    'an incomplete signed bundle never displaces a usable cached model',
+    () async {
+      final spec = AsrModelSpec(
+        id: 'twofiles',
+        family: AsrModelFamily.senseVoice,
+        assetDir: 'assets/asr/fixtures',
+        modelFile: 'model',
+        tokensFile: 'tokens',
+        files: const {'model': 4, 'tokens': 3},
+        sha256: {
+          'model': sha256.convert(_bytes(4)).toString(),
+          'tokens': sha256.convert(_bytes(3)).toString(),
+        },
+      );
+      final store = OfflineAsrModelStore(Dio(), root: dir, spec: spec);
+      await store.installFromAssets(
+        (asset) async =>
+            ByteData.sublistView(_bytes(asset.endsWith('model') ? 4 : 3)),
+      );
+      final before = store.modelPath;
+      final signed = await File('${dir.path}/signed').writeAsBytes(_bytes(4));
+      for (final response in [null, signed.path]) {
+        expect(
+          await store.useVerifiedBundle(
+            (asset, size, sha) async =>
+                asset.endsWith('model') ? signed.path : response,
+          ),
+          isFalse,
+        );
+        await store.removeRedundantCopy();
+        expect(store.usesBundledFiles, isFalse);
+        expect(store.modelPath, before);
+        expect(store.isReady, isTrue);
+        expect(await File(before).exists(), isTrue);
+      }
+    },
+  );
+
+  test(
+    'release space occupied by a damaged model before staging its replacement',
+    () async {
+      final store = OfflineAsrModelStore(Dio(), root: dir, spec: _pinned);
+      final model = File(store.modelPath);
+      final receipt = File('${model.path}.verified');
+      await model.parent.create(recursive: true);
+      await model.writeAsBytes(Uint8List(128));
+      await receipt.writeAsString('broken');
+      var writes = 0;
+      await expectLater(
+        store.installFromAssets(
+          (_) => throw StateError('unexpected heap load'),
+          copy: (asset, target) async {
+            expect(await model.exists(), isFalse);
+            expect(await receipt.exists(), isFalse);
+            await File(target).writeAsBytes([7]);
+            writes++;
+            throw const FileSystemException('out of disk space');
+          },
+        ),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(writes, 1);
+      expect(store.isReady, isFalse);
+      expect(model.parent.listSync(), isEmpty);
+      await store.installFromAssets(
+        (_) async => ByteData.sublistView(_bytes(128)),
+      );
+      expect(store.isReady, isTrue);
+    },
+  );
+
+  test('a wrong mirror payload of the right size is never published', () async {
+    final adapter = _FakeAdapter({
+      'huggingface.co': Uint8List(128),
+      'hf-mirror.com': _bytes(128),
+    });
+    final store = OfflineAsrModelStore(
+      Dio()..httpClientAdapter = adapter,
+      root: dir,
+      spec: _pinned,
+    );
+    await store.download();
+    expect(adapter.requests, hasLength(2));
+    expect(store.isReady, isTrue);
+    expect(await File(store.modelPath).readAsBytes(), _bytes(128));
+    await store.delete();
+    adapter.routes['hf-mirror.com'] = Uint8List(128);
+    await expectLater(store.download(), throwsStateError);
+    expect(store.isReady, isFalse);
+    expect(await File(store.modelPath).exists(), isFalse);
+    expect(
+      dir.listSync(recursive: true).where((e) => e.path.endsWith('.part')),
+      isEmpty,
+    );
   });
 
   test('download writes files, verifies sizes and reports progress', () async {
@@ -291,7 +515,7 @@ void main() {
     await expectLater(store.download(), throwsStateError);
     await store.installFromAssets((path) async {
       expect(path, 'assets/asr/silero-vad/silero_vad.onnx');
-      return ByteData(spec.files.values.single);
+      return ByteData.sublistView(await File(path).readAsBytes());
     });
     expect(store.isReady, isTrue);
     expect(store.tokensPath, isEmpty);

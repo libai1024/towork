@@ -1,9 +1,10 @@
 # Reactive repository contracts
 
 `CategoryStore`, `TodoStore`, `ChatStore`, `MemoryStore`, `ReportStore`,
-`DataTableStore` and `QuotaStore` are the boundary consumed by application
-providers and view models. They retain Riverpod's existing notifier contract;
-no replacement state-management framework or remote protocol is required.
+`DataTableStore` and `QuotaStore` are pure-Dart domain contracts consumed by
+application providers and view models. Riverpod subscriptions and `Notifier`
+state containers live in `lib/app/store_providers.dart`, keeping `lib/domain/`
+free of UI or state-management framework imports.
 
 - Application composition lives in `lib/app/providers.dart`. Override a store
   provider to inject a different implementation. Concrete in-memory repositories

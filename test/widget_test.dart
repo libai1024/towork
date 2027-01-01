@@ -18,7 +18,9 @@ void main() {
     // 建议 chip
     expect(find.text('提醒我明天交报告'), findsNothing);
     expect(find.byKey(const ValueKey('voice-input')), findsOneWidget);
-    // 模型选择器
+    expect(find.byTooltip('附件和模型'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('add-attachment')));
+    await tester.pumpAndSettle();
     expect(find.byTooltip('选择模型'), findsOneWidget);
   });
 
@@ -32,7 +34,7 @@ void main() {
 
     // 用户区 TierBadge
     expect(find.text('Note'), findsOneWidget);
-    // 功能入口两行三列
+    // 六个功能入口
     for (final label in ['待办', '日程', '报告', '数据', '记忆', '设置']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }

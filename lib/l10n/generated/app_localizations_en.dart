@@ -45,7 +45,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String switchedTo(Object v0, Object v1, Object v2) {
-    return '$v0$v1. Switched to $v2.';
+    return 'Switched from $v0 to $v2 ($v1).';
   }
 
   @override
@@ -405,8 +405,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get endBoundarySet => 'End boundary set';
 
   @override
-  String get saveAKimiApiKeyInModel =>
-      'Save a Kimi API key in Model connections before sending.';
+  String get modelApiKeyRequired =>
+      'Save an API key for the current model in Model connections.';
 
   @override
   String get modelSettingsChangedSendANewRequest =>
@@ -445,7 +445,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get thisAccountIsOutOfQuotaSelect =>
-      'This account is out of quota. Select another model and retry.';
+      'This account is out of quota. Switch models and try again.';
 
   @override
   String get theSourceImageIsUnavailableSelectIt =>
@@ -458,6 +458,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get modelSettingsChangedDuringTheRequestRetry =>
       'Model settings changed during the request. Retry with the current model.';
+
+  @override
+  String get modelProviderUnavailable =>
+      'The model service couldn’t complete the request. Try again later or switch models.';
+
+  @override
+  String get modelOutputLimitReached =>
+      'The model reached its reply limit. Earlier changes are saved. Retry or switch models.';
 
   @override
   String get inputOrToolResultsAreTooLong =>
@@ -547,6 +555,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String rejectAllPending(Object count) {
+    return 'Reject all $count';
+  }
+
+  @override
   String get rejectAction => 'Reject';
 
   @override
@@ -559,11 +572,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String rejectSelected(Object v0) {
-    return 'Reject selected ($v0)';
+    return 'Reject $v0';
   }
 
   @override
   String get refreshChanges => 'Refresh changes';
+
+  @override
+  String get continueWithCurrentModel => 'Continue with current model';
+
+  @override
+  String get continueWithAutoModel => 'Continue with auto selection';
 
   @override
   String get continueLabel => 'Continue';
@@ -668,6 +687,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Secure storage is unavailable. Unlock the device and try again.';
 
   @override
+  String get modelAccountsChanged =>
+      'Accounts changed. Nothing was applied. Choose again.';
+
+  @override
   String get settingsChangedReloadAndTryAgain =>
       'Settings changed. Reload and try again.';
 
@@ -700,7 +723,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get modelOrEndpointNotFoundCheckYour =>
-      'Model or endpoint not found. Check your settings (404).';
+      'Model or endpoint not found. Check the model ID and API URL.';
 
   @override
   String get testCanceled => 'Test canceled';
@@ -730,27 +753,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get viewTaskSourceChat => 'View task source chat';
 
   @override
+  String quotaResetsIn(Object v0) {
+    return 'Resets in $v0';
+  }
+
+  @override
+  String modelPauseStatus(Object v0, Object v1) {
+    return '$v0. $v1.';
+  }
+
+  @override
+  String cooldownEndsIn(Object v0) {
+    return 'Pause ends in $v0';
+  }
+
+  @override
+  String get cooldownEndsSoon => 'Pause ends soon';
+
+  @override
+  String get quotaPeriodEnded => 'Period ended. Refresh to see usage.';
+
+  @override
   String get resetsSoon => 'Resets soon';
-
-  @override
-  String resetsInMin(Object v0) {
-    return 'Resets in $v0 min';
-  }
-
-  @override
-  String resetsInHr(Object v0) {
-    return 'Resets in $v0 hr';
-  }
-
-  @override
-  String resetsInHrMin(Object v0, Object v1) {
-    return 'Resets in $v0 hr $v1 min';
-  }
-
-  @override
-  String resetsInDays(Object v0) {
-    return 'Resets in $v0 days';
-  }
 
   @override
   String get noKey => 'No key';
@@ -759,14 +783,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get unavailable => 'Unavailable';
 
   @override
-  String get reset => 'Reset';
-
-  @override
   String get restore => 'Restore';
 
   @override
   String left(Object v0, Object v1) {
-    return '$v0: $v1% left';
+    return '$v0, $v1% left';
   }
 
   @override
@@ -776,7 +797,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String quotaUsed(Object v0, Object v1, Object v2) {
-    return '$v0 quota: $v1% used$v2';
+    return '$v0, $v1% used$v2';
   }
 
   @override
@@ -1100,7 +1121,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String scheduledPending(Object v0, Object v1) {
-    return 'Scheduled: $v0. Pending: $v1.';
+    return 'Scheduled: $v0. Pending: $v1. The system controls delivery.';
   }
 
   @override
@@ -1281,7 +1302,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get changesOnlyThisOccurrenceOtherDatesAnd =>
-      'Changes only this occurrence. Other dates and the recurrence schedule are retained.';
+      'Other dates and the repeat rule stay the same.';
 
   @override
   String changesAddedEditedDeleted(Object v0, Object v1, Object v2) {
@@ -1436,13 +1457,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get time => 'Time';
 
   @override
-  String get allDay => 'All day';
-
-  @override
-  String get clearTime => 'Clear time';
-
-  @override
   String get addTime => 'Add time';
+
+  @override
+  String get resetDueTime => 'Reset to 18:00';
+
+  @override
+  String get clearRelativeReminderHint =>
+      'Clearing the due date removes reminders tied to it. Fixed-time reminders stay scheduled.';
 
   @override
   String get clearDueDate => 'Clear due date';
@@ -1595,6 +1617,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get repeatOn => 'Repeat on';
 
   @override
+  String get monthlyDayPrefix => 'Monthly on day';
+
+  @override
+  String get monthlyDaySuffix => '';
+
+  @override
   String get dayOfMonth => 'Day of month';
 
   @override
@@ -1668,6 +1696,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stepName => 'Step name';
+
+  @override
+  String get discardEditsTitle => 'Discard these edits?';
+
+  @override
+  String get discardEditsNote => 'Closing will discard your unsaved changes.';
+
+  @override
+  String get continueEditing => 'Keep editing';
 
   @override
   String get discardEdits => 'Discard edits';
@@ -2444,12 +2481,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get dropBetweenTopLevelRowsToReorder =>
-      'Drop between top-level rows to reorder or promote';
+  String get categoryMoveHint =>
+      'Tap a handle to choose a new position, or drag it.';
 
   @override
   String get dropOntoATopLevelRowTo =>
-      'Drop onto a top-level row to make a subcategory';
+      'Drop onto a top-level category to create a subcategory.';
 
   @override
   String get upToTwoCategoryLevels => 'Up to two category levels';
@@ -2500,7 +2537,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get doubleTapToEditHoldAndDrag =>
-      '. Double-tap to edit. Hold and drag to reorder.';
+      '. Double-tap to edit. Touch and hold to enter reorder mode.';
 
   @override
   String get collapseSubcategories => 'Collapse subcategories';
@@ -2564,9 +2601,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deleteChat => 'Delete chat';
 
   @override
-  String hiWhatsOnYourListToday(Object v0) {
-    return 'Hi $v0, what’s on your list today?';
+  String homeMorning(Object v0) {
+    return 'Good morning, $v0';
   }
+
+  @override
+  String homeAfternoon(Object v0) {
+    return 'Good afternoon, $v0';
+  }
+
+  @override
+  String homeEvening(Object v0) {
+    return 'Good evening, $v0';
+  }
+
+  @override
+  String homeHello(Object v0) {
+    return 'Hello, $v0';
+  }
+
+  @override
+  String get homePrompt => 'Where should we start?';
 
   @override
   String get replyIncomplete => 'Reply incomplete';
@@ -2589,6 +2644,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get couldntSendYourTextIsSaved => 'Couldn’t send. Your text is saved.';
+
+  @override
+  String get openDeviceSettings => 'Settings';
 
   @override
   String get allowMicrophoneAccessInSystemSettings =>
@@ -2736,6 +2794,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatHistory => 'Chat history';
 
   @override
+  String get chatDraft => 'Draft';
+
+  @override
   String get noChatsYet => 'No chats yet';
 
   @override
@@ -2747,8 +2808,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String dragToReorder(Object v0) {
-    return 'Drag to reorder $v0';
+  String get promoteCategory => 'Move to top level';
+
+  @override
+  String categoryOrderPosition(int index, int count) {
+    return '$index of $count';
+  }
+
+  @override
+  String collapseSubcategoriesOf(Object v0) {
+    return 'Collapse subcategories of $v0';
+  }
+
+  @override
+  String moveCategoryNamed(Object v0) {
+    return 'Move “$v0”';
   }
 
   @override
@@ -2787,6 +2861,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get takeALookAtThisImage => 'Take a look at this image';
+
+  @override
+  String get fileBeginningOnly => 'Only the beginning of the file will be sent';
+
+  @override
+  String get shortenQuestionForFile =>
+      'Shorten the question to include the file';
 
   @override
   String contentTruncated(Object v0) {
@@ -2850,6 +2931,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get switchToVoice => 'Switch to voice';
+
+  @override
+  String get attachmentsAndModels => 'Attachments and models';
 
   @override
   String get addAttachment => 'Add attachment';
@@ -2951,7 +3035,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceInputFailedYourTranscriptIsSaved =>
-      'Voice input failed. Your transcript is saved.';
+      'Voice input failed. Your text is still in the draft.';
 
   @override
   String get taskUndone => 'Task undone';
@@ -3012,6 +3096,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get releaseToEdit => 'Release to edit';
+
+  @override
+  String get recordingStoppedReleaseToSend =>
+      'Recording stopped. Release to send.';
 
   @override
   String get releaseToSend => 'Release to send';
@@ -3113,6 +3201,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get exportFileSaved => 'File saved';
+
+  @override
+  String exportRowsSaved(Object v0) {
+    return 'Saved $v0 rows';
+  }
+
+  @override
+  String get exportPosterSaved => 'Poster saved';
+
+  @override
   String get exportFailedTryAgain => 'Export failed. Try again.';
 
   @override
@@ -3128,8 +3227,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archiveThisTable => 'Archive this table?';
 
   @override
+  String get archivedTablesGroup => 'Archived';
+
+  @override
+  String restoreTableNamed(String name) {
+    return 'Restore table “$name”';
+  }
+
+  @override
   String get archivedTablesAreHiddenFromTheList =>
-      'Archived tables are hidden from the list. Their data is retained.';
+      'Your data and records are kept. You can restore this table from Archived.';
 
   @override
   String get deleteTable => 'Delete table';
@@ -3167,6 +3274,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstFieldZA => 'First field Z–A';
+
+  @override
+  String get couldntLoadRecords => 'Couldn’t load records';
+
+  @override
+  String get shortenRecordQuery => 'Try a shorter search term';
 
   @override
   String get noMatchingRecords => 'No matching records';
@@ -3352,7 +3465,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get archivedTablesAreHiddenArchiveATable =>
-      'Archived tables are hidden. Archive a table before deleting it.';
+      'Your data and records are kept. You can restore this table from Archived.';
 
   @override
   String archivedShowcontextsheet(Object v0) {
@@ -3497,6 +3610,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get defaultForExistingRecords => 'Default for existing records';
 
   @override
+  String tableInputTooLong(Object v0) {
+    return 'Use up to $v0 characters';
+  }
+
+  @override
+  String tableColumnLimit(Object v0) {
+    return 'A table can have up to $v0 fields';
+  }
+
+  @override
+  String tableOptionLimit(Object v0) {
+    return 'Add up to $v0 options';
+  }
+
+  @override
+  String tableOptionLength(Object v0) {
+    return 'Each option can have up to $v0 characters';
+  }
+
+  @override
+  String tableBackfillLimit(Object v0) {
+    return 'A default can be applied to up to $v0 rows. Turn off Required to add an empty column.';
+  }
+
+  @override
+  String get tableOptionSeparators =>
+      'Separate options with commas or line breaks';
+
+  @override
   String get fieldNameIsRequired => 'Field name is required';
 
   @override
@@ -3616,6 +3758,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get createdThisRow => 'Created this row';
 
   @override
+  String get restoredThisRow => 'Restored this row';
+
+  @override
+  String openResultTable(Object name) {
+    return 'Open table “$name”';
+  }
+
+  @override
+  String openResultRow(Object name) {
+    return 'Open record “$name”';
+  }
+
+  @override
   String get deletedThisRow => 'Deleted this row';
 
   @override
@@ -3687,6 +3842,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get addRecordsOrSpecifyWhichRecordsTo =>
       'Add records or specify which records to update';
+
+  @override
+  String get automaticImageRoutingNotice =>
+      'The app will choose a model that accepts images, send it this image and use that account’s quota.';
 
   @override
   String get theImageWillBeSentToThe =>
@@ -3960,6 +4119,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get closeMembership => 'Close membership';
 
   @override
+  String membershipMoreCredits(String name, String amount) {
+    return '$amount more credits per month than $name';
+  }
+
+  @override
+  String membershipFewerCredits(String name, String amount) {
+    return '$amount fewer credits per month than $name';
+  }
+
+  @override
+  String get membershipSessionNotice =>
+      'Applies only to this session. No charges.';
+
+  @override
+  String categoryPendingCount(int count) {
+    return '$count pending';
+  }
+
+  @override
+  String get categoryWithChildren => 'Including subcategories';
+
+  @override
+  String get membershipChoosePlan => 'Choose a plan';
+
+  @override
+  String membershipAnnualSaving(int amount) {
+    return 'Save ¥$amount a year';
+  }
+
+  @override
   String get currentPlan => 'Current plan';
 
   @override
@@ -4139,10 +4328,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noExpiration => 'No expiration';
 
   @override
-  String get expiredShowmemorydetailsheet => ' Expired';
+  String get memoryExpiresToday => 'Expires today';
 
   @override
-  String get expires => 'Expires';
+  String memoryExpiredOn(Object v0) {
+    return 'Expired $v0';
+  }
+
+  @override
+  String memoryExpiresOn(Object v0) {
+    return 'Expires $v0';
+  }
 
   @override
   String get viewOriginalChat => 'View original chat';
@@ -4152,11 +4348,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get longTerm => 'Long term';
-
-  @override
-  String expiresExpirylabel(Object v0, Object v1, Object v2) {
-    return 'Expires $v0-$v1-$v2';
-  }
 
   @override
   String get editMemory => 'Edit memory';
@@ -4186,7 +4377,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get theAiRemembersInformationYouMentionThat =>
-      'The AI remembers information you mention that is likely to matter later.';
+      'AI suggestions go to your inbox. Confirm them to use them in search and chats.';
 
   @override
   String get longTermPreferences => 'Long-term preferences';
@@ -4251,8 +4442,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get clearAllMemoriesShowclearallconfirm => 'Clear all memories?';
 
   @override
-  String deletesAllMemoriesIncludingAiExtractedAnd(Object v0) {
-    return 'Deletes all $v0 memories, including AI-extracted and manually added entries. This cannot be undone.';
+  String deletesAllMemoriesIncludingAiExtractedAnd(int v0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      v0,
+      locale: localeName,
+      other: 'This deletes all $v0 memories.',
+      one: 'This deletes 1 memory.',
+    );
+    return '$_temp0 This includes AI-extracted and manually added entries. This cannot be undone.';
   }
 
   @override
@@ -4263,7 +4460,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get keepHolding => 'Keep holding…';
 
   @override
-  String get holdForSecondToClear => 'Hold for 1 second to clear';
+  String get holdForSecondToClear => 'Hold 1 sec to clear';
 
   @override
   String get closeQuickAsk => 'Close Quick Ask';
@@ -4290,6 +4487,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exportMarkdown => 'Export Markdown';
+
+  @override
+  String get viewFullCell => 'View full text';
+
+  @override
+  String get copyTextFailed => 'Couldn’t copy the text. Try again.';
 
   @override
   String get copyFullText => 'Copy full text';
@@ -4321,6 +4524,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aggregatingData => 'Aggregating data';
+
+  @override
+  String get generateSummary => 'Generate summary';
 
   @override
   String get generatingSummary => 'Generating summary';
@@ -4671,8 +4877,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Summary failed. Snapshot retained.';
 
   @override
-  String get kimiWritesTheSummaryUsingTheFigures =>
-      'Kimi writes the summary using the figures captured in this report.';
+  String get reportSummaryDisclosure =>
+      'The current model receives statistics for this and the previous period and relevant category names. Task and record text is excluded. This may use account credits.';
 
   @override
   String get retrySummary => 'Retry summary';
@@ -4768,10 +4974,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceSkin => 'Skin';
 
   @override
-  String get appearanceSkinStandard => 'Paper and Ink (default)';
+  String get appearanceSkinStandard => 'Warm white (default)';
 
   @override
-  String get appearanceSkinWinterPlush => 'Winter Plush';
+  String get appearanceSkinWinterPlush => 'Winter Fleece';
+
+  @override
+  String get appearanceSkinSummerSurf => 'Summer Surf';
 
   @override
   String get appearance => 'Appearance';
@@ -4949,6 +5158,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reloadBuild => 'Reload';
 
   @override
+  String get discardEditsAndReload => 'Discard edits and reload';
+
+  @override
   String get couldntReadLocalSettingsTryAgain =>
       'Couldn’t read local settings. Try again.';
 
@@ -4992,6 +5204,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get useThisAccount => 'Use this account';
+
+  @override
+  String get turnOffAutomaticFallbackOnSelection =>
+      'Selecting this account turns off automatic fallback';
 
   @override
   String switchedToOpenmenu(Object v0) {
@@ -5204,6 +5420,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pauseMemoryBuild => 'Pause memory';
 
   @override
+  String get inputSettings => 'Input';
+
+  @override
   String get inputAndQuickLaunch => 'Input and quick launch';
 
   @override
@@ -5241,6 +5460,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationSettings => 'Notification settings';
+
+  @override
+  String get workspaceDataExport => 'Export workspace data';
+
+  @override
+  String get workspaceDataFiles => 'Data export';
+
+  @override
+  String get chooseExportData => 'Choose what to export';
+
+  @override
+  String get plainJsonExportNotice =>
+      'Unencrypted JSON. Cannot be used to restore the app. Excludes model settings, chat messages and attachments.';
+
+  @override
+  String get exportTasksAndCategories => 'Tasks, steps and categories';
+
+  @override
+  String get exportTablesAndRows => 'Tables and all rows';
+
+  @override
+  String get exportReportArchives => 'Report statistics and summaries';
+
+  @override
+  String get exportChatTitles => 'Conversation titles';
+
+  @override
+  String get exportMemoryContent => 'Saved memories';
+
+  @override
+  String get exportJsonFile => 'Export JSON';
+
+  @override
+  String get fileSavedExportTimeUnavailable =>
+      'File exported. The last export time could not be updated.';
 
   @override
   String get dataBackup => 'Data backup';
@@ -5292,6 +5546,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fetchingModels => 'Fetching models';
 
   @override
+  String get noAutomaticModel =>
+      'No account is available for automatic routing. Choose a model manually.';
+
+  @override
+  String get selectedModelCannotSeeImages =>
+      'This model can’t read images. Choose one that accepts images and try again.';
+
+  @override
+  String get noAutomaticVisionModel =>
+      'No image model is available for automatic routing. Choose one that accepts images.';
+
+  @override
   String get noAvailableModels => 'No available models';
 
   @override
@@ -5311,6 +5577,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get providerNameHint => 'Optional, e.g. Home server';
+
+  @override
+  String automaticModelIconValue(Object brand) {
+    return 'Detected icon, $brand';
+  }
+
+  @override
+  String manualModelIconValue(Object brand) {
+    return 'Manually selected icon, $brand';
+  }
+
+  @override
+  String get genericModelBrand => 'Generic';
+
+  @override
+  String accountActionValue(Object action, Object account) {
+    return '$action, $account';
+  }
 
   @override
   String get modelIcon => 'Model icon';
@@ -5347,9 +5631,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get provider => 'Provider';
-
-  @override
-  String get current => ', current';
 
   @override
   String get locked => ', locked';
@@ -5471,6 +5752,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String deleteTasks(Object v0) {
     return 'Delete $v0 tasks?';
+  }
+
+  @override
+  String get editOnlySelected => 'Edit selected tasks only';
+
+  @override
+  String get confirmSelectedOccurrences =>
+      'The selection includes recurring tasks. Only selected occurrences will change. Other dates and repeat rules will stay the same.';
+
+  @override
+  String tooManySelectedTasks(Object v0) {
+    return 'Select up to $v0 tasks at a time';
   }
 
   @override
@@ -5843,7 +6136,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String daysRecorded(Object v0) {
-    return '$v0 days recorded';
+    return 'Days recorded  $v0';
   }
 
   @override
@@ -5852,8 +6145,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get activityByDay => 'Activity by day';
+
+  @override
+  String get activityItemUnit => 'item';
+
+  @override
+  String get activityRowUnit => 'row';
+
+  @override
   String activityHeatmapForPastYear(Object v0, Object v1, Object v2) {
-    return 'Activity heatmap for $v0. Past year: $v1 $v2.';
+    return 'Activity heatmap for $v0. Total over 52 weeks, $v1 $v2.';
   }
 
   @override
@@ -5864,12 +6166,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String yearBuild(Object v0, Object v1) {
-    return 'Year: $v0 $v1';
-  }
-
-  @override
-  String monthPaint(Object v0) {
-    return 'Month $v0';
+    return '52 weeks, $v0 $v1';
   }
 
   @override
@@ -5877,7 +6174,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String rowsAdded(Object v0, Object v1) {
-    return '$v0: $v1 rows added';
+    return '$v0, rows added  $v1';
   }
 
   @override
@@ -5920,12 +6217,44 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String completeComparedWithLastPeriod(Object v0) {
-    return '$v0% complete, compared with last period: ';
+  String trendCompletion(Object v0, Object v1, Object v2) {
+    return 'Due task completion rate $v0% ($v1/$v2)';
   }
 
   @override
-  String get noChange => 'No change';
+  String get trendCompletionBasis =>
+      'Share of tasks due this period that were completed by period end. Excludes tasks canceled before then.';
+
+  @override
+  String get trendNoRate => 'Due task completion rate — No eligible tasks due.';
+
+  @override
+  String get trendNoPrevious => 'No comparable tasks last period';
+
+  @override
+  String trendIncrease(num v0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      v0,
+      locale: localeName,
+      other: '$v0 percentage points',
+      one: '1 percentage point',
+    );
+    return 'Up $_temp0 from last period';
+  }
+
+  @override
+  String trendDecrease(num v0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      v0,
+      locale: localeName,
+      other: '$v0 percentage points',
+      one: '1 percentage point',
+    );
+    return 'Down $_temp0 from last period';
+  }
+
+  @override
+  String get trendUnchanged => 'Unchanged from last period';
 
   @override
   String weekCreatedCompleted(Object v0, Object v1, Object v2) {
@@ -6114,6 +6443,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String undoneChoice(Object choice) {
+    return 'Undone — $choice';
+  }
+
+  @override
+  String skippedMissingChoice(Object choice) {
+    return 'Skipped $choice because the record no longer exists';
+  }
+
+  @override
   String confirmedChoice(String choice) {
     return 'Confirmed: $choice';
   }
@@ -6160,4 +6499,1639 @@ class AppLocalizationsEn extends AppLocalizations {
   String viewChatGeneratedBy(String model) {
     return 'View source chat (generated by $model)';
   }
+
+  @override
+  String get localErrorLog => 'Local error log';
+
+  @override
+  String get localErrorLogScopeNotice =>
+      'Logs stay on this device, outside workspace backups. No automatic uploads. Only the time, version, entry point, error type and sanitized stack frames are recorded. Keys, messages, paths, audio, transcripts, tasks and memories are excluded.';
+
+  @override
+  String localErrorLogSummary(int count, String usedKb, String limitKb) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count records',
+      one: '1 record',
+    );
+    return '$_temp0, $usedKb / $limitKb KB';
+  }
+
+  @override
+  String get localErrorLogEmpty => 'No local error records.';
+
+  @override
+  String get localErrorLogLoadFailed =>
+      'Couldn’t read local error logs. Try again.';
+
+  @override
+  String get localErrorLogDegradedNotice =>
+      'Logging paused after a storage error. You can still view or export saved logs.';
+
+  @override
+  String get localErrorLogExport => 'Export logs';
+
+  @override
+  String get localErrorLogClear => 'Clear logs';
+
+  @override
+  String get localErrorLogClearTitle => 'Clear local error logs?';
+
+  @override
+  String get localErrorLogClearMessage =>
+      'All error records saved on this device will be removed and cannot be recovered.';
+
+  @override
+  String get localErrorLogCleared => 'Local error logs cleared.';
+
+  @override
+  String get localErrorLogClearFailed =>
+      'Couldn’t clear local error logs. Try again.';
+
+  @override
+  String get localErrorLogEntryMain => 'Main app';
+
+  @override
+  String get localErrorLogEntryQuickAssist => 'Quick Ask';
+
+  @override
+  String get localErrorLogSourceFramework => 'Framework';
+
+  @override
+  String get localErrorLogSourceAsync => 'Async';
+
+  @override
+  String get localErrorLogSourceStartup => 'Startup';
+
+  @override
+  String get localErrorLogRetry => 'Retry';
+
+  @override
+  String get reportDeviceTimezone => 'New reports use the device time zone.';
+
+  @override
+  String get reportTimezoneUnavailable =>
+      'Check the device time zone in Settings and try again.';
+
+  @override
+  String get reportDueRate => 'Due task completion rate';
+
+  @override
+  String get reportCarried => 'Carried forward';
+
+  @override
+  String get reportLegacyBasis => 'Legacy v1';
+
+  @override
+  String reportMissingHistory(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count tasks have no cancellation date and are treated as cancelled.',
+      one: '1 task has no cancellation date and is treated as cancelled.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reportDifferentBasis =>
+      'Different calculation methods. No comparison available.';
+
+  @override
+  String reportRateChange(String change, int previous) {
+    return '$change percentage points (previously $previous%)';
+  }
+
+  @override
+  String reportCountChange(String change, int previous) {
+    return '$change (previously $previous)';
+  }
+
+  @override
+  String reportRateLine(String name, String value, String fraction) {
+    return '- $name $value ($fraction)';
+  }
+
+  @override
+  String reportEndCounts(int open, int carried) {
+    return '- Open at period end $open, including $carried carried forward';
+  }
+
+  @override
+  String get reportNewTaskBasis => 'Recurring tasks count on their due dates.';
+
+  @override
+  String get reportCarryBasis => 'Due and still open at period end';
+
+  @override
+  String reportOverview(
+    String title,
+    String range,
+    String status,
+    String rate,
+    int done,
+    int created,
+    String carry,
+    int count,
+  ) {
+    return '$title, $range, $status, $rate, completed $done, added $created, $carry $count';
+  }
+
+  @override
+  String get voiceInputFailedRetry => 'Voice input failed. Try again.';
+
+  @override
+  String get reportNoRate => 'No comparable rate';
+
+  @override
+  String get voiceInterruptedDraft =>
+      'Recording interrupted. Your text is still in the draft.';
+
+  @override
+  String get reportChooseMonth => 'Choose month';
+
+  @override
+  String reportChooseYear(int year) {
+    return '$year';
+  }
+
+  @override
+  String get reportPreviousYear => 'Previous year';
+
+  @override
+  String get reportNextYear => 'Next year';
+
+  @override
+  String get reportFinalized => 'Finalized';
+
+  @override
+  String get reportDraftState => 'In progress';
+
+  @override
+  String reportRevisionNumber(int revision) {
+    return 'Version $revision';
+  }
+
+  @override
+  String get reportRevise => 'Create revision';
+
+  @override
+  String get reportReviseQuestion => 'Create a new version?';
+
+  @override
+  String get reportRevisionNotice =>
+      'Recalculate using current data. Earlier versions stay available. AI summaries are generated separately.';
+
+  @override
+  String get reportVersionHistory => 'Switch version';
+
+  @override
+  String get reportSummaryStale => 'Summary out of date';
+
+  @override
+  String get reportSummaryStaleBody =>
+      'This summary uses earlier figures. Generate a new one to reflect the latest data.';
+
+  @override
+  String get reportCurrentVersion => 'Current version';
+
+  @override
+  String get reportOldVersion => 'Earlier version';
+
+  @override
+  String get reportWeekBreakdown => 'Weekly breakdown';
+
+  @override
+  String reportWeekFigures(int created, int done) {
+    return 'Added $created, completed $done';
+  }
+
+  @override
+  String get reportMonthlyRoutines => 'Monthly routines';
+
+  @override
+  String get reportNoRoutines => 'No monthly routines were due.';
+
+  @override
+  String get reportCarryList => 'Carried-over tasks';
+
+  @override
+  String get reportCarryNotice =>
+      'Only the selected task changes. Finalized figures stay the same.';
+
+  @override
+  String get reportMoveDue => 'Reschedule';
+
+  @override
+  String get reportDropTask => 'Cancel task';
+
+  @override
+  String get reportDropQuestion => 'Cancel this task?';
+
+  @override
+  String reportDropNotice(String name) {
+    return '“$name” will stay in your list as canceled.';
+  }
+
+  @override
+  String get reportCarryChanged =>
+      'This task changed. Refresh before trying again.';
+
+  @override
+  String get reportNotPending => 'No further action needed';
+
+  @override
+  String get reportCarriedUpdated => 'Task updated';
+
+  @override
+  String get reportRevisionConflict =>
+      'The report changed. Refresh and try again.';
+
+  @override
+  String get reportOutput => 'Export report';
+
+  @override
+  String get reportArchiveReadOnly => 'Earlier archive for this period';
+
+  @override
+  String get workspaceBackupTitle => 'Backup & restore';
+
+  @override
+  String get workspaceBackupLoadFailed =>
+      'Couldn’t read local backup status. Try again.';
+
+  @override
+  String get workspaceBackupLastBackup => 'Last backup';
+
+  @override
+  String get workspaceBackupNever => 'Never backed up';
+
+  @override
+  String get workspaceBackupReminderSwitch => 'Backup reminders';
+
+  @override
+  String get workspaceBackupReminderHint =>
+      'Show a reminder here after 14 days without a backup. No automatic uploads.';
+
+  @override
+  String get workspaceBackupReminderDueNever =>
+      'Save a full backup before switching devices or reinstalling.';
+
+  @override
+  String workspaceBackupReminderDueDays(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'It’s been at least $days days since your last backup.',
+      one: 'It’s been at least a day since your last backup.',
+    );
+    return '$_temp0 Save a new copy.';
+  }
+
+  @override
+  String get workspaceBackupReminderSaveFailed =>
+      'Couldn’t update the backup reminder setting. Try again.';
+
+  @override
+  String get workspaceBackupCreateHeading => 'Create full backup';
+
+  @override
+  String get workspaceBackupBaseScopeNotice =>
+      'Includes tasks, categories, recurring series, tables, reports and their attachments.';
+
+  @override
+  String get workspaceBackupIncludeChats =>
+      'Include full chats and chat attachments';
+
+  @override
+  String get workspaceBackupIncludeMemories => 'Include saved memories';
+
+  @override
+  String get workspaceBackupExclusionNotice =>
+      'Backups are unencrypted. Keep them safe. Model keys, error logs, notification IDs and pending AI actions are excluded.';
+
+  @override
+  String get workspaceBackupSystemBoundaryNotice =>
+      'Use a full backup to move devices. JSON exports cannot restore a workspace. System backups may be incomplete.';
+
+  @override
+  String get workspaceBackupCreateAction => 'Create backup';
+
+  @override
+  String get workspaceBackupSaved => 'Backup saved';
+
+  @override
+  String get workspaceBackupRestoreHeading => 'Restore from backup';
+
+  @override
+  String get workspaceBackupRestoreIntro =>
+      'Check and preview a backup before confirming the restore.';
+
+  @override
+  String get workspaceBackupSelectAction => 'Choose backup file';
+
+  @override
+  String get workspaceBackupRecoveryPointHeading =>
+      'Latest automatic recovery point';
+
+  @override
+  String get workspaceBackupRecoveryPointHint =>
+      'Saved on this device before the last replacement. Preview before restoring.';
+
+  @override
+  String get workspaceBackupRecoveryPointAction => 'Preview recovery point';
+
+  @override
+  String get workspaceBackupStagePreparingExport =>
+      'Reading data and attachments…';
+
+  @override
+  String get workspaceBackupStageVerifyingExport => 'Checking backup…';
+
+  @override
+  String get workspaceBackupStageSavingExport =>
+      'Waiting for save destination…';
+
+  @override
+  String get workspaceBackupStageSelected => 'Backup selected';
+
+  @override
+  String get workspaceBackupStageValidating => 'Checking files and records…';
+
+  @override
+  String get workspaceBackupStageStaging => 'Verifying restored data…';
+
+  @override
+  String get workspaceBackupStageCommitting => 'Switching workspaces…';
+
+  @override
+  String get workspaceBackupPreviewHeading => 'Review backup';
+
+  @override
+  String get workspaceBackupSourceFileLabel => 'Backup file';
+
+  @override
+  String get workspaceBackupSourceRecoveryPointLabel =>
+      'Local automatic recovery point';
+
+  @override
+  String get workspaceBackupUnencryptedBadge => 'Unencrypted';
+
+  @override
+  String get workspaceBackupEncryptedBadge => 'Encrypted backup';
+
+  @override
+  String workspaceBackupMetaVersion(String appVersion, int schemaVersion) {
+    return 'App $appVersion (schema $schemaVersion)';
+  }
+
+  @override
+  String get workspaceBackupSourceIdentityLabel => 'Backup user';
+
+  @override
+  String get workspaceBackupTargetIdentityLabel => 'Current user';
+
+  @override
+  String workspaceBackupIdentityValue(String nickname, String userId) {
+    return '$nickname ($userId)';
+  }
+
+  @override
+  String get workspaceBackupDifferentIdentityNotice =>
+      'Restoring switches to the backup user.';
+
+  @override
+  String get workspaceBackupScopeBothIncluded =>
+      'Includes workspace data, chats, memories and related attachments';
+
+  @override
+  String get workspaceBackupScopeChatsOnly =>
+      'Includes workspace data, chats and related attachments. Excludes memories.';
+
+  @override
+  String get workspaceBackupScopeMemoriesOnly =>
+      'Includes workspace data, memories and related attachments. Excludes chats.';
+
+  @override
+  String get workspaceBackupScopeCoreOnly =>
+      'Includes only workspace data and related attachments. Excludes chats and memories.';
+
+  @override
+  String workspaceBackupCountTodos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks',
+      one: '1 task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workspaceBackupCountCategories(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count categories',
+      one: '1 category',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workspaceBackupCountSeries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count series',
+      one: '1 series',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workspaceBackupCountTables(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tables',
+      one: '1 table',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workspaceBackupCountRows(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rows',
+      one: '1 row',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workspaceBackupCountReports(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reports',
+      one: '1 report',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workspaceBackupCountChats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chats',
+      one: '1 chat',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workspaceBackupCountMemories(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count memories',
+      one: '1 memory',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String workspaceBackupCountAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count attachments',
+      one: '1 attachment',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get workspaceBackupEmptyTargetNotice =>
+      'This workspace is empty. You can import directly.';
+
+  @override
+  String workspaceBackupReplaceWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This replaces all $count records in the current workspace.',
+      one: 'This replaces 1 record in the current workspace.',
+    );
+    return '$_temp0 Data won’t be merged. A recovery point will be saved and verified on this device first.';
+  }
+
+  @override
+  String get workspaceBackupReplaceAcknowledge =>
+      'I agree to replace the entire workspace';
+
+  @override
+  String get workspaceBackupPostRestoreBoundary =>
+      'Set up your model key again after restoring. Unfinished chats and proposals won’t run automatically. Reminders use this device’s permissions. Delivery depends on the system.';
+
+  @override
+  String get workspaceBackupConfirmImportAction => 'Import into workspace';
+
+  @override
+  String get workspaceBackupConfirmReplaceAction => 'Replace and restore';
+
+  @override
+  String get workspaceBackupRevalidateAction => 'Preview again';
+
+  @override
+  String get workspaceBackupCompletedHeading => 'Workspace restored';
+
+  @override
+  String workspaceBackupCompletedSummary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Restored $count items.',
+      one: 'Restored 1 item.',
+    );
+    return '$_temp0 Set up your key in Models & Usage before using AI.';
+  }
+
+  @override
+  String get workspaceBackupCompletedRecoverySaved =>
+      'A local recovery point preserves your previous workspace.';
+
+  @override
+  String get workspaceBackupDoneAction => 'Done';
+
+  @override
+  String get workspaceBackupErrUnsupportedVersion =>
+      'Unsupported backup version. Update ToWork and try again.';
+
+  @override
+  String get workspaceBackupErrSizeLimit =>
+      'This backup is too large or contains too many files. Choose another.';
+
+  @override
+  String get workspaceBackupErrInvalidPath =>
+      'Invalid path or link. Choose an original backup.';
+
+  @override
+  String get workspaceBackupErrChecksum =>
+      'Verification failed. Choose an intact backup.';
+
+  @override
+  String get workspaceBackupErrMissingAttachment =>
+      'Missing attachments. Choose a complete backup.';
+
+  @override
+  String get workspaceBackupErrInvalidReference =>
+      'Invalid records or links. Choose another backup.';
+
+  @override
+  String get workspaceBackupErrInvalidFormat =>
+      'Backup not recognized. Choose a full backup ZIP file.';
+
+  @override
+  String get workspaceBackupErrBusy =>
+      'Workspace in use. Close Quick Assist or wait for tasks to finish, then retry.';
+
+  @override
+  String get workspaceBackupErrStorage =>
+      'Couldn’t read or write files. Check free space and permissions.';
+
+  @override
+  String get workspaceBackupErrChanged =>
+      'The workspace or backup changed. Preview it again.';
+
+  @override
+  String get workspaceBackupErrUnknown =>
+      'Backup operation failed. Your workspace is unchanged. Try again.';
+
+  @override
+  String get exportPdf => 'Export PDF';
+
+  @override
+  String get exportPdfSaved => 'PDF saved';
+
+  @override
+  String get pdfExportFailedTryAgain => 'Couldn’t export PDF. Try again.';
+
+  @override
+  String get reportSummaryOutdatedNote => 'This summary uses earlier figures.';
+
+  @override
+  String get reportSummaryEmpty => 'No summary yet';
+
+  @override
+  String get reportRoutineCompletedColumn => 'Completed';
+
+  @override
+  String get reportMetricsDigest => 'Metrics digest';
+
+  @override
+  String get reportCarryFailed => 'Couldn’t update the task. Try again.';
+
+  @override
+  String get workspaceBackupAlreadyRestored =>
+      'This backup has already been imported. Your workspace is unchanged.';
+
+  @override
+  String get workspaceBackupPointUnavailable =>
+      'Couldn’t verify the recovery point. You can still create a backup or choose another file.';
+
+  @override
+  String get workspaceBackupDueLabel => 'Backup due';
+
+  @override
+  String get workspaceBackupSettingsReplaceWarning =>
+      'This replaces the current workspace and its settings. Data won’t be merged. A recovery point will be saved and verified on this device first.';
+
+  @override
+  String get todoHistoryTitle => 'Task history';
+
+  @override
+  String get todoHistoryEmpty => 'No completed or canceled tasks';
+
+  @override
+  String get todoHistoryUpdated => 'Task history changed. Refresh to continue.';
+
+  @override
+  String get todoHistoryLoadFailed => 'Couldn’t load task history';
+
+  @override
+  String get todoHistoryAllTime => 'All dates';
+
+  @override
+  String get workspaceBackupIncludeCaptures =>
+      'Include saved Quick Capture transcripts';
+
+  @override
+  String get workspaceBackupContainsCaptures =>
+      'Includes transcripts. Recordings and drafts are excluded.';
+
+  @override
+  String get workspaceBackupNoCaptures => 'Excludes Quick Capture transcripts';
+
+  @override
+  String get recallExpired => 'Source changed or unavailable';
+
+  @override
+  String get recallReadFailed => 'Couldn’t load. Tap to retry.';
+
+  @override
+  String get recallClarify =>
+      'Look up past records, set a reminder, or save a memory?';
+
+  @override
+  String recallDoneOn(String date) {
+    return 'Completed on $date';
+  }
+
+  @override
+  String get recallConfirmed => 'Confirmed memory';
+
+  @override
+  String recallPeriod(String month, int count) {
+    return '$month, $count completed';
+  }
+
+  @override
+  String get recallLocal => 'Local keyword search';
+
+  @override
+  String get recallEmpty => 'No matching records';
+
+  @override
+  String get routineOrdinalFirst => '1st';
+
+  @override
+  String get routineOrdinalSecond => '2nd';
+
+  @override
+  String get routineOrdinalThird => '3rd';
+
+  @override
+  String get routineOrdinalFourth => '4th';
+
+  @override
+  String get routineOrdinalLast => 'Last';
+
+  @override
+  String get routineSummaryMonthEnd => ' on the last day';
+
+  @override
+  String get routineSummaryLastWorkday => ' on the last workday';
+
+  @override
+  String routineSummaryNthWeekday(String ordinal, String weekday) {
+    return ' on the $ordinal $weekday';
+  }
+
+  @override
+  String get quickCaptureAction => 'Quick capture';
+
+  @override
+  String get quickCaptureVoiceAction => 'Hold to capture';
+
+  @override
+  String get quickCaptureSheetTitle => 'Offline quick capture';
+
+  @override
+  String get quickCaptureOfflineDisclosure =>
+      'Saves on this device. No model quota used.';
+
+  @override
+  String get quickCaptureListeningHint => 'Release to save';
+
+  @override
+  String get quickCaptureTapToSpeak => 'Tap to dictate a task';
+
+  @override
+  String get quickCaptureTextHint => 'Meeting tomorrow at 3 PM';
+
+  @override
+  String get quickCaptureSaveAction => 'Save task';
+
+  @override
+  String get quickCaptureStopAndSave => 'Finish & save';
+
+  @override
+  String get quickCaptureEditDraft => 'Edit as draft';
+
+  @override
+  String get quickCaptureUseTextInstead => 'Type instead';
+
+  @override
+  String get quickCapturePreviewHeading => 'Transcribing, not yet saved';
+
+  @override
+  String get quickCaptureDraftPreviewHeading => 'Unsaved draft';
+
+  @override
+  String get quickCaptureInterruptedDraftNotice =>
+      'Recording interrupted. Kept as a draft.';
+
+  @override
+  String get quickCaptureSaveFailedDraftRetained =>
+      'Couldn’t save. Your draft is safe. Try again.';
+
+  @override
+  String get quickCaptureSavedSingle => 'Saved';
+
+  @override
+  String quickCaptureSavedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Saved $count tasks',
+      one: 'Saved 1 task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get quickCaptureUndoneNotice => 'Quick capture undone';
+
+  @override
+  String get quickCaptureNeedsReview => 'Needs review';
+
+  @override
+  String get quickCaptureRecurringBadge => 'Recurring';
+
+  @override
+  String get quickCaptureReminderBadge => 'Reminder set';
+
+  @override
+  String quickCaptureClarifyPrompt(String title) {
+    return 'Confirm time for “$title”';
+  }
+
+  @override
+  String quickCaptureClarifyMorning(String time) {
+    return '$time AM';
+  }
+
+  @override
+  String quickCaptureClarifyAfternoon(String time) {
+    return '$time PM';
+  }
+
+  @override
+  String quickCaptureClarifyEvening(String time) {
+    return '$time PM';
+  }
+
+  @override
+  String get quickCaptureClarifyKeepReview => 'Decide later';
+
+  @override
+  String get quickCaptureEditTask => 'Edit';
+
+  @override
+  String get quickCaptureNewAnother => 'Capture another';
+
+  @override
+  String get quickCaptureRefineOptional =>
+      'Refine with a model (may use quota)';
+
+  @override
+  String get quickCaptureSourceHeading => 'From offline quick capture';
+
+  @override
+  String get quickCaptureSourceQuickAsk => 'Quick Ask voice capture';
+
+  @override
+  String get quickCaptureSourceTile => 'Quick capture tile';
+
+  @override
+  String get quickCaptureSourceTodoVoice => 'Tasks hold-to-speak';
+
+  @override
+  String get quickCaptureSourceText => 'Text quick capture';
+
+  @override
+  String get quickCaptureSourceSystemShortcut => 'System voice shortcut';
+
+  @override
+  String get quickCaptureMarkReviewed => 'Mark reviewed';
+
+  @override
+  String get quickCaptureRawTranscriptLabel => 'Original text';
+
+  @override
+  String get quickCaptureClearTranscriptAction => 'Clear transcript';
+
+  @override
+  String get quickCaptureClearTranscriptTitle => 'Clear the original text?';
+
+  @override
+  String get quickCaptureClearTranscriptMessage =>
+      'This permanently clears the original text. Tasks stay intact.';
+
+  @override
+  String get quickCaptureTranscriptCleared => 'Original transcript cleared';
+
+  @override
+  String get quickCaptureMetricsTitle => 'Quick Capture stats';
+
+  @override
+  String get quickCaptureMetricsScopeNotice =>
+      'Stats stay on this device and exclude transcripts.';
+
+  @override
+  String get quickCaptureMetricsDenominatorNote =>
+      'Retries count once. Undo rate is based on saved captures.';
+
+  @override
+  String get quickCaptureMetricsOverall => 'All quick capture entries';
+
+  @override
+  String quickCaptureMetricsFirstPass(int succeeded, int total) {
+    return 'First-pass $succeeded/$total';
+  }
+
+  @override
+  String quickCaptureMetricsUndoRate(int undone, int committed) {
+    return 'Undo rate $undone/$committed';
+  }
+
+  @override
+  String quickCaptureMetricsLatency(int median, int avg) {
+    return 'Median save time $median ms, average $avg ms';
+  }
+
+  @override
+  String get quickCaptureMetricsLatencyEmpty => 'No save times yet';
+
+  @override
+  String quickCaptureMetricsCancelledAndInterrupted(
+    int cancelled,
+    int interrupted,
+  ) {
+    return 'Cancelled $cancelled, interrupted $interrupted';
+  }
+
+  @override
+  String get quickCaptureMetricsEmpty => 'No quick capture metrics yet.';
+
+  @override
+  String get quickCaptureFailureNoResult => 'No speech recognized';
+
+  @override
+  String get quickCaptureFailurePermission => 'Permission denied';
+
+  @override
+  String get quickCaptureFailureRecognizer => 'Recognizer unavailable';
+
+  @override
+  String get quickCaptureFailureTimeout => 'Recognition timed out';
+
+  @override
+  String get quickCaptureFailureTooLong => 'Transcript too long';
+
+  @override
+  String get quickCaptureFailureStorage => 'Local storage write failed';
+
+  @override
+  String get quickCaptureFailureConflict => 'Task changed';
+
+  @override
+  String quickCaptureFailureCountItem(String reason, int count) {
+    return '$reason: $count';
+  }
+
+  @override
+  String get routineModeSpecificDay => 'Day of month';
+
+  @override
+  String get routineModeMonthEnd => 'Month-end';
+
+  @override
+  String get routineModeLastWorkday => 'Last working day';
+
+  @override
+  String get routineModeNthWeekday => 'Weekday by position';
+
+  @override
+  String get routineWorkdayFallbackNotice =>
+      'Years without holiday data use Monday to Friday.';
+
+  @override
+  String get routineNextThreeDates => 'Next 3 occurrences';
+
+  @override
+  String routineEntryCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count monthly routines',
+      one: '1 monthly routine',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routineManageAction => 'Manage monthly routines';
+
+  @override
+  String get routineNewAction => 'New routine';
+
+  @override
+  String get routineEmptyTitle => 'No monthly routines yet';
+
+  @override
+  String get routineEmptyBody =>
+      'Monthly tasks appear here. Pause a series or skip a month.';
+
+  @override
+  String get routineUngrouped => 'Ungrouped';
+
+  @override
+  String get routineGroupLabel => 'Group';
+
+  @override
+  String get routineGroupHint => 'Leave blank for no group';
+
+  @override
+  String routineNextDue(String date) {
+    return 'Next: $date';
+  }
+
+  @override
+  String get routinePausedBadge => 'Paused';
+
+  @override
+  String routinePausedUntilDate(String date) {
+    return 'Resumes $date';
+  }
+
+  @override
+  String get routineRecentSixLabel => 'Recent 6 periods';
+
+  @override
+  String get routinePeriodDone => 'Done';
+
+  @override
+  String get routinePeriodPaused => 'Paused';
+
+  @override
+  String get routinePeriodSkipped => 'Skipped';
+
+  @override
+  String get routinePeriodSkippedCatchUp => 'Auto-skipped';
+
+  @override
+  String get routinePeriodOverdue => 'Overdue';
+
+  @override
+  String get routinePeriodUpcoming => 'Scheduled';
+
+  @override
+  String get routineCatchUpLabel => 'Missed months';
+
+  @override
+  String get routineCatchUpAll => 'Keep all as overdue';
+
+  @override
+  String get routineCatchUpLatest => 'Keep the latest and skip the rest';
+
+  @override
+  String get routineCatchUpShortAll => 'Keep all missed';
+
+  @override
+  String get routineCatchUpShortLatest => 'Latest only';
+
+  @override
+  String get routineLeadDaysLabel => 'Show in list ahead of due date';
+
+  @override
+  String routineLeadDaysValue(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days early',
+      one: '1 day early',
+      zero: 'On due day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routinePauseAction => 'Pause';
+
+  @override
+  String get routineResumeAction => 'Resume';
+
+  @override
+  String get routineSkipAction => 'Skip period';
+
+  @override
+  String get routinePolicyAction => 'Group & policy';
+
+  @override
+  String get routinePauseSheetTitle => 'Pause routine';
+
+  @override
+  String get routinePauseDisclosure =>
+      'Paused months are hidden, send no reminders and don’t affect completion rates. Past records stay.';
+
+  @override
+  String routinePausePeriodsOption(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pause $count periods',
+      one: 'Pause 1 period',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get routinePauseIndefiniteOption => 'Until I resume';
+
+  @override
+  String get routinePausedToast => 'Routine paused';
+
+  @override
+  String get routineResumedToast => 'Routine resumed';
+
+  @override
+  String routineSkippedToast(String date) {
+    return 'Skipped $date';
+  }
+
+  @override
+  String get routinePolicySavedToast => 'Routine settings updated';
+
+  @override
+  String get routineEditCurrentAction => 'Edit current period';
+
+  @override
+  String get routineEditFutureAction => 'Edit this and following months';
+
+  @override
+  String get todoRefineTitle => 'AI refine';
+
+  @override
+  String get todoRefineEntryValue => 'Category, steps, split';
+
+  @override
+  String get todoRefineKindSplit => 'Split';
+
+  @override
+  String get todoRefineDisclosure =>
+      'Sends task titles, IDs, versions and due dates to the selected model, plus categories or existing steps as needed. Transcripts stay local. May use quota.';
+
+  @override
+  String get todoRefineGenerateAction => 'Get suggestions';
+
+  @override
+  String get todoRefineAdoptAction => 'Apply';
+
+  @override
+  String todoRefineAdoptSelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Apply $count items',
+      one: 'Apply 1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String todoRefineSuggestionHeading(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count suggestions ready to review',
+      one: '1 suggestion ready to review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get todoRefineAppliedToast => 'Refinement applied';
+
+  @override
+  String get todoRefineRejectedNotice =>
+      'Suggestions discarded. Tasks unchanged.';
+
+  @override
+  String get todoRefineNoActiveCategories => 'Create a category first.';
+
+  @override
+  String get todoRefineConsentDenied => 'Nothing sent. Tasks unchanged.';
+
+  @override
+  String get todoRefineAccountRestricted =>
+      'Model unavailable. Check your account settings.';
+
+  @override
+  String get todoRefineStaleConflict =>
+      'Task changed. Generate new suggestions.';
+
+  @override
+  String get todoRefineSourceUndone =>
+      'The task was undone or deleted. Suggestions expired.';
+
+  @override
+  String get todoRefineDuplicateIgnored =>
+      'This suggestion was already handled.';
+
+  @override
+  String get todoRefineInvalidSuggestion =>
+      'Invalid suggestion. Tasks unchanged. Try again.';
+
+  @override
+  String todoRefineTargetCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tasks',
+      one: '1 task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get voiceShortcutTitle => 'Voice capture';
+
+  @override
+  String get voiceShortcutAndroidWidgetEntryTitle => 'Voice widget';
+
+  @override
+  String get voiceShortcutAndroidWidgetEntryDetail =>
+      'Add the voice widget and tap to record. Today still opens your task list.';
+
+  @override
+  String get voiceShortcutIosEntryTitle => 'Shortcuts & Control Center';
+
+  @override
+  String get voiceShortcutIosEntryDetail =>
+      'Add Voice Capture to Shortcuts, the Action button or Control Center where supported. Unlock to record in the app.';
+
+  @override
+  String get voiceShortcutPermissionPausedNotice =>
+      'After granting access, tap to record or type instead.';
+
+  @override
+  String get voiceShortcutUnsupportedFallbackNotice =>
+      'Recording unavailable. Type to save offline.';
+
+  @override
+  String get memoryInboxTab => 'Inbox';
+
+  @override
+  String memoryInboxPendingBanner(int count) {
+    return '$count memories to review';
+  }
+
+  @override
+  String get memoryInboxOpenAction => 'Review';
+
+  @override
+  String get memoryInboxEmpty => 'No memories pending review';
+
+  @override
+  String get memoryInboxHint =>
+      'Only confirmed memories appear in search and chat.';
+
+  @override
+  String get memoryInboxPausedNotice =>
+      'Memory is paused. You can discard items or resume memory to confirm them.';
+
+  @override
+  String get memoryReviewSelectAll => 'Select all';
+
+  @override
+  String get memoryReviewClearSelection => 'Deselect all';
+
+  @override
+  String memoryReviewSelectedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected',
+      one: '1 selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String memoryReviewConfirmCount(int count) {
+    return 'Confirm ($count)';
+  }
+
+  @override
+  String memoryReviewDiscardTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Discard $count pending memories?',
+      one: 'Discard 1 pending memory?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get memoryReviewDiscardWarning =>
+      'This cannot be undone. The original records will be kept.';
+
+  @override
+  String memoryReviewDiscardCount(int count) {
+    return 'Discard ($count)';
+  }
+
+  @override
+  String memoryReviewConfirmedToast(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Confirmed $count memories',
+      one: 'Confirmed 1 memory',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String memoryReviewDiscardedToast(int count) {
+    return 'Discarded $count';
+  }
+
+  @override
+  String memoryReviewSelectItemSemantics(String content) {
+    return 'Select memory “$content”';
+  }
+
+  @override
+  String get memoryOccurredAtLabel => 'Occurred';
+
+  @override
+  String get memoryOccurredUnknown => 'Unknown';
+
+  @override
+  String memoryOccurredWithValue(String date) {
+    return 'Occurred $date';
+  }
+
+  @override
+  String get memoryEntitiesLabel => 'Related items';
+
+  @override
+  String get memoryEntityPerson => 'Person';
+
+  @override
+  String get memoryEntityProject => 'Project';
+
+  @override
+  String get memoryEntityTopic => 'Topic';
+
+  @override
+  String get memoryEntityOrganization => 'Organization';
+
+  @override
+  String get memoryEntityTodo => 'Task';
+
+  @override
+  String get memoryEntityCategory => 'Category';
+
+  @override
+  String get memoryEntityTable => 'Table';
+
+  @override
+  String get memoryEntityRecord => 'Record';
+
+  @override
+  String get memorySourceViewMessage => 'View original message';
+
+  @override
+  String get memorySourceViewTodo => 'View original task';
+
+  @override
+  String get memorySourceViewRecord => 'View original record';
+
+  @override
+  String get memorySourceViewUtterance => 'View original words';
+
+  @override
+  String memorySourceFromTodo(String title) {
+    return 'From task \"$title\"';
+  }
+
+  @override
+  String get memorySourceUtteranceTitle => 'Original words';
+
+  @override
+  String get memorySourceUnavailable =>
+      'Original source is no longer available';
+
+  @override
+  String get memoryReviewConflictHeading =>
+      'Some memories changed. Nothing was applied. Select again.';
+
+  @override
+  String get memoryReviewConflictEpoch =>
+      'Memory changed. Nothing was applied. Select again.';
+
+  @override
+  String memoryReviewConflictModified(String before, String after) {
+    return 'Was \"$before\", now \"$after\"';
+  }
+
+  @override
+  String memoryReviewConflictRemoved(String before) {
+    return '\"$before\" was already reviewed or deleted';
+  }
+
+  @override
+  String memoryReviewConflictSourceLost(String before) {
+    return 'Source for \"$before\" was deleted and cannot be confirmed';
+  }
+
+  @override
+  String get monthlyReviewNotificationTitle => 'Last month in review';
+
+  @override
+  String monthlyReviewNotificationBody(int year, int month) {
+    return 'Review your progress for $year-$month.';
+  }
+
+  @override
+  String monthlyReviewCardTitle(int year, int month) {
+    return '$year-$month in review';
+  }
+
+  @override
+  String monthlyReviewCardSummary(int completed, int routines) {
+    return '$completed completed last month, $routines routines this month';
+  }
+
+  @override
+  String get monthlyReviewDismissSemantics => 'Dismiss for this month';
+
+  @override
+  String get monthlyReviewOpenAction => 'View report';
+
+  @override
+  String monthlyReviewChatSummary(int completed, int created, int carried) {
+    return '$completed completed, $created created, $carried carried over';
+  }
+
+  @override
+  String monthlyReviewOpenReportSemantics(int year, int month) {
+    return 'View the report for $year-$month';
+  }
+
+  @override
+  String get activityTimelineTitle => 'Activity Timeline';
+
+  @override
+  String get activityTimelineUnitDay => 'Day';
+
+  @override
+  String get activityTimelineUnitWeek => 'Week';
+
+  @override
+  String get activityTimelineUnitMonth => 'Month';
+
+  @override
+  String get activityTimelinePreviousPeriod => 'Previous period';
+
+  @override
+  String get activityTimelineNextPeriod => 'Next period';
+
+  @override
+  String get activityTimelineBackToCurrent => 'Today';
+
+  @override
+  String get activityTimelineChooseDate => 'Choose date';
+
+  @override
+  String activityTimelinePeriodCounts(int created, int completed) {
+    return 'Added $created  Completed $completed';
+  }
+
+  @override
+  String get activityTimelineKindCreated => 'Added';
+
+  @override
+  String get activityTimelineKindCompleted => 'Completed';
+
+  @override
+  String get activityTimelineKindRescheduled => 'Rescheduled';
+
+  @override
+  String get activityTimelineKindCancelled => 'Canceled';
+
+  @override
+  String get activityTimelineUndoneBadge => 'Undone';
+
+  @override
+  String get activityTimelineAllCategories => 'All categories';
+
+  @override
+  String get activityTimelineSearchHint =>
+      'Search tasks, notes, or transcripts';
+
+  @override
+  String get activityTimelineEmptyPeriod => 'No activity in this period';
+
+  @override
+  String get activityTimelineEmptyFiltered => 'No matching activity';
+
+  @override
+  String get activityTimelineUpdatedNotice =>
+      'Activity updated. Refresh to reload.';
+
+  @override
+  String get activityTimelineLoadFailed =>
+      'Couldn\'t load activity. Try again.';
+
+  @override
+  String activityTimelineDueLabel(String due) {
+    return 'Due $due';
+  }
+
+  @override
+  String get activityTimelineDueCleared => 'Due date cleared';
+
+  @override
+  String get activityTimelineViewTranscript => 'Transcript';
+
+  @override
+  String get activityTimelineNoTranscript => 'No transcript';
+
+  @override
+  String get activityTimelineTranscriptCleared => 'Transcript cleared';
+
+  @override
+  String get activityTimelineChatSource => 'From chat';
+
+  @override
+  String get activityTimelineSourceSheetTitle => 'Activity Source';
+
+  @override
+  String get activityTimelineNoTranscriptDetail =>
+      'No transcript is available for this task.';
+
+  @override
+  String get activityTimelineTranscriptClearedDetail =>
+      'The transcript was cleared. The task itself is kept.';
+
+  @override
+  String get activityTimelineSourceDeletedNotice =>
+      'The original task was deleted.';
+
+  @override
+  String get activityTimelineOpenTask => 'View task details';
+
+  @override
+  String get activityTimelineOpenChat => 'Open source chat';
+
+  @override
+  String get activityTimelineClearTranscriptAction => 'Clear transcript';
+
+  @override
+  String get activityTimelineClearTranscriptConfirm =>
+      'The transcript will be permanently deleted. The task will be kept.';
+
+  @override
+  String get activityTimelineCaptureSourceVoice => 'Voice capture transcript';
+
+  @override
+  String get activityTimelineCaptureSourceText => 'Quick capture text';
+
+  @override
+  String get activityTimelineOnThisDayTitle => 'On This Day';
+
+  @override
+  String get activityTimelineLastMonthToday => 'Last month today';
+
+  @override
+  String get activityTimelineLastYearToday => 'One year ago today';
+
+  @override
+  String get activityTimelineDismissForever => 'Don\'t show again';
+
+  @override
+  String get activityTimelineExportMonthlyAction => 'Export monthly log';
+
+  @override
+  String get activityTimelineExportSheetTitle => 'Export Monthly Markdown';
+
+  @override
+  String get activityTimelineExportNotice =>
+      'This plain-text log excludes deleted and undone activity and quick capture transcripts.';
+
+  @override
+  String activityTimelineExportConfirmMonth(String month) {
+    return 'Export $month';
+  }
+
+  @override
+  String activityTimelineMarkdownHeading(String month) {
+    return 'Monthly Activity Log $month';
+  }
+
+  @override
+  String activityTimelineMarkdownRange(String range) {
+    return 'Period: $range';
+  }
+
+  @override
+  String activityTimelineMarkdownSummary(
+    int total,
+    int created,
+    int completed,
+    int rescheduled,
+    int cancelled,
+  ) {
+    return 'Active events: $total (Added $created / Completed $completed / Rescheduled $rescheduled / Canceled $cancelled)';
+  }
+
+  @override
+  String confirmForgetMemory(String content) {
+    return 'Forget this memory?\n$content';
+  }
+
+  @override
+  String get standingMemory => 'Standing rule';
+
+  @override
+  String get memoryScopeLabel => 'Applies to';
+
+  @override
+  String get memoryTopicLabel => 'Topic';
+
+  @override
+  String get memoryAliasLabel => 'Aliases';
+
+  @override
+  String get memoryRecallLabel => 'Recall count';
+
+  @override
+  String get memoryRhythm => 'Schedule';
+
+  @override
+  String get memoryRouting => 'Categorization';
+
+  @override
+  String get memoryAliasKind => 'Terminology';
+
+  @override
+  String get memoryProcedure => 'Workflow';
+
+  @override
+  String get memoryBoundary => 'Things to avoid';
+
+  @override
+  String get memoryReplacesRule => 'Replaces the previous rule once confirmed';
 }

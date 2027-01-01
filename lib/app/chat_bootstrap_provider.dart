@@ -6,6 +6,7 @@ import '../data/local/agent_run_store.dart';
 import '../data/local/chat_persistence.dart';
 import 'assist_provider.dart';
 import 'model_settings_provider.dart';
+import 'model_transmission.dart';
 import 'attachment_provider.dart';
 import 'local_chat_runtime.dart';
 import 'local_database_provider.dart';
@@ -30,6 +31,7 @@ final localChatLoaderProvider = FutureProvider<LocalChatRuntime?>((ref) async {
     snapshot,
     config,
     attachments: () => ref.read(attachmentStoreProvider.future),
+    authorizeInput: chatInputAuthorization,
     accounts: accounts,
   );
   // FC4 promises startup attachment recovery; materialize the store now

@@ -1,5 +1,3 @@
-import 'dart:ui' show Color;
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/data/repositories/category_repository.dart';
 import 'package:towork/data/repositories/todo_repository.dart';
@@ -7,13 +5,13 @@ import 'package:towork/domain/models/models.dart';
 import 'package:towork/domain/repositories/repository_error.dart';
 import 'package:towork/domain/use_cases/category_actions.dart';
 
-const color = Color(0xFF1783FF);
+const color = 0xFF1783FF;
 final now = DateTime.utc(2026, 9, 23);
 Category category(String id, {String? parent, bool archived = false}) =>
     Category(
       id: id,
       name: id,
-      color: color,
+      colorValue: color,
       parentId: parent,
       archived: archived,
     );
@@ -72,7 +70,10 @@ void main() {
     expect(todos.byId('root-task')!.categoryId, isNull);
     expect(todos.byId('child-task')!.categoryId, 'child');
 
-    final addedCategory = categories.createCategory(name: '新增', color: color);
+    final addedCategory = categories.createCategory(
+      name: '新增',
+      colorValue: color,
+    );
     final addedTask = todos.addTodo(title: '新任务', categoryId: addedCategory.id);
     todos.updateTodo(todos.byId('other-task')!.copyWith(title: '后续编辑'));
     final editedOther = todos.byId('other-task');
@@ -146,7 +147,7 @@ void main() {
     categories.moveCategory('child', 'other', 0);
     final addedChild = categories.createCategory(
       name: '新子分类',
-      color: color,
+      colorValue: color,
       parentId: 'root',
     );
     final addedTask = todos.addTodo(title: '新子待办', categoryId: addedChild.id);
@@ -179,7 +180,7 @@ void main() {
     final undo = track(actions.delete('root'));
     final added = categories.createCategory(
       name: '新孙分类',
-      color: color,
+      colorValue: color,
       parentId: 'child',
     );
     expect(undo.undo(), CategoryUndoResult.conflict);

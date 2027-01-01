@@ -3,8 +3,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app_preferences_provider.dart';
 import 'local_chat_runtime.dart';
 
+export 'workspace_layout.dart';
+
 /// UI-only state shared by the desktop shell and the mobile conversation.
 final currentSessionIdProvider = StateProvider<String?>((ref) => null);
+
+/// A one-time request, including when the destination is already open.
+/// Changing conversations also discards any unconsumed request.
+final chatLocationProvider = StateProvider<ChatLocation?>((ref) {
+  ref.watch(currentSessionIdProvider);
+  return null;
+});
+
+class ChatLocation {
+  const ChatLocation(this.sessionId, [this.messageId]);
+  final String sessionId;
+  final String? messageId;
+
+  void select(ProviderContainer scope) {
+    scope.read(currentSessionIdProvider.notifier).state = sessionId;
+    scope.read(chatLocationProvider.notifier).state = this;
+  }
+}
+
 final sidebarExpandedProvider = StateProvider<bool>((ref) => true);
 final chatModelProvider = StateProvider<String>((ref) {
   final runtime = ref.watch(localChatRuntimeProvider);
@@ -15,8 +36,6 @@ final chatModelProvider = StateProvider<String>((ref) {
             .profile
             .model;
 });
-
-const desktopBreakpoint = 900.0;
 
 final chatAgentEnabledProvider = StateProvider<bool>((ref) => true);
 

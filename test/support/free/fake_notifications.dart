@@ -14,7 +14,9 @@ class FakeNotifications implements NotificationService {
         ({DateTime at, String title, String body, String payload, bool exact})
       >{};
   final cancelled = <int>[];
-  int schedules = 0, permissionRequests = 0;
+  final delivered = <int, String>{};
+  int schedules = 0, permissionRequests = 0, settingsOpens = 0;
+  bool grantOnRequest = true;
   bool failAfterSchedule = false;
   Future<void> Function()? beforeSchedule;
   void Function(String?)? onOpen;
@@ -28,24 +30,40 @@ class FakeNotifications implements NotificationService {
   @override
   Future<void> requestPermission() async {
     permissionRequests++;
-    access = NotificationAccess(enabled: true, exact: access.exact);
+    if (grantOnRequest) {
+      access = NotificationAccess(
+        enabled: true,
+        exact: access.exact,
+        supported: access.supported,
+      );
+    }
   }
 
   @override
   Future<void> requestExactPermission() async {
-    access = NotificationAccess(enabled: access.enabled, exact: true);
+    access = NotificationAccess(
+      enabled: access.enabled,
+      exact: true,
+      supported: access.supported,
+    );
   }
 
   @override
-  Future<void> openSettings() async {}
+  Future<void> openSettings() async {
+    settingsOpens++;
+  }
+
   @override
   Future<List<PendingNotice>> pending() async => [
     for (final e in notices.entries) PendingNotice(e.key, e.value.payload),
   ];
   @override
+  Future<Map<int, String>> deliveredPayloads() async => Map.of(delivered);
+  @override
   Future<void> cancel(int id) async {
     cancelled.add(id);
     notices.remove(id);
+    delivered.remove(id);
   }
 
   @override

@@ -4,9 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../app/model_settings_provider.dart';
+import '../../../app/routes.dart';
+import '../../../app/model_status_clock.dart';
 import '../../../core/ai/quota_widgets.dart';
 import '../../../core/ai/brand_logos.dart';
 import '../../../core/ai/model_identity.dart';
+import '../../../core/ai/model_identity_label.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/plush_edge.dart';
 import '../../../theme/winter_home_palette.dart';
@@ -15,8 +18,8 @@ import '../../../theme/app_text_styles.dart';
 
 /// 侧栏额度速览：当前供应商与已返回的额度窗口。
 class SidebarQuotaStrip extends ConsumerWidget {
-  const SidebarQuotaStrip({super.key, required this.onOpen});
-  final VoidCallback onOpen;
+  const SidebarQuotaStrip({super.key, required this.onNavigate});
+  final ValueChanged<String> onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,9 +34,12 @@ class SidebarQuotaStrip extends ConsumerWidget {
       return Padding(
         padding: EdgeInsets.fromLTRB(4, reference ? 4 : 0, 4, 8),
         child: AppPressable(
-          onTap: onOpen,
+          onTap: () => onNavigate(
+            accounts?.accounts.isEmpty == true
+                ? AppRoutes.modelAccountNew
+                : AppRoutes.modelAccounts,
+          ),
           borderRadius: BorderRadius.circular(14),
-          semanticLabel: context.strings.addModelAccount,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
@@ -63,17 +69,22 @@ class SidebarQuotaStrip extends ConsumerWidget {
         ),
       );
     }
-    final now = DateTime.now().toUtc();
+    final name = accounts!.providerName(account);
+    final now = watchModelStatusTime(ref, [account]);
     final status = accountStatusLabel(account, now);
     final attention = accountNeedsAttention(account, now);
-    final windows = account.quota?.windows ?? const [];
-    final unavailable = !account.hasCredential || account.coolingAt(now);
+    final current = account.quota?.currentAt(now);
+    final windows = current?.modelWindows.toList() ?? const [];
+    final unavailable =
+        !account.hasCredential ||
+        account.coolingAt(now) ||
+        current?.balanceDepleted == true;
     return Padding(
       padding: EdgeInsets.fromLTRB(4, reference ? 4 : 0, 4, 8),
       child: AppPressable(
-        onTap: onOpen,
+        onTap: () => onNavigate(AppRoutes.modelAccounts),
         borderRadius: BorderRadius.circular(14),
-        semanticLabel: context.strings.modelsAndUsage(account.providerLabel),
+        semanticLabel: context.strings.modelsAndUsage(name),
         child: Container(
           padding: EdgeInsets.fromLTRB(
             12,
@@ -97,35 +108,34 @@ class SidebarQuotaStrip extends ConsumerWidget {
                   BrandLogo(brand: account.iconFor(), size: 16),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      account.providerLabel,
-                      style: AppTextStyles.footnote.copyWith(
-                        color: c.labelPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        ExcludeSemantics(
+                          child: ModelIdentityLabel(
+                            provider: name,
+                            style: AppTextStyles.footnote.copyWith(
+                              color: c.labelPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (windows.isNotEmpty && !unavailable)
+                          ExcludeSemantics(
+                            child: Text(
+                              context.strings.remainingBuild,
+                              style: AppTextStyles.caption.copyWith(
+                                color: c.labelSecondary,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (windows.isNotEmpty && unavailable)
-                    Flexible(
-                      child: Text(
-                        status,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.caption.copyWith(color: c.red),
-                      ),
-                    )
-                  else if (windows.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 3),
-                      child: Text(
-                        context.strings.remainingBuild,
-                        style: AppTextStyles.caption.copyWith(
-                          color: c.labelSecondary,
-                        ),
-                      ),
-                    ),
+                  const SizedBox(width: 3),
                   Icon(
                     LucideIcons.chevronRight,
                     size: 14,
@@ -133,7 +143,7 @@ class SidebarQuotaStrip extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (windows.isEmpty) ...[
+              if (windows.isEmpty || unavailable) ...[
                 const SizedBox(height: 4),
                 Text(
                   status,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:towork/domain/ai/model_gateway.dart';
+import 'package:towork/domain/ai/model_router.dart';
 import 'package:towork/domain/ai/quota.dart';
 import 'package:towork/domain/settings/model_accounts.dart';
 import 'package:towork/domain/settings/model_settings.dart';
@@ -99,9 +100,12 @@ class FakeKimiConfigurationStore
   @override
   Future<ModelConfiguration> readConfiguration() async => configuration;
   @override
-  Future<void> stageCredential(String reference) async {
+  Future<void> stageCredential(String reference, {Duration? protection}) async {
     cleanup.add(reference);
   }
+
+  @override
+  Future<void> abandonCredential(String reference) async => _release(reference);
 
   @override
   Future<List<String>> pendingCleanup() async => cleanup.toList();
@@ -140,8 +144,21 @@ class FakeKimiConfigurationStore
   Stream<ModelAccountsSnapshot> watch() => _changes.stream;
 
   @override
+  Future<T> commitSelection<T>(
+    Future<T> Function() select, {
+    int? manualAtVersion,
+    bool requireAutomatic = false,
+  }) {
+    if (manualAtVersion != null || requireAutomatic) {
+      throw UnsupportedError('Use the SQLite fixture for persisted routing');
+    }
+    return select();
+  }
+
+  @override
   Future<ModelAccountsSnapshot> saveAccount(
     ModelAccount account, {
+    required ModelAccount? expectedAccount,
     required bool activate,
     required int expectedVersion,
     bool updateDisplay = false,
@@ -150,26 +167,31 @@ class FakeKimiConfigurationStore
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
     final saved = accounts[account.id];
-    if (updateDisplay &&
-        !activate &&
-        saved != null &&
-        saved.autoRoute == account.autoRoute &&
-        saved.matchesConnection(account.profile, account.credentialRef)) {
-      accounts[account.id] = saved.copyWith(display: account.display);
-      _notify();
-      return _snapshot;
+    if (saved == null
+        ? expectedAccount != null
+        : !saved.matchesRow(expectedAccount)) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
     }
+    final sameConnection =
+        saved != null &&
+        saved.matchesConnection(account.profile, account.credentialRef);
     final previous = saved?.credentialRef;
     final old = configuration.credentialRef;
-    accounts[account.id] = account;
-    if (activate || activeId == account.id) {
-      final next = expectedVersion + 1;
+    if (saved == null) _compact(_snapshot.accounts);
+    accounts[account.id] = previous != null && previous == account.credentialRef
+        ? saved!.copyWith(
+            profile: account.profile,
+            clearCooldown: ModelRouter.clearsModelCooldown(
+              saved,
+              account.profile,
+            ),
+            display: updateDisplay ? account.display : saved.display,
+            autoRoute: account.autoRoute,
+          )
+        : account.copyWith(position: saved?.position ?? accounts.length);
+    if (activeId == account.id ? !sameConnection : activate) {
+      configuration = _snapshot.configurationFor(account);
       activeId = account.id;
-      configuration = ModelConfiguration(
-        profile: account.profile.copyWith(revision: next),
-        credentialRef: account.credentialRef,
-        version: next,
-      );
     }
     cleanup.remove(account.credentialRef);
     _release(previous);
@@ -178,23 +200,43 @@ class FakeKimiConfigurationStore
     return _snapshot;
   }
 
+  void _compact(List<ModelAccount> ordered) {
+    for (var i = 0; i < ordered.length; i++) {
+      final row = ordered[i];
+      accounts[row.id] = row.copyWith(position: i);
+    }
+  }
+
+  @override
+  Future<ModelAccountsSnapshot> reorderAccounts(
+    List<String> ids, {
+    required ModelAccountsSnapshot expected,
+  }) async {
+    final before = _snapshot;
+    before.requireUnchanged(expected);
+    _compact(before.orderedBy(ids));
+    _notify();
+    return _snapshot;
+  }
+
   @override
   Future<ModelAccountsSnapshot> removeAccount(
     String id, {
-    required int expectedVersion,
+    required ModelAccountsSnapshot expected,
+    required DateTime now,
   }) async {
-    if (configuration.version != expectedVersion) {
+    final before = _snapshot;
+    before.requireUnchanged(expected);
+    final removed = accounts.remove(id);
+    if (removed == null) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
-    final removed = accounts.remove(id);
-    if (removed == null) return _snapshot;
+    final rest = _snapshot.accounts;
+    _compact(rest);
     if (activeId == id) {
-      final next = expectedVersion + 1;
-      activeId = null;
-      configuration = ModelConfiguration(
-        profile: configuration.profile.copyWith(revision: next),
-        version: next,
-      );
+      final fallback = ModelRouter.candidates(rest, now: now).firstOrNull;
+      configuration = before.configurationFor(fallback);
+      activeId = fallback?.id;
     }
     _release(removed.credentialRef);
     _notify();
@@ -206,9 +248,13 @@ class FakeKimiConfigurationStore
     String id, {
     DateTime? until,
     String? reason,
+    ModelAccount? expectedAccount,
   }) async {
     final account = accounts[id];
-    if (account == null) return;
+    if (account == null) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    account.requireObservationTarget(expectedAccount, checkCooldown: true);
     accounts[id] = until == null
         ? account.copyWith(clearCooldown: true)
         : account.copyWith(cooldownUntil: until, cooldownReason: reason);
@@ -216,10 +262,23 @@ class FakeKimiConfigurationStore
   }
 
   @override
-  Future<void> recordQuota(String id, QuotaSnapshot quota) async {
+  Future<QuotaSnapshot> recordQuota(
+    String id,
+    QuotaSnapshot quota, {
+    ModelAccount? queried,
+    bool releaseQuotaCooldown = false,
+  }) async {
     final account = accounts[id];
-    if (account == null) return;
-    accounts[id] = account.copyWith(quota: quota);
-    _notify();
+    if (account == null) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    final next = account.withObservedQuota(
+      quota,
+      queried: queried,
+      releaseQuotaCooldown: releaseQuotaCooldown,
+    );
+    accounts[id] = next;
+    if (!identical(next, account)) _notify();
+    return next.quota!;
   }
 }

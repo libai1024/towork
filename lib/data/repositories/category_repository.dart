@@ -1,10 +1,7 @@
 import '../../domain/models/models.dart';
 import '../../domain/repositories/category_store.dart';
-import '../seeds/category_seed.dart';
-
-import 'package:flutter/material.dart' show Color;
-
 import '../../domain/repositories/repository_error.dart';
+import '../seeds/category_seed.dart';
 import 'repository_validation.dart';
 
 class CategoryRepository extends CategoryStore {
@@ -57,10 +54,11 @@ class CategoryRepository extends CategoryStore {
   @override
   Category createCategory({
     required String name,
-    required Color color,
+    required int colorValue,
     String iconKey = 'folder',
     String? parentId,
   }) {
+    _validateArgb(colorValue);
     String id;
     do {
       id = idFactory?.call() ?? 'cat_gen_${_seq++}';
@@ -68,7 +66,7 @@ class CategoryRepository extends CategoryStore {
     final category = Category(
       id: id,
       name: requireText(name, '分类名称'),
-      color: color,
+      colorValue: colorValue,
       iconKey: iconKey,
       parentId: parentId,
       sortOrder: _nextSortOrder(parentId),
@@ -81,15 +79,16 @@ class CategoryRepository extends CategoryStore {
   void updateCategory(
     String id, {
     String? name,
-    Color? color,
+    int? colorValue,
     String? iconKey,
   }) {
+    if (colorValue != null) _validateArgb(colorValue);
     state = [
       for (final e in state)
         e.id == id
             ? e.copyWith(
                 name: name == null ? null : requireText(name, '分类名称'),
-                color: color,
+                colorValue: colorValue,
                 iconKey: iconKey,
               )
             : e,
@@ -120,7 +119,7 @@ class CategoryRepository extends CategoryStore {
       id: e.id,
       version: e.version,
       name: e.name,
-      color: e.color,
+      colorValue: e.colorValue,
       iconKey: e.iconKey,
       parentId: parentId,
       sortOrder: sortOrder,
@@ -237,6 +236,7 @@ List<Category> _validateTree(Iterable<Category> categories) {
   final byId = {for (final item in items) item.id: item};
   for (final item in items) {
     requireText(item.name, '分类名称');
+    _validateArgb(item.colorValue);
     if (item.parentId == null) continue;
     final parent = byId[item.parentId];
     if (parent == null ||
@@ -250,4 +250,13 @@ List<Category> _validateTree(Iterable<Category> categories) {
     }
   }
   return items;
+}
+
+void _validateArgb(int colorValue) {
+  if (colorValue < 0 || colorValue > 0xFFFFFFFF) {
+    throw const RepositoryException(
+      RepositoryErrorCode.invalidInput,
+      '分类颜色必须是 32 位 ARGB 整数',
+    );
+  }
 }

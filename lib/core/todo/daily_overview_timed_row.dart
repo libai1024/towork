@@ -8,15 +8,13 @@ import '../../theme/winter_home_palette.dart';
 import '../widgets/app_pressable.dart';
 import 'todo_checkbox.dart';
 
-/// Takes a small overview preview from already-sorted pending tasks. A due time
-/// is not an appointment; date-only/midnight entries keep ordinary task rows.
+/// Take the earliest two deadlines, including explicit midnight deadlines.
 ({List<Todo> timed, List<Todo> remaining}) splitDailyTimedPreview(
   List<Todo> pending,
 ) {
   final timed = <Todo>[], remaining = <Todo>[];
   for (final todo in pending) {
-    final due = todo.dueAt?.toLocal();
-    if (timed.length < 2 && due != null && (due.hour != 0 || due.minute != 0)) {
+    if (timed.length < 2 && todo.dueAt != null) {
       timed.add(todo);
     } else {
       remaining.add(todo);

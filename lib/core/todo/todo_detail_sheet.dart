@@ -1,14 +1,17 @@
+import 'dart:async';
+
 import 'package:towork/l10n/strings.dart';
 
 import '../../app/workspace_clock.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/providers.dart';
+import '../../app/local_workspace_session.dart';
+import '../../app/todo/async_todo_commands.dart';
+import '../../app/navigation_requests.dart';
 import '../../app/routes.dart';
 import '../../app/workspace_state.dart';
 import '../../domain/models/models.dart';
@@ -16,7 +19,9 @@ import '../../domain/workspace/workspace_commands.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radii.dart';
 import '../../theme/app_text_styles.dart';
+import '../capture/todo_capture_trace_card.dart';
 import '../widgets/app_button.dart';
+import '../widgets/navigation_guard.dart';
 import 'todo_tags_editor.dart';
 import 'todo_steps_editor.dart';
 import 'todo_step_actions.dart';
@@ -24,55 +29,73 @@ import '../widgets/app_inline_input.dart';
 import '../widgets/app_pressable.dart';
 import '../widgets/app_sheet.dart';
 import '../widgets/app_toast.dart';
+import '../widgets/clipboard_feedback.dart';
 import '../workspace_actions.dart';
 import 'recurrence_action_sheet.dart';
 import 'todo_checkbox.dart';
+import 'todo_confirmation.dart';
+import 'todo_mutation_feedback.dart';
 import 'todo_due_editor.dart';
 import 'todo_editor_controls.dart';
 import 'todo_field_row.dart';
+import 'todo_refinement_entry.dart';
 import 'todo_reminder_editor.dart';
 import 'todo_repeat_editor.dart';
 import 'todo_utils.dart';
 
 part 'todo_detail_source.dart';
+part 'todo_detail_fields.dart';
+part 'todo_detail_choices.dart';
 
 /// 待办详情底部 Sheet（03-todo-detail.md §3）：92% 屏高，
 /// 标题/备注就地编辑，字段行就地/二级 Sheet 编辑，AI 溯源卡片，删除确认。
 Future<void> showTodoDetailSheet(
   BuildContext context,
   String todoId, {
-  required ValueChanged<Todo> onDeleted,
-}) {
-  final height = MediaQuery.of(context).size.height * 0.92 - 20;
-  return AppSheet.show<void>(
+  ValueChanged<ChatLocation>? onOpenSession,
+}) async {
+  final session = ProviderScope.containerOf(
     context,
-    dismissible: false,
-    child: SizedBox(
-      height: height,
-      child: TodoDetailSheet(todoId: todoId, onDeleted: onDeleted),
-    ),
-  );
+    listen: false,
+  ).read(localWorkspaceSessionProvider);
+  void Function()? release;
+  try {
+    if (session?.activeOnly == true) {
+      release = await session!.pinTodo(todoId);
+      if (!context.mounted) return;
+    }
+    final height = MediaQuery.of(context).size.height * 0.92 - 20;
+    await AppSheet.show<void>(
+      context,
+      dismissible: Theme.of(context).platform == TargetPlatform.iOS,
+      guarded: true,
+      child: SizedBox(
+        height: height,
+        child: TodoDetailSheet(todoId: todoId, onOpenSession: onOpenSession),
+      ),
+    );
+  } finally {
+    release?.call();
+  }
 }
 
 class TodoDetailSheet extends ConsumerStatefulWidget {
-  const TodoDetailSheet({
-    super.key,
-    required this.todoId,
-    required this.onDeleted,
-  });
+  const TodoDetailSheet({super.key, required this.todoId, this.onOpenSession});
 
   final String todoId;
 
-  /// 普通待办的移除和撤销由页面持有；系列范围命令由详情确认并提交。
-  final ValueChanged<Todo> onDeleted;
+  /// Lets a containing search route return the session through its own result.
+  final ValueChanged<ChatLocation>? onOpenSession;
 
   @override
   ConsumerState<TodoDetailSheet> createState() => _TodoDetailSheetState();
 }
 
-class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
+class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet>
+    with GuardExternalNavigation<TodoDetailSheet> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _noteCtrl;
+  final _tagCtrl = TextEditingController();
   final _titleFocus = FocusNode();
   final _noteFocus = FocusNode();
   final _stepsKey = GlobalKey<TodoStepsEditorState>();
@@ -83,8 +106,8 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
   bool _scrolled = false;
   late String _titleBaseline;
   late String _noteBaseline;
-  Future<bool>? _textSave;
-  bool _closing = false;
+  Future<bool>? _textSave, _tagSave;
+  bool _handlingAction = false;
   bool _editing = false;
 
   @override
@@ -96,10 +119,10 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
     _titleBaseline = _titleCtrl.text;
     _noteBaseline = _noteCtrl.text;
     _titleFocus.addListener(() {
-      if (!_titleFocus.hasFocus) _saveTitle();
+      if (!_titleFocus.hasFocus) _saveText();
     });
     _noteFocus.addListener(() {
-      if (!_noteFocus.hasFocus) _saveNote();
+      if (!_noteFocus.hasFocus) _saveText();
     });
     _scroll.addListener(() {
       final v = _scroll.offset > 8;
@@ -109,6 +132,7 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
 
   @override
   void dispose() {
+    _tagCtrl.dispose();
     _titleCtrl.dispose();
     _noteCtrl.dispose();
     _titleFocus.dispose();
@@ -123,33 +147,73 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
     Todo before,
     Todo after, {
     bool repeatSettings = false,
-  }) async {
+  }) => _whileEditing(
+    () => saveTodoEdit(
+      context,
+      ref,
+      before,
+      after,
+      repeatSettings: repeatSettings,
+    ),
+  );
+
+  Future<bool> _whileEditing(Future<bool> Function() action) async {
     if (_editing) return false;
     setState(() => _editing = true);
     try {
-      return await saveTodoEdit(
-        context,
-        ref,
-        before,
-        after,
-        repeatSettings: repeatSettings,
-      );
+      return await action();
     } finally {
       if (mounted) setState(() => _editing = false);
     }
   }
 
-  Future<void> _update(Todo todo) async {
-    final before = _todo;
-    if (before != null) await _commitEdit(before, todo);
+  Future<bool> _afterText(
+    Todo displayed,
+    Future<bool> Function(Todo current) action,
+  ) async {
+    if (!await _saveText() || !mounted) return false;
+    final result = await workspaceUi(context, () {
+      final current = ref
+          .read(workspaceUiCommandsProvider)
+          .forPropertyEdit(displayed);
+      return action(current);
+    });
+    return result == true;
   }
 
-  void _saveTitle() {
-    _saveText();
-  }
+  Future<bool> _update(
+    Todo displayed,
+    Todo Function(Todo) change, {
+    bool repeatSettings = false,
+  }) => _afterText(
+    displayed,
+    (current) =>
+        _commitEdit(current, change(current), repeatSettings: repeatSettings),
+  );
 
-  void _saveNote() {
-    _saveText();
+  Future<bool> _saveTag() =>
+      _tagSave ??= _drainTag().whenComplete(() => _tagSave = null);
+
+  Future<bool> _drainTag() async {
+    while (mounted) {
+      final raw = _tagCtrl.text;
+      final tag = raw.replaceAll('#', '').trim();
+      if (raw.isEmpty) return true;
+      final todo = _todo;
+      if (todo == null) return false;
+      if (tag.isNotEmpty && !todo.tags.contains(tag)) {
+        final saved = await _update(
+          todo,
+          (item) => item.copyWith(tags: [...item.tags, tag]),
+        );
+        if (!saved || !mounted) return false;
+      }
+      if (_tagCtrl.text == raw) {
+        _tagCtrl.clear();
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<bool> _saveText() async {
@@ -204,22 +268,41 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
     }
   }
 
-  Future<void> _close() async {
-    if (_closing || _editing) return;
-    _closing = true;
+  Future<bool> _flushDraft() async {
+    if (!await _saveText() || !mounted) return false;
+    // The step editor validates the snapshot it rendered. A new tag is
+    // additive and can safely use the next receipt, so commit it last.
+    final steps = _stepsKey.currentState;
+    if (steps != null && !await steps.flush()) return false;
+    return mounted && await _saveTag();
+  }
+
+  Future<bool> _afterDraft([FutureOr<void> Function(Todo)? action]) async {
+    if (_handlingAction ||
+        (_editing && _textSave == null && _tagSave == null)) {
+      return false;
+    }
+    _handlingAction = true;
     try {
-      if (await (_stepsKey.currentState?.flush() ?? Future.value(true)) &&
-          await _saveText() &&
-          mounted) {
-        Navigator.of(context).pop();
-      }
+      if (!await _flushDraft() || !mounted) return false;
+      final current = _todo;
+      if (current != null && action != null) await action(current);
+      return true;
     } finally {
-      _closing = false;
+      _handlingAction = false;
     }
   }
 
-  void _toggleField(String key) =>
-      setState(() => _expanded = _expanded == key ? null : key);
+  @override
+  Future<bool> canLeaveForNavigation() => _afterDraft();
+
+  Future<void> _close() => _afterDraft((_) => Navigator.of(context).pop());
+
+  Future<void> _toggleField(String key) async {
+    if (_expanded == 'tags' && !await _saveTag()) return;
+    if (!mounted) return;
+    setState(() => _expanded = _expanded == key ? null : key);
+  }
 
   // -------------------------------------------------------------------------
   // 构建
@@ -297,79 +380,32 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
                       key: _stepsKey,
                       steps: todo.steps,
                       readOnly: todo.status == TodoStatus.cancelled,
-                      onEdit: (edit) =>
-                          commitTodoStep(context, ref, todo, edit),
+                      onEdit: (edit) => _afterText(
+                        todo,
+                        (current) =>
+                            commitTodoStep(context, ref, current, edit),
+                      ),
                     ),
                   ),
                   _buildFields(c, todo),
+                  if (!inactive)
+                    TodoDetailRefinementRow(
+                      todo: todo,
+                      onOpen: () => _afterDraft(
+                        (current) =>
+                            openTodoRefinementFromDetail(context, ref, current),
+                      ),
+                    ),
                   if (todo.source == TodoSource.ai) _buildTraceCard(c, todo),
+                  TodoCaptureTraceSection(todoId: todo.id),
                   _buildMeta(c, todo),
                   const SizedBox(height: 12),
-                  _buildDanger(c, todo),
+                  _buildDanger(),
                 ],
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  // A. 头部条
-  Widget _buildHeader(AppColors c, Todo todo) {
-    return SizedBox(
-      height: 48,
-      child: Row(
-        children: [
-          AppPressable(
-            onTap: _close,
-            behavior: HitTestBehavior.translucent,
-            semanticLabel: context.strings.close,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Icon(LucideIcons.x, size: 24, color: c.labelSecondary),
-            ),
-          ),
-          if (todo.dueAt != null && todo.steps.isNotEmpty)
-            Flexible(
-              child: Text(
-                dueBadgeLabel(todo, ref.watch(workspaceClockProvider).now),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
-              ),
-            ),
-          const Spacer(),
-          if (todo.source == TodoSource.ai)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: c.fill1,
-                borderRadius: AppRadii.brFull,
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                'AI',
-                style: AppTextStyles.caption.copyWith(
-                  color: c.labelSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          AppPressable(
-            onTap: () => _showMoreMenu(todo),
-            behavior: HitTestBehavior.translucent,
-            semanticLabel: context.strings.more,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Icon(
-                LucideIcons.moreHorizontal,
-                size: 24,
-                color: c.labelSecondary,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -388,16 +424,16 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
               checked: done,
               size: 28,
               checkedColor: c.brand,
-              onTap: () async {
-                if (!await confirmRemainingSteps(context, [todo]) || !mounted) {
-                  return;
-                }
-                workspaceUi(
-                  context,
-                  () =>
-                      ref.read(workspaceUiCommandsProvider).toggleTodo(todo.id),
-                );
-              },
+              onTap: () => _afterDraft(
+                (current) => _whileEditing(() async {
+                  await toggleTodoWithUndo(
+                    context,
+                    ref.read(asyncTodoCommandsProvider),
+                    current,
+                  );
+                  return true;
+                }),
+              ),
               semanticLabel: done
                   ? context.strings.markIncomplete(todo.title)
                   : context.strings.markComplete(todo.title),
@@ -417,7 +453,7 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
                   ),
                   maxLines: null,
                   textInputAction: TextInputAction.done,
-                  onEditingComplete: _saveTitle,
+                  onEditingComplete: _saveText,
                   decoration: appInlineInput(
                     hintText: context.strings.taskTitle,
                     hintStyle: AppTextStyles.title3.copyWith(
@@ -432,7 +468,7 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
                     color: c.labelSecondary,
                   ),
                   maxLines: null,
-                  onEditingComplete: _saveNote,
+                  onEditingComplete: _saveText,
                   decoration: appInlineInput(
                     hintText: context.strings.addANoteBuildtitlearea,
                     hintStyle: AppTextStyles.callout.copyWith(
@@ -445,342 +481,6 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  // C. 字段区
-  Widget _buildFields(AppColors c, Todo todo) {
-    final categories = ref.watch(categoryListProvider);
-    final category = ref
-        .read(categoryListProvider.notifier)
-        .byId(todo.categoryId);
-    final categoryArchived = category != null && category.archived;
-    final now = DateTime.now();
-    final countdown = countdownLabel(todo, now);
-
-    return Column(
-      children: [
-        TodoFieldRow(
-          icon: LucideIcons.circleDot,
-          label: context.strings.status,
-          value: todo.status.label,
-          onTap: () => _pickStatus(todo),
-        ),
-        TodoFieldRow(
-          icon: LucideIcons.flag,
-          label: context.strings.priority,
-          value: todo.priority.label,
-          onTap: () => _pickPriority(todo),
-        ),
-        TodoFieldRow(
-          icon: LucideIcons.folder,
-          label: context.strings.category,
-          value: categoryArchived
-              ? context.strings.originalCategoryArchived
-              : _categoryPath(todo, categories) ??
-                    context.strings.uncategorized,
-          valueColor: category == null || categoryArchived
-              ? c.labelTertiary
-              : null,
-          onTap: () => _pickCategory(todo, categories),
-        ),
-        TodoFieldRow(
-          icon: LucideIcons.calendar,
-          label: context.strings.dueBuildfields,
-          value: todo.dueAt == null
-              ? context.strings.noDueDate
-              : dueSmartLabel(todo.dueAt!, now) +
-                    (todo.isOverdue(now)
-                        ? '（${countdown ?? context.strings.overdueBuildfields}）'
-                        : ''),
-          valueColor: todo.isOverdue(now)
-              ? c.overdueForeground
-              : (todo.dueAt == null ? c.labelTertiary : null),
-          caption: countdown != null && !todo.isOverdue(now) ? countdown : null,
-          captionColor: c.labelSecondary,
-          expanded: _expanded == 'due',
-          onTap: () => _toggleField('due'),
-          editor: TodoDueEditor(
-            todo: todo,
-            onChanged: (dueAt) => _update(todo.copyWith(dueAt: dueAt)),
-          ),
-        ),
-        TodoFieldRow(
-          icon: LucideIcons.bell,
-          label: context.strings.reminder,
-          value: remindSummaryOf(todo.remindRules),
-          valueColor: todo.remindRules.isEmpty ? c.labelTertiary : null,
-          expanded: _expanded == 'remind',
-          onTap: () => _toggleField('remind'),
-          editor: TodoReminderEditor(
-            todo: todo,
-            onChanged: (rules) =>
-                _update(todo.copyWith(remindRules: rules, remindAt: null)),
-          ),
-        ),
-        TodoFieldRow(
-          icon: LucideIcons.repeat,
-          label: context.strings.repeat,
-          value: repeatLabelOf(todo.repeatRule),
-          valueColor: todo.repeatRule == null ? c.labelTertiary : null,
-          expanded: _expanded == 'repeat',
-          onTap: () => _toggleField('repeat'),
-          editor: TodoRepeatEditor(
-            todo: todo,
-            onChanged: (rule, zone) => _commitEdit(
-              todo,
-              todo.copyWith(
-                repeatRule: rule,
-                repeatTimezone: rule == null ? null : zone,
-              ),
-              repeatSettings: true,
-            ),
-          ),
-        ),
-        TodoFieldRow(
-          icon: LucideIcons.tag,
-          label: context.strings.tags,
-          value: todo.tags.isEmpty
-              ? context.strings.addTag
-              : todo.tags.map((t) => '#$t').join(' '),
-          valueColor: todo.tags.isEmpty ? c.labelTertiary : null,
-          expanded: _expanded == 'tags',
-          onTap: () => _toggleField('tags'),
-          editor: TodoTagsEditor(
-            todo: todo,
-            onChanged: (tags) => _update(todo.copyWith(tags: tags)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  String? _categoryPath(Todo todo, List<Category> categories) {
-    final direct = ref
-        .read(categoryListProvider.notifier)
-        .byId(todo.categoryId);
-    if (direct == null) return null;
-    if (direct.parentId == null) return direct.name;
-    Category? parent;
-    for (final e in categories) {
-      if (e.id == direct.parentId) parent = e;
-    }
-    return parent == null ? direct.name : '${parent.name} / ${direct.name}';
-  }
-
-  // D. 来源溯源区
-
-  // E. 元信息区
-
-  // F. 危险区
-  Widget _buildDanger(AppColors c, Todo todo) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: AppButton(
-        label: context.strings.deleteThisTask,
-        type: AppButtonType.destructive,
-        icon: LucideIcons.trash2,
-        expand: true,
-        onPressed: () => _confirmDelete(todo),
-      ),
-    );
-  }
-
-  // -------------------------------------------------------------------------
-  // 二级选择与菜单
-  // -------------------------------------------------------------------------
-
-  void _showMoreMenu(Todo todo) {
-    AppSheet.show<void>(
-      context,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TodoOptionRow(
-            icon: LucideIcons.copy,
-            label: context.strings.copyTitle,
-            onTap: () {
-              Navigator.of(context).pop();
-              Clipboard.setData(ClipboardData(text: todo.title));
-              AppToast.show(context, message: context.strings.titleCopied);
-            },
-          ),
-          TodoOptionRow(
-            icon: LucideIcons.trash2,
-            label: context.strings.deleteLabel,
-            onTap: () {
-              Navigator.of(context).pop();
-              _confirmDelete(todo);
-            },
-          ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-  }
-
-  void _pickStatus(Todo todo) {
-    AppSheet.show<void>(
-      context,
-      title: context.strings.status,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final s in TodoStatus.values)
-            TodoOptionRow(
-              label: s.label,
-              selected: todo.status == s,
-              onTap: () async {
-                Navigator.of(context).pop();
-                if (s == TodoStatus.done &&
-                    (!await confirmRemainingSteps(context, [todo]) ||
-                        !mounted)) {
-                  return;
-                }
-                _update(
-                  todo.copyWith(
-                    status: s,
-                    completedAt: s == TodoStatus.done ? DateTime.now() : null,
-                  ),
-                );
-              },
-            ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-  }
-
-  void _pickPriority(Todo todo) {
-    final c = AppColors.of(context);
-    AppSheet.show<void>(
-      context,
-      title: context.strings.priority,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final p in TodoPriority.values)
-            TodoOptionRow(
-              icon: p == TodoPriority.none ? null : LucideIcons.flag,
-              iconColor: c.labelSecondary,
-              label: p.label,
-              selected: todo.priority == p,
-              onTap: () {
-                Navigator.of(context).pop();
-                _update(todo.copyWith(priority: p));
-              },
-            ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-  }
-
-  void _pickCategory(Todo todo, List<Category> categories) {
-    final roots =
-        categories.where((e) => e.parentId == null && !e.archived).toList()
-          ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-    AppSheet.show<void>(
-      context,
-      title: context.strings.category,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TodoOptionRow(
-              label: context.strings.uncategorized,
-              selected: todo.categoryId == null,
-              onTap: () {
-                Navigator.of(context).pop();
-                _update(todo.copyWith(categoryId: null));
-              },
-            ),
-            for (final root in roots) ...[
-              TodoOptionRow(
-                dotColor: root.color,
-                label: root.name,
-                selected: todo.categoryId == root.id,
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _update(todo.copyWith(categoryId: root.id));
-                },
-              ),
-              for (final child in categories.where(
-                (e) => e.parentId == root.id && !e.archived,
-              ))
-                TodoOptionRow(
-                  dotColor: child.color,
-                  label: child.name,
-                  indent: 24,
-                  selected: todo.categoryId == child.id,
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    _update(todo.copyWith(categoryId: child.id));
-                  },
-                ),
-            ],
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _confirmDelete(Todo todo) async {
-    if (_editing) return;
-    if (!await _saveText() || !mounted) return;
-    final current = _todo;
-    if (current == null) return;
-    if (current.seriesId != null) {
-      setState(() => _editing = true);
-      final deleted = await deleteRecurringTodo(context, ref, current);
-      if (!mounted) return;
-      setState(() => _editing = false);
-      if (deleted) Navigator.of(context).pop();
-      return;
-    }
-    AppSheet.show<void>(
-      context,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.strings.deleteThisTaskConfirmdelete,
-              style: AppTextStyles.title2.copyWith(
-                color: AppColors.of(context).labelPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              context.strings.willBeDeletedYouCanUndoWithin(todo.title),
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.of(context).labelSecondary,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            AppButton(
-              label: context.strings.deleteLabel,
-              type: AppButtonType.destructive,
-              expand: true,
-              onPressed: () {
-                Navigator.of(context).pop(); // 确认层
-                Navigator.of(context).pop(); // 详情层
-                widget.onDeleted(todo);
-              },
-            ),
-            const SizedBox(height: 8),
-            AppButton(
-              label: context.strings.cancel,
-              type: AppButtonType.secondary,
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
       ),
     );
   }

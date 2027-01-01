@@ -9,7 +9,10 @@ import '../../app/providers.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/ai_component_card.dart';
 import 'agent_change_preview.dart';
+import 'agent_report_results.dart';
 import 'agent_run_summary.dart';
+import 'agent_table_results.dart';
+import 'agent_resume_button.dart';
 import 'approval_choice_summary.dart';
 import '../../domain/chat/local_chat.dart';
 import 'agent_approval_actions.dart';
@@ -19,6 +22,7 @@ import '../widgets/reply_copy_button.dart';
 export 'agent_change_preview.dart' show reminderRulesLabel;
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/ai/model_router.dart';
 import '../../domain/settings/model_settings.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import '../../theme/app_colors.dart';
@@ -26,10 +30,23 @@ import '../../theme/app_text_styles.dart';
 import '../../app/chat/chat_view_model.dart';
 
 String chatFailureMessage(Object? error) => switch (error) {
+  SelectedModelCannotSeeImages() => strings.selectedModelCannotSeeImages,
+  AutomaticModelUnavailable(:final needsVision) =>
+    needsVision ? strings.noAutomaticVisionModel : strings.noAutomaticModel,
   SettingsFailure(code: SettingsFailureCode.missingKey) =>
-    strings.saveAKimiApiKeyInModel,
-  SettingsFailure(code: SettingsFailureCode.conflict) =>
-    strings.modelSettingsChangedSendANewRequest,
+    strings.modelApiKeyRequired,
+  SettingsFailure(code: SettingsFailureCode.credentials) =>
+    strings.secureStorageIsUnavailableUnlockTheDevice,
+  SettingsFailure(code: SettingsFailureCode.storage) =>
+    strings.couldntReadOrSaveLocalSettingsTry,
+  SettingsFailure(code: SettingsFailureCode.conflict) ||
+  ModelFailure(
+    code: ModelFailureCode.configuration,
+  ) => strings.modelSettingsChangedSendANewRequest,
+  ModelFailure(code: ModelFailureCode.provider) =>
+    strings.modelProviderUnavailable,
+  ModelFailure(code: ModelFailureCode.outputLimit) =>
+    strings.modelOutputLimitReached,
   ModelFailure(code: ModelFailureCode.contextBudget) =>
     strings.inputIsTooLongShortenItOr,
   ModelFailure(code: ModelFailureCode.cancelled) => strings.requestStopped,
@@ -37,6 +54,8 @@ String chatFailureMessage(Object? error) => switch (error) {
     strings.theContextOrActionLimitHasBeen,
   AgentFailure(code: AgentFailureCode.conflict) =>
     strings.theChatOrRecordHasChangedFinish,
+  WorkspaceFailure(code: WorkspaceFailureCode.notFound) =>
+    strings.recordNoLongerExists,
   WorkspaceFailure(code: WorkspaceFailureCode.versionConflict) =>
     strings.theRecordOrTableStructureHasSince,
   // 未知错误一律走稳定本地文案：原始异常可能携带 API Key、
@@ -50,7 +69,10 @@ String runFailureMessage(String? code) => switch (code) {
   'model_quota' => strings.thisAccountIsOutOfQuotaSelect,
   'attachment_missing' => strings.theSourceImageIsUnavailableSelectIt,
   'attachment_storage' => strings.couldntReadTheSourceImageTryAgain,
+  'model_unavailableModel' => strings.modelOrEndpointNotFoundCheckYour,
   'model_configuration' => strings.modelSettingsChangedDuringTheRequestRetry,
+  'model_provider' => strings.modelProviderUnavailable,
+  'model_outputLimit' => strings.modelOutputLimitReached,
   'model_contextBudget' => strings.inputOrToolResultsAreTooLong,
   'model_budget' ||
   'agent_budget' => strings.actionLimitReachedSendAnotherRequestOr,
@@ -81,10 +103,24 @@ class AgentRunCard extends ConsumerStatefulWidget {
   ConsumerState<AgentRunCard> createState() => _AgentRunCardState();
 }
 
+/// An unchecked write must stay unchecked when the same round is refreshed,
+/// reordered or scrolled off screen. Retain only this window's pending choices.
+final _selectionProvider = StateProvider.autoDispose
+    .family<Set<String>?, (String, int)>((ref, key) {
+      final keep = ref.keepAlive();
+      ref.listen(sessionListProvider, (_, _) {
+        final run = ref
+            .read(localChatRuntimeProvider)
+            ?.projection
+            .turn(key.$1)
+            ?.run;
+        if (run?.round != key.$2 || run?.proposal == null) keep.close();
+      });
+      return null;
+    });
+
 class _AgentRunCardState extends ConsumerState<AgentRunCard> {
   bool _busy = false;
-  String? _selectionProposal;
-  Set<String> _selected = {};
   Future<void> _perform(Future<void> Function(ChatViewModel) work) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -106,13 +142,21 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
         .turn(widget.runId);
     if (turn == null) return const SizedBox.shrink();
     final controls = _controls(context, turn);
-    return turn.run.approvalChoices.isEmpty
+    final results = turn.undoneAt == null && turn.tableChanges.isNotEmpty;
+    final reports = reportEntriesFromTurn(turn);
+    return turn.run.approvalChoices.isEmpty && !results && reports.isEmpty
         ? controls
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              ApprovalChoiceSummary(choices: turn.run.approvalChoices),
+              if (turn.run.approvalChoices.isNotEmpty)
+                ApprovalChoiceSummary(
+                  choices: turn.run.approvalChoices,
+                  undone: turn.undoneAt != null,
+                ),
+              if (results) AgentTableResults(changes: turn.tableChanges),
+              if (reports.isNotEmpty) AgentReportResults(entries: reports),
               controls,
             ],
           );
@@ -120,7 +164,7 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
 
   Widget _controls(BuildContext context, LocalChatTurn turn) {
     final run = turn.run;
-    final generation = ref.watch(chatViewModelProvider);
+    final generation = ref.watch(chatActivityProvider);
     final blocked = _busy || generation.isGenerating;
     final active = generation.isGenerating && generation.runId == run.id;
     final canCopy =
@@ -148,22 +192,26 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
         );
     final selectionProposal =
         '${run.id}/${run.revision}/${run.proposal?['digest']}';
-    if (_selectionProposal != selectionProposal) {
-      _selectionProposal = selectionProposal;
-      _selected = changes.map((c) => c['tool_call_id']! as String).toSet();
-    }
-    Future<void> decide({required bool reject}) => _perform(
-      (vm) => vm.resumeRun(
-        run.id,
-        approval: AgentApproval(
-          runRevision: run.revision,
-          proposalId: run.proposal!['id']! as String,
-          digest: run.proposal!['digest']! as String,
-          selectedToolCallIds: _selected.toList(),
-          reject: reject,
-        ),
-      ),
-    );
+    final all = changes.map((c) => c['tool_call_id']! as String).toSet();
+    final selection = _selectionProvider((run.id, run.round));
+    final selected = waiting && changes.length > 1
+        ? ref.watch(selection)?.intersection(all) ?? all
+        : all;
+    void select(Set<String> ids) => ref.read(selection.notifier).state = ids;
+    Future<void> decide({required bool reject, bool rejectAll = false}) =>
+        _perform(
+          (vm) => vm.resumeRun(
+            run.id,
+            approval: AgentApproval(
+              runRevision: run.revision,
+              proposalId: run.proposal!['id']! as String,
+              digest: run.proposal!['digest']! as String,
+              selectedToolCallIds: (reject && rejectAll ? all : selected)
+                  .toList(),
+              reject: reject,
+            ),
+          ),
+        );
     final label = turn.undoneAt != null
         ? context.strings.changesUndone
         : switch (run.status) {
@@ -178,7 +226,11 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
               run.receipts.isEmpty
                   ? context.strings.replySaved
                   : context.strings.actionBatchesSubmitted(run.receipts.length),
-            AgentRunStatus.failed => runFailureMessage(run.failureCode),
+            AgentRunStatus.failed => runFailureMessage(
+              run.usage.length >= AgentRun.defaultMaxRounds
+                  ? 'model_budget'
+                  : run.failureCode,
+            ),
             AgentRunStatus.cancelled => context.strings.requestStoppedBuild,
           };
     if (widget.replyText != null && active) {
@@ -200,7 +252,9 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
             widget.replyText != null &&
                 turn.undoneAt == null &&
                 run.status == AgentRunStatus.succeeded &&
-                (widget.hasResultCards || run.receipts.isEmpty)
+                (widget.hasResultCards ||
+                    turn.tableChanges.isNotEmpty ||
+                    run.receipts.isEmpty)
             ? ''
             : label,
         replyText: canCopy ? widget.replyText : null,
@@ -271,12 +325,12 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                   children: [
                     for (final (index, change) in changes.indexed) ...[
                       if (index > 0)
-                        Divider(height: 12, thickness: .5, color: c.separator),
+                        Divider(height: 4, thickness: .5, color: c.separator),
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           if (waiting && changes.length > 1)
                             Checkbox(
+                              shape: const CircleBorder(),
                               key: ValueKey(
                                 'agent-select-${change['tool_call_id']}',
                               ),
@@ -285,16 +339,18 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                                     ? approvalRowName(context, change)
                                     : '${(change['after'] as Map?)?['name'] ?? (change['after'] as Map?)?['title'] ?? (change['before'] as Map?)?['data']?['title'] ?? context.strings.actions}',
                               ),
-                              value: _selected.contains(change['tool_call_id']),
+                              value: selected.contains(change['tool_call_id']),
                               onChanged: blocked
                                   ? null
-                                  : (checked) => setState(() {
+                                  : (checked) {
                                       final id =
                                           change['tool_call_id']! as String;
-                                      checked == true
-                                          ? _selected.add(id)
-                                          : _selected.remove(id);
-                                    }),
+                                      select(
+                                        checked == true
+                                            ? {...selected, id}
+                                            : selected.difference({id}),
+                                      );
+                                    },
                             ),
                           Expanded(child: AgentChangePreview(change: change)),
                         ],
@@ -308,13 +364,17 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
           if (waiting)
             AgentApprovalActions(
               key: ValueKey(selectionProposal),
-              selected: _selected.length,
-              multiple: changes.length > 1,
+              selected: selected.length,
+              total: changes.length,
+              onSetAll: blocked ? null : (value) => select(value ? all : {}),
+              onRejectAll: blocked
+                  ? null
+                  : () => decide(reject: true, rejectAll: true),
               replyText: canCopy ? widget.replyText : null,
-              onConfirm: blocked || _selected.isEmpty
+              onConfirm: blocked || selected.isEmpty
                   ? null
                   : () => decide(reject: false),
-              onReject: blocked || _selected.isEmpty
+              onReject: blocked || selected.isEmpty
                   ? null
                   : () => decide(reject: true),
               onCancel: blocked
@@ -356,19 +416,13 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                       child: Text(context.strings.refreshChanges),
                     ),
                   if (resumable)
-                    FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        textStyle: AppTextStyles.footnote,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
+                    AgentResumeButton(
+                      run: run,
                       onPressed: blocked
                           ? null
-                          : () => _perform((vm) => vm.resumeRun(run.id)),
-                      child: Text(context.strings.continueLabel),
+                          : (choice) => _perform(
+                              (vm) => vm.resumeRun(run.id, selection: choice),
+                            ),
                     ),
                   if (resumable)
                     TextButton(
@@ -384,11 +438,7 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                     ),
                   if (failed &&
                       turn.undoneAt == null &&
-                      !{
-                        'model_contextBudget',
-                        'model_budget',
-                        'agent_budget',
-                      }.contains(run.failureCode))
+                      !run.retryBudgetExhausted())
                     TextButton(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(48, 48),

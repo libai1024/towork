@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:drift/drift.dart';
 
+import '../../domain/ai/context_window.dart';
+import '../../domain/attachments/image_tool_scope.dart';
 import '../../domain/attachments/local_image.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/workspace/workspace_commands.dart';
@@ -29,7 +31,12 @@ class AttachmentStore {
   final void Function(AttachmentCheckpoint)? checkpoint;
   static final _queues = <String, Future<void>>{};
 
-  Future<T> _exclusive<T>(Future<T> Function() action) async {
+  /// Serializes external snapshot readers (such as portable workspace backups)
+  /// with imports, recovery and draft removal on [root].
+  static Future<T> withExportLock<T>(
+    Directory root,
+    Future<T> Function() action,
+  ) async {
     final key = root.absolute.path;
     final previous = _queues[key] ?? Future<void>.value();
     final done = Completer<void>();
@@ -49,20 +56,44 @@ class AttachmentStore {
       }
       lock = await lockFile.open(mode: FileMode.append);
       await lock.lock(FileLock.blockingExclusive);
-      return await action();
     } on AttachmentFailure {
-      rethrow;
-    } on WorkspaceFailure {
-      rethrow;
-    } catch (_) {
-      throw const AttachmentFailure(AttachmentFailureCode.storage);
-    } finally {
       try {
         await lock?.close();
       } finally {
         done.complete();
         if (identical(_queues[key], done.future)) _queues.remove(key);
       }
+      rethrow;
+    } catch (_) {
+      try {
+        await lock?.close();
+      } finally {
+        done.complete();
+        if (identical(_queues[key], done.future)) _queues.remove(key);
+      }
+      throw const AttachmentFailure(AttachmentFailureCode.storage);
+    }
+    try {
+      return await action();
+    } finally {
+      try {
+        await lock.close();
+      } finally {
+        done.complete();
+        if (identical(_queues[key], done.future)) _queues.remove(key);
+      }
+    }
+  }
+
+  Future<T> _exclusive<T>(Future<T> Function() action) async {
+    try {
+      return await withExportLock(root, action);
+    } on AttachmentFailure {
+      rethrow;
+    } on WorkspaceFailure {
+      rethrow;
+    } catch (_) {
+      throw const AttachmentFailure(AttachmentFailureCode.storage);
     }
   }
 
@@ -99,14 +130,25 @@ class AttachmentStore {
     state: row.state,
     createdAt: row.createdAt,
   );
-  Future<List<ImageAttachment>> forTable(String tableId) async => [
-    for (final row
-        in await (db.select(db.localAttachments)
-              ..where((r) => r.tableId.equals(tableId))
-              ..orderBy([(r) => OrderingTerm.desc(r.createdAt)]))
-            .get())
-      _info(row),
-  ];
+
+  /// Deleting the conversation hides it from the picker. The original and
+  /// the operation log remain available to sourcesForRow for committed rows.
+  Future<List<ImageAttachment>> forTable(String tableId) async {
+    final rows = await db
+        .customSelect(
+          '''
+      SELECT a.* FROM local_attachments a
+      LEFT JOIN chat_turns t ON t.input_id = a.input_id
+      LEFT JOIN chat_conversations c ON c.id = t.session_id
+      WHERE a.table_id = ? AND
+        (t.input_id IS NULL OR (c.id IS NOT NULL AND c.deleted_at IS NULL))
+      ORDER BY a.created_at DESC, a.id
+      ''',
+          variables: [Variable<String>(tableId)],
+        )
+        .get();
+    return [for (final row in rows) _info(db.localAttachments.map(row.data))];
+  }
 
   Future<ImageAttachment> import(SelectedImage selected, String tableId) async {
     validateWorkspaceId(tableId);
@@ -114,7 +156,7 @@ class AttachmentStore {
   }
 
   /// 对话直传图片：不属于任何业务表（tableId 存空串作标记）。
-  /// prepare 跳过表存在性校验，hydrate 不做数据表工具裁剪。
+  /// 只提供识别、澄清和等待确认的待办新增能力。
   Future<ImageAttachment> importForChat(SelectedImage selected) =>
       _register(selected, '', requireTable: false);
 
@@ -340,7 +382,11 @@ class AttachmentStore {
   }
 
   /// Attach bytes only at the transport boundary; history keeps local IDs.
-  Future<ModelRequest> hydrate(ModelRequest request) async {
+  Future<ModelRequest> hydrate(
+    ModelRequest request, {
+    ModelCancellation? cancellation,
+  }) async {
+    cancellation?.checkCancelled();
     final messages = <JsonObject>[];
     var count = 0;
     for (final message in request.messages) {
@@ -349,11 +395,14 @@ class AttachmentStore {
         messages.add(message);
         continue;
       }
-      if (message['role'] != 'user' || attachmentId is! String || ++count > 4) {
+      if (message['role'] != 'user' ||
+          attachmentId is! String ||
+          ++count > ContextWindow.maxImages) {
         throw const ModelFailure(ModelFailureCode.configuration);
       }
       final copy = {...message}..remove('_towork_attachment_id');
       final data = await bytes(attachmentId);
+      cancellation?.checkCancelled();
       copy['content'] = [
         {'type': 'text', 'text': message['content']},
         {
@@ -365,22 +414,19 @@ class AttachmentStore {
     }
     var tools = request.tools;
     final latestUser = request.messages.lastWhere((m) => m['role'] == 'user');
-    if (latestUser['_towork_attachment_id'] case final String id) {
-      final image = await read(id);
-      // 对话直传（tableId 为空串）不裁剪工具；截图导入才收敛到目标表。
-      if (image.tableId.isNotEmpty) {
-        tools = [
-          for (final tool in tools)
-            if ({
-              'data_table_get',
-              'data_row_list',
-              'data_row_get',
-              'data_row_create',
-              'data_row_update',
-            }.contains((tool['function']! as Map)['name']))
-              _scopeTool(tool, image.tableId),
-        ];
-      }
+    final scope = switch (latestUser['_towork_attachment_id']) {
+      final String id => ImageToolScope((await read(id)).tableId),
+      _ when ImageToolScope.isClarification(request.messages) =>
+        const ImageToolScope(''),
+      _ => null,
+    };
+    cancellation?.checkCancelled();
+    if (scope != null) {
+      tools = [
+        for (final tool in tools)
+          if (scope.allows((tool['function']! as Map)['name']))
+            scope.isImport ? _scopeTool(tool, scope) : tool,
+      ];
     }
     return ModelRequest(
       profile: request.profile,
@@ -390,7 +436,7 @@ class AttachmentStore {
     );
   }
 
-  JsonObject _scopeTool(JsonObject tool, String tableId) {
+  JsonObject _scopeTool(JsonObject tool, ImageToolScope scope) {
     final function = tool['function']! as JsonObject;
     final params = function['parameters']! as JsonObject;
     final props = params['properties']! as JsonObject;
@@ -404,15 +450,12 @@ class AttachmentStore {
             ...props,
             'table_id': {
               'type': 'string',
-              'enum': [tableId],
+              'enum': [scope.tableId],
             },
           },
           'required': [
             ...params['required']! as List,
-            if ({
-              'data_row_create',
-              'data_row_update',
-            }.contains(function['name']))
+            if (scope.requiresUncertainty(function['name']))
               'uncertain_field_ids',
           ],
         },

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_radii.dart';
 
 /// Compact surface shared by interactive assistant content.
 class AiComponentCard extends StatelessWidget {
@@ -23,8 +24,13 @@ class AiComponentCard extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: c.bgPrimary,
-        border: Border.all(color: c.separator, width: borderWidth),
-        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: MediaQuery.highContrastOf(context)
+              ? c.labelSecondary
+              : c.separator,
+          width: MediaQuery.highContrastOf(context) ? 1 : borderWidth,
+        ),
+        borderRadius: BorderRadius.circular(AppRadii.panel),
       ),
       child: child,
     );

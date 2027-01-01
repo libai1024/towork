@@ -13,10 +13,11 @@ import 'viz_card.dart';
 /// D4 创建 vs 完成趋势（05 文档 §3.5）：brand 实线 = 创建，green = 完成，
 /// 近 4/8/12 周可切，底部环比结论行；数据跨度 <2 周时降级为文字摘要。
 class TrendCard extends StatefulWidget {
-  const TrendCard({super.key, required this.todos});
+  const TrendCard({super.key, required this.todos, required this.now});
 
   /// 已按全局过滤条过滤后的 Todo。
   final List<Todo> todos;
+  final DateTime now;
 
   @override
   State<TrendCard> createState() => _TrendCardState();
@@ -28,8 +29,7 @@ class _TrendCardState extends State<TrendCard> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final points = weeklyTrend(widget.todos, _weeks);
-    final degraded = dataSpanDays(widget.todos) < 14;
+    final trend = WeeklyTrend.from(widget.todos, _weeks, now: widget.now);
 
     return VizCard(
       title: context.strings.createdVsCompleted,
@@ -37,13 +37,18 @@ class _TrendCardState extends State<TrendCard> {
         options: const [4, 8, 12],
         selected: _weeks,
         labelOf: (w) => context.strings.weeks(w),
+        shortLabelOf: (w) => context.strings.localeName == 'en'
+            ? '${w}w'
+            : context.strings.weeks(w).replaceAll(' ', ''),
         semanticLabel: context.strings.changePeriod,
         onChanged: (w) {
           HapticFeedback.lightImpact();
           setState(() => _weeks = w);
         },
       ),
-      child: degraded ? _buildDegraded(c, points.last) : _buildChart(c, points),
+      child: trend.spanDays < 14
+          ? _buildDegraded(c, trend.points.last)
+          : _buildChart(c, trend),
     );
   }
 
@@ -73,176 +78,222 @@ class _TrendCardState extends State<TrendCard> {
     );
   }
 
-  Widget _buildChart(AppColors c, List<WeekPoint> points) {
+  Widget _buildChart(AppColors c, WeeklyTrend trend) {
+    final points = trend.points;
     var peak = 0;
-    var createdSum = 0, completedSum = 0;
     for (final p in points) {
-      createdSum += p.created;
-      completedSum += p.completed;
       if (p.created > peak) peak = p.created;
       if (p.completed > peak) peak = p.completed;
     }
     final maxY = peak == 0 ? 4.0 : peak.toDouble();
     final yInterval = (maxY / 2).ceilToDouble();
 
-    final prev = previousPeriodTotals(widget.todos, _weeks);
-    final rate = createdSum == 0 ? 0.0 : completedSum / createdSum;
-    final prevRate = prev.created == 0 ? 0.0 : prev.completed / prev.created;
-    final deltaPct = ((rate - prevRate) * 100).round();
+    final l = context.strings;
+    final rate = trend.rate;
+    final difference = switch (trend.changePoints) {
+      null => l.trendNoPrevious,
+      0 => l.trendUnchanged,
+      final n when n < 0 => l.trendDecrease(-n),
+      final n => l.trendIncrease(n),
+    };
+    final caption = AppTextStyles.caption.copyWith(color: c.labelSecondary);
+    Size measure(String text) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: caption),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+      )..layout();
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    }
+
+    final weekLabel = measure('W88');
+    final yWidth = measure('8' * maxY.round().toString().length).width + 10;
+    final bottom = weekLabel.height.ceilToDouble() + 8;
+    final reduce = MediaQuery.disableAnimationsOf(context);
 
     return Column(
       children: [
-        SizedBox(
-          height: 180,
-          child: LineChart(
-            LineChartData(
-              minX: 0,
-              maxX: (points.length - 1).toDouble(),
-              minY: 0,
-              maxY: maxY,
-              borderData: FlBorderData(show: false),
-              clipData: const FlClipData.all(),
-              gridData: FlGridData(
-                show: true,
-                drawVerticalLine: false,
-                horizontalInterval: yInterval,
-                getDrawingHorizontalLine: (value) => FlLine(
-                  color: c.separator,
-                  strokeWidth: 0.5,
-                  dashArray: [4, 4],
+        SizedBox(height: weekLabel.height / 2),
+        Semantics(
+          container: true,
+          label: [
+            for (int i = 0; i < points.length; i++) _tooltipText(points, i),
+          ].join('\n'),
+          excludeSemantics: true,
+          child: SizedBox(
+            height: 158 + bottom,
+            child: LineChart(
+              LineChartData(
+                minX: 0,
+                maxX: (points.length - 1).toDouble(),
+                minY: 0,
+                maxY: maxY,
+                borderData: FlBorderData(show: false),
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: yInterval,
+                  getDrawingHorizontalLine: (value) => FlLine(
+                    color: c.separator,
+                    strokeWidth: 0.5,
+                    dashArray: [4, 4],
+                  ),
                 ),
-              ),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                rightTitles: const AxisTitles(
-                  sideTitles: SideTitles(showTitles: false),
-                ),
-                leftTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 24,
-                    interval: yInterval,
-                    getTitlesWidget: (value, meta) => Text(
-                      '${value.round()}',
-                      style: AppTextStyles.caption.copyWith(
-                        color: c.labelQuaternary,
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  rightTitles: const AxisTitles(
+                    sideTitles: SideTitles(showTitles: false),
+                  ),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: yWidth,
+                      interval: yInterval,
+                      getTitlesWidget: (value, meta) => Text(
+                        '${value.round()}',
+                        style: AppTextStyles.caption.copyWith(
+                          color: c.labelQuaternary,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 20,
-                    interval: 1,
-                    getTitlesWidget: (value, meta) {
-                      final i = value.round();
-                      if (value != i.toDouble() ||
-                          i < 0 ||
-                          i >= points.length) {
-                        return const SizedBox.shrink();
-                      }
-                      // 12 周时隔点标注，避免拥挤
-                      if (_weeks > 8 && i % 2 != 0) {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          'W${points[i].weekNumber}',
-                          style: AppTextStyles.caption.copyWith(
-                            color: c.labelTertiary,
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: bottom,
+                      interval: 1,
+                      getTitlesWidget: (value, meta) {
+                        final i = value.round();
+                        if (value != i.toDouble() ||
+                            i < 0 ||
+                            i >= points.length) {
+                          return const SizedBox.shrink();
+                        }
+                        final step = meta.parentAxisSize / (points.length - 1);
+                        if (step <= 0) return const SizedBox.shrink();
+                        final stride = ((weekLabel.width + 8) / step).ceil();
+                        final margin = 1.5 * weekLabel.width + 2;
+                        if (i > 0 &&
+                            i < points.length - 1 &&
+                            (i % stride != 0 ||
+                                i * step < margin ||
+                                (points.length - 1 - i) * step < margin)) {
+                          return const SizedBox.shrink();
+                        }
+                        return SideTitleWidget(
+                          axisSide: meta.axisSide,
+                          space: 6,
+                          fitInside: SideTitleFitInsideData.fromTitleMeta(
+                            meta,
+                            distanceFromEdge: 0,
                           ),
-                        ),
-                      );
-                    },
+                          child: Text(
+                            'W${points[i].weekNumber}',
+                            style: caption,
+                            maxLines: 1,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
-              ),
-              lineTouchData: LineTouchData(
-                touchTooltipData: LineTouchTooltipData(
-                  getTooltipColor: (_) => c.bgTertiary,
-                  tooltipBorder: BorderSide(color: c.separator, width: 0.5),
-                  tooltipRoundedRadius: AppRadii.md,
-                  tooltipPadding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => c.bgTertiary,
+                    tooltipBorder: BorderSide(color: c.separator, width: 0.5),
+                    tooltipRoundedRadius: AppRadii.md,
+                    tooltipPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    fitInsideHorizontally: true,
+                    fitInsideVertically: true,
+                    getTooltipItems: (spots) => [
+                      for (var i = 0; i < spots.length; i++)
+                        i == 0
+                            ? LineTooltipItem(
+                                _tooltipText(points, spots.first.x.round()),
+                                AppTextStyles.footnote.copyWith(
+                                  color: c.labelPrimary,
+                                ),
+                              )
+                            : null,
+                    ],
                   ),
-                  fitInsideHorizontally: true,
-                  getTooltipItems: (spots) => [
-                    for (var i = 0; i < spots.length; i++)
-                      i == 0
-                          ? LineTooltipItem(
-                              _tooltipText(points, spots.first.x.round()),
-                              AppTextStyles.footnote.copyWith(
-                                color: c.labelPrimary,
-                              ),
-                            )
-                          : null,
-                  ],
                 ),
+                lineBarsData: [
+                  _line(c, [for (final p in points) p.created], c.brand),
+                  _line(c, [
+                    for (final p in points) p.completed,
+                  ], c.labelSecondary),
+                ],
               ),
-              lineBarsData: [
-                _line(c, [for (final p in points) p.created], c.brand),
-                _line(c, [
-                  for (final p in points) p.completed,
-                ], c.labelSecondary),
-              ],
+              duration: reduce
+                  ? Duration.zero
+                  : const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
             ),
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
           ),
         ),
         const SizedBox(height: 8),
         // 线图例
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          runSpacing: 6,
+          spacing: 16,
           children: [
             _lineLegend(c, c.brand, context.strings.create),
-            const SizedBox(width: 16),
             _lineLegend(c, c.labelSecondary, context.strings.complete),
           ],
         ),
         const SizedBox(height: 8),
         Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            context.strings.lastWeeksCreatedCompleted(
-              _weeks,
-              createdSum,
-              completedSum,
-            ),
-            style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Text.rich(
-            TextSpan(
-              style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
-              children: [
-                TextSpan(
-                  text: context.strings.completeComparedWithLastPeriod(
-                    (rate * 100).round(),
-                  ),
+          alignment: AlignmentDirectional.centerStart,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l.lastWeeksCreatedCompleted(
+                  _weeks,
+                  trend.current.created,
+                  trend.current.completed,
                 ),
-                if (deltaPct == 0)
-                  TextSpan(
-                    text: context.strings.noChange,
-                    style: TextStyle(color: c.labelTertiary),
-                  )
-                else
-                  TextSpan(
-                    text: '${deltaPct > 0 ? '↑' : '↓'} ${deltaPct.abs()}%',
-                    style: TextStyle(
-                      color: deltaPct > 0 ? c.labelSecondary : c.labelPrimary,
-                      fontWeight: FontWeight.w500,
+                style: caption,
+              ),
+              const SizedBox(height: 4),
+              if (rate.value case final value?) ...[
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  children: [
+                    Text(
+                      l.trendCompletion(
+                        value.round(),
+                        rate.numerator,
+                        rate.denominator,
+                      ),
+                      style: caption.copyWith(
+                        color: c.labelPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                    Text(difference, style: caption),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(l.trendCompletionBasis, style: caption),
+              ] else
+                Text(l.trendNoRate, style: caption),
+              if (trend.unknownCancellations > 0)
+                Text(
+                  l.reportMissingHistory(trend.unknownCancellations),
+                  style: caption,
+                ),
+            ],
           ),
         ),
       ],

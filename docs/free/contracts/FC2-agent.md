@@ -73,7 +73,7 @@ SSE 需兼容 UTF-8 多字节/CRLF 分片、多工具交错、空 choice usage�
 - 每轮记录 `historyStart`，只投影该轮用户输入与 assistant 的 `content`。reasoning_content/tool 原始数据留在协议记录，UI 独立展示提案与真实回执。逐轮流式文本为临时状态，切换会话或配置时取消；恢复尚无 messageId 时不得渲染临时消息。
 - 确认卡绑定完整已存提案、run revision 和 digest，支持整批接受/取消、显式继续、失败重试。`retry(runId, expectedRevision, apiKey)` 保留原输入和已提交回执，将失败提案补成未执行工具结果再规划；不重做已提交写入。
 - `runtimeCredential(expectedVersion?)` 只在内存提供短期凭据；每次网络请求前以及业务事务提交前检查保存的 profile 版本。换 Key/模型后旧请求停止，旧提案需取消并发新请求，不偷偷替换凭据继续执行。
-- 改名使用会话 revision CAS；删除先停止活动请求、取消待确认提案，然后软删除会话。删除会话不删除已生成待办与审计，目前尚无回收站恢复入口。
+- 改名使用会话 revision CAS；删除先停止活动请求、取消待确认提案，然后软删除会话。删除会话不删除已生成待办与审计，目前尚无回收站恢复入口。会话列表读取时保留已删除输入的标识，省略原始标题、正文和运行内容。迟到的刷新不能让旧内容重新出现。失败运行重新绑定模型和恢复执行时，都在写入事务中复查删除与撤销状态。
 - 第 008 轮只为单回执请求提供撤销；业务补偿与 `undoneAt` 同事务，重复撤销幂等，后续修改产生冲突。第 010 轮补齐多批撤销、逐项批准和手动刷新差异；历史分页/压缩和精确账户预算继续待办。
 - 第 008 轮语音与附件入口暂不可用；第 009 轮语音已接原生适配与可取消自动发送，见 FC3，附件仍待开发。
 
@@ -182,4 +182,4 @@ todo_get 必须提供 id；可选 expected_version、note_offset 和 note_limit�
 
 ## 第 032 轮显式记住工具
 
-白名单增加 `memory_create`（第 19 项，仅正式聊天；截图 scope 不暴露）。参数 `content`（1–2000）与可选 `kind`（fact/preference/event/profile，默认 fact）。执行语义：用户消息中的明确"记住"指令即意图，工具在提案期内联执行（模型当轮拿到 `{memory_id, version, epoch}` 结果），不走三档写入门禁；暂停返回 `{error:'memory_paused'}`、迟到 epoch 返回 `memory_epoch_changed`、内容/来源无效返回 `invalid_content`，均为可读结果不抛错。写入以当前聊天轮 input_id 为来源（chat_turns 存在性校验），source=ai。混合批次中待办等业务写入仍走三档审批，被拒绝不回滚已记住内容——"记住"只响应明确的用户指令，模型不得自行推断调用。完整记忆契约见 [FC4](FC4-data-memory.md)。
+正式聊天可用 `memory_create` 和 `memory_update` 提交待确认的记忆。暂停、来源无效或记忆代次过期时拒绝写入。候选保留来源会话和消息引用，确认前不参与检索或模型上下文。更正候选不会直接覆盖原事实。用户在记忆页手动保存的内容直接生效。模型请求遗忘时，`memory_forget` 必须先展示审批卡。用户可拒绝或仅同意部分条目。选中条目在同一事务内复核版本，冲突时不删除。详见 [FC4](FC4-data-memory.md)。

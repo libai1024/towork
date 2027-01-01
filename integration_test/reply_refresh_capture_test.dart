@@ -63,6 +63,7 @@ void main() {
     final oldPrefs = await prefs.loadOrCreate();
     await prefs.update({
       'permission': 'askAll',
+      'language': 'zh',
     }, expectedVersion: oldPrefs.version);
     final settings = ModelSettingsService(
       database,
@@ -155,12 +156,14 @@ void main() {
         await tester.tap(keyboard);
         await tester.pumpAndSettle();
       }
-      await tester.enterText(
-        find.byKey(const ValueKey('chat-text-input')),
-        text,
-      );
+      final input = find.byKey(const ValueKey('chat-text-input'));
+      await tester.tap(input);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('发送消息'));
+      await tester.enterText(input, text);
+      final send = find.byTooltip('发送消息');
+      await until(() => send.hitTestable().evaluate().isNotEmpty);
+      expect(tester.widget<TextField>(input).controller!.text, text);
+      await tester.tap(send);
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pump();
     }

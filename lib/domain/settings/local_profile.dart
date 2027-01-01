@@ -13,6 +13,13 @@ class LocalProfile {
   final String nickname;
   final int version;
   final DateTime createdAt;
+
+  // This is the original database seed. It is also a valid user-chosen name.
+  static const initialNickname = '本地用户';
+  static bool isPlaceholder(String name, int version) =>
+      version == 1 && name == initialNickname;
+  bool get hasDefaultNickname => isPlaceholder(nickname, version);
+  String get editableNickname => hasDefaultNickname ? '' : nickname;
 }
 
 enum ProfileFailureCode { invalidName, conflict, storage }

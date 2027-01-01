@@ -29,11 +29,11 @@ class _RecordCard extends StatelessWidget {
     final firstField = table.columns.isEmpty ? null : table.columns.first;
     final title = firstField == null
         ? context.strings.recordBuild
-        : (values[firstField.name] ?? '');
+        : shortenLabel(values[firstField.name] ?? '', 120);
     final summaryColumns = table.columns.skip(1).take(4).toList();
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 2),
       child: AnimatedContainer(
         // 高亮反馈在减弱动态效果时瞬时出现/消失。
         duration: MediaQuery.disableAnimationsOf(context)
@@ -41,16 +41,21 @@ class _RecordCard extends StatelessWidget {
             : const Duration(milliseconds: 300),
         curve: Curves.easeOut,
         decoration: BoxDecoration(
-          color: highlighted ? c.brand25 : c.bgPrimary,
-          borderRadius: AppRadii.brLg,
+          color: highlighted ? c.accentSoft : Colors.transparent,
+          border: Border(
+            bottom: BorderSide(
+              color: highlighted ? c.accentText : c.separator,
+              width: highlighted ? 1 : .5,
+            ),
+          ),
         ),
         child: AppPressable(
           onTap: onTap,
           onLongPress: onLongPress,
-          borderRadius: AppRadii.brLg,
+          borderRadius: AppRadii.brPanel,
           semanticLabel: title,
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 15),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -59,53 +64,26 @@ class _RecordCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         title.isEmpty ? context.strings.untitled : title,
-                        style: AppTextStyles.body.copyWith(
+                        style: AppTextStyles.displaySmall.copyWith(
                           color: c.labelPrimary,
                           fontWeight: FontWeight.w500,
                         ),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     if (fromAi) const AiBadge(),
+                    const SizedBox(width: 8),
+                    Icon(
+                      LucideIcons.chevronRight,
+                      size: 16,
+                      color: c.labelSecondary,
+                    ),
                   ],
                 ),
-                if (summaryColumns.isNotEmpty) const SizedBox(height: 8),
+                if (summaryColumns.isNotEmpty) const SizedBox(height: 12),
                 for (final column in summaryColumns)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: 72,
-                          child: Text(
-                            column.name,
-                            style: AppTextStyles.caption.copyWith(
-                              color: c.labelTertiary,
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            formatCellValue(column, values[column.name]),
-                            style: isNumericColumn(column)
-                                ? tabularStyle(
-                                    AppTextStyles.body.copyWith(
-                                      color: c.labelPrimary,
-                                    ),
-                                  )
-                                : AppTextStyles.body.copyWith(
-                                    color: c.labelPrimary,
-                                  ),
-                            textAlign: TextAlign.right,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  _RecordValue(column: column, raw: values[column.name]),
                 if (updatedAt != null) ...[
                   const SizedBox(height: 2),
                   Text(
@@ -119,6 +97,58 @@ class _RecordCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// With large accessibility text, the value gets a complete line. In the
+/// standard layout the numeric column shares its right edge across cards.
+class _RecordValue extends StatelessWidget {
+  const _RecordValue({required this.column, required this.raw});
+  final DataColumnDef column;
+  final String? raw;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final style = AppTextStyles.body.copyWith(color: c.labelPrimary);
+    final label = Text(
+      column.name,
+      style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    final display = shortenLabel(formatCellValue(column, raw), 120);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final stack =
+              box.maxWidth < MediaQuery.textScalerOf(context).scale(16) * 16 ||
+              column.name.length > 10 ||
+              display.length > 18;
+          final value = Text(
+            display,
+            style: isNumericColumn(column) ? tabularStyle(style) : style,
+            textAlign: stack ? TextAlign.start : TextAlign.end,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          );
+          return stack
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [label, const SizedBox(height: 2), value],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 2, child: label),
+                    const SizedBox(width: 12),
+                    Expanded(flex: 3, child: value),
+                  ],
+                );
+        },
       ),
     );
   }

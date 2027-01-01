@@ -32,6 +32,49 @@ void main() {
     return container;
   }
 
+  testWidgets('仅编辑导入记忆的内容保留未知分类标识', (tester) async {
+    final fake = FakeMemoryPersistence();
+    await fake.remember(content: '导入的项目术语', kindId: 'custom_glossary');
+    await pumpProduction(tester, fake);
+    await tester.tap(find.byType(MemoryListRow));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('编辑'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '补充后的术语');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    final entry = (await fake.list()).single;
+    expect(entry.content, '补充后的术语');
+    expect(entry.kindId, 'custom_glossary');
+  });
+
+  for (final (label, kindId) in [
+    ('偏好', 'preference'),
+    ('事件', 'event'),
+    ('画像', 'profile'),
+  ]) {
+    testWidgets('从$label筛选新增记忆时，保存和列表都沿用当前类型', (tester) async {
+      final fake = FakeMemoryPersistence();
+      await fake.remember(content: '已存在的条目', kindId: kindId);
+      await pumpProduction(tester, fake);
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('新增记忆').first);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '新条目');
+      await tester.pump();
+      await tester.tap(find.text('保存'));
+      await tester.pumpAndSettle();
+      final inserted = (await fake.list()).singleWhere(
+        (e) => e.content == '新条目',
+      );
+      expect(inserted.kindId, kindId);
+      expect(find.text('$label 2'), findsOneWidget);
+      expect(find.byType(MemoryListRow), findsNWidgets(2));
+    });
+  }
+
   testWidgets('生产列表来自持久层且新增落库（不经过演示 store）', (tester) async {
     final fake = FakeMemoryPersistence();
     await fake.remember(content: '用户常驻上海', kindId: 'fact');
@@ -71,7 +114,14 @@ void main() {
 
   testWidgets('删除撤销改为重新记住：内容恢复且使用新 ID', (tester) async {
     final fake = FakeMemoryPersistence();
-    await fake.remember(content: '用户常驻上海', kindId: 'fact');
+    await fake.remember(
+      content: '用户常驻上海',
+      kindId: 'fact',
+      pinned: true,
+      scope: 'category:work',
+      topicKey: 'home',
+      aliases: ['上海'],
+    );
     await fake.remember(content: '另一条事实', kindId: 'fact');
     await pumpProduction(tester, fake);
 
@@ -94,6 +144,11 @@ void main() {
 
     final restored = await fake.list();
     expect(restored, hasLength(2));
+    final again = restored.singleWhere((e) => e.content == '用户常驻上海');
+    expect(again.scope, 'category:work');
+    expect(again.topicKey, 'home');
+    expect(again.aliases, ['上海']);
+    expect(again.pinned, isTrue);
     expect(restored.map((r) => r.content), contains('用户常驻上海'));
     // 生产撤销走 addManual，恢复的是内容而非原 ID。
     expect(restored.any((r) => r.id == 'fake_mem_0'), isFalse);

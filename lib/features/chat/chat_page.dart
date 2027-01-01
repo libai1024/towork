@@ -10,18 +10,19 @@ import '../../app/providers.dart';
 import '../../app/workspace_state.dart';
 import '../../core/agent/agent_run_card.dart';
 import '../../core/todo/daily_overview_panel.dart';
-import '../../core/widgets/app_button.dart';
-import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../core/widgets/mobile_sidebar_reveal.dart';
-import '../../core/widgets/work_mark.dart';
+import '../../core/widgets/workspace_history.dart';
+import '../../domain/models/chat.dart';
 import '../../theme/app_colors.dart';
-import '../../theme/app_text_styles.dart';
 import 'chat_actions.dart';
+import 'view_models/chat_drafts.dart';
 import 'widgets/chat_composer_layout.dart';
 import 'widgets/chat_drawer.dart';
 import 'widgets/chat_header.dart';
+import 'widgets/chat_home_welcome.dart';
 import 'widgets/chat_input_bar.dart';
+import 'widgets/chat_session_options.dart';
 import 'widgets/chat_thread.dart';
 import 'widgets/workspace_search.dart';
 
@@ -40,42 +41,24 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   final _revealKey = GlobalKey<MobileSidebarRevealState>();
   final _modelAnchorKey = GlobalKey();
   bool _desktopOverviewOpen = false;
-  final _inputController = TextEditingController();
   final _focusNode = FocusNode();
   final _scrollController = ScrollController();
   String? get _currentSessionId => ref.read(currentSessionIdProvider);
   set _currentSessionId(String? value) =>
       ref.read(currentSessionIdProvider.notifier).state = value;
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!usesDesktopWorkspace(MediaQuery.sizeOf(context))) {
+      _desktopOverviewOpen = false;
+    }
+  }
+
+  @override
   void dispose() {
-    _inputController.dispose();
     _focusNode.dispose();
     _scrollController.dispose();
     super.dispose();
-  }
-
-  Future<void> _send() async {
-    final text = _inputController.text;
-    final sent = await _sendPersisted(text);
-    if (!mounted) return;
-    if (sent && _inputController.text == text) _inputController.clear();
-  }
-
-  /// 统一发送入口：文本或带附件（附件图片用其专属 inputId 保证重试幂等）。
-  Future<bool> _sendPersisted(
-    String text, {
-    String? inputId,
-    String? attachmentId,
-    bool fromVoice = false,
-  }) async {
-    final sent = await sendChatMessage(
-      ref,
-      text,
-      inputId: inputId,
-      attachmentId: attachmentId,
-      fromVoice: fromVoice,
-    );
-    return sent;
   }
 
   void _stopGenerating() => ref.read(chatViewModelProvider.notifier).cancel();
@@ -85,21 +68,41 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     final c = AppColors.of(context);
     ref.watch(currentSessionIdProvider);
     ref.watch(sessionListProvider);
-    ref.watch(chatViewModelProvider);
     listenChatFeedback(ref, context);
     ref.listen<String?>(currentSessionIdProvider, (previous, next) {
       if (previous != next) {
         _revealKey.currentState?.close();
       }
-      if (!ref.read(chatViewModelProvider).isSavingInput) {
-        _inputController.clear();
-      }
+    });
+    // Opening the source of a task may target the conversation already
+    // selected. It still needs to reveal the message and its highlight.
+    ref.listen(chatLocationProvider, (_, location) {
+      if (location == null) return;
+      _focusNode.unfocus();
+      _revealKey.currentState?.close();
+      if (_desktopOverviewOpen) setState(() => _desktopOverviewOpen = false);
     });
     final session = ref
         .read(sessionListProvider.notifier)
         .sessionById(_currentSessionId);
-    final desktop = MediaQuery.sizeOf(context).width >= desktopBreakpoint;
+    final desktop = usesDesktopWorkspace(MediaQuery.sizeOf(context));
     final empty = session == null;
+    final content = empty ? _emptyHome(desktop) : _conversation(c, desktop);
+    // The floating header paints after the composer. Hide its actions from
+    // assistive technology as well as the content below the recording panel.
+    final recording = ref
+        .watch(chatDraftsProvider)
+        .forSession(_currentSessionId)
+        .recording;
+    Widget behindRecording(Widget child) => ValueListenableBuilder<bool>(
+      valueListenable: recording,
+      child: child,
+      builder: (context, active, child) => ExcludeSemantics(
+        excluding: active,
+        child: ExcludeFocus(excluding: active, child: child!),
+      ),
+    );
+    final header = behindRecording(_header(desktop, session));
     final page = Scaffold(
       backgroundColor: c.bgGround,
       body: SafeArea(
@@ -129,21 +132,29 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                 ],
               ),
             Expanded(
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: empty
-                        ? Padding(
-                            padding: const EdgeInsets.only(top: 60),
-                            child: _emptyHome(c, desktop),
-                          )
-                        : _conversation(c, desktop),
-                  ),
-                  Align(
-                    alignment: Alignment.topCenter,
-                    child: _header(c, desktop, session?.title),
-                  ),
-                ],
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final clearance = chatHeaderClearance(box);
+                  return Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Padding(
+                          padding: EdgeInsets.only(top: empty ? clearance : 0),
+                          child: content,
+                        ),
+                      ),
+                      if (!empty && clearance > 0)
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: ChatHeaderFade(desktop: desktop),
+                        ),
+                      if (clearance > 0)
+                        Align(alignment: Alignment.topCenter, child: header),
+                    ],
+                  );
+                },
               ),
             ),
           ],
@@ -158,15 +169,18 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       void closeOverview() => setState(() => _desktopOverviewOpen = false);
       return CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): closeOverview,
+          if (_desktopOverviewOpen)
+            const SingleActivator(LogicalKeyboardKey.escape): closeOverview,
         },
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final panel = SizedBox(
-              width: overviewWidth,
-              child: DailyOverviewPanel(
-                onClose: closeOverview,
-                showTimedPreview: winter,
+            final panel = behindRecording(
+              SizedBox(
+                width: overviewWidth,
+                child: DailyOverviewPanel(
+                  onClose: closeOverview,
+                  showTimedPreview: winter,
+                ),
               ),
             );
             if (constraints.maxWidth >= 850) {
@@ -179,17 +193,32 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             }
             return Stack(
               children: [
-                Positioned.fill(child: page),
-                if (_desktopOverviewOpen) ...[
-                  Positioned.fill(
-                    child: GestureDetector(
-                      onTap: closeOverview,
-                      child: ColoredBox(
-                        color: c.labelPrimary.withValues(alpha: .12),
-                      ),
+                Positioned.fill(
+                  child: ExcludeFocus(
+                    excluding: _desktopOverviewOpen,
+                    child: ExcludeSemantics(
+                      excluding: _desktopOverviewOpen,
+                      child: page,
                     ),
                   ),
-                  Positioned(top: 0, bottom: 0, right: 0, child: panel),
+                ),
+                if (_desktopOverviewOpen) ...[
+                  Positioned.fill(
+                    child: ModalBarrier(
+                      color: c.labelPrimary.withValues(alpha: .12),
+                      onDismiss: closeOverview,
+                      semanticsLabel: context.strings.dismiss,
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    child: WorkspaceOverlayBack(
+                      onClose: closeOverview,
+                      child: FocusScope(autofocus: true, child: panel),
+                    ),
+                  ),
                 ],
               ],
             );
@@ -212,7 +241,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     );
   }
 
-  Widget _header(AppColors c, bool desktop, String? title) => ChatHeader(
+  Widget _header(bool desktop, ChatSession? session) => ChatHeader(
     desktop: desktop,
     onMenu: () => _revealKey.currentState?.open(),
     onSearch: () => showWorkspaceSearch(context),
@@ -220,174 +249,62 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         ? setState(() => _desktopOverviewOpen = !_desktopOverviewOpen)
         : _revealKey.currentState?.openEnd(),
     onNew: () {
-      _stopGenerating();
+      _focusNode.unfocus();
+      if (!ref.read(chatActivityProvider).separateSession) _stopGenerating();
       _currentSessionId = null;
     },
-    onOptions: title == null ? null : () => _rename(title),
+    onOptions: session == null
+        ? null
+        : () => showChatSessionOptions(
+            context,
+            sessionId: session.id,
+            title: session.title,
+          ),
   );
 
-  Future<void> _rename(String title) async {
-    final controller = TextEditingController(text: title);
-    final id = _currentSessionId;
-    if (id == null) return;
-    var saving = false;
-    String? error;
-    await AppSheet.show<void>(
-      context,
-      title: context.strings.renameChat,
-      child: StatefulBuilder(
-        builder: (sheetContext, update) {
-          Future<void> save() async {
-            if (saving) return;
-            update(() {
-              saving = true;
-              error = null;
-            });
-            try {
-              await ref
-                  .read(chatViewModelProvider.notifier)
-                  .renameSessionPersisted(id, controller.text);
-              if (sheetContext.mounted) Navigator.of(sheetContext).pop();
-            } catch (failure) {
-              if (sheetContext.mounted) {
-                update(() {
-                  saving = false;
-                  error = chatFailureMessage(failure);
-                });
-              }
-            }
-          }
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  label: context.strings.chatName,
-                  child: TextField(
-                    key: const ValueKey('chat-session-name'),
-                    controller: controller,
-                    autofocus: true,
-                    readOnly: saving,
-                    maxLength: 100,
-                    decoration: InputDecoration(
-                      hintText: context.strings.chatName,
-                      errorText: error,
-                    ),
-                    onSubmitted: (_) => save(),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                AppButton(
-                  label: context.strings.save,
-                  loading: saving,
-                  expand: true,
-                  onPressed: saving ? null : save,
-                ),
-                TextButton(
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          final confirmed = await showDialog<bool>(
-                            context: sheetContext,
-                            builder: (dialogContext) => AlertDialog(
-                              title: Text(context.strings.deleteThisChat),
-                              content: Text(
-                                context.strings.tasksCreatedInThisChatWillBe,
-                              ),
-                              actions: [
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(dialogContext).pop(false),
-                                  child: Text(context.strings.cancel),
-                                ),
-                                TextButton(
-                                  onPressed: () =>
-                                      Navigator.of(dialogContext).pop(true),
-                                  child: Text(context.strings.deleteLabel),
-                                ),
-                              ],
-                            ),
-                          );
-                          if (confirmed != true || !sheetContext.mounted) {
-                            return;
-                          }
-                          update(() {
-                            saving = true;
-                            error = null;
-                          });
-                          try {
-                            await ref
-                                .read(chatViewModelProvider.notifier)
-                                .deleteSessionPersisted(id);
-                            if (mounted && _currentSessionId == id) {
-                              _currentSessionId = null;
-                            }
-                            if (sheetContext.mounted) {
-                              Navigator.of(sheetContext).pop();
-                            }
-                          } catch (failure) {
-                            if (sheetContext.mounted) {
-                              update(() {
-                                saving = false;
-                                error = chatFailureMessage(failure);
-                              });
-                            }
-                          }
-                        },
-                  child: Text(context.strings.deleteChat),
-                ),
-              ],
-            ),
-          );
-        },
+  Widget _composer(bool mobile) {
+    final draft = ref.watch(chatDraftsProvider).forSession(_currentSessionId);
+    final activity = ref.watch(chatComposerActivityProvider);
+    Future<bool> submit(
+      String content,
+      String? inputId,
+      String? attachmentId, {
+      bool fromVoice = false,
+    }) => draft.submit(
+      () => sendChatMessage(
+        ref,
+        content,
+        inputId: inputId,
+        attachmentId: attachmentId,
+        fromVoice: fromVoice,
       ),
     );
-    Future.delayed(const Duration(milliseconds: 400), controller.dispose);
+    return ChatInputBar(
+      key: GlobalObjectKey(draft),
+      controller: draft,
+      focusNode: _focusNode,
+      isGenerating: activity.isGenerating,
+      isSavingInput: activity.isSavingInput,
+      inBackground: activity.inBackground,
+      onVoiceSubmit: (text, inputId) {
+        draft.text = text;
+        return submit(text, inputId, null, fromVoice: true);
+      },
+      onVoiceCancel: _stopGenerating,
+      onSend: () => submit(draft.text, null, null),
+      onSendMessage: submit,
+      onStop: _stopGenerating,
+      mobile: mobile,
+      showModelSelector: true,
+      modelAnchorKey: _modelAnchorKey,
+    );
   }
 
-  Widget _composer(bool mobile) => ChatInputBar(
-    key: ValueKey('composer-${_currentSessionId ?? 'new'}'),
-    controller: _inputController,
-    focusNode: _focusNode,
-    isGenerating: ref.watch(chatViewModelProvider).isGenerating,
-    isSavingInput: ref.watch(chatViewModelProvider).isSavingInput,
-    onVoiceSubmit: (text, inputId) async {
-      final sessionId = _currentSessionId;
-      _inputController.text = text;
-      final accepted = await sendChatMessage(
-        ref,
-        text,
-        inputId: inputId,
-        fromVoice: true,
-      );
-      if (mounted &&
-          accepted &&
-          _inputController.text == text &&
-          (sessionId == null || _currentSessionId == sessionId)) {
-        _inputController.clear();
-      }
-      return accepted;
-    },
-    onVoiceDraft: (text) {
-      if (mounted) _inputController.text = text;
-    },
-    onVoiceCancel: _stopGenerating,
-    onSend: _send,
-    onSendMessage: (content, inputId, attachmentId) =>
-        _sendPersisted(content, inputId: inputId, attachmentId: attachmentId),
-    onStop: _stopGenerating,
-    mobile: mobile,
-    showModelSelector: true,
-    modelAnchorKey: _modelAnchorKey,
-  );
-
   Widget _conversation(AppColors c, bool desktop) {
-    final generation = ref.watch(chatViewModelProvider);
+    final generation = ref.watch(chatActivityProvider);
     final felt = PlushEdgeScope.referenceHomeOf(context);
     final winter = desktop && felt;
-    final side = desktop ? (winter ? 47.0 : 28.0) : (felt ? 18.0 : 16.0);
+    final side = desktop ? (winter ? 47.0 : 28.0) : (felt ? 18.0 : 12.0);
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: winter ? 860 : 760),
@@ -398,7 +315,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             horizontalPadding: winter ? 83 : (desktop ? 28 : 20),
             rightPadding: winter ? 61 : null,
             bottomPadding: bottomPadding,
-            topPadding: winter ? 98 : 76,
+            topPadding: ChatHeaderFade.extent(winter),
           ),
           composer: Column(
             mainAxisSize: MainAxisSize.min,
@@ -421,14 +338,16 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                     ],
                   ),
                 ),
-              Padding(
-                padding: EdgeInsets.only(
-                  left: side,
-                  top: felt && generation.error != null ? 24 : 0,
-                  right: side,
-                  bottom: winter ? 35 : (felt ? 14 : 8),
+              Flexible(
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    left: side,
+                    top: felt && generation.error != null ? 24 : 0,
+                    right: side,
+                    bottom: winter ? 35 : (felt ? 14 : 8),
+                  ),
+                  child: _composer(!desktop),
                 ),
-                child: _composer(!desktop),
               ),
             ],
           ),

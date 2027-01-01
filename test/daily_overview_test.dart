@@ -8,6 +8,7 @@ import 'package:towork/app/workspace_clock.dart';
 import 'package:towork/data/repositories/todo_repository.dart';
 import 'package:towork/domain/models/models.dart';
 import 'package:towork/app/todo/daily_overview.dart';
+import 'package:towork/app/todo/today_count_snapshot_provider.dart';
 import 'package:towork/core/todo/daily_overview_panel.dart';
 import 'package:towork/core/todo/daily_overview_timed_row.dart';
 import 'package:towork/domain/settings/app_preferences.dart';
@@ -44,6 +45,7 @@ Future<ProviderContainer> mount(
   List<Todo>? todos,
   bool winter = false,
   bool dark = true,
+  DateTime Function()? clock,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -58,7 +60,7 @@ Future<ProviderContainer> mount(
           ),
           appearanceSkinStoreProvider.overrideWithValue(const _WinterStore()),
         ],
-        workspaceNowProvider.overrideWithValue(() => now),
+        workspaceNowProvider.overrideWithValue(clock ?? () => now),
         todoListProvider.overrideWith(
           (ref) => TodoRepository(initial: todos ?? fixtures, clock: () => now),
         ),
@@ -79,18 +81,21 @@ class _WinterStore implements AppearanceSkinStore {
 }
 
 void main() {
-  test('timed preview keeps date-only, undefined and later tasks in the original list', () {
-    final input = [
-      task('全天', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
-      task('无时刻', null),
-      task('第一条', 23),
-      task('第二条', 23),
-      task('第三条', 23),
-    ];
-    final result = splitDailyTimedPreview(input);
-    expect(result.timed.map((t) => t.id), ['第一条', '第二条']);
-    expect(result.remaining.map((t) => t.id), ['全天', '无时刻', '第三条']);
-  });
+  test(
+    'timed preview keeps explicit midnight and leaves undated tasks outside',
+    () {
+      final input = [
+        task('零点待办', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
+        task('无时刻', null),
+        task('第一条', 23),
+        task('第二条', 23),
+        task('第三条', 23),
+      ];
+      final result = splitDailyTimedPreview(input);
+      expect(result.timed.map((t) => t.id), ['零点待办', '第一条']);
+      expect(result.remaining.map((t) => t.id), ['无时刻', '第二条', '第三条']);
+    },
+  );
 
   testWidgets(
     'winter desktop timelines show real due times once and use the usual completion',
@@ -100,7 +105,7 @@ void main() {
         size: const Size(1536, 1024),
         winter: true,
         todos: [
-          task('全天', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
+          task('零点待办', 23).copyWith(dueAt: DateTime(2026, 9, 23)),
           task('上午已逾期', 23).copyWith(dueAt: DateTime(2026, 9, 23, 10)),
           for (var i = 0; i < 3; i++)
             task('任务 $i', 23).copyWith(dueAt: DateTime(2026, 9, 23, 13 + i)),
@@ -113,10 +118,11 @@ void main() {
       final timed = find.byType(DailyOverviewTimedRow);
       expect(timed, findsNWidgets(2));
       expect(find.textContaining('截止日期'), findsNWidgets(2));
-      for (final title in ['全天', '上午已逾期', '任务 0', '任务 1', '任务 2']) {
+      for (final title in ['零点待办', '上午已逾期', '任务 0', '任务 1', '任务 2']) {
         expect(find.text(title), findsOneWidget);
       }
       expect(find.text('明天不显示'), findsNothing);
+      expect(find.text('00:00'), findsOneWidget);
       for (final heading in ['待处理', '已完成']) {
         expect(
           find.descendant(
@@ -181,6 +187,65 @@ void main() {
     expect(view.overdue.map((t) => t.id), ['旧待办', '上午']);
     expect(view.pending.map((t) => t.id), ['今天持仓', '今天交易']);
     expect(view.total, 4);
+  });
+
+  testWidgets('午夜当天任务发生更改，今日与统计始终来自同一次读取', (tester) async {
+    var current = DateTime(2026, 9, 23, 23, 59, 59, 999);
+    final scope = ProviderContainer(
+      overrides: [
+        workspaceNowProvider.overrideWithValue(() => current),
+        todoListProvider.overrideWith((_) => TodoRepository(initial: fixtures)),
+      ],
+    );
+    final daily = dailyOverviewProvider((day: null, categoryId: null));
+    final subscription = scope.listen(daily, (_, _) {});
+    expect(scope.read(daily).day, DateTime(2026, 9, 23));
+    current = DateTime(2026, 9, 24, 0, 0, 0, 1);
+    scope.invalidate(todoListProvider);
+    expect(scope.read(daily).isToday, isTrue);
+    expect(scope.read(daily).day, DateTime(2026, 9, 24));
+    expect(scope.read(todayCountSnapshotProvider).remainingDueToday, 1);
+    subscription.close();
+    scope.dispose();
+    await tester.pump(Duration.zero);
+  });
+
+  testWidgets('收起总览会释放所选日期，跨日重开回到当天', (tester) async {
+    var current = now;
+    final scope = await mount(tester, clock: () => current);
+    Future<void> open() async {
+      await tester.tap(find.byTooltip('打开今日总览'));
+      await tester.pumpAndSettle();
+    }
+
+    await open();
+    await tester.tap(find.byKey(const ValueKey('overview-date')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('24'));
+    await tester.pumpAndSettle();
+    expect(find.text('明天持仓'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(DailyOverviewPanel, skipOffstage: false), findsNothing);
+    expect(
+      scope.exists(
+        dailyOverviewProvider((day: DateTime(2026, 9, 24), categoryId: null)),
+      ),
+      isFalse,
+    );
+    final lifecycle = tester.binding.handleAppLifecycleStateChanged;
+    lifecycle(AppLifecycleState.inactive);
+    lifecycle(AppLifecycleState.hidden);
+    lifecycle(AppLifecycleState.paused);
+    current = DateTime(2026, 9, 25, 8);
+    lifecycle(AppLifecycleState.hidden);
+    lifecycle(AppLifecycleState.inactive);
+    lifecycle(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    await open();
+    expect(find.text('旧待办'), findsOneWidget);
+    expect(find.text('明天持仓'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('right quarter mirrors reveal and back restores conversation', (

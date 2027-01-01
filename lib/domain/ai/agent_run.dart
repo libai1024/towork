@@ -41,7 +41,10 @@ class AgentRun {
     this.requestOmittedTurns = 0,
     this.estimatedInputTokens,
     this.memoryWriteEpoch,
-  }) : history = List.unmodifiable(history.map(immutableJson)),
+    this.automaticRouting = false,
+    List<String>? recallKeys,
+  }) : recallKeys = recallKeys == null ? null : List.unmodifiable(recallKeys),
+       history = List.unmodifiable(history.map(immutableJson)),
        proposal = proposal == null ? null : immutableJson(proposal),
        usage = List.unmodifiable(usage.map(immutableJson)),
        approvalChoices = List.unmodifiable(approvalChoices.map(immutableJson)),
@@ -60,12 +63,25 @@ class AgentRun {
     }
   }
 
+  /// Local-only citation identities. An empty list denotes a completed
+  /// on-device lookup with no evidence. Never feed them to a model.
+  final List<String>? recallKeys;
   final String id;
   final String sessionId;
   final String inputId;
   final ModelProfile profile;
   final int revision;
+
+  /// Monotonic attempt number used by tool IDs and the event journal.
+  /// Only completed responses (including null usage) spend protocol rounds.
   final int round;
+  static const defaultMaxRounds = 8;
+
+  bool retryBudgetExhausted([int limit = defaultMaxRounds]) =>
+      usage.length >= limit ||
+      failureCode?.endsWith('budget') == true ||
+      failureCode == 'model_contextBudget';
+
   final AgentRunStatus status;
   final List<JsonObject> history;
   final JsonObject? proposal;
@@ -86,6 +102,10 @@ class AgentRun {
   /// Local-only privacy epoch observed when the user started this turn.
   /// Null (paused, no tools, or older record) grants no memory writes.
   final int? memoryWriteEpoch;
+
+  /// Automatic failover must be explicitly enabled for this attempt.
+  /// Older and manually started turns never opt in on a later approval.
+  final bool automaticRouting;
   int get contextOmittedTurns => historyOmittedTurns + requestOmittedTurns;
 
   bool get isTerminal => {
@@ -97,7 +117,9 @@ class AgentRun {
   AgentRun next(
     AgentRunStatus status, {
     int? round,
+    int? approvedMemoryEpoch,
     List<JsonObject>? history,
+    List<String>? recallKeys,
     JsonObject? proposal,
     bool clearProposal = false,
     List<JsonObject>? usage,
@@ -115,6 +137,7 @@ class AgentRun {
     round: round ?? this.round,
     status: status,
     history: history ?? this.history,
+    recallKeys: recallKeys ?? this.recallKeys,
     proposal: clearProposal ? null : proposal ?? this.proposal,
     usage: usage ?? this.usage,
     receipts: receipts ?? this.receipts,
@@ -123,13 +146,18 @@ class AgentRun {
     historyOmittedTurns: historyOmittedTurns,
     requestOmittedTurns: requestOmittedTurns ?? this.requestOmittedTurns,
     estimatedInputTokens: estimatedInputTokens ?? this.estimatedInputTokens,
-    memoryWriteEpoch: memoryWriteEpoch,
+    memoryWriteEpoch: approvedMemoryEpoch ?? memoryWriteEpoch,
+    automaticRouting: automaticRouting,
   );
 
-  /// 把一次失败的运行改绑到另一个模型配置。输入、历史、回执原样保留，
-  /// 只换「由谁回答」；之后必须经显式重试才会继续。
-  AgentRun rebound(ModelProfile profile) {
-    if (status != AgentRunStatus.failed) {
+  /// A paused turn can move to the explicitly chosen model only before it has
+  /// a proposal. Pending writes must stay bound to the configuration reviewed.
+  bool get canSelectOnResume =>
+      proposal == null &&
+      (status == AgentRunStatus.interrupted || status == AgentRunStatus.queued);
+
+  AgentRun rebound(ModelProfile profile, {bool? automaticRouting}) {
+    if (status != AgentRunStatus.failed && !canSelectOnResume) {
       throw const AgentFailure(AgentFailureCode.conflict);
     }
     return AgentRun(
@@ -150,6 +178,7 @@ class AgentRun {
       requestOmittedTurns: requestOmittedTurns,
       estimatedInputTokens: estimatedInputTokens,
       memoryWriteEpoch: memoryWriteEpoch,
+      automaticRouting: automaticRouting ?? this.automaticRouting,
     );
   }
 
@@ -171,12 +200,14 @@ class AgentRun {
       if (profile.baseUrl != null) 'base_url': profile.baseUrl,
     },
     'history': history,
+    if (recallKeys != null) 'recall_keys': recallKeys,
     'proposal': proposal,
     'usage': usage,
     'receipts': receipts,
     if (approvalChoices.isNotEmpty) 'approval_choices': approvalChoices,
     'failure_code': failureCode,
     if (memoryWriteEpoch != null) 'memory_write_epoch': memoryWriteEpoch,
+    if (automaticRouting) 'automatic_routing': true,
     if (historyOmittedTurns > 0) 'history_omitted_turns': historyOmittedTurns,
     if (requestOmittedTurns > 0) 'request_omitted_turns': requestOmittedTurns,
     if (estimatedInputTokens != null)
@@ -207,6 +238,7 @@ class AgentRun {
         baseUrl: profile['base_url'] as String?,
       ),
       history: objects('history'),
+      recallKeys: (json['recall_keys'] as List?)?.cast<String>(),
       proposal: (json['proposal'] as Map?)?.cast<String, Object?>(),
       usage: objects('usage'),
       approvalChoices: json.containsKey('approval_choices')
@@ -218,6 +250,7 @@ class AgentRun {
       requestOmittedTurns: json['request_omitted_turns'] as int? ?? 0,
       estimatedInputTokens: json['estimated_input_tokens'] as int?,
       memoryWriteEpoch: json['memory_write_epoch'] as int?,
+      automaticRouting: json['automatic_routing'] as bool? ?? false,
     );
   }
 }

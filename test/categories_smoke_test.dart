@@ -51,7 +51,8 @@ Widget _app({List<Override> overrides = const []}) {
 }
 
 /// 统计格式「{N} 项 {P}%」——历史种子随日期伪随机变化，不断言具体数值。
-final _statsPattern = RegExp(r'^\d+ 项 \d+%$');
+final _openPattern = RegExp(r'^待完成 \d+ 项$');
+final _ratePattern = RegExp(r'^完成率 \d+%$');
 
 /// 手机视口（390×844）：Sheet 内容一屏内完整可见。
 void _usePhoneSurface(WidgetTester tester) {
@@ -210,11 +211,10 @@ void main() {
       for (final name in ['炒股', '档案馆', '家庭', '工作']) {
         expect(find.text(name), findsOneWidget, reason: name);
       }
-      // 一级行统计为含子分类聚合值（04 §3.2），格式「N 项 P%」
-      expect(
-        find.textContaining(_statsPattern, findRichText: true),
-        findsNWidgets(4),
-      );
+      // 未完成数和完成率各自完整换行，一级行统计包含子分类。
+      for (final pattern in [_openPattern, _ratePattern]) {
+        expect(find.textContaining(pattern), findsNWidgets(4));
+      }
       // 子分类默认收起
       expect(find.text('持仓'), findsNothing);
       // 归档区默认收起
@@ -235,10 +235,9 @@ void main() {
       expect(find.text('持仓'), findsOneWidget);
       expect(find.text('交易计划'), findsOneWidget);
       // 子行显示自身统计：4 条一级行 + 2 条子行
-      expect(
-        find.textContaining(_statsPattern, findRichText: true),
-        findsNWidgets(6),
-      );
+      for (final pattern in [_openPattern, _ratePattern]) {
+        expect(find.textContaining(pattern), findsNWidgets(6));
+      }
     });
 
     testWidgets('新建分类 Sheet：名称/图标/颜色/归属，保存实时入仓库', (tester) async {
@@ -346,7 +345,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byIcon(LucideIcons.gripVertical), findsWidgets);
-      expect(find.text('拖到一级行之间 = 同级排序 / 提升为一级'), findsOneWidget);
+      expect(find.text('点按手柄选择移动位置，也可以直接拖动'), findsOneWidget);
       expect(find.text('完成'), findsOneWidget);
 
       await tester.tap(find.text('完成'));

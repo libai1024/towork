@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:towork/shell/router.dart';
 import 'package:towork/app/workspace_state.dart';
 import 'package:towork/features/chat/widgets/chat_drawer.dart';
+import 'package:towork/features/todo/todo_list_page.dart';
 import 'package:towork/main.dart';
 import 'package:towork/app/providers.dart';
 
@@ -40,6 +41,48 @@ GoRouter routerOf(WidgetTester tester) =>
         .read(appRouterProvider);
 
 void main() {
+  testWidgets('宽屏收合后焦点随侧栏按钮切换', (tester) async {
+    await mount(tester, const Size(1024, 700));
+    for (final state in ['收起侧栏', '展开侧栏', '收起侧栏']) {
+      final control = find.byTooltip(state);
+      final button = tester.widget<IconButton>(
+        find.ancestor(of: control, matching: find.byType(IconButton)).first,
+      );
+      button.focusNode!.requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(control, findsNothing);
+      expect(button.focusNode!.hasPrimaryFocus, isTrue);
+      expect(tester.takeException(), isNull);
+    }
+  });
+  testWidgets('长屏手机横屏保留移动入口，待办可以返回原对话', (tester) async {
+    await mount(tester, const Size(915, 412));
+    final menu = find.byKey(const ValueKey('chat-header-menu'));
+    expect(menu.hitTestable(), findsOneWidget);
+    expect(find.byType(ChatDrawer), findsNothing);
+    final plus = find.byKey(const ValueKey('add-attachment'));
+    expect(tester.getSize(plus).width, 48);
+    await tester.tap(menu);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('待办'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TodoListPage), findsOneWidget);
+    expect(find.byType(ChatDrawer), findsNothing);
+    await tester.tap(find.byTooltip('返回对话首页'));
+    await tester.pumpAndSettle();
+    expect(menu.hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('平板横屏继续使用常驻侧栏', (tester) async {
+    await mount(tester, const Size(960, 600));
+    expect(find.byType(ChatDrawer), findsOneWidget);
+    expect(find.byTooltip('收起侧栏').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'desktop grid is 3 by 2, and sidebar persists through all tools',
     (tester) async {
@@ -101,15 +144,19 @@ void main() {
       find.byKey(const ValueKey('chat-composer')),
     );
     expect(composer.bottom, closeTo(770, .01));
-    await tester.tap(find.byTooltip('选择模型'));
+    await tester.longPress(find.byKey(const ValueKey('add-attachment')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('provider-platform')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('快速'));
     await tester.pumpAndSettle();
     expect(container.read(chatModelProvider), '快速');
+    await tester.tap(find.byKey(const ValueKey('add-attachment')));
+    await tester.pumpAndSettle();
     expect(find.text('Kimi'), findsNothing);
     expect(find.text('快速'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('打开菜单'));
     await tester.pumpAndSettle();
     expect(find.text('分类'), findsOneWidget);
@@ -280,7 +327,18 @@ void main() {
       routerOf(tester).go('/');
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('chat-text-input')), findsOneWidget);
-      expect(find.text('按住转文字'), findsOneWidget);
+      final field = tester.widget<TextField>(
+        find.byKey(const ValueKey('chat-text-input')),
+      );
+      expect(field.controller!.text, '提醒我明天下午三点前把季度报告发给王总');
+      expect(find.text('按住转文字'), findsNothing);
+      field.controller!.clear();
+      await tester.pumpAndSettle();
+      expect(find.text('尽管问…'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('输入消息')).hint,
+        '点按输入，长按转文字',
+      );
       await tester.tap(find.byKey(const ValueKey('voice-input')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('voice-input')), findsNothing);

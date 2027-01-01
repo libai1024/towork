@@ -1,3 +1,5 @@
 "widget.today" = "今日のタスク";
 "widget.open" = "ToWork を開く";
 "widget.description" = "ToWork で今日のタスクを表示します。";
+"control.voiceCapture.title" = "音声で記録";
+"control.voiceCapture.description" = "ロック解除後に ToWork を開いて音声でタスクを記録します。";

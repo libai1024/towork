@@ -5,6 +5,64 @@ import 'package:towork/features/chat/widgets/chat_composer_layout.dart';
 import 'package:towork/theme/app_theme.dart';
 
 void main() {
+  testWidgets('底部上推与回弹不闪跳转按钮，持续生成时滑回末尾立即跟随', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    late StateSetter update;
+    var tail = 80.0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light.copyWith(platform: TargetPlatform.iOS),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (_, setState) {
+              update = setState;
+              return ChatAutoScroll(
+                controller: controller,
+                sessionId: 'bounce',
+                latestUserId: 'one',
+                child: ListView(
+                  controller: controller,
+                  physics: const BouncingScrollPhysics(),
+                  children: [
+                    const SizedBox(height: 2000),
+                    SizedBox(height: tail),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final list = find.byType(ListView);
+    final button = find.byKey(const ValueKey('chat-jump-latest'));
+    final drag = await tester.startGesture(tester.getCenter(list));
+    await drag.moveBy(const Offset(0, -64));
+    await drag.moveBy(const Offset(0, -64));
+    await tester.pump();
+    expect(controller.position.outOfRange, isTrue);
+    expect(button, findsNothing);
+    await drag.up();
+    for (var i = 0; i < 24; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(button, findsNothing);
+    }
+    await tester.pumpAndSettle();
+    await tester.drag(list, const Offset(0, 200));
+    await tester.pumpAndSettle();
+    expect(button, findsOneWidget);
+    await tester.fling(list, const Offset(0, -250), 1800);
+    for (var i = 0; i < 45; i++) {
+      update(() => tail += 4);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pumpAndSettle();
+    expect(controller.position.extentAfter, lessThan(1));
+    expect(button, findsNothing);
+  });
+
   testWidgets(
     'follows streamed layout, pauses for reading and resumes on send',
     (tester) async {
@@ -46,6 +104,18 @@ void main() {
       update(() => count += 15);
       await tester.pumpAndSettle();
       expect(controller.position.extentAfter, lessThan(1));
+      // Reading just one line above the latest reply is still intentional.
+      await tester.drag(find.byType(ListView), const Offset(0, 42));
+      await tester.pumpAndSettle();
+      final oneLineUp = controller.offset;
+      expect(controller.position.extentAfter, inExclusiveRange(1, 80));
+      update(() => count++);
+      await tester.pumpAndSettle();
+      expect(controller.offset, closeTo(oneLineUp, 1));
+      await tester.drag(find.byType(ListView), const Offset(0, -140));
+      await tester.pumpAndSettle();
+      expect(controller.position.extentAfter, lessThan(1));
+      expect(find.byKey(const ValueKey('chat-jump-latest')), findsNothing);
       await tester.drag(find.byType(ListView), const Offset(0, 230));
       await tester.pumpAndSettle();
       final held = controller.offset;

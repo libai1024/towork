@@ -1,105 +1,112 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:towork/l10n/strings.dart';
 
 import '../../app/membership_plan.dart';
 import '../../core/membership/membership_mark.dart';
+import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
 
+/// The level lives in the selector. Its matching name and actual allowances
+/// stay together, with no artwork or banner separating them from the price.
 class MembershipCard extends StatelessWidget {
-  const MembershipCard({super.key, required this.plan, this.compact = false});
+  const MembershipCard({
+    super.key,
+    required this.plan,
+    required this.currentTier,
+    required this.currentName,
+    this.billing,
+  });
   final MembershipPlan plan;
-  final bool compact;
+  final int currentTier;
+  final String currentName;
+  final Widget? billing;
 
   @override
   Widget build(BuildContext context) {
-    final ink = plan.tier < 2
-        ? const Color(0xff211b16)
-        : const Color(0xfffff8ec);
-    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: SizedBox(
-        height: (compact ? 140 : 176) + (scale - 1).clamp(0, 2) * 96,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
+    final c = AppColors.of(context);
+    final s = context.strings;
+    final delta =
+        membershipCreditAmounts[plan.tier] -
+        membershipCreditAmounts[currentTier];
+    final amount = NumberFormat.decimalPattern(
+      Localizations.localeOf(context).toString(),
+    ).format(delta.abs());
+    Widget fact(String label, String value) => Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Icon(LucideIcons.check, size: 16, color: c.labelSecondary),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 3,
+              children: [
+                Text(
+                  label,
+                  style: AppTextStyles.callout.copyWith(
+                    color: c.labelSecondary,
+                  ),
+                ),
+                Text(
+                  value,
+                  style: AppTextStyles.controlTitle.copyWith(
+                    color: c.labelPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
           children: [
-            Image.asset(
-              plan.family.asset(plan.tier, 'jpg'),
-              fit: BoxFit.cover,
-              excludeFromSemantics: true,
-            ),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    plan.tier < 2
-                        ? const Color(0x40fff8ec)
-                        : const Color(0x48000000),
-                    Colors.transparent,
-                  ],
+            Expanded(
+              child: Semantics(
+                header: true,
+                liveRegion: true,
+                child: Text(
+                  plan.name,
+                  style: AppTextStyles.display.copyWith(
+                    fontSize: 26,
+                    height: 1.2,
+                    color: c.labelPrimary,
+                  ),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: DefaultTextStyle(
-                style: AppTextStyles.footnote.copyWith(color: ink),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Expanded(child: Text('ToWork')),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xd923231f),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              MembershipMark(
-                                plan: plan,
-                                size: 14,
-                                color: Colors.white,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                membershipLevels[plan.tier],
-                                style: AppTextStyles.caption.copyWith(
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Spacer(),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        plan.name,
-                        maxLines: 1,
-                        style: AppTextStyles.display.copyWith(
-                          fontSize: 26,
-                          height: 1.15,
-                          color: ink,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            const SizedBox(width: 8),
+            MembershipMark(plan: plan, size: 28, color: c.accentText),
           ],
         ),
-      ),
+        if (delta != 0) ...[
+          const SizedBox(height: 4),
+          Text(
+            delta > 0
+                ? s.membershipMoreCredits(currentName, amount)
+                : s.membershipFewerCredits(currentName, amount),
+            style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+          ),
+        ],
+        const SizedBox(height: 4),
+        fact(s.monthlyCredits, s.credits(plan.credits)),
+        if (plan.tier == 0) fact(s.modelAccess, s.yourOwnApiKey),
+        if (plan.tier == 1) fact(s.context, s.shortContext),
+        if (billing != null) ...[const SizedBox(height: 14), billing!],
+      ],
     );
   }
 }

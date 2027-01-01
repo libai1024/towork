@@ -28,22 +28,30 @@ class WinterHomePalette {
   final Color warmMarker, secondary, bubble, bubbleLine, selected, modelCard;
   final Color searchBar;
 
+  /// Keep the Quick Ask sheet and the recording overlay on the same cloth.
+  LinearGradient get recordingBackground => LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [left, center, left],
+    stops: const [0, .43, 1],
+  );
+
   static const light = WinterHomePalette(
-    center: Color(0xFFFAF6F2),
-    left: Color(0xFFF6F1EA),
-    today: Color(0xFFFAF6F2),
-    titlebar: Color(0xFFFDFBFA),
-    rail: Color(0xFFF4EADF),
-    composer: Color(0xFFF0E3D4),
-    pile: Color(0xFFFFFAF4),
-    hairline: Color(0xFFEBE3DA),
-    warmMarker: Color(0xFFC2AE9A),
-    secondary: Color(0xFF6B6259),
-    bubble: Color(0xFFF3EAE0),
-    bubbleLine: Color(0xFFE5D9CC),
-    selected: Color(0xFFEEE3D8),
-    modelCard: Color(0xFFF1EAE2),
-    searchBar: Color(0xFFF9F6F3),
+    center: Color(0xFFFAF9F5),
+    left: Color(0xFFF6F5F1),
+    today: Color(0xFFFAF9F5),
+    titlebar: Color(0xFFFEFDFB),
+    rail: Color(0xFFFEFDFB),
+    composer: Color(0xFFFCFBF8),
+    pile: Color(0xFFFFFFFF),
+    hairline: Color(0xFFE8E6E1),
+    warmMarker: Color(0xFFABA497),
+    secondary: Color(0xFF65625C),
+    bubble: Color(0xFFF5F4F0),
+    bubbleLine: Color(0xFFE6E4DE),
+    selected: Color(0xFFEFEEE9),
+    modelCard: Color(0xFFF2F1ED),
+    searchBar: Color(0xFFFCFBF8),
   );
 
   static const dark = WinterHomePalette(

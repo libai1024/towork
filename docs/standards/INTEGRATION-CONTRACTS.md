@@ -42,6 +42,22 @@ iPhone/iPad 的小尺寸桌面组件同样只有「在 ToWork 查看今日待办
 
 Dart 本地契约没有订阅或接入宿主。Android 新增未接线的纯 JVM 解码器：只接受恰好五个字段和正确类型，拒绝带标题、未来生成、过期、日期/时区不符及非本地午夜失效的载荷。解码失败返回不可用，不伪造零。用 `bash tool/test_android_widget_count.sh` 运行无设备、无 Gradle 依赖的 JDK 17 夹具。仍没有发布、缓存、共享目录、系统权限、可穿戴目标或额外 UI。宿主接入前需明确用户同意、锁屏默认和刷新/撤权语义。见[伴侣端验收清单](../design/COMPANION-ROADMAP.md)。
 
+### 系统语音快记入口与一次消费契约（V3）
+
+系统级语音快记通过独立的一次性意图契约 [VoiceShortcutRequest / VoiceShortcutConsumeLedger](../../lib/domain/voice_shortcuts/voice_shortcut.dart) 与平台桥接 [VoiceShortcutEntry](../../lib/data/platform/voice_shortcut_entry.dart) 接入离线快记，不复用普通路由，也不改动既有「今日待办」桌面组件或对话快问磁贴。
+
+- **通道与载荷**：iOS 使用 `towork/ios-voice-shortcut-entry`，Android 备用拉取通道为 `towork/android-voice-shortcut-entry`，Android 桌面录音小组件经 `AssistActivity`（`com.towork.towork.action.QUICK_CAPTURE_VOICE`）走 `towork/assist` 的 `launch` / `relaunch` 与 `acknowledgeLaunch`。有效请求仅含受控字段 `{"requestId":"<1..128 ASCII token>","source":"ios_app_intent|ios_control_center|android_widget|android_quick_tile|android_quick_ask_voice","issuedAtMs":1700000000000,"consumed":false}`，绝不从外部 URL 或 Intent 接收任意路径、预设任务文本或凭据。
+- **一次消费与去重**：消费状态固定为 `accepted`、`queuedUntilInteractive`、`duplicate`、`cancelled`、`permissionDenied`、`unsupportedHost`、`invalid`。冷启动拉取、暖启动 `voiceCaptureAvailable` 唤醒、重复系统回调、Android `Activity` 重建（`savedInstanceState` + 进程级 [VoiceCaptureLaunchLedger](../../android/app/src/main/java/com/towork/towork/VoiceCaptureLaunchLedger.java) 900 ms 连点合并与历史任务过滤）以及 iOS [VoiceCaptureInbox](../../ios/Runner/VoiceCaptureEntry.swift) 均保证同一 `requestId` 最多触发一次开麦。
+- **前台可交互与权限边界**：故意不使用后台录音协议（如 `AudioRecordingIntent`）。锁屏或非 `resumed` 生命周期到达的请求保持 `queuedUntilInteractive`，解锁并进入可交互前台后才调用 `SpeechInput.prepare` 检查或申请麦克风权限。未授权时绝不调用 `SpeechInput.start`；用户拒绝权限、主动取消或宿主缺少识别能力时立即作废待处理请求并提供离线文字快记兜底。从系统设置开启权限返回应用后不会擅自续录，须由用户主动点击重新说话或改用文字记下。
+
+| 平台与入口 | 目标名 / 宿主位置 | 系统与硬件支持条件 | 解锁与前后台行为 | 验证入口与真机边界 |
+| --- | --- | --- | --- | --- |
+| iOS 快捷指令 / Siri「语音记一条」 | `Runner`（[VoiceCaptureShortcuts.swift](../../ios/Runner/VoiceCaptureShortcuts.swift) `VoiceCaptureAppIntent`） | iOS 16.0+（`AppIntent`）；iOS 17.0+ 自动注册 `AppShortcutsProvider` | `openAppWhenRun = true` 且 `requiresAuthentication`，锁屏触发先完成系统解锁再打开前台界面 | [通道测试](../../test/data/platform/voice_shortcut_entry_test.dart)、[协调器测试](../../test/app/voice_shortcut_coordinator_test.dart)、[流程测试](../../test/features/voice_shortcuts/voice_shortcut_flow_test.dart)；真机锁屏步数待实体 iPhone 验证 |
+| iOS 操作按钮（Action Button） | `Runner`（`ToWorkAppShortcuts`）及 `ToWorkTodayWidget`（iOS 18+ Controls） | iOS 17.0+ 且具备实体操作按钮的机型（iPhone 15 Pro 系列、iPhone 16 系列、iPhone 17 系列及后续机型）；静音拨片旧机型与无该按键的 iPad 不支持硬件操作按钮 | 按下后按系统要求解锁并唤起 ToWork 前台录音弹层，显示停止与取消按钮 | 代码与本地化（`zh-Hans` / `en` / `ja`）就绪；操作按钮硬件手势待支持机型真机核对 |
+| iOS 控制中心与锁屏底部控件 | `Runner` + `ToWorkTodayWidget`（[ToWorkTodayWidget.swift](../../ios/ToWorkTodayWidget/ToWorkTodayWidget.swift) `ToWorkVoiceCaptureControl`） | iOS 18.0+（`ControlWidget`）；iOS 15–17 不展示控制中心控件，保留 `com.towork.towork.today` 今日小组件 | 点击后解锁并拉起 `Runner` 执行 `ControlCenterVoiceCaptureIntent`，不在扩展或后台采音 | `RunnerTests.swift` 校验 URL 与单次消费；真机控制中心与锁屏控件待 iOS 18+ 设备核对 |
+| Android 独立桌面录音小组件 | `app`（[VoiceCaptureWidgetProvider.kt](../../android/app/src/main/kotlin/com/towork/towork/VoiceCaptureWidgetProvider.kt)、`AssistActivity`） | Android API 24+ 支持桌面 AppWidget 的启动器；与原 [TodayWidgetProvider.kt](../../android/app/src/main/kotlin/com/towork/towork/TodayWidgetProvider.kt) 并存且互不干扰 | 桌面点按一步拉起半屏离线快记并开麦；原「今日待办」仍只进今日列表 | `bash tool/test_android_voice_capture_ledger.sh`、[Assist 通道测试](../../test/data/platform/assist_channel_test.dart)、[流程测试](../../test/features/voice_shortcuts/voice_shortcut_flow_test.dart)；多桌面与连点待实体 Android 设备验证 |
+| 旧宿主或无识别器环境 | Dart 适配层（`MissingPluginException` / `SpeechCapabilities.available == false`） | 未包含新原生入口的旧基础包或无可用语音识别服务的设备 | 无通道时静默忽略唤醒；无识别器时不启动麦克风，直接展示离线文字快记输入框 | [通道降级测试](../../test/data/platform/voice_shortcut_entry_test.dart)、[无识别器回退测试](../../test/features/voice_shortcuts/voice_shortcut_flow_test.dart) |
+
 ## 记忆演进边界
 
 现有[本地记忆](../free/contracts/FC4-data-memory.md)及 [memory 工具](../../lib/agent/memory_agent_tools.dart)保持 SQLite 为权威来源，保留显式暂停、编辑、删除及版本/权限保护。「设置」和「记忆」共用保存在 `local_memory_state` 的暂停状态；升级时若旧设置已暂停，会先原子合并再加载工作区。暂停拒绝新的记忆写入，不删除也不隐藏已有记录。 Agent turn 开始时记录仅在本地使用的写入 epoch；暂停、删除或清空后，前一 epoch 的模型回复只得到 `memory_epoch_changed`，不能再新增或更新；恢复不会补授权。旧 run 无 epoch 可继续读和完成非记忆操作，但不能写记忆。如有检索痛点，先用合成语料对比现在的匹配和 SQLite FTS5，再记录命中、误召回、延时与删改一致性。通过真实基准并获得明确同意后再考虑在同一契约后接可关闭的自托管适配器；不能因为接入适配器就默认导出对话、待办或用户资料。本轮没有替换存储或开启联网记忆。

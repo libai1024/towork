@@ -2,3 +2,8 @@
 "consentBody" = "ToWork 会将对话、选中的附件，以及任务所需的待办、表格、记忆或报告发送到 %@ 进行处理。可在「设置 → 隐私与权限」撤回。";
 "deny" = "暂不允许";
 "allow" = "允许";
+"shortcut.voiceCapture.title" = "语音记一条";
+"shortcut.voiceCapture.shortTitle" = "语音记一条";
+"shortcut.voiceCapture.description" = "打开 ToWork 开始语音快记，离线保存为待办。";
+"control.voiceCapture.title" = "语音记一条";
+"control.voiceCapture.description" = "解锁并打开 ToWork 开始语音快记。";

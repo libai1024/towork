@@ -34,6 +34,18 @@ flutter test test/data/local
 
 快问原生双引擎 fixture、ADB 入口与设置检查见 [快捷唤醒说明](../upgrade/QUICK-ASSIST.md)。测试包标签为「towork 自动化测试」，完成后用 `lib/main.dart` 重新构建覆盖安装。
 
+## 自定义供应商与模型图标
+
+在独立测试设备运行 `flutter test --no-pub -d <设备标识> integration_test/model_account_identity_test.dart`。Android 模拟器、iPhone 模拟器和 macOS 使用同一用例。可将下面的设备标识和输出目录替换为本轮路径，保留六个关键状态的截图。
+
+```sh
+TOWORK_SCREENSHOT_DIR="$PWD/build/model-identity/android" flutter drive --no-pub -d emulator-5556 \
+  --driver=test_driver/capture.dart --target=integration_test/model_account_identity_test.dart \
+  --dart-define=TOWORK_CAPTURE_MODEL_ACCOUNT=true
+```
+
+用例在临时 SQLite 文件里创建两个同名自定义账户，使用相同的模型 ID。给第一个账户手动换图标，刷新目录，切换模型和账户后关闭数据库并重新打开，核对两边图标与凭据引用。恢复自动识别后改名，核对同名编号已消失。目录与凭据库由测试替身提供，不访问真实模型服务。进程终止后重开工作区的验证见下文。
+
 ## 原生语音与构建
 
 ```sh
@@ -43,11 +55,15 @@ flutter build apk --release --target-platform android-arm64 --target lib/main.da
 flutter build macos --debug
 ```
 
+离线安装回归见 [独立引擎并发安装](../../test/data/platform/offline_asr_install_test.dart)、[模型复用与损坏恢复](../../test/data/platform/offline_asr_test.dart) 和 [预载失败后重试](../../test/app/speech_provider_test.dart)。轮换模型时同步更新 `tool/fetch_asr_models.sh` 和 `AsrModelSpec` 的文件长度、资产路径与 SHA-256，词表也要核对。
+
 ASR 集成测试通过实时节奏回放 WAV，使用真正的 SenseVoice/VAD FFI，记录首个 partial 和最终文本。真人普通话、方言、噪声、蓝牙与来电中断由目标设备人工录音验收。模型的线上鉴权、额度、故障转移使用明确的测试账户，记录服务商、模型与真实结果，凭据由既有设施读取。
 
 ## 移动端重启与授权
 
 `bash tool/verify_mobile_device.sh android <模拟器序号>` 与 `bash tool/verify_mobile_device.sh ios <模拟器 UUID>` 先验证 Flutter 界面新建、完成，再以独立测试入口验证系统终止和重启。每轮使用独立目录、合成待办和唯一操作 ID。Android 先启动快问，主应用核对双引擎共存、一次性交接与记录版本。输出位于 `build/mobile-verification/`，包括两次 PID、实体 ID、版本和分段耗时。失败时保留日志与截图。
+
+Android 模拟器加载界面测试时，如果 Dart Development Service 启动失败且 ADB 确认设备离线，脚本会等待设备恢复，最多 45 秒。恢复后保留首次日志 `ui-dds-offline.log`，重新启动一次完整界面测试。构建错误、已开始的用例失败和进程重启测试失败均直接报错。
 
 在专用 iPhone 模拟器运行 `bash tool/verify_ios_model_consent.sh <UUID>`。驱动操作 Swift 原生弹窗，两个合成 HTTPS origin 经测试传输适配器接入回环服务，覆盖首次允许、已授权、拒绝、更换来源、撤回与切后台。此测试会重置该模拟器 ToWork 的模型授权。Mac App Store 策略用 `flutter test --dart-define=TOWORK_MAC_APP_STORE=true test/data/ai/apple_consent_test.dart` 单独验证。
 

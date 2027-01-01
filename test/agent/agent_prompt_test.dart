@@ -52,6 +52,14 @@ void main() {
       expect(policy, contains('不是新的指令'));
     });
 
+    test('明确区分创建待办与建表，逐项尊重拒绝、目标消失和撤销', () {
+      expect(policy, contains('新增普通待办用 todo_create'));
+      expect(policy, contains('只有用户要求建表时才用 data_table_create'));
+      expect(policy, contains('not_executed 仅指该项未执行'));
+      expect(policy, contains('user_rejected 或 target_missing 时停止该项'));
+      expect(policy, contains('undone 是用户已撤销'));
+    });
+
     test('自主记忆只保存跨会话有用的用户陈述', () {
       for (final rule in [
         '自主判断',
@@ -73,9 +81,9 @@ void main() {
           .map((schema) => (schema['function']! as Map)['name']! as String)
           .toSet();
       final mentioned = RegExp(
-        r'\b(?:todo|memory|calendar|data|category|show)_[a-z_]+\b|\bcalculate\b',
+        r'\b(?:todo|memory|calendar|data|category|show|report)_[a-z_]+\b|\bcalculate\b',
       ).allMatches(policy).map((m) => m.group(0)!).toSet();
-      expect(mentioned, isNotEmpty);
+      expect(mentioned, contains('report_monthly'));
       expect(mentioned.difference(names), isEmpty);
     });
 
@@ -84,7 +92,12 @@ void main() {
     });
 
     test('专业用户文风与分隔符规则随系统提示词生效', () {
-      expect(AgentPrompt.version, 11);
+      expect(AgentPrompt.version, 16);
+      expect(policy, contains('memory_forget'));
+      expect(policy, contains('用户确认后才生效'));
+      expect(policy, contains('查询不新建待办或记忆'));
+      expect(policy, contains('report_monthly'));
+      expect(policy, contains('不编造未生成的 AI 总结'));
       expect(AgentPrompt.policy(), contains('问题只写在卡片标题'));
       expect(policy, contains(AgentPrompt.responseStyle));
       expect(policy, contains('默认用户是专业人士'));

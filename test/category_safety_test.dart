@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart'
     show CustomSemanticsAction, SemanticsAction;
@@ -47,6 +49,46 @@ void main() {
     expect(find.text('删除「炒股」？'), findsNothing);
   });
 
+  testWidgets('读屏模式下关掉分类页后，仍能点击保留的撤销按钮', (tester) async {
+    _phone(tester);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: AppTheme.light,
+          navigatorKey: nav,
+          home: const Scaffold(body: Text('首页')),
+        ),
+      ),
+    );
+    nav.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => const CategoriesPage()),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(CategoriesPage)),
+    );
+    final before = container.read(categoryListProvider);
+    await tester.tap(find.bySemanticsLabel('炒股 更多操作'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('归档'));
+    await tester.pumpAndSettle();
+    final repo = container.read(categoryListProvider.notifier);
+    expect(repo.byId('cat_stock')!.archived, isTrue);
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(CategoriesPage), findsNothing);
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('toast-action')));
+    await tester.pumpAndSettle();
+    expect(container.read(categoryListProvider), orderedEquals(before));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('even an empty category can be kept by cancelling deletion', (
     tester,
   ) async {
@@ -54,7 +96,7 @@ void main() {
     final repo = container.read(categoryListProvider.notifier);
     final created = repo.createCategory(
       name: '空分类',
-      color: const Color(0xFF456789),
+      colorValue: 0xFF456789,
       iconKey: 'folder',
     );
     await tester.pumpAndSettle();
@@ -88,13 +130,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('分类归档整行可点，无障碍开关跟随草稿直到确认保存', (tester) async {
+    final container = await _categories(tester);
+    final repo = container.read(categoryListProvider.notifier);
+    await tester.tap(find.text('家庭'));
+    await tester.pumpAndSettle();
+    final title = find.text('归档此分类');
+    await tester.ensureVisible(title);
+    await tester.pumpAndSettle();
+    final node = find.bySemanticsLabel('归档此分类');
+    expect(node, findsOneWidget);
+    final initial = tester.getSemantics(node).getSemanticsData();
+    expect(initial.hasAction(SemanticsAction.tap), isTrue);
+    expect(initial.flagsCollection.isToggled, Tristate.isFalse);
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    final changed = tester.getSemantics(node).getSemanticsData();
+    expect(changed.flagsCollection.isToggled, Tristate.isTrue);
+    expect(repo.byId('cat_family')!.archived, isFalse);
+    await tester.tap(find.text('完  成'));
+    await tester.pumpAndSettle();
+    expect(repo.byId('cat_family')!.archived, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('editing a category name preserves a custom stored color', (
     tester,
   ) async {
     final container = await _categories(tester);
     final repo = container.read(categoryListProvider.notifier);
     const customColor = Color(0xFF456789);
-    repo.updateCategory('cat_family', color: customColor);
+    repo.updateCategory('cat_family', colorValue: customColor.toARGB32());
     await tester.pumpAndSettle();
     await tester.tap(find.text('家庭'));
     await tester.pumpAndSettle();
@@ -106,63 +172,70 @@ void main() {
     expect(repo.byId('cat_family')!.name, '家庭事务');
   });
 
-  testWidgets(
-    'sidebar shares cancellable delete and undo restores the category',
-    (tester) async {
-      _phone(tester);
-      await tester.pumpWidget(const ProviderScope(child: ToWorkApp()));
-      await tester.pumpAndSettle();
-      final container = ProviderScope.containerOf(
-        tester.element(find.byType(ToWorkApp)),
-      );
-      final beforeCategories = container.read(categoryListProvider);
-      final beforeTodos = container.read(todoListProvider);
-      await tester.tap(find.byTooltip('打开菜单'));
-      await tester.pumpAndSettle();
-      final disclosure = tester.getRect(
-        find.byWidgetPredicate(
-          (widget) => widget is AppPressable && widget.semanticLabel == '收起分类',
-        ),
-      );
-      expect(disclosure.height, greaterThanOrEqualTo(44));
-      await tester.longPress(find.text('炒股'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('编辑炒股'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('删除此分类'));
-      await tester.tap(find.text('删除此分类'));
-      await tester.pumpAndSettle();
-      expect(find.text('取消'), findsOneWidget);
-      await tester.tap(find.text('取消'));
-      await tester.pumpAndSettle();
-      expect(
-        container.read(categoryListProvider),
-        orderedEquals(beforeCategories),
-      );
-      expect(container.read(todoListProvider), orderedEquals(beforeTodos));
+  testWidgets('sidebar undo remains active after the drawer closes', (
+    tester,
+  ) async {
+    _phone(tester);
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pumpWidget(const ProviderScope(child: ToWorkApp()));
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ToWorkApp)),
+    );
+    final beforeCategories = container.read(categoryListProvider);
+    final beforeTodos = container.read(todoListProvider);
+    await tester.tap(find.byTooltip('打开菜单'));
+    await tester.pumpAndSettle();
+    final disclosure = tester.getRect(
+      find.byWidgetPredicate(
+        (widget) => widget is AppPressable && widget.semanticLabel == '收起分类',
+      ),
+    );
+    expect(disclosure.height, greaterThanOrEqualTo(44));
+    await tester.longPress(find.text('炒股'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('编辑炒股'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('删除此分类'));
+    await tester.tap(find.text('删除此分类'));
+    await tester.pumpAndSettle();
+    expect(find.text('取消'), findsOneWidget);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(categoryListProvider),
+      orderedEquals(beforeCategories),
+    );
+    expect(container.read(todoListProvider), orderedEquals(beforeTodos));
 
-      await tester.tap(find.byTooltip('编辑炒股'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('删除此分类'));
-      await tester.tap(find.text('删除此分类'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('删除'));
-      await tester.pumpAndSettle();
-      expect(
-        container.read(categoryListProvider.notifier).byId('cat_stock'),
-        isNull,
-      );
-      final undo = tester.getRect(find.byKey(const ValueKey('toast-action')));
-      await tester.tapAt(undo.topLeft + const Offset(2, 2));
-      await tester.pumpAndSettle();
-      expect(
-        container.read(categoryListProvider),
-        orderedEquals(beforeCategories),
-      );
-      expect(container.read(todoListProvider), orderedEquals(beforeTodos));
-      expect(tester.takeException(), isNull);
-    },
-  );
+    await tester.tap(find.byTooltip('编辑炒股'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('删除此分类'));
+    await tester.tap(find.text('删除此分类'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('删除'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(categoryListProvider.notifier).byId('cat_stock'),
+      isNull,
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('打开菜单').hitTestable(), findsOneWidget);
+    await tester.pump(const Duration(seconds: 20));
+    await tester.pump();
+    final undo = tester.getRect(find.byKey(const ValueKey('toast-action')));
+    await tester.tapAt(undo.topLeft + const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(categoryListProvider),
+      orderedEquals(beforeCategories),
+    );
+    expect(container.read(todoListProvider), orderedEquals(beforeTodos));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('sorting mode has an explicit entry and accessible moves', (
     tester,
@@ -185,7 +258,7 @@ void main() {
     // 拖拽手柄对读屏暴露 上移/下移 自定义操作，无需完成拖拽手势。
     // 炒股是首个根分类：越界方向（上移）不提供。
     final semantics = tester.ensureSemantics();
-    final handle = find.bySemanticsLabel('拖动排序炒股');
+    final handle = find.bySemanticsLabel('移动「炒股」');
     expect(handle, findsOneWidget);
     var node = tester.getSemantics(handle);
     var data = node.getSemanticsData();

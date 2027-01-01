@@ -20,6 +20,7 @@ class _AccountCard extends StatelessWidget {
   const _AccountCard({
     super.key,
     required this.account,
+    required this.providerName,
     required this.active,
     required this.priority,
     required this.now,
@@ -30,6 +31,7 @@ class _AccountCard extends StatelessWidget {
   });
 
   final ModelAccount account;
+  final String providerName;
   final bool active;
   final int priority;
   final DateTime now;
@@ -43,29 +45,49 @@ class _AccountCard extends StatelessWidget {
     final c = AppColors.of(context);
     final cooling = account.coolingAt(now);
     final hasQuotaApi = account.descriptor.quota != QuotaSource.none;
-    final windows = account.quota?.windows ?? const [];
-    final unavailable = !account.hasCredential || cooling;
-    final quota = account.quota;
-    final text = unavailable
+    final quota = account.quota?.currentAt(now);
+    final windows = quota?.modelWindows.toList() ?? const [];
+    final unavailable =
+        !account.hasCredential || cooling || quota?.balanceDepleted == true;
+    final text = unavailable || account.quota?.hasModelReading == true
         ? accountStatusLabel(account, now)
-        : quota?.balance != null
-        ? context.strings.balance(balanceLabel(quota!.balance!, quota.currency))
         : hasQuotaApi
         ? context.strings.quotaNotCheckedYet
         : context.strings.checkProviderConsole;
-    final model = shortModelLabel(account.profile.model);
+    final model = account.modelLabel;
+    final stack = MediaQuery.textScalerOf(context).scale(16) > 21;
+    final name = ExcludeSemantics(
+      child: Row(
+        children: [
+          Flexible(
+            child: ModelIdentityLabel(
+              provider: providerName,
+              style: AppTextStyles.subhead.copyWith(
+                fontWeight: FontWeight.w600,
+                color: c.labelPrimary,
+              ),
+            ),
+          ),
+          BillingMark(descriptor: account.descriptor),
+        ],
+      ),
+    );
     return AppPressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(18),
       semanticLabel:
-          '${account.providerLabel}，${shortModelLabel(account.profile.model)}'
-          '${context.strings.priorityBuild(active ? context.strings.inUseBuild : '', priority, accountStatusLabel(account, now))}',
+          '$providerName / $model'
+          '${context.strings.priorityBuild(active ? context.strings.inUseBuild : '', priority, account.descriptor.accessLabel)}'
+          '${account.autoRoute ? '' : context.strings.manualOnly}',
       child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 0, 3, 7),
+        padding: const EdgeInsets.fromLTRB(14, 4, 6, 12),
         decoration: BoxDecoration(
           color: c.bgPrimary,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: active ? c.accent : c.separator, width: 1),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: active ? c.labelSecondary : c.separator,
+            width: 1,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,38 +95,12 @@ class _AccountCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                BrandLogo(brand: account.iconFor(), size: 18),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          account.providerLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.footnote.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: c.labelPrimary,
-                          ),
-                        ),
-                      ),
-                      BillingMark(descriptor: account.descriptor),
-                      Flexible(
-                        child: Text(
-                          model,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.caption.copyWith(
-                            color: c.labelSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                BrandLogo(brand: account.iconFor(), size: 20),
+                const SizedBox(width: 8),
+                if (!stack) Expanded(child: name) else const Spacer(),
                 if (active)
                   Tooltip(
+                    excludeFromSemantics: true,
                     message: context.strings.inUseBuild2,
                     child: Icon(
                       LucideIcons.check,
@@ -116,56 +112,73 @@ class _AccountCard extends StatelessWidget {
                   _IconAction(
                     icon: LucideIcons.refreshCw,
                     label: context.strings.refreshQuota,
+                    accountName: providerName,
                     spinning: refreshing,
                     onTap: refreshing ? null : onRefresh,
                   ),
                 _IconAction(
                   icon: LucideIcons.ellipsis,
                   label: context.strings.moreActions,
+                  accountName: providerName,
                   onTap: onMenu,
                 ),
               ],
             ),
+            if (stack) name,
+            // Reserve the full second line for the exact model identifier.
+            ExcludeSemantics(
+              child: ModelIdentityLabel(
+                model: model,
+                style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+              ),
+            ),
+            const SizedBox(height: 6),
             Padding(
               padding: const EdgeInsets.only(right: 7),
-              child: SizedBox(
-                height:
-                    (MediaQuery.textScalerOf(context).scale(12) * 16 / 12)
-                        .ceilToDouble() +
-                    8,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: !unavailable && windows.isNotEmpty
-                      ? Row(
-                          children: [
-                            Text(
-                              context.strings.remainingBuild,
-                              style: AppTextStyles.caption.copyWith(
-                                color: c.labelSecondary,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: CompactQuotaWindows(windows: windows),
-                            ),
-                          ],
-                        )
-                      : Text(
-                          text,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTextStyles.caption.copyWith(
-                            color: unavailable || (quota?.balance ?? 1) <= 0
-                                ? c.red
-                                : c.labelSecondary,
-                          ),
-                        ),
-                ),
-              ),
+              child: !unavailable && windows.isNotEmpty
+                  ? _remaining(context, windows)
+                  : Text(
+                      text,
+                      style: AppTextStyles.caption.copyWith(
+                        color: unavailable ? c.red : c.labelSecondary,
+                      ),
+                    ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _remaining(BuildContext context, List<QuotaWindow> windows) {
+    final title = ExcludeSemantics(
+      child: Text(
+        context.strings.remainingBuild,
+        style: AppTextStyles.caption.copyWith(
+          color: AppColors.of(context).labelSecondary,
+        ),
+      ),
+    );
+    final meters = CompactQuotaWindows(windows: windows);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final caption = AppTextStyles.caption.fontSize!;
+        if (constraints.maxWidth <
+            MediaQuery.textScalerOf(context).scale(caption) * 18) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [title, const SizedBox(height: 4), meters],
+          );
+        }
+        return Row(
+          children: [
+            title,
+            const SizedBox(width: 8),
+            Expanded(child: meters),
+          ],
+        );
+      },
     );
   }
 }
@@ -174,11 +187,12 @@ class _IconAction extends StatelessWidget {
   const _IconAction({
     required this.icon,
     required this.label,
+    required this.accountName,
     required this.onTap,
     this.spinning = false,
   });
   final IconData icon;
-  final String label;
+  final String label, accountName;
   final VoidCallback? onTap;
   final bool spinning;
 
@@ -186,22 +200,26 @@ class _IconAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Tooltip(
+      excludeFromSemantics: true,
       message: label,
-      child: AppPressable(
-        onTap: onTap,
-        semanticLabel: label,
-        borderRadius: BorderRadius.circular(999),
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Center(
-            child: spinning
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Icon(icon, size: 18, color: c.labelSecondary),
+      child: Semantics(
+        container: true,
+        child: AppPressable(
+          onTap: onTap,
+          semanticLabel: context.strings.accountActionValue(label, accountName),
+          borderRadius: BorderRadius.circular(999),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
+              child: spinning
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(icon, size: 18, color: c.labelSecondary),
+            ),
           ),
         ),
       ),

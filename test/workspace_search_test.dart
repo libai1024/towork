@@ -3,9 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:towork/app/providers.dart';
+import 'package:towork/app/workspace_ui_commands.dart';
+import 'package:towork/domain/models/models.dart';
 import 'package:towork/app/workspace_state.dart';
 import 'package:towork/core/widgets/glass_surface.dart';
 import 'package:towork/features/chat/widgets/workspace_search.dart';
+import 'package:towork/features/chat/view_models/workspace_search_results.dart';
 import 'package:towork/core/todo/todo_detail_sheet.dart';
 import 'package:towork/theme/app_theme.dart';
 
@@ -59,6 +63,99 @@ Future<(GoRouter, ProviderContainer)> _mount(
 }
 
 void main() {
+  test(
+    'search previews preserve composed characters and limit long matches',
+    () {
+      const family = '👩‍👩‍👦‍👦';
+      final text = '${'前' * 50}e\u0301\n$family${'后' * 80}';
+      final snippet = searchExcerpt(
+        RegExp('👦', unicode: true).firstMatch(text)!,
+      );
+      expect(snippet.hit, family);
+      expect(snippet.before, endsWith('e\u0301 '));
+      expect(snippet.after, endsWith('…'));
+      final longText = '文' * 2000;
+      final pasted = searchExcerpt(RegExp('.+').firstMatch(longText)!);
+      expect(pasted.hit, '文' * 80);
+      expect(pasted.after, '…');
+    },
+  );
+
+  testWidgets(
+    'finds an older message by literal content and shows its context',
+    (tester) async {
+      final (_, container) = await _mount(tester);
+      final chats = container.read(sessionListProvider.notifier);
+      final stamp = DateTime.now();
+      for (final content in ['重复的 1652.00', '最新的匹配 1652.00', '对话已结束']) {
+        chats.appendMessage(
+          ChatMessage(
+            id: chats.nextMessageId(),
+            sessionId: 's2',
+            role: ChatRole.user,
+            type: ChatMessageType.text,
+            content: content,
+            createdAt: stamp,
+          ),
+        );
+      }
+      final result = find.byKey(const ValueKey('search-session-s2'));
+      await tester.enterText(find.byKey(_input), '  1652.00  ');
+      await tester.pumpAndSettle();
+      expect(result, findsOneWidget);
+      expect(
+        find.descendant(
+          of: result,
+          matching: find.textContaining('最新的匹配 1652.00', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byKey(_input), '1652.*');
+      await tester.pumpAndSettle();
+      expect(result, findsNothing);
+    },
+  );
+
+  testWidgets('task tags, steps and state distinguish repeated titles', (
+    tester,
+  ) async {
+    final (_, container) = await _mount(tester, size: const Size(320, 680));
+    final todos = container.read(todoListProvider.notifier);
+    final t1 = todos.byId('t1')!;
+    final t2 = todos.byId('t2')!;
+    const step = TodoStep(id: 'receipt', title: '查对 Invoice-A[42] 文件');
+    await container
+        .read(workspaceUiCommandsProvider)
+        .updateTodo(
+          t2.copyWith(
+            title: t1.title,
+            tags: ['急活'],
+            steps: [step],
+            status: TodoStatus.done,
+            completedAt: DateTime.now(),
+          ),
+        );
+    final t1Row = find.byKey(const ValueKey('search-todo-t1'));
+    final t2Row = find.byKey(const ValueKey('search-todo-t2'));
+    await tester.enterText(find.byKey(_input), '#急活');
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: t1Row, matching: find.text('进行中')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: t2Row, matching: find.text('已完成')),
+      findsOneWidget,
+    );
+    expect(tester.getTopLeft(t1Row).dy, lessThan(tester.getTopLeft(t2Row).dy));
+    await tester.enterText(find.byKey(_input), 'invoice-a[42]');
+    await tester.pumpAndSettle();
+    expect(t1Row, findsNothing);
+    expect(t2Row, findsOneWidget);
+    expect(find.textContaining(step.title, findRichText: true), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('mobile history fills the screen without opening the keyboard', (
     tester,
   ) async {
@@ -147,6 +244,36 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('opening a task source saves edits and dismisses both layers', (
+    tester,
+  ) async {
+    final (router, container) = await _mount(tester);
+    await tester.enterText(find.byKey(_input), '季度报告');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('search-todo-t1')));
+    await tester.pumpAndSettle();
+    final title = find
+        .descendant(
+          of: find.byType(TodoDetailSheet),
+          matching: find.byType(TextField),
+        )
+        .first;
+    await tester.enterText(title, '季度报告已校对');
+    await tester.ensureVisible(find.text('来自对话'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('来自对话'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TodoDetailSheet), findsNothing);
+    expect(find.byKey(_surface), findsNothing);
+    expect(container.read(currentSessionIdProvider), 's1');
+    expect(
+      container.read(todoListProvider.notifier).byId('t1')!.title,
+      '季度报告已校对',
+    );
+    expect(router.routeInformationProvider.value.uri.path, '/');
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'no-result empty state offers an exit action back to the conversation page',

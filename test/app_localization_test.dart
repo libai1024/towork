@@ -46,6 +46,35 @@ void main() {
       contains('1 due, 2 overdue. 设置.'),
     );
   });
+  test(
+    'destructive copy keeps the count, plural and irreversible action',
+    () async {
+      for (final language in ['en', 'zh', 'ja']) {
+        final l = await AppLocalizations.delegate.load(Locale(language));
+        final label = l.deletesAllMemoriesIncludingAiExtractedAnd;
+        final warning = {
+          'en': 'cannot be undone',
+          'zh': '不可撤销',
+          'ja': '元に戻せません',
+        }[language]!;
+        for (final n in [1, 12]) {
+          expect(label(n), contains('$n'));
+          expect(label(n), contains(warning));
+        }
+        if (language == 'en') {
+          expect(label(1), contains('1 memory.'));
+          expect(label(12), contains('12 memories.'));
+        }
+        expect(l.noMemoriesYet, isNot(l.noMatchingMemories));
+        expect(l.noTasks, isNot(l.noMatchingTasks));
+        expect(
+          l.voiceInputFailedRetry,
+          isNot(l.voiceInputFailedYourTranscriptIsSaved),
+        );
+      }
+    },
+  );
+
   test('all catalogs contain the full template and argument names', () {
     Map<String, dynamic> read(String lang) =>
         jsonDecode(File('lib/l10n/app_$lang.arb').readAsStringSync())

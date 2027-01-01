@@ -15,13 +15,15 @@ class ChatModelPickerRow extends StatelessWidget {
     this.selected = false,
     this.next = false,
     this.semanticLabel,
+    this.semanticValue,
+    this.showFullLabel = false,
   });
 
   final String label;
   final VoidCallback? onTap;
   final Widget? leading;
-  final bool selected, next;
-  final String? semanticLabel;
+  final bool selected, next, showFullLabel;
+  final String? semanticLabel, semanticValue;
 
   @override
   Widget build(BuildContext context) {
@@ -29,35 +31,37 @@ class ChatModelPickerRow extends StatelessWidget {
     final color = onTap == null ? c.labelTertiary : c.labelPrimary;
     return Semantics(
       selected: selected,
+      value: semanticValue,
       child: AppPressable(
-        minSize: 36,
-        compact: true,
+        minSize: 48,
         onTap: onTap,
         semanticLabel: semanticLabel ?? label,
         borderRadius: BorderRadius.circular(10),
         child: ExcludeSemantics(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               children: [
                 if (leading != null) ...[leading!, const SizedBox(width: 6)],
                 Expanded(
                   child: Text(
                     label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.modelLabel.copyWith(color: color),
+                    maxLines: showFullLabel ? null : 2,
+                    overflow: showFullLabel
+                        ? TextOverflow.clip
+                        : TextOverflow.ellipsis,
+                    style: AppTextStyles.menuLabel.copyWith(color: color),
                   ),
                 ),
                 if (selected) ...[
                   const SizedBox(width: 6),
-                  Icon(LucideIcons.check, size: 14, color: color),
+                  Icon(LucideIcons.check, size: 16, color: c.accentText),
                 ],
                 if (next) ...[
                   const SizedBox(width: 6),
                   Icon(
                     LucideIcons.chevronRight,
-                    size: 14,
+                    size: 16,
                     color: c.labelSecondary,
                   ),
                 ],

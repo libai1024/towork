@@ -9,6 +9,13 @@ enum TodoPriority { none, low, medium, high, urgent }
 
 enum TodoSource { ai, manual }
 
+/// A date selected without a time becomes a concrete local deadline. Never
+/// reinterpret a saved 00:00 as an unspecified time.
+DateTime defaultTodoDeadline(DateTime day, {int offset = 0}) {
+  final local = day.toLocal();
+  return DateTime(local.year, local.month, local.day + offset, 18);
+}
+
 class Todo {
   Todo({
     required this.id,
@@ -37,6 +44,7 @@ class Todo {
     required this.createdAt,
     this.updatedAt,
     this.completedAt,
+    this.cancelledAt,
   }) : steps = List.unmodifiable(steps),
        remindRules = List<RemindRule>.unmodifiable(remindRules),
        tags = List<String>.unmodifiable(tags);
@@ -79,12 +87,26 @@ class Todo {
   final DateTime createdAt;
   final DateTime? updatedAt;
   final DateTime? completedAt;
+  final DateTime? cancelledAt;
 
   bool get isActive =>
       status == TodoStatus.pending || status == TodoStatus.inProgress;
 
   bool isOverdue(DateTime now) =>
       isActive && dueAt != null && dueAt!.isBefore(now);
+
+  bool get hasRelativeReminders =>
+      remindRules.any((rule) => rule.offsetMinutes != null);
+
+  Iterable<RemindRule> get absoluteReminders =>
+      remindRules.where((rule) => rule.absoluteAt != null);
+
+  /// Explicitly clearing a deadline also removes the rules that depended on it.
+  /// Retain absolute alerts, including the original legacy reminder.
+  Todo rescheduled(DateTime? deadline) => copyWith(
+    dueAt: deadline,
+    remindRules: deadline == null ? absoluteReminders.toList() : remindRules,
+  );
 
   Todo copyWith({
     String? title,
@@ -103,6 +125,7 @@ class Todo {
     int? sortOrder,
     Object? updatedAt = _keep,
     Object? completedAt = _keep,
+    Object? cancelledAt = _keep,
   }) {
     return Todo(
       id: id,
@@ -142,6 +165,11 @@ class Todo {
       updatedAt: identical(updatedAt, _keep)
           ? this.updatedAt
           : updatedAt as DateTime?,
+      cancelledAt: (status ?? this.status) != TodoStatus.cancelled
+          ? null
+          : identical(cancelledAt, _keep)
+          ? this.cancelledAt
+          : cancelledAt as DateTime?,
       completedAt: identical(completedAt, _keep)
           ? this.completedAt
           : completedAt as DateTime?,
@@ -164,4 +192,10 @@ class RemindRule {
   final String id;
   final int? offsetMinutes;
   final DateTime? absoluteAt;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'offset_minutes': offsetMinutes,
+    'absolute_at': absoluteAt?.toUtc().toIso8601String(),
+  };
 }

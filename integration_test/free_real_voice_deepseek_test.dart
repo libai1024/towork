@@ -111,7 +111,6 @@ void main() {
         localDatabaseProvider.overrideWith((ref) async => db),
         modelSettingsServiceProvider.overrideWith((ref) async => settings),
         speechInputProvider.overrideWithValue(speech),
-        speechNetworkRouteProvider.overrideWithValue(() async => true),
       ],
     );
     addTearDown(() async {

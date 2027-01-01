@@ -56,7 +56,6 @@ private struct TodayWidgetView: View {
   }
 }
 
-@main
 struct ToWorkTodayWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "com.towork.towork.today", provider: TodayProvider()) { _ in
@@ -65,5 +64,30 @@ struct ToWorkTodayWidget: Widget {
     .configurationDisplayName(Text("widget.today"))
     .description(Text("widget.description"))
     .supportedFamilies([.systemSmall])
+  }
+}
+
+@available(iOS 18.0, *)
+struct ToWorkVoiceCaptureControl: ControlWidget {
+  static let kind = "com.towork.towork.voice-capture"
+
+  var body: some ControlWidgetConfiguration {
+    StaticControlConfiguration(kind: Self.kind) {
+      ControlWidgetButton(action: ControlCenterVoiceCaptureIntent()) {
+        Label("control.voiceCapture.title", systemImage: "mic.fill")
+      }
+    }
+    .displayName("control.voiceCapture.title")
+    .description("control.voiceCapture.description")
+  }
+}
+
+@main
+struct ToWorkWidgets: WidgetBundle {
+  var body: some Widget {
+    ToWorkTodayWidget()
+    if #available(iOS 18.0, *) {
+      ToWorkVoiceCaptureControl()
+    }
   }
 }

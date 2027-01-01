@@ -9,7 +9,9 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/app_preferences_provider.dart';
+import '../../app/chat/chat_model_selection.dart';
 import '../../app/model_settings_provider.dart';
+import '../../app/model_status_clock.dart';
 import '../../app/routes.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_pressable.dart';
@@ -17,12 +19,15 @@ import '../../core/widgets/workspace_nav_bar.dart';
 import '../../core/widgets/app_sheet.dart';
 import '../../core/widgets/app_toast.dart';
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/ai/quota.dart';
 import '../../domain/settings/model_account_service.dart';
 import '../../domain/settings/model_accounts.dart';
+import '../../domain/settings/model_settings.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../theme/app_text_styles.dart';
 import '../../core/ai/brand_logos.dart';
+import '../../core/ai/model_identity_label.dart';
 import '../../core/ai/model_failure_text.dart';
 import '../../core/ai/model_identity.dart';
 import '../../core/ai/quota_widgets.dart';
@@ -72,14 +77,23 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
   Future<void> _refresh(ModelAccount account, {bool silent = false}) async {
     if (_refreshing.contains(account.id)) return;
     final service = await _service();
-    if (service == null || !mounted) return;
+    if (service == null || !mounted || _refreshing.contains(account.id)) return;
     setState(() => _refreshing.add(account.id));
     try {
-      await service.refreshQuota(account.id);
+      await service.refreshQuota(account.id, expectedAccount: account);
       if (mounted && !silent) {
         AppToast.show(context, message: context.strings.quotaUpdated);
       }
     } catch (error) {
+      if (mounted &&
+          error is SettingsFailure &&
+          error.code == SettingsFailureCode.conflict) {
+        ref.invalidate(modelAccountsProvider);
+        if (!silent) {
+          AppToast.show(context, message: context.strings.modelAccountsChanged);
+        }
+        return;
+      }
       if (mounted && !silent) {
         AppToast.show(
           context,
@@ -103,14 +117,27 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
   }) async {
     if (_busy) return;
     final service = await _service();
-    if (service == null || !mounted) return;
+    if (service == null || !mounted || _busy) return;
     setState(() => _busy = true);
     try {
       await work(service);
       if (mounted && done != null) AppToast.show(context, message: done);
     } catch (error) {
       if (mounted) {
-        AppToast.show(context, message: describeModelSettingsError(error));
+        final stale =
+            error is SettingsFailure &&
+            error.code == SettingsFailureCode.conflict;
+        if (stale || error is ModelSelectionRestoreFailure) {
+          ref.invalidate(modelAccountsProvider);
+        }
+        AppToast.show(
+          context,
+          message: stale
+              ? context.strings.modelAccountsChanged
+              : error is ModelSelectionRestoreFailure
+              ? context.strings.couldntSwitchModelsTurnAutomaticFallbackBack
+              : describeModelSettingsError(error),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -123,22 +150,26 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
     if (target < 0 || target >= ids.length) return Future.value();
     final id = ids.removeAt(index);
     ids.insert(target, id);
-    return _run((service) => service.reorder(ids));
+    return _run((service) => service.reorder(ids, expected: snapshot));
   }
 
-  Future<void> _confirmRemove(ModelAccount account) async {
+  Future<void> _confirmRemove(
+    ModelAccountsSnapshot snapshot,
+    ModelAccount account,
+  ) async {
+    final providerName = snapshot.providerName(account);
     final c = AppColors.of(context);
     final confirmed = await AppSheet.show<bool>(
       context,
       title: context.strings.deleteThisAccount,
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(22, 0, 22, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              '${context.strings.theSettingsForAndTheKeySaved(account.providerLabel)}'
+              '${context.strings.theSettingsForAndTheKeySaved(providerName)}'
               '${context.strings.permanentlyChatHistoryIsRetained}',
               style: AppTextStyles.body.copyWith(color: c.labelSecondary),
             ),
@@ -149,7 +180,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                 label: context.strings.deleteAccount,
                 type: AppButtonType.destructive,
                 expand: true,
-                onPressed: () => Navigator.of(sheet).pop(true),
+                onPressed: () => AppSheet.finish(sheet, true),
               ),
             ),
           ],
@@ -158,7 +189,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
     );
     if (confirmed != true || !mounted) return;
     await _run(
-      (service) => service.remove(account.id),
+      (service) => service.remove(account.id, expected: snapshot),
       done: context.strings.accountDeleted,
     );
   }
@@ -166,13 +197,30 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
   void _openMenu(ModelAccountsSnapshot snapshot, int index) {
     final account = snapshot.accounts[index];
     final active = snapshot.activeId == account.id;
+    final providerName = snapshot.providerName(account);
+    final automatic = ref.read(appPreferencesSnapshotProvider).autoRoute;
     AppSheet.show<void>(
       context,
       titleLeading: BrandLogo(brand: account.iconFor()),
-      title:
-          '${account.providerLabel} ${shortModelLabel(account.profile.model)}',
-      child: Builder(
-        builder: (sheet) {
+      title: '$providerName ${account.modelLabel}',
+      titleContent: ModelIdentityLabel(
+        provider: providerName,
+        model: account.modelLabel,
+        style: AppTextStyles.title3.copyWith(
+          color: AppColors.of(context).labelPrimary,
+        ),
+        heading: true,
+      ),
+      child: Consumer(
+        builder: (sheet, menuRef, _) {
+          final current = menuRef
+              .watch(modelAccountsProvider)
+              .valueOrNull
+              ?.byId(account.id);
+          final observed = current != null && current.matchesRow(account)
+              ? current
+              : account;
+          final now = watchModelStatusTime(menuRef, [observed]);
           void close() => Navigator.of(sheet).pop();
           return SingleChildScrollView(
             child: Column(
@@ -190,25 +238,30 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                         ),
                         style: AppTextStyles.caption,
                       ),
-                      if (account.hasCredential && account.quota != null)
-                        AccountQuotaBlock(
-                          account: account,
-                          now: DateTime.now().toUtc(),
-                        ),
+                      if (observed.hasCredential && observed.quota != null)
+                        AccountQuotaBlock(account: observed, now: now),
                     ],
                   ),
                 ),
-                if (!active && account.hasCredential)
+                if ((!active || automatic) && account.hasCredential)
                   SheetOptionRow(
                     icon: LucideIcons.circleCheck,
                     title: context.strings.useThisAccount,
+                    subtitle: automatic
+                        ? context.strings.turnOffAutomaticFallbackOnSelection
+                        : null,
                     onTap: () {
                       close();
                       _run(
-                        (service) => service.activate(account.id),
-                        done: context.strings.switchedToOpenmenu(
-                          account.providerLabel,
+                        (service) => selectChatModel(
+                          accounts: service,
+                          preferences: ref.read(
+                            appPreferencesControllerProvider,
+                          ),
+                          accountId: account.id,
+                          expected: snapshot,
                         ),
+                        done: context.strings.switchedToOpenmenu(providerName),
                       );
                     },
                   ),
@@ -230,7 +283,7 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                       _refresh(account);
                     },
                   ),
-                if (account.coolingAt(DateTime.now().toUtc()))
+                if (observed.coolingAt(now))
                   SheetOptionRow(
                     icon: LucideIcons.timerReset,
                     title: context.strings.resumeAccount,
@@ -238,7 +291,10 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                     onTap: () {
                       close();
                       _run(
-                        (service) => service.clearCooldown(account.id),
+                        (service) => service.clearCooldown(
+                          account.id,
+                          expectedAccount: observed,
+                        ),
                         done: context.strings.accountResumed,
                       );
                     },
@@ -253,8 +309,11 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                   onTap: () {
                     close();
                     _run(
-                      (service) =>
-                          service.setAutoRoute(account.id, !account.autoRoute),
+                      (service) => service.setAutoRoute(
+                        account.id,
+                        !account.autoRoute,
+                        expectedAccount: account,
+                      ),
                     );
                   },
                 ),
@@ -279,9 +338,10 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                 SheetOptionRow(
                   icon: LucideIcons.trash2,
                   title: context.strings.deleteAccount,
+                  destructive: true,
                   onTap: () {
                     close();
-                    _confirmRemove(account);
+                    _confirmRemove(snapshot, account);
                   },
                 ),
               ],
@@ -305,8 +365,8 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
     final autoRoute = ref.watch(
       appPreferencesSnapshotProvider.select((p) => p.autoRoute),
     );
-    final now = DateTime.now().toUtc();
     final snapshot = accounts.valueOrNull;
+    final now = watchModelStatusTime(ref, snapshot?.accounts ?? const []);
     if (snapshot != null) _refreshOnce(snapshot);
 
     return Scaffold(
@@ -359,7 +419,12 @@ class _ModelAccountsPageState extends ConsumerState<ModelAccountsPage> {
                                   'account-${value.accounts[i].id}',
                                 ),
                                 account: value.accounts[i],
-                                active: value.activeId == value.accounts[i].id,
+                                providerName: value.providerName(
+                                  value.accounts[i],
+                                ),
+                                active:
+                                    !autoRoute &&
+                                    value.activeId == value.accounts[i].id,
                                 priority: i + 1,
                                 now: now,
                                 refreshing: _refreshing.contains(

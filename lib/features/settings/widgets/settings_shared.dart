@@ -2,19 +2,25 @@ import 'package:towork/l10n/strings.dart';
 
 import '../../../app/app_preferences_provider.dart';
 
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show Theme;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/widgets/app_switch.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/workspace_nav_bar.dart';
 import '../../../app/providers.dart';
 import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
+import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
+import 'settings_row.dart';
+
+export 'settings_row.dart';
 
 /// 设置模块共享零件（09-settings-quota.md §3）：
 /// 导航栏 / 组标题 / 分组卡片 / 设置行 / 开关 / Sheet 选项行。
@@ -46,7 +52,7 @@ class SettingsSectionTitle extends StatelessWidget {
   const SettingsSectionTitle({
     super.key,
     required this.label,
-    this.topGap = 14,
+    this.topGap = 18,
   });
 
   final String label;
@@ -55,18 +61,23 @@ class SettingsSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.pageHorizontal,
-        topGap,
-        AppSpacing.pageHorizontal,
-        AppSpacing.xxs,
-      ),
-      child: Text(
-        label,
-        style: AppTextStyles.caption.copyWith(
-          color: c.labelSecondary,
-          fontWeight: FontWeight.w600,
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    final side = AppSpacing.pageHorizontal + (ios ? 14 : 6);
+    return Semantics(
+      header: true,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          side,
+          topGap,
+          side,
+          ios ? 6 : AppSpacing.xs,
+        ),
+        child: Text(
+          label,
+          style: AppTextStyles.footnote.copyWith(
+            color: c.labelSecondary,
+            fontWeight: ios ? FontWeight.w500 : FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -85,7 +96,7 @@ class SettingsGroupCard extends StatelessWidget {
 
   final List<Widget> children;
 
-  /// Continuous settings rows share the page surface in the compact layout.
+  /// Compact rows align separators with the title after the leading icon.
   final bool flat;
 
   final double dividerIndent;
@@ -96,35 +107,43 @@ class SettingsGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.pageHorizontal),
-      decoration: flat
-          ? null
-          : ShapeDecoration(
-              color: c.bgPrimary,
-              shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-      clipBehavior: flat ? Clip.none : Clip.antiAlias,
+      margin: EdgeInsets.fromLTRB(
+        AppSpacing.pageHorizontal,
+        0,
+        AppSpacing.pageHorizontal,
+        ios ? 6 : 0,
+      ),
+      decoration: ShapeDecoration(
+        color: c.fill1,
+        shape: AppRadii.surface(
+          20,
+          side: MediaQuery.highContrastOf(context)
+              ? BorderSide(color: c.labelSecondary)
+              : BorderSide.none,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (!flat && i > 0)
+            if (i > 0)
               Container(
-                margin: EdgeInsets.only(left: dividerIndent),
-                height: 0.5,
+                margin: EdgeInsetsDirectional.only(
+                  start: flat ? 44 : dividerIndent,
+                  end: 14,
+                ),
+                height: 1 / MediaQuery.devicePixelRatioOf(context),
                 color: c.separator,
               ),
             children[i],
           ],
-          if (flat && footer == null)
-            Container(height: 0.5, color: c.separator),
           if (footer != null) ...[
             Container(height: 0.5, color: c.separator),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               child: Align(alignment: Alignment.centerLeft, child: footer!),
             ),
           ],
@@ -134,153 +153,7 @@ class SettingsGroupCard extends StatelessWidget {
   }
 }
 
-/// 设置行随内容增长，整行触控目标至少 44。
-class SettingsRow extends StatelessWidget {
-  const SettingsRow({
-    super.key,
-    this.icon,
-    this.leading,
-    required this.title,
-    this.titleWeight = FontWeight.w400,
-    this.value,
-    this.valueColor,
-    this.valueLeading,
-    this.showChevron = false,
-    this.trailing,
-    this.onTap,
-    this.enabled = true,
-    this.semanticLabel,
-    this.compact = false,
-  });
-
-  final IconData? icon;
-
-  /// 自定义左侧（头像/状态点等），优先于 [icon]。
-  final Widget? leading;
-  final String title;
-
-  /// 标题字重；用户卡行用 w500（subhead 感）。
-  final FontWeight titleWeight;
-
-  /// 右侧值（`footnote labelTertiary`）。
-  final String? value;
-  final Color? valueColor;
-  final Widget? valueLeading;
-  final bool showChevron;
-
-  /// 自定义尾部（Switch/spinner/徽标组），与 value/chevron 并存时排在最后。
-  final Widget? trailing;
-  final VoidCallback? onTap;
-  final bool enabled;
-  final String? semanticLabel;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final labelColor = enabled ? c.labelPrimary : c.labelQuaternary;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return AppPressable(
-          onTap: enabled ? onTap : null,
-          behavior: HitTestBehavior.opaque,
-          semanticLabel: semanticLabel ?? title,
-          child: Container(
-            constraints: BoxConstraints(minHeight: compact ? 44 : 48),
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 2 : AppSpacing.sm,
-              vertical: 3,
-            ),
-            child: Row(
-              children: [
-                if (leading != null) ...[
-                  leading!,
-                  const SizedBox(width: 8),
-                ] else if (icon != null) ...[
-                  Icon(
-                    icon,
-                    size: 18,
-                    color: enabled ? c.labelSecondary : c.labelQuaternary,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: Text(
-                    title,
-                    style: AppTextStyles.body.copyWith(
-                      color: labelColor,
-                      fontWeight: titleWeight,
-                    ),
-                  ),
-                ),
-                ?valueLeading,
-                if (value != null)
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: constraints.maxWidth * .4,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: Text(
-                        value!,
-                        style: AppTextStyles.footnote.copyWith(
-                          color: valueColor ?? c.labelSecondary,
-                        ),
-                        textAlign: TextAlign.end,
-                      ),
-                    ),
-                  ),
-                if (showChevron) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    LucideIcons.chevronRight,
-                    size: 16,
-                    color: c.labelQuaternary,
-                  ),
-                ],
-                ?trailing,
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Cupertino-shaped switches remain consistent on the Android preview too.
-class SettingsSwitch extends StatelessWidget {
-  const SettingsSwitch({
-    super.key,
-    required this.value,
-    required this.onChanged,
-    this.semanticLabel,
-  });
-
-  final bool value;
-
-  /// 传 null 时渲染为禁用态（行级 enabled=false）。
-  final ValueChanged<bool>? onChanged;
-  final String? semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Semantics(
-      label: semanticLabel,
-      child: CupertinoSwitch(
-        value: value,
-        onChanged: onChanged,
-        thumbColor: value ? c.onBrand : c.bgPrimary,
-        activeTrackColor: c.brand,
-        inactiveThumbColor: c.bgPrimary,
-        inactiveTrackColor: c.fill3,
-        applyTheme: false,
-      ),
-    );
-  }
-}
+typedef SettingsSwitch = AppSwitch;
 
 /// 开关行（整行点按 == 切换开关的行专用）：
 /// 把「行按钮 + CupertinoSwitch」合并成单一读屏焦点——一个带
@@ -328,9 +201,11 @@ class SettingsSwitchRow extends StatelessWidget {
         enabled: enabled,
         compact: compact,
         onTap: enabled ? () => onChanged(!value) : null,
-        trailing: SettingsSwitch(
-          value: value,
-          onChanged: enabled ? onChanged : null,
+        trailing: ExcludeFocus(
+          child: SettingsSwitch(
+            value: value,
+            onChanged: enabled ? onChanged : null,
+          ),
         ),
       ),
     );
@@ -344,9 +219,13 @@ class SheetOptionRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.subtitleColor,
+    this.subtitleMaxLines,
+    this.semanticValue,
     this.icon,
     this.leading,
     this.selected = false,
+    this.singleChoice = false,
+    this.destructive = false,
     this.locked = false,
     this.onTap,
     this.onLongPress,
@@ -357,11 +236,15 @@ class SheetOptionRow extends StatelessWidget {
 
   /// 说明文字色（如 自动执行档的 orange 警示），默认 `labelTertiary`。
   final Color? subtitleColor;
+  final int? subtitleMaxLines;
+  final String? semanticValue;
 
   /// 可选左侧线性图标（20px labelSecondary，与设置行同语法）。
   final IconData? icon;
   final Widget? leading;
   final bool selected;
+  final bool singleChoice;
+  final bool destructive;
   final bool locked;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -369,18 +252,22 @@ class SheetOptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final fg = locked ? c.labelQuaternary : c.labelPrimary;
+    final fg = locked
+        ? c.labelQuaternary
+        : destructive
+        ? c.red
+        : c.labelPrimary;
 
     return Semantics(
       selected: selected,
+      inMutuallyExclusiveGroup: singleChoice,
+      value: semanticValue,
       child: AppPressable(
         onTap: locked ? null : onTap,
         onLongPress: locked ? null : onLongPress,
         behavior: HitTestBehavior.opaque,
-        semanticLabel:
-            '$title${selected ? context.strings.current : ''}${locked ? context.strings.locked : ''}',
         child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Row(
             children: [
@@ -391,7 +278,7 @@ class SheetOptionRow extends StatelessWidget {
                 Icon(
                   icon,
                   size: 18,
-                  color: locked ? c.labelQuaternary : c.labelSecondary,
+                  color: locked || destructive ? fg : c.labelSecondary,
                 ),
                 const SizedBox(width: 8),
               ],
@@ -402,14 +289,24 @@ class SheetOptionRow extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: AppTextStyles.body.copyWith(
+                      semanticsLabel: locked
+                          ? '$title${context.strings.locked}'
+                          : null,
+                      style: AppTextStyles.rowTitle.copyWith(
                         color: fg,
-                        fontWeight: FontWeight.w500,
+                        fontWeight:
+                            Theme.of(context).platform == TargetPlatform.iOS
+                            ? FontWeight.normal
+                            : FontWeight.w500,
                       ),
                     ),
                     if (subtitle != null)
                       Text(
                         subtitle!,
+                        maxLines: subtitleMaxLines,
+                        overflow: subtitleMaxLines == null
+                            ? null
+                            : TextOverflow.ellipsis,
                         style: AppTextStyles.footnote.copyWith(
                           color: locked
                               ? c.labelQuaternary

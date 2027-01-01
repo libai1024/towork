@@ -7,6 +7,13 @@ import '../workspace/workspace_validation.dart';
 import 'recurrence_rule.dart';
 import 'recurrence_schedule.dart';
 import 'recurrence_draft.dart';
+import 'routine_plans.dart';
+import 'routine_policy.dart';
+
+export 'routine_plans.dart' show keepRoutineField;
+export 'routine_policy.dart'
+    show RoutineCatchUp, RoutineConfig, RoutinePauseInterval, RoutineSkipRecord;
+export 'routine_series_actions.dart' show RoutineRecurrencePlans;
 
 enum RecurrenceScope { current, currentAndFuture }
 
@@ -27,6 +34,7 @@ class RecurrencePlans {
     'occurrence_index': null,
     'occurrence_at': null,
   };
+  static const editableFields = _editable;
   static const _editable = {
     'steps',
     'title',
@@ -54,12 +62,22 @@ class RecurrencePlans {
   Never _invalid() =>
       throw const WorkspaceFailure(WorkspaceFailureCode.validation);
 
+  Map<String, Object?> templateFor(
+    Map<String, Object?> data,
+    String rule,
+    String zone,
+  ) => _template(data, rule, zone);
+
   Map<String, Object?> _template(
     Map<String, Object?> data,
     String rule,
     String zone,
   ) => {
-    ...data, ..._identity, 'status': 'pending', 'completed_at': null,
+    ...data,
+    ..._identity,
+    'status': 'pending',
+    'completed_at': null,
+    'cancelled_at': null,
     if (data['steps'] case final List<Object?> steps)
       'steps': [
         for (final step in steps)
@@ -94,6 +112,7 @@ class RecurrencePlans {
     required String timezone,
     required String operationId,
     required DateTime through,
+    RoutineConfig? routine,
     int limit = 64,
   }) {
     final todo = _todo(todoId);
@@ -108,6 +127,7 @@ class RecurrencePlans {
       'timezone': timezone,
       'anchor_at': todo.data['due_at'],
       'template': _template(todo.data, rule, timezone),
+      if (routine != null && !routine.isDefault) 'routine': routine.toJson(),
     };
     final first = _schedule(data).occurrences(limit: 1);
     if (first.isEmpty) _invalid();
@@ -122,6 +142,28 @@ class RecurrencePlans {
     _generate(draft, seriesId, through, limit);
     return draft.command(operationId)!;
   }
+
+  Map<String, Object?> instanceFor(
+    String seriesId,
+    RecurrenceOccurrence occurrence,
+  ) => _instance(seriesId, occurrence);
+
+  void generateInto(
+    RecurrenceDraft draft,
+    String id,
+    DateTime through,
+    int limit,
+  ) => _generate(draft, id, through, limit);
+
+  ({int? count, String? until}) effectiveEndOf(WorkspaceEntity series) =>
+      RoutinePlanOps.effectiveEnd(snapshot, series);
+
+  Set<int> truncateAt(
+    RecurrenceDraft draft,
+    WorkspaceEntity series,
+    int index, {
+    required String except,
+  }) => RoutinePlanOps.truncate(snapshot, draft, series, index, except: except);
 
   Map<String, Object?> _instance(
     String seriesId,
@@ -157,14 +199,41 @@ class RecurrencePlans {
     final series = draft.get(WorkspaceEntityKind.series, id);
     final cursor = series.data['cursor_index']! as int;
     final stop = series.data['stop_before'] as int?;
-    if (stop != null && cursor >= stop - 1) return;
-    final dates = _schedule(series.data).occurrences(
-      after: series.data['cursor_at'] == null
-          ? null
-          : DateTime.parse(series.data['cursor_at']! as String),
-      before: through,
-      limit: limit,
+    final routine = RoutineConfig.fromSeries(series.data);
+    final openPause = routine.openPause;
+    final excludedSet = (series.data['excluded_indices']! as List)
+        .cast<int>()
+        .toSet();
+    final skipsByIndex = {for (final s in routine.skips) s.index: s.reason};
+    final beforeExcludedLen = excludedSet.length;
+    final beforeSkipsLen = skipsByIndex.length;
+
+    final rawDates = (stop != null && cursor >= stop - 1)
+        ? const <RecurrenceOccurrence>[]
+        : _schedule(series.data).occurrences(
+            after: series.data['cursor_at'] == null
+                ? null
+                : DateTime.parse(series.data['cursor_at']! as String),
+            before: through,
+            limit: limit,
+          );
+    final dates = <RecurrenceOccurrence>[];
+    for (final occurrence in rawDates) {
+      if (stop != null && occurrence.index >= stop) break;
+      if (openPause != null && occurrence.index >= openPause.fromIndex) break;
+      dates.add(occurrence);
+    }
+
+    RoutinePlanOps.applyCatchUpLatest(
+      draft: draft,
+      series: series,
+      routine: routine,
+      batchDates: dates,
+      excludedSet: excludedSet,
+      skipsByIndex: skipsByIndex,
+      now: now,
     );
+
     final known = {
       for (final e in draft.entities.values.where(
         (e) => e.kind == WorkspaceEntityKind.todo && e.data['series_id'] == id,
@@ -173,12 +242,10 @@ class RecurrencePlans {
     };
     RecurrenceOccurrence? last;
     for (final occurrence in dates) {
-      if (stop != null && occurrence.index >= stop) break;
       final previous = known[_key(occurrence)];
-      // Tombstones are durable single-instance exceptions, not missing slots.
-      if ((series.data['excluded_indices']! as List).contains(
-        occurrence.index,
-      )) {
+      // Tombstones and paused intervals preserve durable slot decisions.
+      if (excludedSet.contains(occurrence.index) ||
+          routine.isPausedIndex(occurrence.index)) {
         last = occurrence;
         continue;
       }
@@ -193,10 +260,27 @@ class RecurrencePlans {
       }
       last = occurrence;
     }
-    if (last != null) {
+    final skipsChanged =
+        excludedSet.length != beforeExcludedLen ||
+        skipsByIndex.length != beforeSkipsLen;
+    if (last != null || skipsChanged) {
+      final hasRoutine =
+          series.data.containsKey('routine') || skipsByIndex.isNotEmpty;
       draft.patch(series, {
-        'cursor_at': last.dueAt.toIso8601String(),
-        'cursor_index': last.index,
+        if (last != null) ...{
+          'cursor_at': last.dueAt.toIso8601String(),
+          'cursor_index': last.index,
+        },
+        if (skipsChanged) 'excluded_indices': excludedSet.toList()..sort(),
+        if (skipsChanged && hasRoutine)
+          'routine': routine
+              .copyWith(
+                skips: [
+                  for (final k in (skipsByIndex.keys.toList()..sort()))
+                    RoutineSkipRecord(index: k, reason: skipsByIndex[k]!),
+                ],
+              )
+              .toJson(),
       });
     }
   }
@@ -238,7 +322,7 @@ class RecurrencePlans {
     final split = todo.data['occurrence_index']! as int;
     final previousStop = oldSeries.data['stop_before'] as int?;
     if (previousStop != null && split >= previousStop) _invalid();
-    final excluded = _truncate(draft, oldSeries, split, except: todo.id);
+    final excluded = truncateAt(draft, oldSeries, split, except: todo.id);
     if (patch.containsKey('repeat_rule') && patch['repeat_rule'] == null) {
       draft.patch(todo, {
         ...patch,
@@ -253,7 +337,7 @@ class RecurrencePlans {
     // An explicitly changed COUNT starts at the selected occurrence. Otherwise
     // continue the original total, even when some instances were missed/deleted.
     if (!patch.containsKey('repeat_rule') || rule == oldRule) {
-      final end = _effectiveEnd(oldSeries);
+      final end = effectiveEndOf(oldSeries);
       final parts = oldRule
           .split(';')
           .where((p) => !p.startsWith('COUNT=') && !p.startsWith('UNTIL='))
@@ -280,6 +364,15 @@ class RecurrencePlans {
       {...patch, 'repeat_rule': rule, 'repeat_timezone': zone},
       now,
     );
+    final excludedList = excluded.toList()..sort();
+    final splitRoutines = RoutinePlanOps.splitRoutine(
+      oldSeries.data,
+      split,
+      excluded,
+    );
+    if (splitRoutines.parentRoutine != null) {
+      draft.patch(oldSeries, {'routine': splitRoutines.parentRoutine});
+    }
     final data = <String, Object?>{
       ...seriesDefaults,
       'rule': rule,
@@ -288,7 +381,9 @@ class RecurrencePlans {
       'template': _template(template, rule, zone),
       'parent_id': oldSeries.id,
       'fork_index': split,
-      'excluded_indices': excluded.toList()..sort(),
+      'excluded_indices': excludedList,
+      if (splitRoutines.childRoutine != null)
+        'routine': splitRoutines.childRoutine,
     };
     final first = _schedule(data).occurrences(limit: 1);
     if (first.isEmpty) _invalid();
@@ -319,116 +414,9 @@ class RecurrencePlans {
       final index = todo.data['occurrence_index']! as int;
       final stop = owner.data['stop_before'] as int?;
       if (stop != null && index >= stop) _invalid();
-      _truncate(draft, owner, index, except: todo.id);
+      truncateAt(draft, owner, index, except: todo.id);
     }
     draft.delete(todo);
     return draft.command(operationId)!;
-  }
-
-  /// Resolve the effective ordinal end through previous splits. A later segment
-  /// may have changed COUNT or ended early; editing an earlier segment must not
-  /// silently restart a future that the user already removed.
-  ({int? count, String? until}) _effectiveEnd(WorkspaceEntity series) {
-    final stop = series.data['stop_before'] as int?;
-    if (stop == null) {
-      final rule = series.data['rule']! as String;
-      final until = rule.split(';').where((p) => p.startsWith('UNTIL='));
-      return (
-        count: RecurrenceRule.parse(rule).count,
-        until: until.isEmpty ? null : until.single,
-      );
-    }
-    final next = snapshot.series
-        .where(
-          (s) =>
-              s.data['parent_id'] == series.id &&
-              s.data['fork_index'] == stop &&
-              s.data['stop_before'] != 0,
-        )
-        .toList();
-    if (next.length > 1) _invalid();
-    if (next.isEmpty) return (count: stop, until: null);
-    final tail = _effectiveEnd(next.single);
-    return (
-      count: tail.count == null ? null : stop + tail.count!,
-      until: tail.until,
-    );
-  }
-
-  /// A later edit from an older segment also closes its successor segments;
-  /// otherwise editing before an earlier split would leave duplicate futures.
-  Set<int> _truncate(
-    RecurrenceDraft draft,
-    WorkspaceEntity series,
-    int index, {
-    required String except,
-  }) {
-    final cutoffs = <String, int>{series.id: index};
-    final offsets = <String, int>{series.id: 0};
-    var changed = true;
-    while (changed) {
-      changed = false;
-      for (final child in snapshot.series) {
-        final parentCut = cutoffs[child.data['parent_id']];
-        if (!cutoffs.containsKey(child.id) &&
-            parentCut != null &&
-            (child.data['fork_index']! as int) >= parentCut) {
-          cutoffs[child.id] = 0;
-          offsets[child.id] =
-              offsets[child.data['parent_id']]! +
-              (child.data['fork_index']! as int);
-          changed = true;
-        }
-      }
-    }
-    final excluded = <int>{};
-    for (final entry in cutoffs.entries) {
-      final item = draft.get(WorkspaceEntityKind.series, entry.key);
-      final oldStop = item.data['stop_before'] as int?;
-      final localExcluded = (item.data['excluded_indices']! as List)
-          .cast<int>()
-          .toSet();
-      // Tombstones inside the old valid range are explicit single deletions.
-      // Tombstones outside it came from an earlier split and must not cancel
-      // its successor a second time. Persist the distinction before truncating.
-      for (final record in snapshot.entities.values) {
-        if (record.kind == WorkspaceEntityKind.todo &&
-            record.isDeleted &&
-            record.data['series_id'] == item.id) {
-          final n = record.data['occurrence_index']! as int;
-          if (oldStop == null || n < oldStop) localExcluded.add(n);
-        }
-      }
-      for (final n in localExcluded) {
-        final relative = offsets[entry.key]! + n - index;
-        if (relative > 0) excluded.add(relative);
-      }
-      draft.patch(item, {
-        'stop_before': oldStop == null || entry.value < oldStop
-            ? entry.value
-            : oldStop,
-        'excluded_indices': localExcluded.toList()..sort(),
-      });
-    }
-    for (final item in snapshot.todos) {
-      final cutoff = cutoffs[item.data['series_id']];
-      if (cutoff != null &&
-          item.id != except &&
-          (item.data['occurrence_index']! as int) >= cutoff &&
-          {'done', 'cancelled'}.contains(item.data['status'])) {
-        final relative =
-            offsets[item.data['series_id']]! +
-            (item.data['occurrence_index']! as int) -
-            index;
-        if (relative > 0) excluded.add(relative);
-      }
-      if (cutoff != null &&
-          item.id != except &&
-          (item.data['occurrence_index']! as int) >= cutoff &&
-          {'pending', 'inProgress'}.contains(item.data['status'])) {
-        draft.delete(item);
-      }
-    }
-    return excluded;
   }
 }

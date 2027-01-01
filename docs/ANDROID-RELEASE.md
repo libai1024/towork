@@ -6,7 +6,7 @@
 
 | 本机配置 | Debug | Release |
 | --- | --- | --- |
-| 没有 `android/key.properties` | 使用 Android 默认调试签名 | 未签名，不会回退到调试签名 |
+| 未指定外部文件且没有 `android/key.properties` | 使用 Android 默认调试签名 | 未签名，不会回退到调试签名 |
 | 四个字段完整 | 使用 Android 默认调试签名 | 使用指定 keystore，凭据由 Android 构建工具验证 |
 | 文件存在但字段缺失或为空 | Gradle 配置失败，提示缺失字段 | Gradle 配置失败，避免误以为已配置发布签名 |
 
@@ -14,7 +14,7 @@
 
 ## 配置已有 keystore
 
-在本机创建 `android/key.properties`，将占位值替换为已有 keystore 的实际信息：
+发布机可以将配置文件放在仓库外，通过 `TOWORK_ANDROID_SIGNING_FILE` 传入绝对路径。显式配置的文件不存在、不是绝对路径或不可读时会终止构建。更新宿主不允许源码目录中有软链接。未设置该变量时，Gradle 仍读取本机的 `android/key.properties`。两种方式使用相同字段。
 
 ```properties
 storeFile=/absolute/path/to/upload-keystore.jks

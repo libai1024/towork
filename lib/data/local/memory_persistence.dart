@@ -1,13 +1,20 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
 
+import '../../domain/memory/memory_retriever.dart';
 import '../../domain/repositories/memory_persistence.dart';
 import 'app_database.dart';
+import 'memory_review_batch.dart';
+import 'memory_review_queries.dart';
+import 'memory_review_schema.dart';
+import 'memory_rules.dart';
+import 'memory_search_terms.dart';
 
-/// SQLite implementation of the FC4 memory boundary. Every mutating call runs
-/// in one transaction; epoch and pause state live in a singleton row and only
-/// ever move forward within a committed transaction.
+/// SQLite implementation of the FC4/D4 memory boundary. Every mutating call
+/// runs in one transaction; epoch and pause state live in a singleton row and
+/// only ever move forward within a committed transaction.
 class SqliteMemoryPersistence implements MemoryPersistence {
   SqliteMemoryPersistence(this._db, {DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
@@ -15,13 +22,25 @@ class SqliteMemoryPersistence implements MemoryPersistence {
   final DateTime Function() _clock;
   final Random _random = Random.secure();
 
-  static Never _fail(MemoryPersistenceFailureCode code) =>
-      throw MemoryPersistenceFailure(code);
+  static Never _fail(
+    MemoryPersistenceFailureCode code, {
+    List<MemoryItemConflict> conflicts = const [],
+  }) => throw MemoryPersistenceFailure(code, conflicts: conflicts);
 
   String _newId() =>
       'mem_${List.generate(24, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
 
   int _now() => _clock().toUtc().microsecondsSinceEpoch;
+
+  Future<T> _writeTransaction<T>(Future<T> Function() action) async {
+    await ensureMemoryReviewSchema(_db);
+    return _db.transaction(() async {
+      await _db.customStatement(
+        'UPDATE local_memory_state SET id = id WHERE 0',
+      );
+      return action();
+    });
+  }
 
   Future<({int epoch, bool paused, int updatedAt})> _state() async {
     final rows = await (_db.select(
@@ -56,74 +75,40 @@ class SqliteMemoryPersistence implements MemoryPersistence {
     return state.paused ? null : state.epoch;
   }
 
-  String _validatedContent(String content) {
-    final trimmed = content.trim();
-    if (trimmed.isEmpty ||
-        trimmed.length > 10000 ||
-        content.contains('\u0000')) {
-      _fail(MemoryPersistenceFailureCode.validation);
-    }
-    return trimmed;
-  }
-
-  String _validatedKind(String kindId) {
-    final trimmed = kindId.trim();
-    if (trimmed.isEmpty ||
-        trimmed.length > 80 ||
-        !RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(trimmed)) {
-      _fail(MemoryPersistenceFailureCode.validation);
-    }
-    return trimmed;
-  }
-
-  /// Sources must still exist when the write lands; a deleted conversation or
-  /// business row cannot author new memories.
-  Future<void> _checkSources({
-    String? messageId,
-    String? sessionId,
-    String? recordId,
-  }) async {
-    if (messageId != null) {
-      final turn = await (_db.select(
-        _db.chatTurns,
-      )..where((r) => r.inputId.equals(messageId))).getSingleOrNull();
-      if (turn == null) _fail(MemoryPersistenceFailureCode.validation);
-      if (sessionId != null && turn.sessionId != sessionId) {
-        _fail(MemoryPersistenceFailureCode.validation);
-      }
-    } else if (sessionId != null) {
-      final conversation =
-          await (_db.select(_db.chatConversations)
-                ..where((c) => c.id.equals(sessionId) & c.deletedAt.isNull()))
-              .getSingleOrNull();
-      if (conversation == null) {
-        _fail(MemoryPersistenceFailureCode.validation);
-      }
-    }
-    if (recordId != null) {
-      final row =
-          await (_db.select(_db.workDataRows)
-                ..where((r) => r.id.equals(recordId) & r.deletedAt.isNull()))
-              .getSingleOrNull();
-      if (row == null) _fail(MemoryPersistenceFailureCode.validation);
-    }
-  }
-
   @override
   Future<MemoryPersistenceWrite> remember({
     required String content,
     required String kindId,
     MemoryPersistSource? source,
+    MemoryReviewStatus? reviewStatus,
+    DateTime? occurredAt,
+    List<MemoryEntityRef> entities = const [],
     String? sourceMessageId,
     String? sourceSessionId,
     String? sourceRecordId,
+    String? sourceTodoId,
+    String? sourceCaptureId,
     double? confidence,
     DateTime? expiresAt,
+    String? topicKey,
+    String scope = 'global',
+    List<String> aliases = const [],
+    bool pinned = false,
+    MemoryVersionTarget? replaces,
     int? expectedEpoch,
-  }) => _db.transaction(() async {
+  }) => _writeTransaction(() async {
     final origin = source ?? MemoryPersistSource.manual;
-    final text = _validatedContent(content);
-    final kind = _validatedKind(kindId);
+    final initialStatus =
+        reviewStatus ??
+        (origin == MemoryPersistSource.ai
+            ? MemoryReviewStatus.pending
+            : MemoryReviewStatus.confirmed);
+    if (initialStatus == MemoryReviewStatus.discarded) {
+      _fail(MemoryPersistenceFailureCode.validation);
+    }
+    final text = validatedMemoryContent(content);
+    final kind = validatedMemoryKind(kindId);
+    final validEntities = validateMemoryEntities(entities);
     final score = confidence ?? 1;
     if (score < 0 || score > 1 || !score.isFinite) {
       _fail(MemoryPersistenceFailureCode.validation);
@@ -133,13 +118,38 @@ class SqliteMemoryPersistence implements MemoryPersistence {
     if (expectedEpoch != null && expectedEpoch != state.epoch) {
       _fail(MemoryPersistenceFailureCode.epochChanged);
     }
-    await _checkSources(
+    final resolvedSessionId = await validateMemorySources(
+      _db,
       messageId: sourceMessageId,
       sessionId: sourceSessionId,
       recordId: sourceRecordId,
+      todoId: sourceTodoId,
+      captureId: sourceCaptureId,
     );
     final id = _newId();
     final now = _now();
+    final topic = MemoryHygiene.normalizeTopicKey(topicKey);
+    final normalizedScope = MemoryHygiene.normalizeScope(scope);
+    final terms = MemoryHygiene.normalizeAliases(aliases);
+    if (replaces != null) {
+      if (initialStatus != MemoryReviewStatus.pending) {
+        _fail(MemoryPersistenceFailureCode.validation);
+      }
+      await currentMemory(_db, replaces.id, replaces.expectedVersion);
+    } else if (origin == MemoryPersistSource.ai) {
+      final duplicate = await duplicateMemory(
+        _db,
+        text: text,
+        scope: normalizedScope,
+        topic: topic,
+        now: now,
+        epoch: state.epoch,
+      );
+      if (duplicate != null) return duplicate;
+    }
+    final prior = initialStatus == MemoryReviewStatus.pending
+        ? replaces ?? await proposedReplacement(_db, normalizedScope, topic)
+        : null;
     await _db
         .into(_db.localMemories)
         .insert(
@@ -150,228 +160,139 @@ class SqliteMemoryPersistence implements MemoryPersistence {
             content: text,
             source: origin.name,
             sourceMessageId: Value(sourceMessageId),
-            sourceSessionId: Value(sourceSessionId),
+            sourceSessionId: Value(resolvedSessionId),
             sourceRecordId: Value(sourceRecordId),
             confidence: score,
+            topicKey: Value(topic),
+            scope: Value(normalizedScope),
+            aliases: Value(jsonEncode(terms)),
+            pinned: Value(pinned),
+            replacesId: Value(prior?.id),
+            replacesVersion: Value(prior?.expectedVersion),
             expiresAt: Value(expiresAt?.toUtc().microsecondsSinceEpoch),
             version: 1,
             createdAt: now,
             updatedAt: now,
           ),
         );
-    return MemoryPersistenceWrite(memoryId: id, version: 1, epoch: state.epoch);
+    await _db.customStatement(
+      'INSERT INTO memory_reviews ('
+      'memory_id, status, occurred_at, source_todo_id, source_capture_id, '
+      'reviewed_at, updated_at'
+      ') VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [
+        id,
+        initialStatus.wire,
+        occurredAt?.toUtc().microsecondsSinceEpoch,
+        sourceTodoId,
+        sourceCaptureId,
+        initialStatus == MemoryReviewStatus.confirmed ? now : null,
+        now,
+      ],
+    );
+    if (validEntities.isNotEmpty) {
+      await replaceMemoryEntities(_db, id, validEntities, now);
+    }
+    return MemoryPersistenceWrite(
+      supersededId: initialStatus == MemoryReviewStatus.confirmed
+          ? await activateMemory(
+              _db,
+              id: id,
+              scope: normalizedScope,
+              topic: topic,
+              now: now,
+            )
+          : null,
+      memoryId: id,
+      version: 1,
+      epoch: state.epoch,
+      reviewStatus: initialStatus,
+    );
   });
 
-  PersistedMemory _record(LocalMemory row) => PersistedMemory(
-    id: row.id,
-    epoch: row.epoch,
-    kindId: row.kindId,
-    content: row.content,
-    source: row.source == 'ai'
-        ? MemoryPersistSource.ai
-        : MemoryPersistSource.manual,
-    sourceMessageId: row.sourceMessageId,
-    sourceSessionId: row.sourceSessionId,
-    sourceRecordId: row.sourceRecordId,
-    confidence: row.confidence,
-    expiresAt: row.expiresAt == null
-        ? null
-        : DateTime.fromMicrosecondsSinceEpoch(row.expiresAt!, isUtc: true),
-    version: row.version,
-    createdAt: DateTime.fromMicrosecondsSinceEpoch(row.createdAt, isUtc: true),
-    updatedAt: DateTime.fromMicrosecondsSinceEpoch(row.updatedAt, isUtc: true),
-    deletedAt: row.deletedAt == null
-        ? null
-        : DateTime.fromMicrosecondsSinceEpoch(row.deletedAt!, isUtc: true),
-  );
-
   @override
-  Future<List<PersistedMemory>> list({bool includeDeleted = false}) async {
+  Future<List<PersistedMemory>> list({
+    bool includeDeleted = false,
+    bool includeSuperseded = false,
+    MemoryReviewStatus? reviewStatus,
+  }) async {
+    await ensureMemoryReviewSchema(_db);
     final query = _db.select(_db.localMemories)
       ..orderBy([(r) => OrderingTerm.desc(r.createdAt)]);
+    if (!includeSuperseded) query.where((r) => r.supersededBy.isNull());
     if (!includeDeleted) {
       query.where((r) => r.deletedAt.isNull());
     }
-    return (await query.get()).map(_record).toList();
+    final hydrated = await hydratePersistedMemories(_db, await query.get());
+    return [
+      for (final item in hydrated)
+        if ((includeDeleted ||
+                !item.isDeleted ||
+                (includeSuperseded &&
+                    item.isSuperseded &&
+                    item.deletedAt == null)) &&
+            (reviewStatus == null || item.reviewStatus == reviewStatus))
+          item,
+    ];
   }
 
-  static String _escapeLike(String value) => value
-      .replaceAll('\\', '\\\\')
-      .replaceAll('%', '\\%')
-      .replaceAll('_', '\\_');
+  @override
+  Future<List<PersistedMemory>> search(
+    String query, {
+    int limit = 20,
+    Set<String> activeScopes = const {},
+  }) async {
+    if (limit < 1 || query.trim().isEmpty) return const [];
+    final candidates = await list(reviewStatus: MemoryReviewStatus.confirmed);
+    return [
+      for (final item in MemoryRetriever.rank(
+        query: query,
+        candidates: candidates,
+        nowUtc: _clock().toUtc(),
+        activeScopes: activeScopes,
+        limit: min(limit, 50),
+      ))
+        item.memory,
+    ];
+  }
 
-  /// 代词与语气助词。带这些字的二字组合多半是跨词边界切出来的碎片
-  /// （「提醒我的」→「醒我」），只会带来误命中。只收不构成常用实词的字。
-  static const _stopCharacters = {
-    '的',
-    '了',
-    '我',
-    '你',
-    '他',
-    '她',
-    '它',
-    '们',
-    '吗',
-    '呢',
-    '吧',
-    '啊',
-    '么',
-    '很',
-    '这',
-    '那',
-  };
-
-  /// 口语里到处都是、对「这条记忆相不相关」没有区分度的二字组合。
-  /// 不剔除的话，「帮我」「明天」会把无关记忆带进每一轮对话。
-  static const _stopBigrams = {
-    '帮我',
-    '给我',
-    '我的',
-    '你的',
-    '我们',
-    '一下',
-    '一个',
-    '这个',
-    '那个',
-    '什么',
-    '怎么',
-    '今天',
-    '明天',
-    '后天',
-    '昨天',
-    '现在',
-    '时候',
-    '然后',
-    '还有',
-    '可以',
-    '需要',
-    '已经',
-    '就是',
-    '不是',
-    '没有',
-    '是不',
-    '提醒',
-    '待办',
-    '记得',
-    '记住',
-    '还记',
-    '知道',
-    '一条',
-    '一些',
-    '所有',
-    '这些',
-    '那些',
-    '的话',
-    '但是',
-    '因为',
-    '所以',
-    '如果',
-    '或者',
-    '以及',
-    '关于',
-    '进行',
-    '看看',
-    '告诉',
-    '我要',
-    '我想',
-  };
+  Future<void> recordRecall(Iterable<String> ids) =>
+      recordMemoryRecall(_db, ids, _clock());
 
   @override
-  Future<List<PersistedMemory>> search(String query, {int limit = 20}) async {
-    // Whitespace terms plus CJK bigrams: Chinese queries carry no spaces, so
-    // a whole sentence would never substring-match a stored memory.
-    final terms = <String>{};
-    for (final chunk in query.split(RegExp(r'\s+'))) {
-      final trimmed = chunk.trim();
-      if (trimmed.isEmpty) continue;
-      final runs = RegExp(r'[\u4e00-\u9fff]{2,}')
-          .allMatches(trimmed)
-          .map((m) => m.group(0)!)
-          .toList();
-      // 整句几乎不可能原样出现在记忆里；有二字组合时只用组合，
-      // 夹在中文里的英文词和型号（iPhone、A320）单独成词。
-      if (runs.isEmpty || trimmed.runes.length <= 6) {
-        terms.add(trimmed);
-      } else {
-        terms.addAll(
-          RegExp(r'[A-Za-z0-9]{2,}')
-              .allMatches(trimmed)
-              .map((m) => m.group(0)!),
-        );
-      }
-      for (final run in runs) {
-        for (var i = 0; i + 2 <= run.length; i++) {
-          final pair = run.substring(i, i + 2);
-          if (!_stopBigrams.contains(pair) &&
-              !_stopCharacters.contains(pair[0]) &&
-              !_stopCharacters.contains(pair[1])) {
-            terms.add(pair);
-          }
-        }
-      }
-    }
-    terms.removeWhere(_stopBigrams.contains);
-    if (terms.isEmpty || limit < 1) return const [];
-    // 与占位符同源截断：terms 里的 CJK bigram 可能远超 24 个，
-    // 多绑参数会让 SQLite 抛 “参数数量不匹配”，拖垮整次发送。
-    final bounded = [
-      for (final term in terms.take(24)) '%${_escapeLike(term.toLowerCase())}%',
-    ];
-    const like = "content LIKE ? ESCAPE '\\'";
-    // 先按命中的词数排，再按新旧：只沾一个词的旧记忆不该压过多词命中的。
-    final score = [
-      for (final _ in bounded) '(CASE WHEN $like THEN 1 ELSE 0 END)',
-    ].join(' + ');
-    final rows = await _db
-        .customSelect(
-          'SELECT id, epoch, kind_id, content, source, source_message_id, '
-          'source_session_id, source_record_id, confidence, expires_at, version, '
-          'created_at, updated_at, deleted_at, ($score) AS score '
-          'FROM local_memories '
-          'WHERE deleted_at IS NULL '
-          'AND (expires_at IS NULL OR expires_at > ?) '
-          'AND (${[for (final _ in bounded) like].join(' OR ')}) '
-          'ORDER BY score DESC, updated_at DESC LIMIT ?',
-          variables: [
-            for (final term in bounded) Variable.withString(term),
-            Variable.withInt(_now()),
-            for (final term in bounded) Variable.withString(term),
-            Variable.withInt(limit > 50 ? 50 : limit),
-          ],
-          readsFrom: {_db.localMemories},
-        )
-        .get();
-    return [
-      for (final row in rows)
-        PersistedMemory(
-          id: row.read<String>('id'),
-          epoch: row.read<int>('epoch'),
-          kindId: row.read<String>('kind_id'),
-          content: row.read<String>('content'),
-          source: row.read<String>('source') == 'ai'
-              ? MemoryPersistSource.ai
-              : MemoryPersistSource.manual,
-          sourceMessageId: row.readNullable<String>('source_message_id'),
-          sourceSessionId: row.readNullable<String>('source_session_id'),
-          sourceRecordId: row.readNullable<String>('source_record_id'),
-          confidence: row.read<double>('confidence'),
-          expiresAt: row.readNullable<int>('expires_at') == null
-              ? null
-              : DateTime.fromMicrosecondsSinceEpoch(
-                  row.read<int>('expires_at'),
-                  isUtc: true,
-                ),
-          version: row.read<int>('version'),
-          createdAt: DateTime.fromMicrosecondsSinceEpoch(
-            row.read<int>('created_at'),
-            isUtc: true,
-          ),
-          updatedAt: DateTime.fromMicrosecondsSinceEpoch(
-            row.read<int>('updated_at'),
-            isUtc: true,
-          ),
-        ),
-    ];
+  Future<List<PersistedMemory>> memoriesForEntity({
+    String? entityType,
+    String? entityId,
+    String? labelQuery,
+    int limit = 20,
+  }) async {
+    await ensureMemoryReviewSchema(_db);
+    return queryMemoriesForEntity(
+      _db,
+      nowUs: _now(),
+      entityType: entityType,
+      entityId: entityId,
+      labelQuery: labelQuery,
+      limit: limit,
+    );
+  }
+
+  @override
+  Future<MemorySourceTarget> resolveSource(String id) async {
+    await ensureMemoryReviewSchema(_db);
+    final row =
+        await (_db.select(_db.localMemories)..where(
+              (r) =>
+                  r.id.equals(id) &
+                  r.deletedAt.isNull() &
+                  r.supersededBy.isNull(),
+            ))
+            .getSingleOrNull();
+    if (row == null) return MemorySourceTarget.none;
+    final hydrated = await hydratePersistedMemories(_db, [row]);
+    return hydrated.isEmpty
+        ? MemorySourceTarget.none
+        : hydrated.single.sourceTarget;
   }
 
   @override
@@ -380,66 +301,95 @@ class SqliteMemoryPersistence implements MemoryPersistence {
     String? content,
     String? kindId,
     Object? expiresAt = keepMemoryExpiry,
+    Object? topicKey = keepMemoryField,
+    String? scope,
+    List<String>? aliases,
+    bool? pinned,
+    Object? occurredAt = keepMemoryOccurredAt,
+    List<MemoryEntityRef>? entities,
+    MemoryReviewStatus? reviewStatus,
+    String? sourceMessageId,
+    String? sourceSessionId,
     int? expectedVersion,
-  }) => _db.transaction(() async {
-    final row = await (_db.select(
-      _db.localMemories,
-    )..where((r) => r.id.equals(id) & r.deletedAt.isNull())).getSingleOrNull();
+    int? expectedEpoch,
+  }) => _writeTransaction(() async {
+    if (reviewStatus == MemoryReviewStatus.discarded) {
+      _fail(MemoryPersistenceFailureCode.validation);
+    }
+    final validEntities = entities == null
+        ? null
+        : validateMemoryEntities(entities);
+    final state = await _state();
+    if (state.paused) _fail(MemoryPersistenceFailureCode.paused);
+    if (expectedEpoch != null && expectedEpoch != state.epoch) {
+      _fail(MemoryPersistenceFailureCode.epochChanged);
+    }
+    final row =
+        await (_db.select(_db.localMemories)..where(
+              (r) =>
+                  r.id.equals(id) &
+                  r.deletedAt.isNull() &
+                  r.supersededBy.isNull(),
+            ))
+            .getSingleOrNull();
     if (row == null) _fail(MemoryPersistenceFailureCode.notFound);
+    final current = (await hydratePersistedMemories(_db, [row])).single;
+    if (current.isDeleted) _fail(MemoryPersistenceFailureCode.notFound);
     if (expectedVersion != null && expectedVersion != row.version) {
       _fail(MemoryPersistenceFailureCode.versionConflict);
     }
-    final state = await _state();
-    if (state.paused) _fail(MemoryPersistenceFailureCode.paused);
+
+    var nextMessageId = row.sourceMessageId;
+    var nextSessionId = row.sourceSessionId;
+    if (sourceMessageId != null || sourceSessionId != null) {
+      nextMessageId = sourceMessageId ?? nextMessageId;
+      nextSessionId = await validateMemorySources(
+        _db,
+        messageId: nextMessageId,
+        sessionId: sourceSessionId ?? nextSessionId,
+      );
+    }
+
     final nextContent = content == null
         ? row.content
-        : _validatedContent(content);
-    final nextKind = kindId == null ? row.kindId : _validatedKind(kindId);
+        : validatedMemoryContent(content);
+    final nextKind = kindId == null ? row.kindId : validatedMemoryKind(kindId);
     final nextExpiry = identical(expiresAt, keepMemoryExpiry)
         ? row.expiresAt
         : (expiresAt as DateTime?)?.toUtc().microsecondsSinceEpoch;
-    final updated =
-        await (_db.update(
-          _db.localMemories,
-        )..where((r) => r.id.equals(id) & r.version.equals(row.version))).write(
-          LocalMemoriesCompanion(
-            content: Value(nextContent),
-            kindId: Value(nextKind),
-            expiresAt: Value(nextExpiry),
-            version: Value(row.version + 1),
-            updatedAt: Value(_now()),
-          ),
-        );
-    if (updated != 1) {
-      _fail(MemoryPersistenceFailureCode.versionConflict);
-    }
-    return _record(
-      (await (_db.select(
-        _db.localMemories,
-      )..where((r) => r.id.equals(id))).getSingle()),
-    );
-  });
-
-  @override
-  Future<void> delete(
-    String id, {
-    int? expectedVersion,
-  }) => _db.transaction(() async {
-    final row = await (_db.select(
-      _db.localMemories,
-    )..where((r) => r.id.equals(id) & r.deletedAt.isNull())).getSingleOrNull();
-    if (row == null) _fail(MemoryPersistenceFailureCode.notFound);
-    if (expectedVersion != null && expectedVersion != row.version) {
-      _fail(MemoryPersistenceFailureCode.versionConflict);
-    }
-    final state = await _state();
+    final nextOccurred = identical(occurredAt, keepMemoryOccurredAt)
+        ? current.occurredAt?.toUtc().microsecondsSinceEpoch
+        : (occurredAt as DateTime?)?.toUtc().microsecondsSinceEpoch;
+    final nextStatus = reviewStatus ?? current.reviewStatus;
+    final topic = identical(topicKey, keepMemoryField)
+        ? row.topicKey
+        : MemoryHygiene.normalizeTopicKey(topicKey as String?);
+    final nextScope = scope == null
+        ? row.scope
+        : MemoryHygiene.normalizeScope(scope);
     final now = _now();
     final updated =
         await (_db.update(
           _db.localMemories,
         )..where((r) => r.id.equals(id) & r.version.equals(row.version))).write(
           LocalMemoriesCompanion(
-            deletedAt: Value(now),
+            content: Value(nextContent),
+            replacesId: nextStatus == MemoryReviewStatus.confirmed
+                ? const Value(null)
+                : const Value.absent(),
+            replacesVersion: nextStatus == MemoryReviewStatus.confirmed
+                ? const Value(null)
+                : const Value.absent(),
+            topicKey: Value(topic),
+            scope: Value(nextScope),
+            pinned: Value(pinned ?? row.pinned),
+            aliases: aliases == null
+                ? const Value.absent()
+                : Value(jsonEncode(MemoryHygiene.normalizeAliases(aliases))),
+            kindId: Value(nextKind),
+            sourceMessageId: Value(nextMessageId),
+            sourceSessionId: Value(nextSessionId),
+            expiresAt: Value(nextExpiry),
             version: Value(row.version + 1),
             updatedAt: Value(now),
           ),
@@ -447,11 +397,77 @@ class SqliteMemoryPersistence implements MemoryPersistence {
     if (updated != 1) {
       _fail(MemoryPersistenceFailureCode.versionConflict);
     }
-    await _writeState(state.epoch + 1, state.paused, now);
+    await _db.customStatement(
+      'INSERT INTO memory_reviews ('
+      'memory_id, status, occurred_at, source_todo_id, source_capture_id, '
+      'reviewed_at, updated_at'
+      ') VALUES (?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(memory_id) DO UPDATE SET '
+      'status = excluded.status, '
+      'occurred_at = excluded.occurred_at, '
+      'reviewed_at = excluded.reviewed_at, '
+      'updated_at = excluded.updated_at',
+      [
+        id,
+        nextStatus.wire,
+        nextOccurred,
+        current.sourceTodoId,
+        current.sourceCaptureId,
+        nextStatus == MemoryReviewStatus.confirmed
+            ? (current.reviewedAt?.toUtc().microsecondsSinceEpoch ?? now)
+            : null,
+        now,
+      ],
+    );
+    if (validEntities != null) {
+      await replaceMemoryEntities(_db, id, validEntities, now);
+    }
+    if (nextStatus == MemoryReviewStatus.confirmed) {
+      await activateMemory(
+        _db,
+        id: id,
+        scope: nextScope,
+        topic: topic,
+        now: now,
+        replaces: current.replaces,
+        reviewing: current.reviewStatus == MemoryReviewStatus.pending,
+      );
+    }
+    final refreshed = await (_db.select(
+      _db.localMemories,
+    )..where((r) => r.id.equals(id))).getSingle();
+    return (await hydratePersistedMemories(_db, [refreshed])).single;
   });
 
   @override
-  Future<void> clearAll({int? expectedEpoch}) => _db.transaction(() async {
+  Future<List<PersistedMemory>> reviewBatch(
+    List<MemoryVersionTarget> targets, {
+    required MemoryReviewDecision decision,
+    int? expectedEpoch,
+  }) => _writeTransaction(() async {
+    final state = await _state();
+    return executeMemoryReviewBatch(
+      _db,
+      targets: targets,
+      decision: decision,
+      expectedEpoch: expectedEpoch,
+      state: state,
+      nowUs: _now(),
+      writeState: _writeState,
+    );
+  });
+
+  @override
+  Future<void> delete(String id, {int? expectedVersion}) =>
+      _writeTransaction(() async {
+        final state = await _state();
+        final now = _now();
+        await deleteMemory(_db, id, expectedVersion, now);
+        await _writeState(state.epoch + 1, state.paused, now);
+      });
+
+  @override
+  Future<void> clearAll({int? expectedEpoch}) => _writeTransaction(() async {
     final state = await _state();
     if (expectedEpoch != null && expectedEpoch != state.epoch) {
       _fail(MemoryPersistenceFailureCode.epochChanged);
@@ -462,11 +478,18 @@ class SqliteMemoryPersistence implements MemoryPersistence {
       'version = version + 1 WHERE deleted_at IS NULL',
       variables: [Variable.withInt(now), Variable.withInt(now)],
     );
+    await _db.customStatement(
+      "UPDATE memory_reviews SET status = 'discarded', updated_at = ? "
+      "WHERE status != 'discarded'",
+      [now],
+    );
+    await _db.customStatement('DELETE FROM memory_entities');
+    await purgeMemorySearchTokens(_db);
     await _writeState(state.epoch + 1, state.paused, now);
   });
 
   @override
-  Future<void> setPaused(bool value) => _db.transaction(() async {
+  Future<void> setPaused(bool value) => _writeTransaction(() async {
     final state = await _state();
     if (state.paused == value) return;
     final now = _now();

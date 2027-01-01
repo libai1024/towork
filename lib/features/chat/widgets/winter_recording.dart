@@ -47,15 +47,7 @@ class WinterRecordingBackdrop extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                // Hide underlying messages while reading a partial transcript.
-                colors: [palette.left, palette.center, palette.left],
-                stops: const [0, .43, 1],
-              ),
-            ),
+            decoration: BoxDecoration(gradient: palette.recordingBackground),
           ),
           Positioned.fill(
             top: top,
@@ -156,6 +148,13 @@ class RecordingSurface extends StatelessWidget {
     final shape = outline ?? RoundedSuperellipseBorder(borderRadius: radius);
     final body = color ?? palette.rail;
     final shadow = dark ? Colors.black : palette.warmMarker;
+    // The active wing carries an inverse label. Keep its upper nap close to
+    // the selected color so even the brightest part remains legible.
+    final highlight = outline != null && interaction.pressed
+        ? .09
+        : dark
+        ? .32
+        : .42;
     return ReferenceFelt.buildWith(
       context,
       builder: (context, felt) => PlushEdge.around(
@@ -174,7 +173,7 @@ class RecordingSurface extends StatelessWidget {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Color.lerp(body, palette.pile, dark ? .32 : .42)!,
+                Color.lerp(body, palette.pile, highlight)!,
                 body,
                 Color.lerp(body, shadow, .09)!,
               ],

@@ -8,161 +8,261 @@ Color _levelColor(AppColors c, int level) => switch (level) {
   _ => c.brand,
 };
 
+class _HeatmapGrid extends StatefulWidget {
+  const _HeatmapGrid({required this.window, required this.onSelect});
+
+  final HeatmapWindow window;
+  final ValueChanged<DateTime> onSelect;
+
+  @override
+  State<_HeatmapGrid> createState() => _HeatmapGridState();
+}
+
+class _HeatmapGridState extends State<_HeatmapGrid>
+    with SingleTickerProviderStateMixin {
+  final _scroll = ScrollController();
+  DateTime? _selected;
+  late final AnimationController _pulse =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 160),
+        reverseDuration: AppMotion.exit,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) _pulse.reverse();
+      });
+
+  @override
+  void didUpdateWidget(_HeatmapGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.window.metric != widget.window.metric) _selected = null;
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onTap(TapUpDetails details, _HeatmapGeometry layout) {
+    final index = layout.indexAt(details.localPosition);
+    if (index == null) return;
+    final date = widget.window.dates[index];
+    if (date.isAfter(widget.window.today)) return;
+    HapticFeedback.lightImpact();
+    setState(() => _selected = date);
+    if (!MediaQuery.disableAnimationsOf(context)) _pulse.forward(from: 0);
+    widget.onSelect(date);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final words = context.strings;
+    final style = AppTextStyles.caption.copyWith(color: colors.labelSecondary);
+    final labels = [words.mon, words.wed, words.fri, words.weekdaySunday];
+    final scaler = MediaQuery.textScalerOf(context);
+    final measure = TextPainter(
+      text: TextSpan(text: labels.join(), style: style),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final layout = _HeatmapGeometry(measure.height);
+    measure.dispose();
+    final months = DateFormat.MMM(Localizations.localeOf(context).toString());
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: layout.header, right: 6),
+          child: SizedBox(
+            height: layout.height - layout.header,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [for (final text in labels) Text(text, style: style)],
+            ),
+          ),
+        ),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final fullColumns = (box.maxWidth / layout.pitch).floor();
+              final width = math.min(layout.width, fullColumns * layout.pitch);
+              return Align(
+                alignment: Alignment.centerLeft,
+                child: SizedBox(
+                  width: width,
+                  child: SingleChildScrollView(
+                    controller: _scroll,
+                    scrollDirection: Axis.horizontal,
+                    // Keep the newest week in view on first paint and when resizing.
+                    reverse: true,
+                    primary: false,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      excludeFromSemantics: true,
+                      onTapUp: (details) => _onTap(details, layout),
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          size: Size(layout.width, layout.height),
+                          painter: _HeatmapPainter(
+                            colors: colors,
+                            window: widget.window,
+                            layout: layout,
+                            style: style,
+                            scaler: scaler,
+                            months: months,
+                            viewportWidth: width,
+                            scroll: _scroll,
+                            selected: _selected,
+                            pulse: _pulse,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Row labels and cells share centers, even when system text is enlarged.
+class _HeatmapGeometry {
+  _HeatmapGeometry(this.labelHeight)
+    : pitch = math.max(12, labelHeight / 2 + 2);
+
+  final double pitch;
+  final double labelHeight;
+  double get header => labelHeight + 3;
+  double get width => HeatmapWindow.weeks * pitch;
+  double get height => header + labelHeight + 6 * pitch;
+  double get top => header + (labelHeight - pitch) / 2;
+
+  int? indexAt(Offset point) {
+    final col = (point.dx / pitch).floor();
+    final row = ((point.dy - top) / pitch).floor();
+    if (col < 0 || col >= HeatmapWindow.weeks || row < 0 || row >= 7) {
+      return null;
+    }
+    return col * 7 + row;
+  }
+
+  Rect cell(int col, int row) => Rect.fromLTWH(
+    col * pitch + 1,
+    top + row * pitch + 1,
+    pitch - 2,
+    pitch - 2,
+  );
+}
+
 class _HeatmapPainter extends CustomPainter {
   _HeatmapPainter({
     required this.colors,
-    required this.counts,
-    required this.metric,
-    required this.start,
-    required this.today,
-    required this.labelStyle,
-    required this.viewportLeft,
+    required this.window,
+    required this.layout,
+    required this.style,
+    required this.scaler,
+    required this.months,
     required this.viewportWidth,
-    this.selected,
-    this.pulse = 0,
-  });
+    required this.scroll,
+    required this.selected,
+    required this.pulse,
+  }) : super(repaint: Listenable.merge([scroll, pulse]));
 
   final AppColors colors;
-  final Map<DateTime, int> counts;
-  final HeatMetric metric;
-  final DateTime start;
-  final DateTime today;
-  final TextStyle labelStyle;
-  final double viewportLeft;
+  final HeatmapWindow window;
+  final _HeatmapGeometry layout;
+  final TextStyle style;
+  final TextScaler scaler;
+  final DateFormat months;
   final double viewportWidth;
-  final (int, int)? selected;
-
-  /// 选中格回弹插值 0→1。
-  final double pulse;
-
-  static const double cell = 10;
-  static const double gap = 2;
-  static const double pitch = cell + gap;
-  static const double padLeft = 20;
-  static const double padTop = 16;
-  static const int columns = 52;
-  static const int rows = 7;
-
-  static Size get canvasSize =>
-      Size(padLeft + columns * pitch - gap, padTop + rows * pitch - gap);
+  final ScrollController scroll;
+  final DateTime? selected;
+  final Animation<double> pulse;
 
   @override
   void paint(Canvas canvas, Size size) {
-    // 横滑时将首个可见月份的标签留在视口内，避免显示半个「月」。
-    final visibleRight = viewportLeft + viewportWidth;
-    for (var col = 0; col < columns; col++) {
-      final monday = start.add(Duration(days: col * 7));
-      final prev = col == 0 ? null : start.add(Duration(days: (col - 1) * 7));
-      if (prev == null || monday.month != prev.month) {
-        var endColumn = col + 1;
-        while (endColumn < columns &&
-            start.add(Duration(days: endColumn * 7)).month == monday.month) {
-          endColumn++;
-        }
-        final monthLeft = padLeft + col * pitch;
-        final monthRight = padLeft + endColumn * pitch;
-        if (monthRight <= viewportLeft || monthLeft >= visibleRight) continue;
-        final label = TextPainter(
-          text: TextSpan(
-            text: strings.monthPaint(monday.month),
-            style: labelStyle,
-          ),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        final left = math.max(monthLeft, viewportLeft);
-        if (left + label.width <= math.min(monthRight, visibleRight)) {
-          label.paint(canvas, Offset(left, 0));
-        }
-      }
-    }
-    // 行标签：一 / 三 / 五 / 日
-    final rowLabels = {
-      0: strings.mon,
-      2: strings.wed,
-      4: strings.fri,
-      6: strings.weekdaySunday,
-    };
-    for (final e in rowLabels.entries) {
-      _text(canvas, e.value, Offset(0, padTop + e.key * pitch - 1));
-    }
-
-    // 格子
-    final fillPaint = Paint();
-    (int, int)? selectedToDraw;
-    for (var col = 0; col < columns; col++) {
-      for (var row = 0; row < rows; row++) {
-        final date = start.add(Duration(days: col * 7 + row));
-        final rect = Rect.fromLTWH(
-          padLeft + col * pitch,
-          padTop + row * pitch,
-          cell,
-          cell,
-        );
-        final future = date.isAfter(today);
-        final count = future ? 0 : (counts[date] ?? 0);
-        fillPaint.color = future
+    final left =
+        math.max(0.0, size.width - viewportWidth) -
+        (scroll.hasClients ? scroll.offset : 0.0);
+    final right = left + viewportWidth;
+    _paintMonths(canvas, left, right);
+    final fill = Paint();
+    final first = math.max(0, (left / layout.pitch).floor());
+    final end = math.min(HeatmapWindow.weeks, (right / layout.pitch).ceil());
+    const radius = Radius.circular(AppRadii.xs);
+    for (var col = first; col < end; col++) {
+      for (var row = 0; row < 7; row++) {
+        final date = window.dates[col * 7 + row];
+        final count = window.activity[date] ?? 0;
+        fill.color = date.isAfter(window.today)
             ? colors.fill1.withValues(alpha: 0.5)
-            : _levelColor(colors, heatLevel(count, metric));
-        if (selected == (col, row)) {
-          selectedToDraw = (col, row);
-          continue;
+            : _levelColor(colors, heatLevel(count, window.metric));
+        var rect = layout.cell(col, row);
+        if (date == selected) {
+          rect = rect.inflate(
+            rect.width * 0.075 * Curves.easeOut.transform(pulse.value),
+          );
         }
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(rect, const Radius.circular(AppRadii.xs)),
-          fillPaint,
-        );
+        final cell = RRect.fromRectAndRadius(rect, radius);
+        canvas.drawRRect(cell, fill);
+        if (date == selected) {
+          canvas.drawRRect(
+            cell,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1
+              ..color = colors.labelPrimary,
+          );
+        }
       }
-    }
-    // 选中格最后绘制：1.15 倍回弹 + 0.5px labelPrimary 描边
-    if (selectedToDraw != null) {
-      final (col, row) = selectedToDraw;
-      final date = start.add(Duration(days: col * 7 + row));
-      final count = counts[date] ?? 0;
-      final base = Rect.fromLTWH(
-        padLeft + col * pitch,
-        padTop + row * pitch,
-        cell,
-        cell,
-      );
-      final scale = 1 + 0.15 * pulse;
-      final rect = Rect.fromCenter(
-        center: base.center,
-        width: cell * scale,
-        height: cell * scale,
-      );
-      final rrect = RRect.fromRectAndRadius(
-        rect,
-        const Radius.circular(AppRadii.xs),
-      );
-      canvas.drawRRect(
-        rrect,
-        Paint()..color = _levelColor(colors, heatLevel(count, metric)),
-      );
-      canvas.drawRRect(
-        rrect,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = colors.labelPrimary,
-      );
     }
   }
 
-  void _text(Canvas canvas, String text, Offset offset) {
-    final tp = TextPainter(
-      text: TextSpan(text: text, style: labelStyle),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, offset);
+  // Place the newest visible month first. Even one week of the new month
+  // gets a full label. Older months leave room for it as the grid scrolls.
+  void _paintMonths(Canvas canvas, double left, double right) {
+    DateTime monthOf(int week) =>
+        week == HeatmapWindow.weeks - 1 ? window.today : window.dates[week * 7];
+    final start = math.max(left, 0.0);
+    var limit = math.min(right, layout.width);
+    var col = (limit / layout.pitch).ceil() - 1;
+    while (col >= 0 && (col + 1) * layout.pitch > start && limit > start) {
+      final month = monthOf(col);
+      while (col > 0 && monthOf(col - 1).month == month.month) {
+        col--;
+      }
+      final label = TextPainter(
+        text: TextSpan(text: months.format(month), style: style),
+        textScaler: scaler,
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final origin = col * layout.pitch;
+      final x = math.min(math.max(start, origin + 1), limit - label.width);
+      if (x >= start && x + label.width > origin) {
+        label.paint(canvas, Offset(x, 0));
+        limit = x - 6;
+      }
+      label.dispose();
+      col--;
+    }
   }
 
   @override
   bool shouldRepaint(_HeatmapPainter old) =>
-      old.counts != counts ||
-      old.metric != metric ||
+      old.window != window ||
       old.selected != selected ||
-      old.pulse != pulse ||
-      old.viewportLeft != viewportLeft ||
       old.viewportWidth != viewportWidth ||
-      old.colors != colors;
+      old.colors != colors ||
+      old.style != style ||
+      old.scaler != scaler ||
+      old.months.locale != months.locale;
 }

@@ -87,10 +87,13 @@ class RecurrenceDraft {
           patch: next.isDeleted
               ? {}
               : {
-                  ...next.data,
+                  ...workspaceWriteFields(next.data),
                   if (old?.data.containsKey('steps') == true &&
                       !next.data.containsKey('steps'))
                     'steps': const [],
+                  if (old?.data.containsKey('routine') == true &&
+                      !next.data.containsKey('routine'))
+                    'routine': null,
                 },
         ),
       );

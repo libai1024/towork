@@ -3,11 +3,13 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
-import 'package:record/record.dart' as record;
 
 import '../../domain/speech/speech_input.dart';
 import 'offline_asr_decoder.dart';
 import 'offline_asr_model_store.dart';
+import 'pcm_recorder.dart';
+
+export 'pcm_recorder.dart';
 
 /// Resolves the engine to load now; null means no recognizer is installed.
 typedef AsrEngineLoader = Future<AsrEngineConfig?> Function();
@@ -22,6 +24,7 @@ class SherpaSpeechInput implements SpeechInput {
     OfflineAsrModelStore? store,
     Future<OfflineAsrModelStore> Function()? loadStore,
     AsrEngineLoader? loadEngine,
+    this.inspectReady,
     RecorderFactory? recorderFactory,
     AsrDecoder? decoder,
   }) : assert(store != null || loadStore != null || loadEngine != null),
@@ -44,13 +47,14 @@ class SherpaSpeechInput implements SpeechInput {
         )
       : null;
 
+  /// Diagnostics can check an existing store without installing or repairing it.
+  final Future<bool> Function()? inspectReady;
   final AsrEngineLoader _loadEngine;
   final RecorderFactory _recorderFactory;
   final AsrDecoder _decoder;
   final _events = StreamController<SpeechEvent>.broadcast(sync: true);
   _ActiveCapture? _active;
   bool _disposed = false;
-  bool _starting = false;
 
   @override
   Stream<SpeechEvent> get events => _events.stream;
@@ -64,7 +68,16 @@ class SherpaSpeechInput implements SpeechInput {
     await _decoder.warmUp(engine);
   }
 
-  Future<SpeechCapabilities> _capabilities({required bool request}) async {
+  Future<SpeechCapabilities> _capabilities({
+    required bool request,
+    bool Function()? isCurrent,
+  }) async {
+    void checkCurrent() {
+      if (_disposed || isCurrent?.call() == false) {
+        throw const SpeechFailure(SpeechFailureCode.interrupted);
+      }
+    }
+
     final supported =
         !kIsWeb &&
         const {
@@ -72,7 +85,12 @@ class SherpaSpeechInput implements SpeechInput {
           TargetPlatform.iOS,
           TargetPlatform.macOS,
         }.contains(defaultTargetPlatform);
-    final ready = supported && await _loadEngine() != null;
+    final check = inspectReady;
+    final ready =
+        supported &&
+        (!request && check != null
+            ? await check()
+            : await _loadEngine() != null);
     if (!ready || _disposed) {
       return SpeechCapabilities(
         available: false,
@@ -81,8 +99,10 @@ class SherpaSpeechInput implements SpeechInput {
         onDeviceSupported: false,
       );
     }
+    checkCurrent();
     final recorder = await _recorderFactory();
     try {
+      checkCurrent();
       return SpeechCapabilities(
         available: true,
         authorized: await recorder.hasPermission(request: request),
@@ -98,8 +118,10 @@ class SherpaSpeechInput implements SpeechInput {
   Future<SpeechCapabilities> inspect(String locale) =>
       _capabilities(request: false);
   @override
-  Future<SpeechCapabilities> prepare(String locale) =>
-      _capabilities(request: true);
+  Future<SpeechCapabilities> prepare(
+    String locale, {
+    bool Function()? isCurrent,
+  }) => _capabilities(request: true, isCurrent: isCurrent);
 
   @override
   Future<void> start(
@@ -108,36 +130,50 @@ class SherpaSpeechInput implements SpeechInput {
     required bool onDevice,
   }) async {
     if (_disposed) throw const SpeechFailure(SpeechFailureCode.unavailable);
-    if (_active != null || _starting) {
-      throw const SpeechFailure(SpeechFailureCode.busy);
-    }
-    _starting = true;
-    AsrRecorder? recorder;
-    _ActiveCapture? capture;
+    if (_active != null) throw const SpeechFailure(SpeechFailureCode.busy);
+    // A release can arrive at any await, including before the recorder exists.
+    // The identity check also keeps late completions away from a new capture.
+    final current = _active = _ActiveCapture(captureId);
     try {
       final engine = await _loadEngine();
-      if (_disposed || engine == null) {
+      if (!_current(current)) return;
+      if (engine == null) {
         throw const SpeechFailure(SpeechFailureCode.unavailable);
       }
-      recorder = await _recorderFactory();
-      if (!await recorder.hasPermission(request: false)) {
-        throw const SpeechFailure(SpeechFailureCode.permissionDenied);
-      }
-      if (_disposed) throw const SpeechFailure(SpeechFailureCode.interrupted);
-      final current = _ActiveCapture(captureId, recorder);
-      capture = current;
-      _active = current;
-      final chunks = await recorder.startPcm();
+      final recorder = await _recorderFactory();
       if (!_current(current)) {
-        await _release(current);
+        await recorder.dispose();
         return;
       }
+      current.recorder = recorder;
+      final authorized = await recorder.hasPermission(request: false);
+      if (!_current(current)) return;
+      if (!authorized) {
+        throw const SpeechFailure(SpeechFailureCode.permissionDenied);
+      }
+
+      if (recorder is InterruptibleAsrRecorder) {
+        current.interruptions = recorder.interruptions.listen(
+          (_) => _interrupt(current),
+          onError: (Object _) => _interrupt(current),
+        );
+      }
+      current.pcmRequested = true;
+      final chunks = await recorder.startPcm();
+      if (!_current(current)) return;
+      // Keep this capture on one model. Do not query the store again while
+      // feeding live audio or a cancelled warm-up can reset the next stream.
+      current.ready = _decoder.warmUp(engine);
+      unawaited(
+        current.ready.catchError((Object _) async {
+          await _fail(current, SpeechFailureCode.startFailed);
+        }),
+      );
       current.subscription = chunks.listen(
         (chunk) {
+          if (!_current(current) || current.finishing) return;
           if (current.meterClock.elapsedMilliseconds >= 90 &&
-              chunk.length >= 2 &&
-              _current(current) &&
-              !current.finishing) {
+              chunk.length >= 2) {
             current.meterClock.reset();
             final pcm = ByteData.sublistView(chunk);
             var sum = 0.0;
@@ -164,28 +200,16 @@ class SherpaSpeechInput implements SpeechInput {
         onError: (Object _) =>
             unawaited(_fail(current, SpeechFailureCode.interrupted)),
       );
-      _emit(current, SpeechEventKind.listening);
       current.limit = Timer(
         const Duration(seconds: 60),
         () => unawaited(stop(captureId)),
       );
-      // Loading can overlap recording; handle failures even before release.
-      unawaited(
-        warmUp().catchError((Object _) async {
-          await _fail(current, SpeechFailureCode.startFailed);
-        }),
-      );
+      _emit(current, SpeechEventKind.listening);
     } catch (error) {
-      if (capture != null) {
-        if (_current(capture)) _active = null;
-        await _release(capture);
-      } else {
-        await recorder?.dispose();
-      }
+      if (_current(current)) _active = null;
+      await _release(current);
       if (error is SpeechFailure) rethrow;
       throw const SpeechFailure(SpeechFailureCode.startFailed);
-    } finally {
-      _starting = false;
     }
   }
 
@@ -197,7 +221,7 @@ class SherpaSpeechInput implements SpeechInput {
   /// into the next request instead of queueing one decode per chunk.
   Future<void> _pump(_ActiveCapture capture) async {
     try {
-      final streaming = await (capture.streaming ??= _beginStream());
+      final streaming = await (capture.streaming ??= _beginStream(capture));
       while (streaming && capture.pending.length > 0 && _current(capture)) {
         final samples = capture.pending.toFloat32();
         final state = await _decoder.feedStream(samples);
@@ -219,9 +243,9 @@ class SherpaSpeechInput implements SpeechInput {
     }
   }
 
-  Future<bool> _beginStream() async {
-    await warmUp();
-    if (_disposed) return false;
+  Future<bool> _beginStream(_ActiveCapture capture) async {
+    await capture.ready;
+    if (!_current(capture)) return false;
     return _decoder.beginStream();
   }
 
@@ -234,6 +258,19 @@ class SherpaSpeechInput implements SpeechInput {
     if (_current(capture)) {
       _events.add(SpeechEvent(capture.id, kind, text: text, error: error));
     }
+  }
+
+  void _interrupt(_ActiveCapture capture) {
+    if (!_current(capture) || capture.interrupted || capture.finishing) return;
+    capture.interrupted = true;
+    if (capture.subscription == null) {
+      // Audio focus was lost while the system was opening the microphone.
+      unawaited(_fail(capture, SpeechFailureCode.interrupted));
+      return;
+    }
+    _emit(capture, SpeechEventKind.interrupted);
+    // Also close the recorder when there is no UI subscriber.
+    unawaited(stop(capture.id));
   }
 
   Future<void> _fail(_ActiveCapture capture, SpeechFailureCode error) async {
@@ -294,7 +331,9 @@ class SherpaSpeechInput implements SpeechInput {
       }
       if (!_current(capture)) return '';
     }
-    return decodeFloat32(all);
+    await capture.ready;
+    if (!_current(capture)) return '';
+    return _decoder.decode(all);
   }
 
   Future<String> decodePcm16(Uint8List pcm16) =>
@@ -310,10 +349,11 @@ class SherpaSpeechInput implements SpeechInput {
   Future<void> stop(String captureId) async {
     final capture = _active;
     if (capture == null || capture.id != captureId) return;
+    if (!capture.pcmRequested) return cancel(captureId);
     // onDone isn't guaranteed by every recorder. Explicitly finalize after stop.
     // Both paths share the finishing guard so only one decode can happen.
     try {
-      await (capture.stopping ??= capture.recorder.stopPcm());
+      await (capture.stopping ??= capture.recorder!.stopPcm());
       await _finish(capture);
     } catch (_) {
       await _fail(capture, SpeechFailureCode.interrupted);
@@ -333,14 +373,27 @@ class SherpaSpeechInput implements SpeechInput {
 
   Future<void> _releaseResources(_ActiveCapture capture) async {
     capture.limit?.cancel();
-    await capture.subscription?.cancel();
-    capture.subscription = null;
+    final recorder = capture.recorder;
+    if (recorder == null) return;
     try {
-      await (capture.stopping ??= capture.recorder.stopPcm());
-    } catch (_) {
-      // Disposal must still release the native AudioRecord on stop failure.
+      await Future.wait([
+        if (capture.interruptions case final events?) events.cancel(),
+        if (capture.subscription case final chunks?) chunks.cancel(),
+      ]);
+      capture.interruptions = null;
+      capture.subscription = null;
     } finally {
-      await capture.recorder.dispose();
+      try {
+        // The record plugin serializes startStream, stop and dispose per
+        // recorder, so a late start still has a matching stop queued.
+        if (capture.pcmRequested) {
+          await (capture.stopping ??= recorder.stopPcm());
+        }
+      } catch (_) {
+        // Disposal must still release AudioRecord on stop failure.
+      } finally {
+        await recorder.dispose();
+      }
     }
   }
 
@@ -358,41 +411,12 @@ class SherpaSpeechInput implements SpeechInput {
   }
 }
 
-abstract interface class AsrRecorder {
-  Future<bool> hasPermission({bool request = true});
-  Future<Stream<Uint8List>> startPcm();
-  Future<void> stopPcm();
-  Future<void> dispose();
-}
-
-typedef RecorderFactory = Future<AsrRecorder> Function();
-
-class RecordPcmRecorder implements AsrRecorder {
-  final _recorder = record.AudioRecorder();
-  @override
-  Future<bool> hasPermission({bool request = true}) =>
-      _recorder.hasPermission(request: request);
-  @override
-  Future<Stream<Uint8List>> startPcm() => _recorder.startStream(
-    const record.RecordConfig(
-      encoder: record.AudioEncoder.pcm16bits,
-      sampleRate: 16000,
-      numChannels: 1,
-    ),
-  );
-  @override
-  Future<void> stopPcm() async {
-    await _recorder.stop();
-  }
-
-  @override
-  Future<void> dispose() => _recorder.dispose();
-}
-
 class _ActiveCapture {
-  _ActiveCapture(this.id, this.recorder);
+  _ActiveCapture(this.id);
   final String id;
-  final AsrRecorder recorder;
+  AsrRecorder? recorder;
+  bool pcmRequested = false;
+  late Future<void> ready;
   final samples = PcmBuffer();
   final meterClock = Stopwatch()..start();
 
@@ -404,6 +428,8 @@ class _ActiveCapture {
   bool streamed = false, streamFailed = false;
   String preview = '';
   StreamSubscription<Uint8List>? subscription;
+  StreamSubscription<void>? interruptions;
+  bool interrupted = false;
   Timer? limit;
   Future<void>? stopping, releasing;
   bool finishing = false;

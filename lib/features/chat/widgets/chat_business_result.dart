@@ -32,7 +32,7 @@ class ChatBusinessResult extends ConsumerWidget {
       answer: answer?.content,
       enabled:
           ref.watch(chatAgentEnabledProvider) &&
-          !ref.watch(chatViewModelProvider).isGenerating,
+          !ref.watch(chatActivityProvider).isGenerating,
       onRequest: (text, rowId) {
         if (ref.read(currentSessionIdProvider) != message.sessionId ||
             !ref.read(chatAgentEnabledProvider)) {

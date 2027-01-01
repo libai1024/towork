@@ -8,7 +8,12 @@ import '../../../domain/models/memory.dart';
 Future<String?> showMemoryTypeSheet(
   BuildContext context,
   List<MemoryKind> kinds,
-) => AppSheet.show<String>(context, child: _TypeForm(kinds: kinds));
+) => AppSheet.show<String>(
+  context,
+  guarded: true,
+  compactForKeyboard: true,
+  child: _TypeForm(kinds: kinds),
+);
 
 class _TypeForm extends StatefulWidget {
   const _TypeForm({required this.kinds});

@@ -27,6 +27,7 @@ import '../../support/free/fake_model_gateway.dart';
 class _ChatModel implements ModelGateway {
   final requests = <ModelRequest>[];
   bool failOnce = false;
+  bool denyOnce = false;
   bool failAfterToolOnce = false;
   bool plain = false;
   String reply = '回复完成';
@@ -41,6 +42,10 @@ class _ChatModel implements ModelGateway {
     expect(apiKey, startsWith('synthetic-'));
     requests.add(request);
     await responseGate?.future;
+    if (denyOnce) {
+      denyOnce = false;
+      throw const ModelFailure(ModelFailureCode.cancelled);
+    }
     if (failAfterToolOnce && request.messages.last['role'] == 'tool') {
       failAfterToolOnce = false;
       throw const ModelFailure(ModelFailureCode.network);
@@ -308,6 +313,54 @@ void main() {
     elapsed += const Duration(seconds: 10);
     await vm.undoRun(run.id);
     expect(workspaceSession.automaticWorkDelay, const Duration(seconds: 15));
+  });
+
+  Future<void> waitForRequest() async {
+    for (var i = 0; i < 400 && model.requests.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(model.requests, isNotEmpty);
+  }
+
+  test('停止后立即发送只排队一次，等旧请求退出后提交新消息', () async {
+    model.plain = true;
+    final gate = model.responseGate = Completer<void>();
+    expect(await vm.sendPersisted('上一条', model: 'fixture'), isTrue);
+    await waitForRequest();
+    vm.cancel();
+    final next = vm.sendPersisted('接着问', model: 'fixture');
+    final duplicate = vm.sendPersisted('重复点击', model: 'fixture');
+    gate.complete();
+    expect(await next, isTrue);
+    expect(await duplicate, isFalse);
+    await _idle(vm);
+    final turns = runtime.projection.data.turns;
+    expect(turns.map((t) => t.run.status), [
+      AgentRunStatus.cancelled,
+      AgentRunStatus.succeeded,
+    ]);
+    expect(model.requests, hasLength(2));
+    expect(model.requests.last.messages.last['content'], '接着问');
+    expect(workspaceSession.automaticWorkHeld, isFalse);
+  });
+
+  test('等待停止时离开又返回原会话，暂存的发送意图作废', () async {
+    model.plain = true;
+    final gate = model.responseGate = Completer<void>();
+    expect(await vm.sendPersisted('上一条', model: 'fixture'), isTrue);
+    await waitForRequest();
+    final before = selected;
+    vm.cancel();
+    final next = vm.sendPersisted('留在草稿', model: 'fixture');
+    selected = null;
+    vm.cancel();
+    selected = before;
+    vm.cancel();
+    gate.complete();
+    expect(await next, isFalse);
+    await _idle(vm);
+    expect(runtime.projection.data.turns, hasLength(1));
+    expect(model.requests, hasLength(1));
   });
 
   test('cancelled transport releases automatic generation lease', () async {
@@ -585,6 +638,25 @@ void main() {
     expect(model.requests, hasLength(1));
   });
 
+  test('传输前撤回授权时已保存的消息保留重试入口，重启后只发一次', () async {
+    model
+      ..plain = true
+      ..denyOnce = true;
+    expect(await vm.sendPersisted('请先确认', model: ''), isTrue);
+    await _idle(vm);
+    final failed = runtime.projection.data.turns.single.run;
+    expect(failed.status, AgentRunStatus.failed);
+    expect(failed.failureCode, 'model_cancelled');
+    await reopen();
+    expect(model.requests, hasLength(1));
+    await vm.resumeRun(failed.id, retry: true);
+    await _idle(vm);
+    final result = runtime.projection.data.turns.single.run;
+    expect(result.id, failed.id);
+    expect(result.status, AgentRunStatus.succeeded);
+    expect(model.requests, hasLength(2));
+  });
+
   test(
     'retry after a committed tool receipt does not create the todo again',
     () async {
@@ -610,6 +682,45 @@ void main() {
     },
   );
 
+  test('撤销失败对话的已提交操作后，迟到的重试和模型改绑均失效', () async {
+    model.failAfterToolOnce = true;
+    await vm.sendPersisted('先提交再撤销', model: '');
+    await _idle(vm);
+    final failed = runtime.projection.data.turns.single.run;
+    expect(failed.status, AgentRunStatus.failed);
+    expect(failed.receipts, hasLength(1));
+    final before = model.requests.length;
+    await vm.undoRun(failed.id);
+    final conflict = throwsA(
+      isA<AgentFailure>().having(
+        (e) => e.code,
+        'code',
+        AgentFailureCode.conflict,
+      ),
+    );
+    await expectLater(
+      runtime.runs.rebind(
+        failed.id,
+        expectedRevision: failed.revision,
+        profile: ModelProfile(model: 'other'),
+      ),
+      conflict,
+    );
+    await expectLater(
+      runtime
+          .runner(true)
+          .retry(
+            failed.id,
+            expectedRevision: failed.revision,
+            apiKey: 'fixture',
+          ),
+      conflict,
+    );
+    expect(model.requests, hasLength(before));
+    expect((await SqliteWorkspaceCommandStore(db).load()).todos, isEmpty);
+    expect((await runtime.runs.read(failed.id)).revision, failed.revision);
+  });
+
   test('rename, one-batch undo and deletion survive reopening while retaining audit', () async {
     await vm.sendPersisted('创建并管理会话', model: '');
     await _idle(vm);
@@ -628,6 +739,54 @@ void main() {
     expect(runtime.projection.messagesOf(id), isEmpty);
     expect((await SqliteAgentRunStore(db).read(run.id)).receipts, hasLength(1));
   });
+
+  test(
+    'a late undo supersedes old receipts in follow-ups after a reopen',
+    () async {
+      model.completeAfterCreate = true;
+      expect(await vm.sendPersisted('记下并完成', model: ''), isTrue);
+      await _idle(vm);
+      final written = runtime.projection.data.turns.single.run;
+      expect(written.receipts, hasLength(2));
+      model.plain = true;
+      expect(await vm.sendPersisted('先聊点别的', model: ''), isTrue);
+      await _idle(vm);
+      await vm.undoRun(written.id);
+      await reopen();
+      expect((await SqliteWorkspaceCommandStore(db).load()).todos, isEmpty);
+
+      for (final query in ['刚才完成了哪些事', '再确认一次']) {
+        expect(await vm.sendPersisted(query, model: ''), isTrue);
+        await _idle(vm);
+        final messages = model.requests.last.messages;
+        final results = messages
+            .where((m) => m['role'] == 'tool')
+            .map((m) => jsonDecode(m['content']! as String) as JsonObject)
+            .toList();
+        expect(results.map((r) => r['operation_id']), written.receipts);
+        expect(results.map((r) => r['status']), everyElement('undone'));
+        expect(results.any((r) => r.containsKey('entity')), isFalse);
+        final notes = messages.where(
+          (m) =>
+              m['role'] == 'system' &&
+              (m['content']! as String).contains('标记为 undone'),
+        );
+        expect(notes, hasLength(1));
+      }
+      expect(
+        (await runtime.runs.read(written.id)).history,
+        written.history,
+        reason: 'the original audit remains intact',
+      );
+      selected = null;
+      expect(await vm.sendPersisted('另一段对话', model: ''), isTrue);
+      await _idle(vm);
+      expect(
+        jsonEncode(model.requests.last.messages),
+        isNot(contains('标记为 undone')),
+      );
+    },
+  );
 
   test('undo cannot overwrite later manual edits', () async {
     await vm.sendPersisted('创建', model: '');
@@ -733,7 +892,7 @@ void main() {
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      13,
+      db.schemaVersion,
     );
   });
 

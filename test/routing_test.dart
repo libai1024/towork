@@ -4,6 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:towork/shell/router.dart';
+import 'package:towork/app/navigation_requests.dart';
+import 'package:towork/app/workspace_state.dart';
+import 'package:towork/core/todo/todo_detail_sheet.dart';
+import 'package:towork/features/chat/chat_page.dart';
 import 'package:towork/app/routes.dart';
 import 'package:towork/app/providers.dart';
 import 'package:towork/domain/models/models.dart';
@@ -37,6 +41,129 @@ Future<(GoRouter, ProviderContainer)> mountRoute(
 }
 
 void main() {
+  for (final entry in [
+    'notice=first&notificationKind=morning',
+    'todayEntry=tile',
+  ]) {
+    testWidgets('外部待办入口 $entry 可按系统返回原会话，重复打开只占一页', (tester) async {
+      final (router, scope) = await mountRoute(tester, AppRoutes.home);
+      final selected = scope.read(sessionListProvider).last.id;
+      scope.read(currentSessionIdProvider.notifier).state = selected;
+      await tester.pumpAndSettle();
+      final initial = tester.state(find.byType(ChatPage));
+      final requests = scope.read(appNavigationRequestsProvider);
+      requests.go('${AppRoutes.todos}?$entry');
+      await tester.pumpAndSettle();
+      expect(find.byType(TodoListPage), findsOneWidget);
+      expect(router.canPop(), isTrue);
+      requests.go('${AppRoutes.todos}?notice=second&notificationKind=morning');
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TodoListPage>(find.byType(TodoListPage))
+            .notificationToken,
+        'second',
+      );
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(ChatPage)), same(initial));
+      expect(scope.read(currentSessionIdProvider), selected);
+      expect(router.canPop(), isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('连续提醒只显示最新待办，关闭详情和列表就回到原会话', (tester) async {
+    final (router, scope) = await mountRoute(tester, AppRoutes.home);
+    final ids = scope
+        .read(todoListProvider)
+        .take(2)
+        .map((item) => item.id)
+        .toList();
+    expect(ids, hasLength(2));
+    for (final id in ids) {
+      scope
+          .read(appNavigationRequestsProvider)
+          .go(
+            Uri(
+              path: AppRoutes.todos,
+              queryParameters: {'notificationTodo': id, 'notice': 'notice-$id'},
+            ).toString(),
+          );
+      await tester.pumpAndSettle();
+      final details = find.byType(TodoDetailSheet);
+      expect(details, findsOneWidget);
+      expect(tester.widget<TodoDetailSheet>(details).todoId, id);
+    }
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(TodoDetailSheet), findsNothing);
+    expect(find.byType(TodoListPage), findsOneWidget);
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatPage), findsOneWidget);
+    expect(router.canPop(), isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('第二条提醒先保存正在编辑的首条标题，校验不通过时保留原表单', (tester) async {
+    final (_, scope) = await mountRoute(tester, AppRoutes.home);
+    final items = scope.read(todoListProvider).take(2).toList();
+    final nav = scope.read(appNavigationRequestsProvider);
+    var token = 0;
+    void open(int i) => nav.go(
+      Uri(
+        path: AppRoutes.todos,
+        queryParameters: {
+          'notice': 'event-${++token}',
+          'notificationTodo': items[i].id,
+        },
+      ).toString(),
+    );
+    open(0);
+    await tester.pumpAndSettle();
+    final details = find.byType(TodoDetailSheet);
+    final title = find
+        .descendant(of: details, matching: find.byType(TextField))
+        .first;
+    await tester.enterText(title, '');
+    open(1);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TodoDetailSheet>(details).todoId, items.first.id);
+    expect(find.text('标题不能为空，请填写后再关闭'), findsOneWidget);
+    await tester.enterText(title, '从第一条提醒里编辑');
+    open(0);
+    open(1);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TodoDetailSheet>(details).todoId, items.last.id);
+    expect(
+      scope.read(todoListProvider.notifier).byId(items.first.id)!.title,
+      '从第一条提醒里编辑',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('冷启动收到多个平台入口，只显示最近的目标并保留首页', (tester) async {
+    final nav = AppNavigationRequests()
+      ..go('${AppRoutes.todos}?notice=ignored')
+      ..go('${AppRoutes.todos}?todayEntry=last');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appNavigationRequestsProvider.overrideWithValue(nav)],
+        child: const ToWorkApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TodoListPage>(find.byType(TodoListPage)).todayEntryToken,
+      'last',
+    );
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(ChatPage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('daily digest notification opens the current day filter', (
     tester,
   ) async {

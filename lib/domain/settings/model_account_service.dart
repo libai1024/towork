@@ -48,6 +48,7 @@ class ModelAccountService {
   /// 换了服务商或区域必须重新填 Key：Key 不会悄悄跟到另一个端点。
   Future<ModelAccountsSnapshot> save({
     String? id,
+    ModelAccount? expectedAccount,
     required ModelProfile profile,
     String? newKey,
     bool activate = false,
@@ -56,7 +57,8 @@ class ModelAccountService {
   }) => settings.exclusive(() async {
     final before = await store.readAccounts();
     final existing = id == null ? null : before.byId(id);
-    if (id != null && existing == null) {
+    if ((id != null && existing == null) ||
+        (expectedAccount != null && !expectedAccount.matchesEditor(existing))) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
     }
     final key = newKey?.trim();
@@ -71,54 +73,74 @@ class ModelAccountService {
     if (key == null && (existing == null || endpointChanged)) {
       throw const SettingsFailure(SettingsFailureCode.missingKey);
     }
-    var reference = existing?.credentialRef;
-    if (key != null) {
-      reference = ModelSettingsService.newCredentialReference();
-      // 先登记待清理，再跨越非事务的安全存储：中途崩溃也不会留下孤儿 Key。
-      await settings.store.stageCredential(reference);
-      try {
-        await settings.vault.write(reference, key);
-      } catch (_) {
-        await settings.sweepCredentials();
-        rethrow;
-      }
-    }
-    final account = ModelAccount(
-      id: existing?.id ?? _newId(),
-      profile: profile,
-      display: profile.product == ProviderKind.custom
-          ? display ?? existing?.display ?? const ModelDisplay.empty()
-          : const ModelDisplay.empty(),
-      credentialRef: reference,
-      position: existing?.position ?? before.accounts.length,
-      autoRoute: autoRoute ?? existing?.autoRoute ?? true,
-      // 换了 Key 或端点，旧的冷却与额度不再适用。
-      cooldownUntil: key == null ? existing?.cooldownUntil : null,
-      cooldownReason: key == null ? existing?.cooldownReason : null,
-      quota: key == null && !endpointChanged ? existing?.quota : null,
+    final saved = await settings.withCredential(
+      previous: existing?.credentialRef,
+      replacement: key,
+      commit: (reference) {
+        final account = ModelAccount(
+          id: existing?.id ?? _newId(),
+          profile: profile,
+          display: profile.product == ProviderKind.custom
+              ? display ?? existing?.display ?? const ModelDisplay.empty()
+              : const ModelDisplay.empty(),
+          credentialRef: reference,
+          position: existing?.position ?? before.accounts.length,
+          autoRoute: autoRoute ?? existing?.autoRoute ?? true,
+        );
+        return store.saveAccount(
+          account,
+          expectedAccount: existing,
+          updateDisplay: display != null,
+          // A migrated configuration without a key is not a usable account.
+          activate:
+              activate ||
+              !before.hasCredentials ||
+              (existing == null && before.active == null),
+          expectedVersion: before.configuration.version,
+        );
+      },
     );
-    try {
-      await store.saveAccount(
-        account,
-        updateDisplay: display != null,
-        // 第一个账户自动成为当前账户。
-        activate: activate || before.accounts.isEmpty || before.active == null,
-        expectedVersion: before.configuration.version,
-      );
-    } catch (_) {
-      await settings.sweepCredentials();
-      rethrow;
-    }
     await settings.sweepCredentials();
-    return store.readAccounts();
+    return saved;
   });
 
   /// 切换当前账户，可同时换模型。已经是当前且模型未变时不做任何事。
-  Future<ModelAccountsSnapshot> activate(String id, {String? model}) =>
-      settings.exclusive(() => _activate(id, model: model));
+  Future<ModelAccountsSnapshot> activate(
+    String id, {
+    String? model,
+    bool? disableThinking,
+    ModelAccountsSnapshot? expected,
+  }) => settings.exclusive(
+    () => _activate(
+      id,
+      model: model,
+      disableThinking: disableThinking,
+      expected: expected,
+    ),
+  );
 
-  Future<ModelAccountsSnapshot> _activate(String id, {String? model}) async {
-    final before = await store.readAccounts();
+  /// Acquire the settings queue before the database transaction, so an
+  /// earlier edit can finish its own write without waiting for this selection.
+  Future<void> selectManual(
+    String id, {
+    required int preferenceVersion,
+    ModelAccountsSnapshot? expected,
+    String? model,
+  }) => settings.exclusive(
+    () => store.commitSelection<void>(() async {
+      await _activate(id, model: model, expected: expected);
+    }, manualAtVersion: preferenceVersion),
+  );
+
+  Future<ModelAccountsSnapshot> _activate(
+    String id, {
+    String? model,
+    bool? disableThinking,
+    ModelAccountsSnapshot? expected,
+    ModelAccountsSnapshot? checked,
+  }) async {
+    final before = checked ?? await store.readAccounts();
+    if (expected != null) before.requireUnchanged(expected);
     final account = before.byId(id);
     if (account == null) {
       throw const SettingsFailure(SettingsFailureCode.conflict);
@@ -127,70 +149,72 @@ class ModelAccountService {
       throw const SettingsFailure(SettingsFailureCode.missingKey);
     }
     final nextModel = model?.trim();
-    final changed = nextModel != null && nextModel != account.profile.model;
+    final changed =
+        (nextModel != null && nextModel != account.profile.model) ||
+        (disableThinking != null &&
+            disableThinking != account.profile.disableThinking);
     if (before.activeId == id && !changed) return before;
     return store.saveAccount(
       changed
           ? account.copyWith(
-              profile: account.profile.copyWith(model: nextModel),
+              profile: account.profile.copyWith(
+                model: nextModel,
+                disableThinking: disableThinking,
+              ),
             )
           : account,
+      expectedAccount: account,
       activate: true,
       expectedVersion: before.configuration.version,
     );
   }
 
-  Future<ModelAccountsSnapshot> setAutoRoute(String id, bool enabled) =>
-      settings.exclusive(() async {
-        final before = await store.readAccounts();
-        final account = before.byId(id);
-        if (account == null) {
-          throw const SettingsFailure(SettingsFailureCode.conflict);
-        }
-        return store.saveAccount(
-          account.copyWith(autoRoute: enabled),
-          activate: false,
-          expectedVersion: before.configuration.version,
-        );
-      });
+  Future<ModelAccountsSnapshot> setAutoRoute(
+    String id,
+    bool enabled, {
+    ModelAccount? expectedAccount,
+  }) => settings.exclusive(() async {
+    final before = await store.readAccounts();
+    final account = before.byId(id);
+    if (account == null ||
+        (expectedAccount != null && !account.matchesRow(expectedAccount))) {
+      throw const SettingsFailure(SettingsFailureCode.conflict);
+    }
+    if (account.autoRoute == enabled) return before;
+    return store.saveAccount(
+      account.copyWith(autoRoute: enabled),
+      expectedAccount: account,
+      activate: false,
+      expectedVersion: before.configuration.version,
+    );
+  });
 
-  /// 按给定顺序重排优先级。未列出的账户保持相对顺序排在后面。
-  Future<ModelAccountsSnapshot> reorder(List<String> ids) =>
-      settings.exclusive(() async {
-        var snapshot = await store.readAccounts();
-        final ordered = [
-          for (final id in ids) ?snapshot.byId(id),
-          for (final account in snapshot.accounts)
-            if (!ids.contains(account.id)) account,
-        ];
-        for (var index = 0; index < ordered.length; index++) {
-          if (ordered[index].position == index) continue;
-          snapshot = await store.saveAccount(
-            ordered[index].copyWith(position: index),
-            activate: false,
-            expectedVersion: snapshot.configuration.version,
-          );
-        }
-        return snapshot;
-      });
+  /// 按给定顺序重排优先级。进入写入队列前就固定调用者选定的顺序。
+  Future<ModelAccountsSnapshot> reorder(
+    List<String> ids, {
+    ModelAccountsSnapshot? expected,
+  }) {
+    final order = List<String>.unmodifiable(ids);
+    return settings.exclusive(
+      () async => store.reorderAccounts(
+        order,
+        expected: expected ?? await store.readAccounts(),
+      ),
+    );
+  }
 
-  /// 删除账户及其 Key。删掉当前账户后，自动改用下一个有 Key 的账户。
-  Future<ModelAccountsSnapshot> remove(String id) =>
-      settings.exclusive(() async {
-        final before = await store.readAccounts();
-        var after = await store.removeAccount(
-          id,
-          expectedVersion: before.configuration.version,
-        );
-        if (after.active == null) {
-          final fallback = after.accounts
-              .where((account) => account.hasCredential)
-              .firstOrNull;
-          if (fallback != null) after = await _activate(fallback.id);
-        }
-        await settings.sweepCredentials();
-        return after;
-      });
+  Future<ModelAccountsSnapshot> remove(
+    String id, {
+    ModelAccountsSnapshot? expected,
+  }) => settings.exclusive(() async {
+    final after = await store.removeAccount(
+      id,
+      expected: expected ?? await store.readAccounts(),
+      now: _clock(),
+    );
+    await settings.sweepCredentials();
+    return after;
+  });
 
   Future<String> _secret(ModelAccount account) async {
     final reference = account.credentialRef;
@@ -295,7 +319,10 @@ class ModelAccountService {
   }
 
   /// 向服务商查询额度并缓存。没有额度接口的服务商抛 configuration。
-  Future<QuotaSnapshot> refreshQuota(String id) async {
+  Future<QuotaSnapshot> refreshQuota(
+    String id, {
+    ModelAccount? expectedAccount,
+  }) async {
     final gateway = quotas;
     if (gateway == null) {
       throw const ModelFailure(ModelFailureCode.configuration);
@@ -305,6 +332,7 @@ class ModelAccountService {
       if (account == null) {
         throw const SettingsFailure(SettingsFailureCode.conflict);
       }
+      account.requireObservationTarget(expectedAccount);
       return (account, await _secret(account));
     });
     final now = _clock();
@@ -313,26 +341,49 @@ class ModelAccountService {
       apiKey: secret,
       now: now,
     );
-    await store.recordQuota(id, quota);
-    // 额度有余量说明之前的「额度用尽」冷却已经过期。
-    if (!quota.exhausted && account.coolingAt(now)) {
-      await store.recordCooldown(id);
+    // A request can cross a reset. Do not replace a usable cache or lift
+    // a cooldown when no returned reading still applies.
+    final current = quota.currentAt(_clock());
+    if (!current.hasModelReading) {
+      throw const ModelFailure(ModelFailureCode.protocol);
     }
-    return quota;
+    return store.recordQuota(
+      id,
+      current,
+      queried: account,
+      releaseQuotaCooldown:
+          account.coolingAt(now) &&
+          ModelRouter.isQuotaReason(account.cooldownReason),
+    );
   }
 
-  /// 一次失败后让账户暂停。有额度缓存且给出重置时间时，冷却到重置为止。
-  Future<void> penalize(String id, FailoverAdvice advice) async {
+  /// 只有额度不足遵循额度窗口的重置时间。其他故障各自冷却。
+  Future<void> penalize(
+    String id,
+    FailoverAdvice advice, {
+    ModelAccount? expectedAccount,
+  }) async {
     final now = _clock();
     final account = (await store.readAccounts()).byId(id);
     if (account == null) return;
+    account.requireObservationTarget(expectedAccount, checkCooldown: true);
     var until = now.add(advice.cooldown);
-    final recovers = account.quota?.recoversAt;
-    if (recovers != null && recovers.isAfter(now)) until = recovers;
-    await store.recordCooldown(id, until: until, reason: advice.reason);
+    final recovers = account.quota?.currentAt(now).recoversAt;
+    if (ModelRouter.isQuotaReason(advice.reason) &&
+        recovers != null &&
+        recovers.isAfter(now)) {
+      until = recovers;
+    }
+    await store.recordCooldown(
+      id,
+      until: until,
+      reason: advice.reason,
+      expectedAccount: account,
+    );
   }
 
-  Future<void> clearCooldown(String id) => store.recordCooldown(id);
+  Future<void> clearCooldown(String id, {ModelAccount? expectedAccount}) =>
+      store.recordCooldown(id, expectedAccount: expectedAccount);
 
   /// 路由：挑一个能用的账户并切换过去，返回它的运行凭据。
   ///
@@ -341,26 +392,58 @@ class ModelAccountService {
   Future<RouteSwitch?> route({
     bool needsVision = false,
     Set<String> exclude = const {},
+    int? expectedVersion,
+    bool requireAutomatic = false,
+    ModelCancellation? cancellation,
+    Future<bool> Function()? canActivate,
   }) => settings.exclusive(() async {
-    final snapshot = await store.readAccounts();
-    final ranked = ModelRouter.candidates(
-      snapshot.accounts,
-      now: _clock(),
-      needsVision: needsVision,
-      exclude: exclude,
-    );
-    for (final account in ranked) {
-      final String secret;
+    final skipped = {...exclude};
+    final secrets = <String, String>{};
+    ModelAccountsSnapshot? initial;
+    // Each pass either returns or reads one previously untried account.
+    // Do not hold a database transaction open during a vault read.
+    while (cancellation?.isCancelled != true) {
+      ModelAccount? needsKey;
+      final result = await store.commitSelection<RouteSwitch?>(() async {
+        final current = await store.readAccounts();
+        if (expectedVersion != null &&
+            current.configuration.version != expectedVersion) {
+          throw const SettingsFailure(SettingsFailureCode.conflict);
+        }
+        // Cosmetic edits and quota observations may race with this read.
+        // Connection, priority and manual routing changes require a new send.
+        if (initial != null) {
+          current.requireUnchanged(initial!, includeDisplay: false);
+        }
+        initial ??= current;
+        final winner = ModelRouter.candidates(
+          current.accounts,
+          now: _clock(),
+          needsVision: needsVision,
+          exclude: skipped,
+        ).firstOrNull;
+        if (winner == null || cancellation?.isCancelled == true) return null;
+        final secret = secrets[winner.id];
+        if (secret == null) {
+          needsKey = winner;
+          return null;
+        }
+        // Run the caller's local guard in the same transaction as activation.
+        if (canActivate != null && !await canActivate()) return null;
+        if (cancellation?.isCancelled == true) return null;
+        final after = await _activate(winner.id, checked: current);
+        return RouteSwitch(
+          after.byId(winner.id)!,
+          ModelRuntimeCredential(after.configuration, secret),
+        );
+      }, requireAutomatic: requireAutomatic);
+      final account = needsKey;
+      if (account == null) return result;
       try {
-        secret = await _secret(account);
+        secrets[account.id] = await _secret(account);
       } on SettingsFailure {
-        continue;
+        skipped.add(account.id);
       }
-      final after = await _activate(account.id);
-      return RouteSwitch(
-        after.byId(account.id)!,
-        ModelRuntimeCredential(after.configuration, secret),
-      );
     }
     return null;
   });

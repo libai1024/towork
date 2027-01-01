@@ -16,6 +16,11 @@ class MainFlutterWindow: NSWindow {
     self.center()
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    FlutterMethodChannel(name: "towork/time-zone", binaryMessenger: flutterViewController.engine.binaryMessenger)
+      .setMethodCallHandler { call, result in
+        guard call.method == "current" else { result(FlutterMethodNotImplemented); return }
+        result(TimeZone.autoupdatingCurrent.identifier)
+      }
     FlutterMethodChannel(name: "towork/apple-distribution", binaryMessenger: flutterViewController.engine.binaryMessenger)
       .setMethodCallHandler { [weak self] call, result in
         guard let window = self else { result(false); return }

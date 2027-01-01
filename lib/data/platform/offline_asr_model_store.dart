@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
+import 'offline_asr_install.dart';
+
 /// 资产字节加载器（app 层注入 rootBundle.load，data 层不依赖 services）。
 typedef AssetByteLoader = Future<ByteData> Function(String assetPath);
 
@@ -12,6 +14,14 @@ typedef AssetByteLoader = Future<ByteData> Function(String assetPath);
 typedef AssetFileCopier = Future<void> Function(
   String assetPath,
   String targetPath,
+);
+
+/// Resolves a read-only file in the app bundle only after the platform has
+/// checked its size and SHA-256 against the pinned manifest.
+typedef VerifiedSpeechAsset = Future<String?> Function(
+  String asset,
+  int bytes,
+  String sha256,
 );
 
 enum AsrModelFamily { senseVoice, sileroVad }
@@ -23,6 +33,7 @@ class AsrModelSpec {
     required this.family,
     required this.files,
     required this.modelFile,
+    this.sha256 = const {},
     this.tokensFile,
     this.repo,
     this.assetDir,
@@ -32,6 +43,7 @@ class AsrModelSpec {
   final String id;
   final AsrModelFamily family;
   final Map<String, int> files;
+  final Map<String, String> sha256;
   final String modelFile;
   final String? tokensFile;
 
@@ -55,6 +67,12 @@ class AsrModelSpec {
     modelFile: 'model.int8.onnx',
     tokensFile: 'tokens.txt',
     files: {'model.int8.onnx': 239233841, 'tokens.txt': 315894},
+    sha256: {
+      'model.int8.onnx':
+          'c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51',
+      'tokens.txt':
+          'f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc',
+    },
   );
 
   /// 早期版本随包的 Paraformer 安装目录；升级后清理以回收约 78MB。
@@ -67,6 +85,10 @@ class AsrModelSpec {
     assetDir: 'assets/asr/silero-vad',
     modelFile: 'silero_vad.onnx',
     files: {'silero_vad.onnx': 643854},
+    sha256: {
+      'silero_vad.onnx':
+          '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6',
+    },
   );
 }
 
@@ -108,29 +130,63 @@ class OfflineAsrModelStore {
   Map<String, int> get _expectedBytes => spec.files;
 
   Directory get _dir => Directory('${root.path}/asr-model/${spec.id}');
-  String get modelPath => '${_dir.path}/${spec.modelFile}';
-  String get tokensPath =>
-      spec.tokensFile == null ? '' : '${_dir.path}/${spec.tokensFile}';
+  Map<String, String>? _bundle;
+  bool get usesBundledFiles => _bundle != null;
 
-  bool get isReady {
-    if (kIsWeb) return false;
+  String _path(String name) => _bundle?[name] ?? _target(name).path;
+  String get modelPath => _path(spec.modelFile);
+  String get tokensPath =>
+      spec.tokensFile == null ? '' : _path(spec.tokensFile!);
+
+  /// Publish all paths together. Never mix a stale vocabulary with a new
+  /// model, or use a bundle path as a staging or deletion target.
+  Future<bool> useVerifiedBundle(VerifiedSpeechAsset resolve) async {
+    final assets = spec.assetDir;
+    if (assets == null) return false;
+    final paths = <String, String>{};
     for (final entry in _expectedBytes.entries) {
-      final file = File('${_dir.path}/${entry.key}');
-      if (!file.existsSync() || file.lengthSync() != entry.value) return false;
+      final hash = spec.sha256[entry.key];
+      if (hash == null) return false;
+      final path = await resolve('$assets/${entry.key}', entry.value, hash);
+      if (path == null || !_matchesLength(path, entry.value)) return false;
+      paths[entry.key] = path;
     }
+    _bundle = paths;
     return true;
   }
 
-  Future<void> delete() async {
-    if (await _dir.exists()) await _dir.delete(recursive: true);
+  bool _matchesLength(String path, int bytes) {
+    final stat = File(path).statSync();
+    return stat.type == FileSystemEntityType.file && stat.size == bytes;
   }
+
+  /// Old iOS copies are app-managed caches. Remove known files only once all
+  /// immutable replacements have been verified. A cleanup failure is harmless.
+  Future<void> removeRedundantCopy() async {
+    if (!usesBundledFiles || !isReady || !await _dir.exists()) return;
+    await withAsrInstallLock(_dir, () async {
+      if (!isReady) return;
+      for (final name in _expectedBytes.keys) {
+        for (final suffix in ['', '.verified', '.part']) {
+          final local = _target('$name$suffix');
+          if (await local.exists() &&
+              !await FileSystemEntity.identical(local.path, _path(name))) {
+            await local.delete();
+          }
+        }
+      }
+    });
+  }
+
+  bool get isReady => !kIsWeb && _expectedBytes.keys.every(_fileComplete);
+
+  Future<void> delete() => withAsrInstallLock(_dir, () async {
+    if (await _dir.exists()) await _dir.delete(recursive: true);
+  });
 
   Future<void>? _installing;
 
-  /// 把随包内置的模型资产安装到本地；已就绪时为空操作，并发调用共享同一
-  /// 次安装。有 [copy] 时流式复制（内存恒定），否则经 [load] 整体读入。
-  /// 写入 `.part` 后校验字节数再改名，中途被杀不会留下“就绪”的半成品。
-  /// 失败抛错且允许重试；联网下载可作兜底。
+  /// 同引擎共享一次复制。主界面与快问会在持锁后重新检查对方的安装结果。
   Future<void> installFromAssets(
     AssetByteLoader load, {
     AssetFileCopier? copy,
@@ -144,36 +200,16 @@ class OfflineAsrModelStore {
       onProgress?.call(spec.totalBytes);
       return Future.value();
     }
-    return _installing ??= _installFromAssets(load, copy, onProgress);
-  }
-
-  Future<void> _installFromAssets(
-    AssetByteLoader load,
-    AssetFileCopier? copy,
-    void Function(int installedBytes)? onProgress,
-  ) async {
-    try {
-      await _dir.create(recursive: true);
-      var done = 0;
-      for (final entry in _expectedBytes.entries) {
-        final name = entry.key;
-        if (_fileComplete(name)) {
-          done += entry.value;
-          onProgress?.call(done);
-          continue;
-        }
+    _bundle = null;
+    return _installing ??= _install(
+      onProgress: onProgress,
+      stage: (name, part, publish, _) async {
         final assetPath = '${spec.assetDir}/$name';
-        final target = File('${_dir.path}/$name');
-        final part = File('${target.path}.part');
         if (copy != null) {
           await copy(assetPath, part.path);
-          if (!await part.exists() || await part.length() != entry.value) {
-            if (await part.exists()) await part.delete();
-            throw StateError('asset size mismatch: $name');
-          }
         } else {
           final asset = await load(assetPath);
-          if (asset.lengthInBytes != entry.value) {
+          if (asset.lengthInBytes != _expectedBytes[name]) {
             throw StateError('asset size mismatch: $name');
           }
           await part.writeAsBytes(
@@ -181,71 +217,107 @@ class OfflineAsrModelStore {
             flush: true,
           );
         }
-        await part.rename(target.path);
-        done += entry.value;
-        onProgress?.call(done);
-      }
-      assert(isReady, 'asset install completed but verification failed');
-    } finally {
-      _installing = null;
-    }
+        await publish();
+      },
+    ).whenComplete(() => _installing = null);
   }
 
-  /// 逐文件下载（HF 失败自动切镜像），进度按总字节折算。
-  /// 已完整的文件跳过——中断后重试即断点级续传（文件级）。
+  /// 逐文件下载，已验证的文件可复用。镜像也必须通过同一份清单校验。
   Future<void> download({
     void Function(int downloadedBytes)? onProgress,
     CancelToken? cancelToken,
   }) async {
+    if (usesBundledFiles && isReady) {
+      onProgress?.call(spec.totalBytes);
+      return;
+    }
     if (_mirrors.isEmpty) {
       throw StateError('${spec.id} has no download source');
     }
-    await _dir.create(recursive: true);
-    var done = _expectedBytes.entries
-        .where((e) => _fileComplete(e.key))
-        .fold<int>(0, (sum, e) => sum + e.value);
-    onProgress?.call(done);
-    for (final entry in _expectedBytes.entries) {
-      final name = entry.key;
-      if (_fileComplete(name)) continue;
-      final target = File('${_dir.path}/$name');
-      final part = File('${target.path}.part');
-      Object? lastError;
-      for (final base in _mirrors) {
-        try {
-          await _dio.download(
-            '$base/$name',
-            part.path,
-            cancelToken: cancelToken,
-            options: Options(
-              headers: const {'Accept': 'application/octet-stream'},
-            ),
-            onReceiveProgress: (count, _) => onProgress?.call(done + count),
-          );
-          if (part.lengthSync() != entry.value) {
-            throw const FileSystemException('size mismatch');
+    _bundle = null;
+    await _install(
+      cancelToken: cancelToken,
+      onProgress: onProgress,
+      stage: (name, part, publish, done) async {
+        for (final base in _mirrors) {
+          try {
+            await _dio.download(
+              '$base/$name',
+              part.path,
+              cancelToken: cancelToken,
+              options: Options(
+                headers: const {'Accept': 'application/octet-stream'},
+              ),
+              onReceiveProgress: (count, _) => onProgress?.call(done + count),
+            );
+            await publish();
+            return;
+          } on DioException catch (error) {
+            if (CancelToken.isCancel(error)) rethrow;
+          } on FileSystemException {
+            rethrow;
+          } on StateError {
+            // Reject incomplete or mismatched bytes and try the next mirror.
           }
-          await part.rename(target.path);
-          done += entry.value;
-          onProgress?.call(done);
-          lastError = null;
-          break;
-        } on DioException catch (error) {
-          if (CancelToken.isCancel(error)) rethrow;
-          lastError = error;
-        } catch (error) {
-          lastError = error;
         }
-      }
-      if (lastError != null) {
-        throw StateError('model download failed: $name ($lastError)');
-      }
-    }
-    assert(isReady, 'download completed but verification failed');
+        throw StateError('model download failed: $name');
+      },
+    );
   }
 
-  bool _fileComplete(String name) {
-    final file = File('${_dir.path}/$name');
-    return file.existsSync() && file.lengthSync() == _expectedBytes[name];
-  }
+  Future<void> _install({
+    required Future<void> Function(
+      String name,
+      File part,
+      Future<void> Function() publish,
+      int done,
+    )
+    stage,
+    void Function(int)? onProgress,
+    CancelToken? cancelToken,
+  }) => withAsrInstallLock(_dir, () async {
+    final missing = <String>[];
+    var done = 0;
+    for (final entry in _expectedBytes.entries) {
+      if (cancelToken?.cancelError case final error?) throw error;
+      final name = entry.key;
+      if (await adoptAsrFile(_target(name), entry.value, spec.sha256[name])) {
+        done += entry.value;
+      } else {
+        if (cancelToken?.cancelError case final error?) throw error;
+        await discardRejectedAsrFile(_target(name));
+        missing.add(name);
+      }
+    }
+    onProgress?.call(done);
+    if (missing.isEmpty) return;
+    await withAsrStaging(_dir, _expectedBytes.keys, (staging) async {
+      for (final name in missing) {
+        if (cancelToken?.cancelError case final error?) throw error;
+        final part = File('${staging.path}/$name.part');
+        final size = _expectedBytes[name]!;
+        await stage(
+          name,
+          part,
+          () => publishAsrFile(
+            part,
+            _target(name),
+            size,
+            spec.sha256[name],
+            cancelToken: cancelToken,
+          ),
+          done,
+        );
+        done += size;
+        onProgress?.call(done);
+      }
+    });
+    if (!isReady) throw StateError('Incomplete offline model installation');
+  }, cancelToken: cancelToken);
+
+  File _target(String name) => File('${_dir.path}/$name');
+
+  bool _fileComplete(String name) => usesBundledFiles
+      ? _matchesLength(_path(name), _expectedBytes[name]!)
+      : asrFileReady(_target(name), _expectedBytes[name]!, spec.sha256[name]);
 }

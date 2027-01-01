@@ -35,6 +35,96 @@ void main() {
     },
   );
 
+  test('every built-in model is recognized when routed through a gateway', () {
+    for (final product in ProviderCatalog.all) {
+      for (final preset in product.models) {
+        expect(
+          brandOfModel('office/${preset.id}'),
+          brandOfProduct(product.kind),
+          reason: preset.id,
+        );
+      }
+    }
+  });
+
+  test(
+    'matches the model family through route, version and registry prefixes',
+    () {
+      const cases = {
+        'us.anthropic.claude-3-5-sonnet-20241022-v2:0': AiBrand.claude,
+        'global.anthropic.claude-sonnet-4-5-v1:0': AiBrand.claude,
+        'eu.meta.llama3-2-90b-instruct-v1:0': AiBrand.meta,
+        'deepseek.deepseek-r1-v1:0': AiBrand.deepseek,
+        'mistral.mixtral-8x7b-instruct-v0:1': AiBrand.mistral,
+        'openai:gpt-4.1': AiBrand.openai,
+        'openai/ft:gpt-4o-mini:project:example:123': AiBrand.openai,
+        'gemini:latest': AiBrand.gemini,
+        'ollama:latest': AiBrand.ollama,
+        'ollama:llama3.1:8b': AiBrand.meta,
+        'deepseek.v3.2': AiBrand.deepseek,
+        'google:gemini-2.5-pro': AiBrand.gemini,
+        'models/claude-3-5-sonnet@20241022': AiBrand.claude,
+        'workspace/ChatGLM4-9B': AiBrand.zhipu,
+        'Qwen/Qwen3.5-9B': AiBrand.qwen,
+        'router/Meta-Llama-3.1-70B': AiBrand.meta,
+        'models/deepseek_r1:7b': AiBrand.deepseek,
+        'team/o3:latest': AiBrand.openai,
+        'o4': AiBrand.openai,
+        'gpt-oss-20b:latest': AiBrand.openai,
+        'k3.1-pro': AiBrand.kimi,
+      };
+      for (final entry in cases.entries) {
+        expect(brandOfModel(entry.key), entry.value, reason: entry.key);
+      }
+    },
+  );
+
+  test('private aliases and namespace names alone never imply a family', () {
+    for (final value in [
+      '',
+      ' ',
+      'team/',
+      'models/llamaindex',
+      'geminix',
+      'claudette',
+      'glmer',
+      'private/gptbuilder',
+      'qwensemble',
+      'kimiko',
+      'grokking',
+      'minimaxer',
+      'moonshotter',
+      'my-gpt-4o',
+      'o365',
+      'k3s',
+      'step-counter',
+      'anthropic:private-route',
+      'us.anthropic.my-deployment',
+      'openai/secret',
+      'group/private:claude',
+      'https://relay.test/gpt-4o',
+    ]) {
+      expect(brandOfModel(value), AiBrand.compatible, reason: value);
+    }
+  });
+
+  test(
+    'matching leaves complete, case-sensitive override keys independent',
+    () {
+      const model = 'Team/OpenAI:GPT-4.1';
+      const icons = {model: 'compatible', 'gpt-4.1': 'deepseek'};
+      expect(modelBrand(ProviderKind.custom, model, icons), AiBrand.compatible);
+      expect(
+        modelBrand(ProviderKind.custom, model.toLowerCase(), icons),
+        AiBrand.openai,
+      );
+      expect(
+        modelBrand(ProviderKind.custom, 'gpt-4.1', icons),
+        AiBrand.deepseek,
+      );
+    },
+  );
+
   test(
     'manual choices match full IDs and cannot override built-in accounts',
     () {

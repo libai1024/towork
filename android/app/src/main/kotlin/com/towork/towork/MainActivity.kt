@@ -10,9 +10,12 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
-    override fun provideFlutterEngine(context: Context): FlutterEngine = MainFlutterEngine.get(context)
+    private var reusingEngine = false
+    override fun provideFlutterEngine(context: Context): FlutterEngine =
+        MainFlutterEngine.get(context).also { reusingEngine = it.dartExecutor.isExecutingDart }
     override fun shouldDestroyEngineWithHost(): Boolean = false
     private var speech: SpeechBridge? = null
+    private var documentExport: DocumentExportBridge? = null
     private var assetBridge: AssetBridge? = null
     private var assist: AssistBridge? = null
     private var updates: UpdateBridge? = null
@@ -21,6 +24,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         speech = SpeechBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        documentExport = DocumentExportBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         assetBridge = AssetBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         assist = AssistBridge(this, flutterEngine.dartExecutor.binaryMessenger, ownsEngine = false)
         updates = UpdateBridge(this, flutterEngine.dartExecutor.binaryMessenger)
@@ -31,6 +35,11 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         todayWidgetEntry?.offer(intent)
+    }
+    @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (documentExport?.onResult(requestCode, resultCode, data) == true) return
+        super.onActivityResult(requestCode, resultCode, data)
     }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         if (speech?.permissionResult(requestCode) == true) return
@@ -46,6 +55,8 @@ class MainActivity : FlutterActivity() {
         // Its later onDestroy must not clear the replacement's handlers.
         speech?.dispose()
         speech = null
+        documentExport?.dispose()
+        documentExport = null
         assetBridge?.dispose()
         assetBridge = null
         assist?.dispose()
@@ -61,7 +72,16 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) todayWidgetEntry?.offer(intent)
+        if (savedInstanceState == null) {
+            todayWidgetEntry?.offer(intent)
+            // A retained engine already consumed its cold-start launch details.
+            // A new Activity receives this tap in onCreate, not onNewIntent.
+            if (reusingEngine && intent.action == "SELECT_NOTIFICATION" &&
+                intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+            ) {
+                flutterEngine?.activityControlSurface?.onNewIntent(intent)
+            }
+        }
         QuickAskShortcuts.refreshPinned(this)
         // Flutter lays out controls with safe insets; the window background must
         // still extend behind punch holes on Android versions before API 35.

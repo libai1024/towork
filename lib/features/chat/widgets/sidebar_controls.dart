@@ -15,6 +15,7 @@ import '../../../domain/models/settings.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../theme/winter_home_palette.dart';
+import '../../../theme/app_skin_theme.dart';
 
 /// The sidebar uses the same local glass as the conversation header.
 double _tint(BuildContext context) =>
@@ -33,10 +34,13 @@ class SidebarHomeToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!PlushEdgeScope.referenceHomeOf(context)) return child;
+    if (!PlushEdgeScope.referenceHomeOf(context) &&
+        !AppSkinTheme.summerOf(context)) {
+      return child;
+    }
     return GlassSurface(
       key: const ValueKey('sidebar-home-toolbar'),
-      winterSurface: WinterSurface.rail,
+      homeSurface: HomeSurface.rail,
       radius: 24,
       padding: expanded
           ? const EdgeInsets.symmetric(horizontal: 6)
@@ -56,6 +60,7 @@ class SidebarHeader extends StatelessWidget {
     required this.onTier,
     required this.onNew,
     this.onCollapse,
+    this.collapseFocus,
   });
 
   final UserProfile user;
@@ -63,6 +68,7 @@ class SidebarHeader extends StatelessWidget {
   final double height;
   final VoidCallback onProfile, onTier, onNew;
   final VoidCallback? onCollapse;
+  final FocusNode? collapseFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -91,6 +97,7 @@ class SidebarHeader extends StatelessWidget {
             ),
           ),
           IconButton(
+            focusNode: collapseFocus,
             tooltip: context.strings.collapseSidebar,
             onPressed: onCollapse,
             icon: Icon(
@@ -106,7 +113,7 @@ class SidebarHeader extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: GlassSurface(
                   key: const ValueKey('sidebar-profile'),
-                  winterSurface: felt ? WinterSurface.rail : null,
+                  homeSurface: felt ? HomeSurface.rail : null,
                   radius: height / 2,
                   opacity: tint,
                   blur: 18,
@@ -126,13 +133,21 @@ class SidebarHeader extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  AppAvatar(
-                                    nickname: user.displayName(
-                                      context.strings.defaultNickname,
+                                  // On narrow phones reserve the space for
+                                  // the name and the separate plan action.
+                                  if (bounds.maxWidth >=
+                                      MediaQuery.textScalerOf(context)
+                                                  .scale(16) *
+                                              5 +
+                                          100) ...[
+                                    AppAvatar(
+                                      nickname: user.displayName(
+                                        context.strings.defaultNickname,
+                                      ),
+                                      size: 30,
                                     ),
-                                    size: 30,
-                                  ),
-                                  const SizedBox(width: 7),
+                                    const SizedBox(width: 7),
+                                  ],
                                   Flexible(
                                     child: Text(
                                       user.displayName(
@@ -188,7 +203,7 @@ class SidebarHeader extends StatelessWidget {
         else
           GlassIconButton(
             key: const ValueKey('sidebar-new-conversation'),
-            winterSurface: felt ? WinterSurface.rail : null,
+            homeSurface: felt ? HomeSurface.rail : null,
             icon: LucideIcons.messageCirclePlus,
             label: context.strings.newChatBuild,
             size: 44,
@@ -203,6 +218,97 @@ class SidebarHeader extends StatelessWidget {
     return desktop
         ? SidebarHomeToolbar(expanded: true, child: controls)
         : controls;
+  }
+}
+
+class SidebarCategoryHeader extends StatelessWidget {
+  const SidebarCategoryHeader({
+    super.key,
+    required this.open,
+    required this.sorting,
+    required this.toggle,
+    required this.onSort,
+    this.sortFocus,
+    required this.onCreate,
+  });
+
+  final bool open, sorting;
+  final VoidCallback toggle, onCreate;
+  final ValueChanged<bool> onSort;
+  final FocusNode? sortFocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final labels = context.strings;
+    final large = MediaQuery.textScalerOf(context).scale(14) > 19;
+    const done = ValueKey('sidebar-sort-done');
+    return Row(
+      children: [
+        Expanded(
+          child: AppPressable(
+            semanticLabel: open
+                ? labels.collapseCategories
+                : labels.expandCategories,
+            onTap: toggle,
+            child: ExcludeSemantics(
+              child: Row(
+                children: [
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      labels.category,
+                      maxLines: large ? 2 : 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.footnote.copyWith(
+                        color: c.labelSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Icon(
+                    open ? LucideIcons.chevronDown : LucideIcons.chevronRight,
+                    size: 12,
+                    color: c.labelTertiary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (!sorting)
+          IconButton(
+            focusNode: sortFocus,
+            tooltip: labels.reorderCategoriesBuild,
+            onPressed: open ? () => onSort(true) : null,
+            icon: Icon(
+              LucideIcons.arrowUpDown,
+              size: 16,
+              color: c.labelTertiary,
+            ),
+          )
+        else if (large)
+          IconButton(
+            key: done,
+            focusNode: sortFocus,
+            tooltip: labels.complete,
+            onPressed: () => onSort(false),
+            icon: Icon(LucideIcons.check, size: 20, color: c.accentText),
+          )
+        else
+          TextButton(
+            key: done,
+            focusNode: sortFocus,
+            onPressed: () => onSort(false),
+            child: Text(labels.complete),
+          ),
+        IconButton(
+          tooltip: labels.newCategory,
+          onPressed: onCreate,
+          icon: Icon(LucideIcons.folderPlus, size: 16, color: c.labelTertiary),
+        ),
+      ],
+    );
   }
 }
 
@@ -226,7 +332,6 @@ class SidebarSearchBar extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final palette = WinterHomePalette.of(context);
     final content = AppPressable(
-      semanticLabel: context.strings.search,
       onTap: onSearch,
       borderRadius: BorderRadius.circular(height / 2),
       child: SizedBox(

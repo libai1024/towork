@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_capture_widget_title">Voice Capture</string>
+    <string name="voice_capture_widget_subtitle">Tap to record</string>
+    <string name="voice_capture_widget_description">Start offline voice task capture with one tap</string>
+    <string name="voice_capture_widget_content_description">Voice Capture, tap to open ToWork and start recording</string>
+</resources>

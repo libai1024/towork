@@ -1,24 +1,22 @@
-import 'dart:ui' show Color;
-
 const Object _keep = Object();
 
-/// 两级分类树（规范 §1.5 预设 8 色盘取色）。
+/// 两级分类树（规范 §1.5 预设 8 色盘取色，持久化 32 位 ARGB 整数）。
 class Category {
   const Category({
     required this.id,
     this.version = 0,
     required this.name,
-    required this.color,
+    required this.colorValue,
     this.iconKey = 'folder',
     this.parentId,
     this.sortOrder = 0,
     this.archived = false,
-  });
+  }) : assert(colorValue >= 0 && colorValue <= 0xFFFFFFFF);
 
   final String id;
   final int version;
   final String name;
-  final Color color;
+  final int colorValue;
 
   /// Lucide 图标键，限客户端策展集（04-categories.md §8.1），缺省 folder。
   final String iconKey;
@@ -28,7 +26,7 @@ class Category {
 
   Category copyWith({
     String? name,
-    Color? color,
+    int? colorValue,
     String? iconKey,
     Object? parentId = _keep,
     int? sortOrder,
@@ -38,7 +36,7 @@ class Category {
       id: id,
       version: version,
       name: name ?? this.name,
-      color: color ?? this.color,
+      colorValue: colorValue ?? this.colorValue,
       iconKey: iconKey ?? this.iconKey,
       parentId: identical(parentId, _keep)
           ? this.parentId

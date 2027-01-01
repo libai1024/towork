@@ -1,17 +1,23 @@
-import 'package:towork/l10n/strings.dart';
-
-import 'widgets/todo_option_menu_row.dart';
-import '../../core/todo/todo_step_actions.dart';
-import '../../core/todo/recurrence_action_sheet.dart';
-import 'widgets/recurrence_window_status.dart';
-import '../../app/routes.dart';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:towork/l10n/strings.dart';
 
-import '../../core/widgets/app_button.dart';
+import 'widgets/todo_option_menu_row.dart';
+import 'widgets/todo_history_view.dart';
+import 'widgets/monthly_routines_entry.dart';
+import 'widgets/monthly_review_banner.dart';
+import 'widgets/todo_selection_bars.dart';
+import '../../core/todo/todo_step_actions.dart';
+import '../../core/todo/todo_confirmation.dart';
+import '../../core/todo/todo_mutation_feedback.dart';
+import '../../app/workspace_clock.dart';
+import '../../domain/workspace/workspace_commands.dart' show WorkspaceCommand;
+import '../../core/todo/recurrence_action_sheet.dart';
+import 'widgets/recurrence_window_status.dart';
+import '../../app/routes.dart';
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
 import '../../core/widgets/app_pressable.dart';
@@ -32,10 +38,12 @@ import '../../core/todo/create_todo_sheet.dart';
 import 'widgets/todo_quick_filter_bar.dart';
 import '../../core/categories/widgets/category_edit_sheet.dart';
 import '../../core/widgets/workspace_scope_rail.dart';
+import '../../core/capture/todo_quick_capture_button.dart';
 import '../../core/widgets/workspace_bottom_bar.dart';
 import '../../core/widgets/workspace_dock_layer.dart';
 
 part 'todo_board_view.dart';
+part 'todo_list_actions.dart';
 part 'todo_entry_navigation.dart';
 
 /// 待办总览（02-todo-list.md）：列表/看板双视图 + 快速过滤 + 分组锚点 +
@@ -78,6 +86,10 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
 
   bool _selectionMode = false;
   final _selectedIds = <String>{};
+  final _selectionFocus = FocusNode(
+    debugLabel: 'Todo selection',
+    skipTraversal: true,
+  );
 
   final _boardCtrl = PageController(viewportFraction: .94);
 
@@ -108,6 +120,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
   void dispose() {
     _searchCtrl.dispose();
     _boardCtrl.dispose();
+    _selectionFocus.dispose();
     super.dispose();
   }
 
@@ -137,26 +150,8 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
 
   (String?, Color?) _categoryDisplay(Todo todo) => _model.categoryDisplay(todo);
 
-  Future<void> _toggleDone(Todo todo) async {
-    if (!await confirmRemainingSteps(context, [todo]) || !mounted) return;
-    final mutation = await workspaceUi(
-      context,
-      () => _commands.toggleDone(todo.id),
-    );
-    if (!mounted || mutation == null) return;
-    if (todo.status != TodoStatus.done && mutation.count > 0) {
-      AppToast.show(
-        context,
-        message: context.strings.completedToggledone(todo.title),
-        completion: true,
-        actionLabel: context.strings.undo,
-        onAction: () => workspaceUi(context, () async {
-          await mutation.undo();
-          return true;
-        }),
-      );
-    }
-  }
+  Future<void> _toggleDone(Todo todo) =>
+      toggleTodoWithUndo(context, _commands, todo, includeTitle: true);
 
   Future<void> _softDelete(Todo todo) async {
     if (todo.seriesId != null) {
@@ -166,92 +161,19 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     }
     final mutation = await workspaceUi(
       context,
-      () => _commands.delete([todo.id]),
+      () => _commands.deleteSelection([todo]),
     );
     if (!mounted || mutation == null) return;
     _selectedIds.remove(todo.id);
-    if (mutation.count == 0) return;
-    AppToast.show(
-      context,
-      message: context.strings.deleted,
-      actionLabel: context.strings.undo,
-      duration: const Duration(seconds: 10),
-      onAction: () => workspaceUi(context, () async {
-        await mutation.undo();
-        return true;
-      }),
-    );
+    showTodoMutation(context, mutation, context.strings.deleted);
   }
 
   void _openDetail(Todo todo) {
-    showTodoDetailSheet(context, todo.id, onDeleted: (t) => _softDelete(t));
-  }
-
-  void _openReschedule(Todo todo) {
-    final now = DateTime.now();
-    final today = dayOnly(now);
-    final options = <(String, DateTime?)>[
-      (
-        context.strings.todayAt,
-        DateTime(today.year, today.month, today.day, 18),
-      ),
-      (
-        context.strings.tomorrowAt,
-        DateTime(today.year, today.month, today.day + 1, 9),
-      ),
-      (
-        context.strings.nextMondayAt,
-        DateTime(today.year, today.month, today.day + 8 - today.weekday, 9),
-      ),
-      (context.strings.clearDueDate, null),
-    ];
-    AppSheet.show<void>(
-      context,
-      title: context.strings.reschedule,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final (label, due) in options)
-            TodoOptionMenuRow(
-              label: label,
-              onTap: () async {
-                Navigator.of(context).pop();
-                if (todo.seriesId != null) {
-                  await saveTodoEdit(
-                    context,
-                    ref,
-                    todo,
-                    todo.copyWith(dueAt: due),
-                  );
-                  return;
-                }
-                final saved = await workspaceUi(
-                  context,
-                  () => _commands.setDue([todo.id], due),
-                );
-                if (!mounted || saved == null) return;
-                if (due != null) {
-                  AppToast.show(
-                    context,
-                    message: context.strings.rescheduledTo(
-                      dueSmartLabel(due, now),
-                    ),
-                  );
-                } else {
-                  AppToast.show(
-                    context,
-                    message: context.strings.dueDateCleared,
-                  );
-                }
-              },
-            ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
+    showTodoDetailSheet(context, todo.id);
   }
 
   void _enterSelection(Todo todo) {
+    _selectionFocus.requestFocus();
     setState(() {
       _selectionMode = true;
       _selectedIds.add(todo.id);
@@ -262,207 +184,6 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     _selectionMode = false;
     _selectedIds.clear();
   });
-
-  // 批量操作
-  Future<void> _batchDone(List<Todo> visible) async {
-    if (!await confirmRemainingSteps(
-          context,
-          visible.where((t) => _selectedIds.contains(t.id)),
-        ) ||
-        !mounted) {
-      return;
-    }
-    final mutation = await workspaceUi(
-      context,
-      () => _commands.complete(_selectedVisibleIds(visible)),
-    );
-    if (!mounted || mutation == null) return;
-    _exitSelection();
-    if (mutation.count == 0) return;
-    AppToast.show(
-      context,
-      message: context.strings.completedTasks(mutation.count),
-      actionLabel: context.strings.undo,
-      onAction: () => workspaceUi(context, () async {
-        await mutation.undo();
-        return true;
-      }),
-    );
-  }
-
-  void _batchSetCategory(List<Todo> visible) {
-    final c = AppColors.of(context);
-    final repo = ref.read(categoryListProvider.notifier);
-    final roots = repo.roots;
-    AppSheet.show<void>(
-      context,
-      title: context.strings.changeCategory,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TodoOptionMenuRow(
-              label: context.strings.uncategorized,
-              onTap: () => _applyBatchCategory(
-                null,
-                context.strings.uncategorized,
-                visible,
-              ),
-            ),
-            for (final root in roots) ...[
-              TodoOptionMenuRow(
-                dotColor: root.color,
-                label: root.name,
-                onTap: () => _applyBatchCategory(root.id, root.name, visible),
-              ),
-              for (final child in repo.childrenOf(root.id))
-                TodoOptionMenuRow(
-                  dotColor: child.color,
-                  label: child.name,
-                  indent: 24,
-                  onTap: () => _applyBatchCategory(
-                    child.id,
-                    '${root.name}/${child.name}',
-                    visible,
-                  ),
-                ),
-            ],
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-    // 未使用的色 token 保持引用（选项行自带色点）。
-    assert(c.brand != Colors.transparent);
-  }
-
-  Future<void> _applyBatchCategory(
-    String? categoryId,
-    String name,
-    List<Todo> visible,
-  ) async {
-    Navigator.of(context).pop();
-    final saved = await workspaceUi(
-      context,
-      () => _commands.setCategory(_selectedVisibleIds(visible), categoryId),
-    );
-    if (!mounted || saved == null) return;
-    _exitSelection();
-    AppToast.show(context, message: context.strings.movedTo(name));
-  }
-
-  void _batchSetDue(List<Todo> visible) {
-    final now = DateTime.now();
-    final today = dayOnly(now);
-    final options = <(String, DateTime?)>[
-      (
-        context.strings.todayAt,
-        DateTime(today.year, today.month, today.day, 18),
-      ),
-      (
-        context.strings.tomorrowAt,
-        DateTime(today.year, today.month, today.day + 1, 9),
-      ),
-      (
-        context.strings.nextMondayAt,
-        DateTime(today.year, today.month, today.day + 8 - today.weekday, 9),
-      ),
-      (context.strings.clearDueDate, null),
-    ];
-    AppSheet.show<void>(
-      context,
-      title: context.strings.changeDueDate,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final (label, due) in options)
-            TodoOptionMenuRow(
-              label: label,
-              onTap: () async {
-                Navigator.of(context).pop();
-                final saved = await workspaceUi(
-                  context,
-                  () => _commands.setDue(_selectedVisibleIds(visible), due),
-                );
-                if (!mounted || saved == null) return;
-                _exitSelection();
-                AppToast.show(
-                  context,
-                  message: due == null
-                      ? context.strings.dueDateCleared
-                      : context.strings.rescheduled(label),
-                );
-              },
-            ),
-          const SizedBox(height: 8),
-        ],
-      ),
-    );
-  }
-
-  void _batchDelete(List<Todo> visible) {
-    final targets = visible.where((t) => _selectedIds.contains(t.id)).toList();
-    if (targets.isEmpty) {
-      _exitSelection();
-      return;
-    }
-    AppSheet.show<void>(
-      context,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.strings.deleteTasks(targets.length),
-              style: AppTextStyles.title2.copyWith(
-                color: AppColors.of(context).labelPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              context.strings.onlySelectedRecurringOccurrencesAreDeletedUndo,
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.of(context).labelSecondary,
-              ),
-            ),
-            const SizedBox(height: 20),
-            AppButton(
-              label: context.strings.deleteLabel,
-              type: AppButtonType.destructive,
-              expand: true,
-              onPressed: () async {
-                Navigator.of(context).pop();
-                final mutation = await workspaceUi(
-                  context,
-                  () => _commands.delete(targets.map((todo) => todo.id)),
-                );
-                if (!mounted || mutation == null) return;
-                _exitSelection();
-                AppToast.show(
-                  context,
-                  message: context.strings.deletedTasks(mutation.count),
-                  actionLabel: context.strings.undo,
-                  duration: const Duration(seconds: 10),
-                  onAction: () => workspaceUi(context, () async {
-                    await mutation.undo();
-                    return true;
-                  }),
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            AppButton(
-              label: context.strings.cancel,
-              type: AppButtonType.secondary,
-              expand: true,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   void _toggleSelectAll(List<Todo> visible) {
     setState(() {
@@ -480,7 +201,28 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
   // 构建
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_selectionMode,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && _selectionMode) _exitSelection();
+    },
+    child: Focus(
+      focusNode: _selectionFocus,
+      skipTraversal: true,
+      onKeyEvent: (_, event) {
+        if (!_selectionMode ||
+            event is! KeyDownEvent ||
+            event.logicalKey != LogicalKeyboardKey.escape) {
+          return KeyEventResult.ignored;
+        }
+        _exitSelection();
+        return KeyEventResult.handled;
+      },
+      child: _buildPage(context),
+    ),
+  );
+
+  Widget _buildPage(BuildContext context) {
     final c = AppColors.of(context);
     final category = ref
         .watch(categoryListProvider)
@@ -504,112 +246,87 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
         ),
       ),
     );
-    final visible = overview.visible;
-    if (category != null) {
-      return _buildCategoryPage(
-        c,
-        category,
-        childScopes,
-        selectedChild,
-        overview,
-      );
-    }
-
+    final visible = category == null
+        ? overview.visible
+        : _categorySelectable(overview);
+    final media = MediaQuery.of(context);
+    final active = ModalRoute.isCurrentOf(context) ?? true;
+    // Only the active page should follow its own keyboard. A modal editor
+    // already consumes the insets, while the list behind it stays in place.
+    final tight =
+        active &&
+        !_selectionMode &&
+        media.viewInsets.bottom > 0 &&
+        media.size.height -
+                media.viewInsets.bottom -
+                media.viewPadding.vertical <
+            160 + media.textScaler.scale(56);
     return Scaffold(
+      resizeToAvoidBottomInset: active,
       backgroundColor: c.bgGround,
-      bottomNavigationBar: _selectionMode ? _buildBatchBar(c, visible) : null,
+      bottomNavigationBar: _selectionMode ? _buildBatchBar(visible) : null,
       body: SafeArea(
         child: Column(
           children: [
-            if (_selectionMode)
-              _buildSelectionBar(c, visible)
-            else
-              _buildAppBar(c, title: context.strings.task),
-            _buildFilterBar(c, overview),
-            const RecurrenceWindowStatus(),
+            if (!tight) ...[
+              if (_selectionMode)
+                _buildSelectionBar(visible)
+              else
+                _buildAppBar(
+                  c,
+                  title: category == null
+                      ? context.strings.task
+                      : context.strings.categoryBuild(category.name),
+                ),
+              _buildFilterBar(c, overview, category: category != null),
+              if (category == null &&
+                  !_selectionMode &&
+                  _view == _TodoView.board)
+                const MonthlyBoardHeader(),
+              const RecurrenceWindowStatus(),
+            ],
             Expanded(
+              key: const ValueKey('todo-content'),
               child: WorkspaceDockLayer(
                 gap: 24,
                 dock: _selectionMode ? null : _bottomBar(),
-                content: (_, clearance) => _view == _TodoView.list
-                    ? _buildListView(c, overview, clearance)
-                    : _buildBoardView(c, overview, clearance),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryPage(
-    AppColors c,
-    Category category,
-    List<CategoryTodoScope> scopes,
-    String? selectedChild,
-    TodoOverview overview,
-  ) {
-    final activeCount = ref.watch(activeTodoCountProvider(category.id));
-    return Scaffold(
-      backgroundColor: c.bgGround,
-      bottomNavigationBar: _selectionMode
-          ? _buildBatchBar(c, _categorySelectable(overview))
-          : null,
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (_selectionMode)
-              _buildSelectionBar(c, _categorySelectable(overview))
-            else
-              _buildAppBar(
-                c,
-                title: context.strings.categoryBuild(category.name),
-              ),
-            const RecurrenceWindowStatus(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: TodoQuickFilterBar(
-                selected: _filter,
-                counts: overview.counts,
-                onChanged: (filter) => setState(() => _filter = filter),
-              ),
-            ),
-            Expanded(
-              child: WorkspaceDockLayer(
-                gap: 24,
-                dock: _selectionMode ? null : _bottomBar(),
-                content: (_, clearance) => WorkspaceScopeLayout(
-                  items: [
-                    WorkspaceScopeItem(
-                      id: 'all',
-                      label: context.strings.allLabel,
-                      count: activeCount,
-                    ),
-                    for (final scope in scopes)
-                      WorkspaceScopeItem(
-                        id: scope.category.id,
-                        label: scope.category.name,
-                        count: scope.activeCount,
-                      ),
-                  ],
-                  selectedId: selectedChild ?? 'all',
-                  onSelected: (id) => setState(() {
-                    _subCategoryId = id == 'all' ? null : id;
-                    _selectedIds.clear();
-                    _selectionMode = false;
-                  }),
-                  onAdd: category.parentId == null
-                      ? () => _addCategoryType(category)
-                      : null,
-                  child: _view == _TodoView.board
+                content: (_, clearance) {
+                  final body = _view == _TodoView.board
                       ? _buildBoardView(c, overview, clearance)
+                      : category == null
+                      ? _buildListView(c, overview, clearance)
                       : _buildCategoryList(
                           c,
                           overview,
                           selectedChild,
                           clearance,
+                        );
+                  if (category == null || tight || category.parentId != null) {
+                    return body;
+                  }
+                  final all = childScopes.isEmpty
+                      ? category.name
+                      : context.strings.categoryWithChildren;
+                  return WorkspaceScopeLayout(
+                    items: [
+                      WorkspaceScopeItem(id: 'all', label: all),
+                      for (final scope in childScopes)
+                        WorkspaceScopeItem(
+                          id: scope.category.id,
+                          label: scope.category.name,
+                          count: scope.activeCount,
                         ),
-                ),
+                    ],
+                    selectedId: selectedChild ?? 'all',
+                    onSelected: (id) => setState(() {
+                      _subCategoryId = id == 'all' ? null : id;
+                      _selectedIds.clear();
+                      _selectionMode = false;
+                    }),
+                    onAdd: () => _addCategoryType(category),
+                    child: body,
+                  );
+                },
               ),
             ),
           ],
@@ -749,7 +466,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
         ],
       ),
     ];
-    if (MediaQuery.sizeOf(context).width >= desktopBreakpoint) {
+    if (usesDesktopWorkspace(MediaQuery.sizeOf(context))) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Row(
@@ -790,48 +507,27 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     hint: context.strings.searchTasks,
     onSearchChanged: (_) => setState(() {}),
     onClear: () => setState(_searchCtrl.clear),
+    extraAction: TodoQuickCaptureButton(categoryId: _effectiveCategoryId),
     onAdd: _openCreateTodo,
     addLabel: context.strings.newTask,
   );
 
-  Widget _buildSelectionBar(AppColors c, List<Todo> visible) {
-    return SizedBox(
-      height: 56,
-      child: Row(
-        children: [
-          AppButton(
-            label: context.strings.cancel,
-            type: AppButtonType.ghost,
-            onPressed: _exitSelection,
-          ),
-          Expanded(
-            child: Center(
-              child: Text(
-                context.strings.selectedBuildselectionbar(
-                  _selectedVisibleIds(visible).length,
-                ),
-                style: AppTextStyles.subhead.copyWith(color: c.labelPrimary),
-              ),
-            ),
-          ),
-          AppButton(
-            label:
-                _selectedVisibleIds(visible).length == visible.length &&
-                    visible.isNotEmpty
-                ? context.strings.deselectAll
-                : context.strings.selectAll,
-            type: AppButtonType.ghost,
-            onPressed: () => _toggleSelectAll(visible),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildSelectionBar(List<Todo> visible) => TodoSelectionHeader(
+    count: _selectedVisibleIds(visible).length,
+    total: visible.length,
+    onCancel: _exitSelection,
+    onToggleAll: () => _toggleSelectAll(visible),
+  );
 
   // 快速过滤条（02 §3.3）
-  Widget _buildFilterBar(AppColors c, TodoOverview overview) {
+  Widget _buildFilterBar(
+    AppColors c,
+    TodoOverview overview, {
+    bool category = false,
+  }) {
+    final inset = category ? 12.0 : 16.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: EdgeInsets.fromLTRB(inset, 0, inset, 8),
       child: TodoQuickFilterBar(
         selected: _filter,
         counts: overview.counts,
@@ -846,11 +542,15 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     TodoOverview overview,
     double bottomClearance,
   ) {
-    if (overview.visible.isEmpty) return _buildEmpty(c);
     final now = overview.now;
     final groups = overview.groups;
-
-    final entries = <Object>[];
+    final entries = <Object>[
+      if (!_selectionMode) ...const [
+        MonthlyReviewBanner(),
+        MonthlyRoutinesBanner(),
+      ],
+      if (overview.visible.isEmpty) _buildEmpty(c),
+    ];
     for (final g in groups) {
       entries.add(g);
       if (!_collapsed.contains(g.key)) {
@@ -866,6 +566,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
+        if (entry is Widget) return entry;
         if (entry is _DividerEntry) {
           return Divider(height: 0.5, indent: 56, color: c.separator);
         }
@@ -892,20 +593,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
               _selectedIds.add(todo.id);
             }
           }),
-          onAiSourceTap: () {
-            final chats = ref.read(sessionListProvider.notifier);
-            final source = chats.messageById(todo.sourceMessageId);
-            final session = chats.sessionById(source?.sessionId);
-            if (session == null) {
-              AppToast.show(
-                context,
-                message: context.strings.originalChatUnavailable,
-              );
-              return;
-            }
-            ref.read(currentSessionIdProvider.notifier).state = session.id;
-            context.go(AppRoutes.home);
-          },
+          onAiSourceTap: () => openTodoSource(context, ref, todo),
         );
         return TodoSwipeRow(
           enabled: !_selectionMode,
@@ -921,77 +609,68 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
 
   Widget _buildGroupHeader(AppColors c, TodoGroup group) {
     final collapsed = _collapsed.contains(group.key);
-    return AppPressable(
-      onTap: () => setState(() {
-        if (collapsed) {
-          _collapsed.remove(group.key);
-        } else {
-          _collapsed.add(group.key);
-        }
-      }),
-
-      behavior: HitTestBehavior.opaque,
-      semanticLabel: context.strings.itemsBuildgroupheader(
-        group.title,
-        group.todos.length,
-      ),
-      child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: [
-            if (group.dotColor != null) ...[
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: c.categoryAccent(group.dotColor!),
-                  shape: BoxShape.circle,
+    final dot = group.dotColor;
+    final arrow = AnimatedRotation(
+      turns: collapsed ? -0.25 : 0,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      child: Icon(LucideIcons.chevronDown, size: 16, color: c.labelSecondary),
+    );
+    return Semantics(
+      header: true,
+      expanded: !collapsed,
+      child: AppPressable(
+        onTap: () => setState(() {
+          if (!_collapsed.remove(group.key)) _collapsed.add(group.key);
+        }),
+        semanticLabel: context.strings.itemsBuildgroupheader(
+          group.title,
+          group.todos.length,
+        ),
+        child: ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Row(
+              children: [
+                if (dot != null) ...[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: c.categoryAccent(dot),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ] else ...[
+                  arrow,
+                  const SizedBox(width: 4),
+                ],
+                Flexible(
+                  child: Text(
+                    group.title,
+                    style: AppTextStyles.subhead.copyWith(
+                      color: c.labelPrimary,
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-            ] else ...[
-              AnimatedRotation(
-                turns: collapsed ? -0.25 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: Icon(
-                  LucideIcons.chevronDown,
-                  size: 16,
-                  color: c.labelSecondary,
+                const SizedBox(width: 6),
+                Text(
+                  '${group.todos.length}',
+                  style: AppTextStyles.caption.copyWith(
+                    color: c.labelSecondary,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-            ],
-            Text(
-              group.title,
-              style: AppTextStyles.subhead.copyWith(color: c.labelPrimary),
+                if (dot != null) ...[const SizedBox(width: 4), arrow],
+              ],
             ),
-            const SizedBox(width: 6),
-            Text(
-              '${group.todos.length}',
-              style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-            ),
-            if (group.dotColor != null) ...[
-              const SizedBox(width: 4),
-              AnimatedRotation(
-                turns: collapsed ? -0.25 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: Icon(
-                  LucideIcons.chevronDown,
-                  size: 16,
-                  color: c.labelTertiary,
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
   }
 
-  // 看板视图（02 §3.5）
-
-  // 空状态（02 §6.2，按过滤语境分文案）
   Widget _buildEmpty(AppColors c) {
     final allTodos = ref.read(todoListProvider);
     if (_searchCtrl.text.trim().isNotEmpty) {
@@ -1048,9 +727,10 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
 
   // 从当前分类和看板列开始编辑。
   void _openCreateTodo([TodoStatus status = TodoStatus.pending]) {
-    AppSheet.show<void>(
+    showCreateTodoSheet(
       context,
-      child: CreateTodoSheet(categoryId: _effectiveCategoryId, status: status),
+      categoryId: _effectiveCategoryId,
+      status: status,
     );
   }
 
@@ -1099,31 +779,19 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
                   ),
               ],
               Divider(height: 16, color: c.separator),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: SizedBox(
-                  height: 40,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.strings.showCompleted,
-                          style: AppTextStyles.body.copyWith(
-                            color: c.labelPrimary,
-                          ),
-                        ),
-                      ),
-                      Switch(
-                        value: _showCompleted,
-                        onChanged: (v) {
-                          setState(() => _showCompleted = v);
-                          setSheetState(() {});
-                        },
-                      ),
-                    ],
-                  ),
+              SwitchListTile(
+                title: Text(
+                  context.strings.showCompleted,
+                  style: AppTextStyles.body.copyWith(color: c.labelPrimary),
                 ),
+                value: _showCompleted,
+                onChanged: (v) {
+                  setState(() => _showCompleted = v);
+                  setSheetState(() {});
+                },
               ),
+              const MonthlyRoutinesMenuEntry(),
+              const TodoHistoryEntry(),
               TodoOptionMenuRow(
                 icon: LucideIcons.folder,
                 label: context.strings.manageCategories,
@@ -1145,79 +813,6 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
             ],
           );
         },
-      ),
-    );
-  }
-
-  // 批量操作工具条（02 §5.4）
-  Widget _buildBatchBar(AppColors c, List<Todo> visible) {
-    Widget action(
-      IconData icon,
-      String label,
-      VoidCallback onTap, {
-      Color? color,
-    }) {
-      return Expanded(
-        child: AppPressable(
-          onTap: onTap,
-
-          behavior: HitTestBehavior.opaque,
-          semanticLabel: context.strings.selectedAction(
-            label,
-            _selectedVisibleIds(visible).length,
-          ),
-          child: SizedBox(
-            height: 56,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 20, color: color ?? c.labelPrimary),
-                const SizedBox(height: 2),
-                Text(
-                  label,
-                  style: AppTextStyles.caption.copyWith(
-                    color: color ?? c.labelSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      decoration: BoxDecoration(
-        color: c.bgPrimary,
-        border: Border(top: BorderSide(color: c.separator, width: 0.5)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            action(
-              LucideIcons.check,
-              context.strings.complete,
-              () => _batchDone(visible),
-            ),
-            action(
-              LucideIcons.folder,
-              context.strings.changeCategory,
-              () => _batchSetCategory(visible),
-            ),
-            action(
-              LucideIcons.calendar,
-              context.strings.changeDueDate,
-              () => _batchSetDue(visible),
-            ),
-            action(
-              LucideIcons.trash2,
-              context.strings.deleteLabel,
-              () => _batchDelete(visible),
-              color: c.labelPrimary,
-            ),
-          ],
-        ),
       ),
     );
   }

@@ -2,6 +2,7 @@ import 'package:towork/l10n/strings.dart';
 
 import '../../../app/business_ui_commands.dart';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart' hide DataRow;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,12 +11,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../domain/models/models.dart';
+import '../../../domain/text_limits.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import 'field_editors.dart';
 import 'formatters.dart';
+import 'optional_boolean_field.dart';
 import 'repository_command.dart';
+import '../../../core/widgets/sheet_form_guard.dart';
 
 /// 新增行底部 Sheet（07-data-tables.md §3.2）：字段表单，
 /// 点按字段按类型弹编辑器，保存时校验必填。
@@ -24,6 +28,7 @@ Future<DataRow?> showAddRowSheet(BuildContext context, DataTableDef table) {
   return AppSheet.show<DataRow>(
     context,
     title: context.strings.addRow,
+    guarded: true,
     child: ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * .85,
@@ -43,18 +48,14 @@ class _AddRowSheet extends ConsumerStatefulWidget {
 }
 
 class _AddRowSheetState extends ConsumerState<_AddRowSheet> {
-  final Map<String, String> _values = {};
+  late final _initial = {
+    for (final field in widget.table.columns)
+      if (field.fieldType == DataFieldType.boolean && field.isRequired)
+        field.name: 'false',
+  };
+  late final Map<String, String> _values = Map.of(_initial);
   final Set<String> _errors = {};
   bool _saving = false;
-  @override
-  void initState() {
-    super.initState();
-    for (final field in widget.table.columns) {
-      if (field.fieldType == DataFieldType.boolean && field.isRequired) {
-        _values[field.name] = 'false';
-      }
-    }
-  }
 
   Future<void> _editField(DataColumnDef column) async {
     final result = await showFieldEditor(
@@ -62,12 +63,15 @@ class _AddRowSheetState extends ConsumerState<_AddRowSheet> {
       column: column,
       current: _values[column.name],
     );
-    if (result == null || !mounted) return;
+    if (result != null && mounted) _setValue(column, result);
+  }
+
+  void _setValue(DataColumnDef column, String value) {
     setState(() {
-      if (result.isEmpty) {
+      if (value.isEmpty) {
         _values.remove(column.name);
       } else {
-        _values[column.name] = result;
+        _values[column.name] = value;
       }
       _errors.remove(column.name);
     });
@@ -95,15 +99,16 @@ class _AddRowSheetState extends ConsumerState<_AddRowSheet> {
           .read(businessUiCommandsProvider)
           .addRow(widget.table, Map.of(_values));
       HapticFeedback.mediumImpact();
-      if (mounted) Navigator.of(context).pop(row);
+      if (mounted) AppSheet.finish(context, row);
     });
     if (mounted) setState(() => _saving = false);
   }
 
   @override
   Widget build(BuildContext context) {
-    return AbsorbPointer(
-      absorbing: _saving,
+    return SheetFormGuard(
+      isSaving: () => _saving,
+      hasChanges: () => !mapEquals(_initial, _values),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -118,9 +123,7 @@ class _AddRowSheetState extends ConsumerState<_AddRowSheet> {
                     value: _values[column.name],
                     error: _errors.contains(column.name),
                     onTap: () => _editField(column),
-                    onBoolChanged: (v) {
-                      setState(() => _values[column.name] = boolRaw(v));
-                    },
+                    onBoolChanged: (value) => _setValue(column, value),
                   ),
                 const SizedBox(height: 8),
               ],
@@ -154,7 +157,7 @@ class _AddRowField extends StatelessWidget {
   final String? value;
   final bool error;
   final VoidCallback onTap;
-  final ValueChanged<bool> onBoolChanged;
+  final ValueChanged<String> onBoolChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +195,9 @@ class _AddRowField extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          if (isBool)
+          if (isBool && !column.isRequired)
+            OptionalBooleanField(value: value, onChanged: onBoolChanged)
+          else if (isBool)
             Container(
               constraints: const BoxConstraints(minHeight: 44),
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -216,7 +221,7 @@ class _AddRowField extends StatelessWidget {
                   Switch(
                     value: (value ?? '') == 'true',
                     activeTrackColor: c.brand,
-                    onChanged: onBoolChanged,
+                    onChanged: (v) => onBoolChanged(boolRaw(v)),
                   ),
                 ],
               ),
@@ -243,7 +248,11 @@ class _AddRowField extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        display.isEmpty ? context.strings.notSet : display,
+                        display.isEmpty
+                            ? context.strings.notSet
+                            : shortenLabel(display, 200),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                         style: isNumericColumn(column)
                             ? tabularStyle(
                                 AppTextStyles.body.copyWith(

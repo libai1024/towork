@@ -89,6 +89,13 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Foreground on the monochrome primary action in both themes.
   Color get onBrand => bgPrimary;
 
+  /// Keep secondary controls distinct on solid accessibility surfaces.
+  Border? composerControlBorder(BuildContext context) =>
+      MediaQuery.highContrastOf(context) ||
+          MediaQuery.accessibleNavigationOf(context)
+      ? Border.all(color: labelSecondary)
+      : null;
+
   /// 陶土橙上的图标色。
   Color get onAccent => const Color(0xFFFFFFFF);
   Color get overdueForeground => red;
@@ -120,8 +127,16 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// Restrained chart marks and category dots, including legacy stored hues.
   /// Pair each series with a label; color alone never identifies the data.
-  Color categoryAccent(Color color) =>
-      Color.lerp(categorySurface(color), categoryForeground, .75)!;
+  Color categoryAccent(Color color) {
+    final source = HSLColor.fromColor(color);
+    if (source.saturation < .08) return categoryForeground;
+    return HSLColor.fromAHSL(
+      1,
+      source.hue,
+      source.saturation.clamp(.22, .34),
+      _dark ? .69 : .37,
+    ).toColor();
+  }
 
   // 语义色 25% 透明度变体（徽标底色）
   Color get red25 => red.withValues(alpha: 0.25);
@@ -142,13 +157,13 @@ class AppColors extends ThemeExtension<AppColors> {
     Color(0xFF6A625C),
   ];
 
-  /// 月之亮面
+  /// 暖白底色
   static const light = AppColors(
     brand: Color(0xFF141413),
     brandHover: Color(0xFF30302E),
     brandActive: Color(0xFF000000),
     accent: Color(0xFFC15F3C),
-    accentText: Color(0xFFA84E2C),
+    accentText: Color(0xFFA44C2A),
     accentSoft: Color(0xFFF5E6DE),
     red: Color(0xFF7C4B45),
     green: Color(0xFF4E6E56),
@@ -159,17 +174,17 @@ class AppColors extends ThemeExtension<AppColors> {
     pink: Color(0xFF83505C),
     bgGround: Color(0xFFFAF9F5),
     bgPrimary: Color(0xFFFFFFFF),
-    bgSecondary: Color(0xFFF5F4EE),
-    bgTertiary: Color(0xFFF0EEE6),
+    bgSecondary: Color(0xFFF7F6F3),
+    bgTertiary: Color(0xFFF3F3F0),
     labelPrimary: Color(0xFF141413),
-    labelSecondary: Color(0xFF5E5D59),
-    labelTertiary: Color(0xFF64635E),
-    labelQuaternary: Color(0xFF64635E),
-    fill1: Color(0xFFF0EEE6),
-    fill2: Color(0xFFE8E6DC),
+    labelSecondary: Color(0xFF585853),
+    labelTertiary: Color(0xFF65655E),
+    labelQuaternary: Color(0xFF65655E),
+    fill1: Color(0xFFF0F0EC),
+    fill2: Color(0xFFE8E7E2),
     fill3: Color(0x2A000000),
     fill4: Color(0x40000000),
-    separator: Color(0xFFE8E6DC),
+    separator: Color(0xFFE2E1DC),
     scrim: Color(0x99000000),
     toastBackground: Color(0xFF141413),
     onToast: Color(0xFFFAF9F5),

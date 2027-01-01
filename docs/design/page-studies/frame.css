@@ -1,0 +1,11 @@
+*{box-sizing:border-box}
+.handset{--paper:#faf9f5;--ink:#22211f;--muted:#716e66;--line:#e3e1da;--soft:#eeede8;--face:#fff;--clay:#af4d2b;--wash:#f8e9de;--reverse:#fffefa;--serif:Georgia,'Iowan Old Style','Songti SC','Noto Serif CJK SC','Source Han Serif SC',STSong,serif;background:var(--paper);color:var(--ink);width:360px;height:780px;overflow:hidden;position:relative;isolation:isolate;transform-origin:0 0;text-align:start;font:400 15px/1.5 system-ui,'PingFang SC','Noto Sans CJK SC',sans-serif}
+.night .handset{--paper:#20201e;--ink:#f2f1eb;--muted:#b4b1aa;--line:#41403c;--soft:#2a2a27;--face:#30302d;--clay:#ed997c;--wash:#4a3126;--reverse:#1e1e1c;color-scheme:dark}
+.handset *{margin:0;box-sizing:border-box}
+.handset button,.handset input{appearance:none;background:none;border:none;padding:0;font:inherit;color:inherit;cursor:inherit}
+.handset .canvas{position:relative;isolation:isolate;height:714px;width:360px;overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
+.handset .canvas::-webkit-scrollbar{display:none}
+.handset .indicators{display:flex;align-items:center;justify-content:space-between;height:42px;padding:2px 24px 0 30px;font:600 15px/1 system-ui;font-variant-numeric:tabular-nums}
+.indicators>span{display:flex;align-items:center;gap:6px}
+.handset .indicator-bar{position:absolute;background:currentColor;bottom:8px;left:119px;width:122px;height:4px;border-radius:4px;opacity:.88}
+svg.line-icon,svg.signature{flex-shrink:0;vertical-align:middle;display:inline-block}

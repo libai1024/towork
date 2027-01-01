@@ -1,3 +1,5 @@
+import 'recall_card.dart';
+
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,10 +29,10 @@ import 'chat_record_prompt.dart';
 import 'chat_business_result.dart';
 import 'chat_todo_edit_sheet.dart';
 import '../../../core/todo/todo_detail_sheet.dart';
-import '../../../core/todo/todo_step_actions.dart';
+import '../../../core/todo/todo_mutation_feedback.dart';
 import 'ai_todo_panel.dart';
 import 'ai_question_card.dart';
-import 'chat_auto_scroll.dart';
+import 'chat_history_viewport.dart';
 
 /// 一个会话的消息流：用户与助手消息、流式回复、运行卡和新建的待办卡。
 class ChatThread extends ConsumerStatefulWidget {
@@ -112,86 +114,67 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
     );
   }
 
-  Future<void> _toggleDone(Todo todo) async {
-    if (!await confirmRemainingSteps(context, [todo]) || !mounted) return;
-    final mutation = await ref
-        .read(asyncTodoCommandsProvider)
-        .toggleDone(todo.id);
-    if (!mounted || mutation.count == 0) return;
-    final completed = todo.status != TodoStatus.done;
-    AppToast.show(
-      context,
-      message: completed
-          ? context.strings.completedToggledone(todo.title)
-          : context.strings.restoredToPending,
-      completion: completed,
-      actionLabel: context.strings.undo,
-      onAction: () => workspaceUi(context, () async {
-        await mutation.undo();
-        return true;
-      }),
-    );
-  }
+  Future<void> _toggleDone(Todo todo) => toggleTodoWithUndo(
+    context,
+    ref.read(asyncTodoCommandsProvider),
+    todo,
+    includeTitle: true,
+  );
 
   void _editTodo(Todo todo) {
-    if (todo.steps.isNotEmpty) {
+    if (todo.seriesId != null || todo.steps.isNotEmpty) {
       _detail(todo);
       return;
     }
+    final commands = ref.read(asyncTodoCommandsProvider);
     AppSheet.show<void>(
       context,
       title: context.strings.editTask,
+      guarded: true,
+      compactForKeyboard: true,
       child: ChatTodoEditSheet(
         todo: todo,
         onSteps: () {
-          Navigator.of(context).pop();
-          _detail(todo);
+          if (mounted) _detail(todo);
         },
         categories: ref.read(categoryListProvider),
-        onSave: (updated) async {
-          final saved = await workspaceUi(context, () async {
-            await ref.read(workspaceUiCommandsProvider).updateTodo(updated);
-            return true;
-          });
-          if (!mounted || saved != true) return;
-          Navigator.of(context).pop();
-          AppToast.show(context, message: context.strings.updatedEdittodo);
-        },
+        onSave: (updated) => commands.saveEdit(todo, updated),
       ),
     );
   }
 
-  void _detail(Todo todo) => showTodoDetailSheet(
-    context,
-    todo.id,
-    onDeleted: (deleted) async {
-      await workspaceUi(
-        context,
-        () => ref.read(asyncTodoCommandsProvider).delete([deleted.id]),
-      );
-    },
-  );
+  void _detail(Todo todo) => showTodoDetailSheet(context, todo.id);
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final generation = ref.watch(chatViewModelProvider);
+    final generation = ref.watch(chatActivityProvider);
     // 消息、待办、分类任一变化都要重排；不依赖宿主页面恰好重建。
     ref.watch(sessionListProvider);
     final repo = ref.watch(sessionListProvider.notifier);
     ref.watch(todoListProvider);
     ref.watch(categoryListProvider);
     final messages = [...repo.messagesOf(widget.sessionId)];
-    final activeRun = ref
-        .watch(localChatRuntimeProvider)
-        ?.projection
-        .turn(generation.runId ?? '')
-        ?.run;
-    if (activeRun?.status == AgentRunStatus.generating &&
-        generation.isGenerating &&
+    final projection = ref.watch(localChatRuntimeProvider)?.projection;
+    final activeRun = projection?.turn(generation.runId ?? '')?.run;
+    // A committed input, model stream and database watch arrive independently.
+    // A newer terminal snapshot or a deletion always wins over late deltas.
+    final showLive = switch (activeRun?.status) {
+      AgentRunStatus.succeeded ||
+      AgentRunStatus.cancelled ||
+      AgentRunStatus.awaitingConfirmation => false,
+      AgentRunStatus.failed =>
+        activeRun!.revision <= (generation.baseRevision ?? 0),
+      _ => true,
+    };
+    var streamingId = generation.messageId;
+    if (generation.isGenerating &&
         generation.sessionId == widget.sessionId &&
         generation.runId != null &&
-        generation.messageId != null) {
+        showLive &&
+        projection?.conversation(widget.sessionId)?.deletedAt == null &&
+        projection?.data.deletedInputIds.contains(generation.inputId) != true) {
+      streamingId ??= 'stream_${generation.runId}';
       final runIndex = messages.indexWhere(
         (message) =>
             message.type == ChatMessageType.agentRun &&
@@ -200,11 +183,11 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       messages.insert(
         runIndex < 0 ? messages.length : runIndex,
         ChatMessage(
-          id: generation.messageId!,
+          id: streamingId,
           sessionId: widget.sessionId,
           role: ChatRole.assistant,
           type: ChatMessageType.text,
-          content: generation.streamingText,
+          content: '',
           createdAt: runIndex < 0
               ? DateTime.now()
               : messages[runIndex].createdAt,
@@ -215,15 +198,27 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
     }
     // Result cards belong to the reply body. Its run controls follow them once.
     final expanded = <ChatMessage>[];
-    final runsWithCards = {
-      for (final message in messages)
-        if ((message.todoPanel != null || message.businessPanel != null) &&
-            message.runId != null)
-          message.runId!,
-    };
+    final runsWithCards = <String>{};
+    final displayedTodos = <String, Set<String>>{};
+    for (final message in messages) {
+      final runId = message.runId;
+      if (runId == null) continue;
+      final panel = message.todoPanel;
+      if (panel != null || message.businessPanel != null) {
+        runsWithCards.add(runId);
+      }
+      if (panel != null) {
+        (displayedTodos[runId] ??= {}).addAll(
+          panel.sections.expand((section) => section.todoIds),
+        );
+      }
+    }
     for (final msg in messages) {
       if (msg.type == ChatMessageType.agentRun && msg.runId != null) {
-        final cards = _todoResultCards(msg).toList();
+        final cards = _todoResultCards(
+          msg,
+          displayedTodos[msg.runId] ?? const {},
+        );
         if (cards.isNotEmpty) runsWithCards.add(msg.runId!);
         expanded.addAll(cards);
       }
@@ -238,38 +233,35 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       expanded,
       todoExists: (id) => todos.byId(id) != null,
     );
-    return ChatAutoScroll(
-      bottomInset: widget.bottomPadding,
+    return ChatHistoryViewport(
+      key: ValueKey(widget.sessionId),
+      rows: rows,
       controller: widget.controller,
       sessionId: widget.sessionId,
       latestUserId: messages
           .where((m) => m.role == ChatRole.user)
           .lastOrNull
           ?.id,
-      child: ListView.builder(
-        key: const ValueKey('chat-message-list'),
-        controller: widget.controller,
-        padding: EdgeInsets.fromLTRB(
-          widget.horizontalPadding,
-          widget.topPadding,
-          widget.rightPadding ?? widget.horizontalPadding,
-          widget.bottomPadding,
-        ),
-        itemCount: rows.length,
-        findChildIndexCallback: (key) {
-          final index = rows.indexWhere(
-            (row) => ValueKey(row.message.id) == key,
-          );
-          return index < 0 ? null : index;
-        },
-        itemBuilder: (context, index) {
-          final row = rows[index];
-          final msg = row.message;
-          return Column(
-            key: ValueKey(msg.id),
-            children: [
-              if (row.showDate)
-                Padding(
+      padding: EdgeInsets.fromLTRB(
+        widget.horizontalPadding,
+        widget.topPadding,
+        widget.rightPadding ?? widget.horizontalPadding,
+        widget.bottomPadding,
+      ),
+      itemBuilder: (context, index) {
+        final row = rows[index];
+        final msg = row.message;
+        final body = _buildMessage(
+          msg,
+          streaming: msg.id == streamingId,
+          replyText: row.replyText,
+          hasResultCards: runsWithCards.contains(msg.runId),
+        );
+        return Column(
+          children: [
+            if (row.showDate)
+              SelectionContainer.disabled(
+                child: Padding(
                   padding: const EdgeInsets.only(top: 4, bottom: 4),
                   child: Text(
                     _dateLabel(msg.createdAt),
@@ -280,24 +272,25 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                     ),
                   ),
                 ),
-              Padding(
-                padding: EdgeInsets.only(
-                  top: row.followsReply ? 0 : 6,
-                  bottom: row.continuesReply ? 6 : 8,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildMessage(
-                      msg,
-                      replyText: row.replyText,
-                      hasResultCards: runsWithCards.contains(msg.runId),
-                    ),
-                    if (row.replyText != null &&
-                        row.replyText!.isNotEmpty &&
-                        msg.type != ChatMessageType.agentRun &&
-                        msg.id != generation.messageId)
-                      Row(
+              ),
+            Padding(
+              padding: EdgeInsets.only(
+                top: row.followsReply ? 0 : 6,
+                bottom: row.continuesReply ? 6 : 8,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (msg.type == ChatMessageType.text)
+                    body
+                  else
+                    SelectionContainer.disabled(child: body),
+                  if (row.replyText != null &&
+                      row.replyText!.isNotEmpty &&
+                      msg.type != ChatMessageType.agentRun &&
+                      msg.id != streamingId)
+                    SelectionContainer.disabled(
+                      child: Row(
                         children: [
                           ReplyCopyButton(text: row.replyText!),
                           if (row.stopped)
@@ -309,30 +302,29 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
                             ),
                         ],
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-            ],
-          );
-        },
-      ),
+            ),
+          ],
+        );
+      },
     );
   }
 
   /// 把某次运行中成功创建或完成的待办映射成内容卡消息。
   /// id 来自投影自带的操作回执（workspace_operations）；此处按待办
   /// 仍存在过滤（被删除/撤销后卡片自动消失）。
-  Iterable<ChatMessage> _todoResultCards(ChatMessage runMsg) {
+  List<ChatMessage> _todoResultCards(
+    ChatMessage runMsg,
+    Set<String> displayed,
+  ) {
     final runtime = ref.read(localChatRuntimeProvider);
     final turn = runtime?.projection.turn(runMsg.runId!);
     if (runtime == null || turn == null || turn.undoneAt != null) {
       return const [];
     }
     final todos = ref.read(todoListProvider.notifier);
-    final displayed = <String>{
-      for (final message in turn.messages)
-        ...?message.todoPanel?.sections.expand((section) => section.todoIds),
-    };
     final cards = <ChatMessage>[];
     for (final id in {...turn.createdTodoIds, ...turn.completedTodoIds}) {
       final todo = todos.byId(id);
@@ -355,6 +347,7 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
 
   Widget _buildMessage(
     ChatMessage msg, {
+    required bool streaming,
     String? replyText,
     bool hasResultCards = false,
   }) {
@@ -399,6 +392,11 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       case ChatMessageType.question:
         return _question(msg);
       case ChatMessageType.agentRun:
+        final turn = ref
+            .read(localChatRuntimeProvider)
+            ?.projection
+            .turn(msg.runId!);
+        if (turn?.run.recallKeys != null) return RecallCard(runId: msg.runId!);
         return AgentRunCard(
           runId: msg.runId!,
           replyText: replyText,
@@ -407,10 +405,27 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       case ChatMessageType.dataWriteCard:
         return const SizedBox.shrink();
       case ChatMessageType.text:
+        if (streaming && msg.runId != null) {
+          return Consumer(
+            builder: (context, ref, _) {
+              final text = ref.watch(
+                chatViewModelProvider.select(
+                  (state) =>
+                      state.messageId == msg.id ? state.streamingText : '',
+                ),
+              );
+              return AiTextMessage(
+                message: msg.copyWith(content: text),
+                showActions: false,
+                streaming: true,
+              );
+            },
+          );
+        }
         return AiTextMessage(
           message: msg,
           showActions: false,
-          streaming: msg.id == ref.watch(chatViewModelProvider).messageId,
+          streaming: streaming,
         );
     }
   }

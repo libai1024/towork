@@ -1,6 +1,7 @@
 enum SpeechFailureCode {
   permissionDenied,
   unavailable,
+  storage,
   localeUnavailable,
   onDeviceUnavailable,
   interrupted,
@@ -33,7 +34,18 @@ class SpeechCapabilities {
   final bool onDeviceSupported;
 }
 
-enum SpeechEventKind { listening, partial, finalResult, ended, error, level }
+enum SpeechEventKind {
+  listening,
+  partial,
+  finalResult,
+  ended,
+  error,
+  level,
+
+  /// The system paused acquisition. A final transcript may still follow,
+  /// but it can only be used as an editable draft.
+  interrupted,
+}
 
 class SpeechEvent {
   const SpeechEvent(
@@ -52,13 +64,21 @@ class SpeechEvent {
 abstract interface class SpeechInput {
   Stream<SpeechEvent> get events;
   Future<SpeechCapabilities> inspect(String locale);
-  Future<SpeechCapabilities> prepare(String locale);
+
+  /// Check ownership before displaying a permission prompt after an await.
+  Future<SpeechCapabilities> prepare(
+    String locale, {
+    bool Function()? isCurrent,
+  });
   Future<void> start(
     String captureId, {
     required String locale,
     required bool onDevice,
   });
   Future<void> stop(String captureId);
+
+  /// Retire this ID immediately even if start or stop has not returned.
+  /// The returned future completes after the backend finishes cleanup.
   Future<void> cancel(String captureId);
   Future<void> openSettings();
 }

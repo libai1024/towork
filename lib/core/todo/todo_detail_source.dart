@@ -1,5 +1,33 @@
 part of 'todo_detail_sheet.dart';
 
+/// Resolve again at activation: the original message may have been removed
+/// since the task was displayed. A nested search owns the outer route.
+void openTodoSource(
+  BuildContext context,
+  WidgetRef ref,
+  Todo todo, {
+  bool closeDetail = false,
+  ValueChanged<ChatLocation>? onOpenSession,
+}) {
+  final chat = ref.read(sessionListProvider.notifier);
+  final source = chat.messageById(todo.sourceMessageId);
+  if (source == null || chat.sessionById(source.sessionId) == null) {
+    AppToast.show(context, message: context.strings.originalChatUnavailable);
+    return;
+  }
+  final location = ChatLocation(source.sessionId, source.id);
+  final navigation = ref.read(appNavigationRequestsProvider);
+  final scope = ProviderScope.containerOf(context, listen: false);
+  if (closeDetail) Navigator.of(context).pop();
+  if (onOpenSession != null) {
+    onOpenSession(location);
+    return;
+  }
+  // In Quick Ask the host hands the session to the main application.
+  location.select(scope);
+  navigation.go(AppRoutes.home);
+}
+
 extension _TodoDetailSource on _TodoDetailSheetState {
   Widget _buildTraceCard(AppColors c, Todo todo) {
     final chatRepo = ref.read(sessionListProvider.notifier);
@@ -7,7 +35,7 @@ extension _TodoDetailSource on _TodoDetailSheetState {
     final session = message == null
         ? null
         : chatRepo.sessionById(message.sessionId);
-    final now = DateTime.now();
+    final now = ref.watch(workspaceClockProvider).now;
 
     if (message == null || session == null) {
       // §6.4 来源消息失效降级
@@ -46,21 +74,15 @@ extension _TodoDetailSource on _TodoDetailSheetState {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: AppPressable(
-        onTap: () {
-          final source = chatRepo.messageById(todo.sourceMessageId);
-          final currentSession = chatRepo.sessionById(source?.sessionId);
-          if (currentSession == null) {
-            AppToast.show(
-              context,
-              message: context.strings.originalChatUnavailable,
-            );
-            return;
-          }
-          final router = GoRouter.of(context);
-          ref.read(currentSessionIdProvider.notifier).state = currentSession.id;
-          Navigator.of(context).pop();
-          router.go(AppRoutes.home);
-        },
+        onTap: () => _afterDraft((current) {
+          openTodoSource(
+            context,
+            ref,
+            current,
+            closeDetail: true,
+            onOpenSession: widget.onOpenSession,
+          );
+        }),
         behavior: HitTestBehavior.opaque,
         borderRadius: AppRadii.brXl,
         semanticLabel: context.strings.createdFromChatDoubleTapToView(

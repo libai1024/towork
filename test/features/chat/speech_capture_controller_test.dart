@@ -11,17 +11,15 @@ void main() {
   late FakeSpeechInput input;
   late SpeechCaptureController vm;
   late List<(String, String)> submissions;
-  bool online = true, accept = true;
+  bool accept = true;
   int cancelCount = 0, sequence = 0;
-  Completer<bool>? networkGate, submitGate;
+  Completer<bool>? submitGate;
   setUp(() {
     input = FakeSpeechInput();
     submissions = [];
-    online = true;
     accept = true;
     cancelCount = 0;
     sequence = 0;
-    networkGate = null;
     submitGate = null;
   });
   tearDown(() async {
@@ -32,8 +30,6 @@ void main() {
       vm = SpeechCaptureController(
         input: input,
         waitForRelease: held,
-        hasNetworkRoute: () async =>
-            networkGate == null ? online : await networkGate!.future,
         submit: (text, id) async {
           submissions.add((text, id));
           return submitGate == null ? accept : await submitGate!.future;
@@ -76,6 +72,54 @@ void main() {
     },
   );
 
+  for (final held in [false, true]) {
+    test('系统暂停与松手重叠只保留草稿，下一次录音可正常发送，长按=$held', () {
+      run((clock) {
+        start(clock);
+        input.emit('capture_1', SpeechEventKind.partial, text: '第一');
+        input.emit('capture_1', SpeechEventKind.interrupted);
+        input.emit('capture_1', SpeechEventKind.interrupted);
+        unawaited(vm.stop());
+        clock.flushMicrotasks();
+        expect(vm.snapshot.phase, SpeechPhase.finalizing);
+        expect(input.stops, ['capture_1']);
+        finalResult('capture_1', '第一次完整草稿');
+        clock.elapse(const Duration(seconds: 8));
+        expect(vm.snapshot.phase, SpeechPhase.draft);
+        expect(vm.snapshot.text, '第一次完整草稿');
+        expect(submissions, isEmpty);
+        start(clock);
+        input.emit('capture_1', SpeechEventKind.interrupted);
+        expect(vm.interrupted, isFalse);
+        unawaited(vm.stop());
+        finalResult('capture_2', '正常的新消息');
+        clock.elapse(const Duration(seconds: 3));
+        expect(submissions, [('正常的新消息', 'capture_2')]);
+      }, held: held);
+    });
+  }
+
+  test('系统打断待发倒计时后不发送，也不能取消已提交的请求', () {
+    run((clock) {
+      start(clock);
+      finalResult('capture_1');
+      input.emit('capture_1', SpeechEventKind.interrupted);
+      clock.elapse(const Duration(seconds: 3));
+      expect(vm.snapshot.phase, SpeechPhase.draft);
+      expect(submissions, isEmpty);
+      start(clock);
+      submitGate = Completer<bool>();
+      finalResult('capture_2');
+      clock.elapse(const Duration(seconds: 3));
+      expect(vm.snapshot.phase, SpeechPhase.submitting);
+      input.emit('capture_2', SpeechEventKind.interrupted);
+      submitGate!.complete(true);
+      clock.flushMicrotasks();
+      expect(cancelCount, 0);
+      expect(vm.snapshot.phase, SpeechPhase.sent);
+    });
+  });
+
   test('recording limit stops the mic without releasing a held command', () {
     run((clock) {
       start(clock);
@@ -88,6 +132,173 @@ void main() {
       clock.elapse(const Duration(seconds: 2));
       expect(submissions, [('明天开会', 'capture_1')]);
     }, held: true);
+  });
+
+  test('every new held capture requires its own release', () {
+    run((clock) {
+      start(clock);
+      unawaited(vm.stop());
+      finalResult('capture_1', '上一段');
+      clock.elapse(const Duration(seconds: 2));
+      expect(submissions, [('上一段', 'capture_1')]);
+      start(clock);
+      finalResult('capture_2', '手指仍未松开');
+      clock.elapse(const Duration(seconds: 4));
+      expect(submissions, hasLength(1));
+      unawaited(vm.stop());
+      clock.elapse(const Duration(seconds: 2));
+      expect(submissions.last, ('手指仍未松开', 'capture_2'));
+    }, held: true);
+  });
+
+  test('a stuck permission request cannot leave the user in a permanent waiting state', () {
+    run((clock) {
+      final late = input.prepareGate = Completer();
+      start(clock);
+      clock.elapse(const Duration(minutes: 1));
+      expect(vm.snapshot.phase, SpeechPhase.draft);
+      expect(vm.snapshot.problem, isNotEmpty);
+      input.prepareGate = null;
+      start(clock);
+      expect(input.starts, ['capture_2']);
+      late.complete(input.capabilities);
+      clock.flushMicrotasks();
+      expect(input.starts, ['capture_2']);
+      expect(vm.snapshot.phase, SpeechPhase.recording);
+    });
+  });
+
+  test('a stuck start is cancelled at timeout and cannot block a retry', () {
+    run((clock) {
+      input.startListening = false;
+      final late = input.startGate = Completer<void>();
+      var completed = false;
+      unawaited(vm.start().then((_) => completed = true));
+      clock.flushMicrotasks();
+      expect(vm.snapshot.phase, SpeechPhase.starting);
+      clock.elapse(const Duration(seconds: 8));
+      expect(vm.snapshot.phase, SpeechPhase.draft);
+      expect(input.cancels, ['capture_1']);
+      expect(completed, isTrue);
+
+      input.startGate = null;
+      input.startListening = true;
+      start(clock);
+      expect(input.starts, ['capture_1', 'capture_2']);
+      expect(vm.snapshot.phase, SpeechPhase.recording);
+      late.completeError(StateError('late start failure'));
+      clock.flushMicrotasks();
+      expect(vm.snapshot.captureId, 'capture_2');
+      expect(vm.snapshot.phase, SpeechPhase.recording);
+      expect(submissions, isEmpty);
+    });
+  });
+
+  test('a quick release interrupts startup before listening', () {
+    run((clock) {
+      input.startListening = false;
+      final late = input.startGate = Completer<void>();
+      start(clock);
+      unawaited(vm.stop());
+      clock.flushMicrotasks();
+      expect(vm.snapshot.phase, SpeechPhase.cancelled);
+      expect(input.cancels, ['capture_1']);
+      late.complete();
+      input.emit('capture_1', SpeechEventKind.listening);
+      finalResult('capture_1');
+      clock.elapse(const Duration(seconds: 60));
+      expect(input.stops, isEmpty);
+      expect(submissions, isEmpty);
+    }, held: true);
+  });
+
+  test('a hung stop does not delay a timeout, cancellation or retry', () {
+    run((clock) {
+      final late = input.stopGate = Completer<void>();
+      start(clock);
+      unawaited(vm.stop());
+      clock.flushMicrotasks();
+      expect(input.stops, ['capture_1']);
+      clock.elapse(const Duration(seconds: 5));
+      expect(input.cancels, ['capture_1']);
+      expect(vm.snapshot.phase, SpeechPhase.draft);
+      start(clock);
+      expect(vm.snapshot.phase, SpeechPhase.recording);
+      late.complete();
+      finalResult('capture_1');
+      clock.elapse(const Duration(seconds: 3));
+      expect(submissions, isEmpty);
+    });
+  });
+
+  test(
+    'cancelled permission and cleanup do not hold a new capture hostage',
+    () {
+      run((clock) {
+        final late = input.prepareGate = Completer<SpeechCapabilities>();
+        final delayedCancel = input.cancelGate = Completer<void>();
+        start(clock);
+        vm.cancel();
+        input.prepareGate = null;
+        start(clock);
+        expect(input.starts, ['capture_2']);
+        expect(vm.snapshot.phase, SpeechPhase.recording);
+        late.complete(input.capabilities);
+        delayedCancel.completeError(StateError('platform cancel failed'));
+        clock.flushMicrotasks();
+        expect(input.starts, ['capture_2']);
+        expect(submissions, isEmpty);
+      });
+    },
+  );
+
+  test('an interruption while entering finalization cannot revive timers', () {
+    run((clock) {
+      vm.addListener((snapshot) {
+        if (snapshot.phase == SpeechPhase.finalizing) {
+          vm.cancel(keepDraft: true);
+        }
+      });
+      start(clock);
+      input.emit('capture_1', SpeechEventKind.partial, text: '保留这行');
+      unawaited(vm.stop());
+      clock.flushMicrotasks();
+      expect(vm.snapshot.phase, SpeechPhase.draft);
+      expect(vm.snapshot.text, '保留这行');
+      expect(input.stops, isEmpty);
+      expect(clock.nonPeriodicTimerCount, 0);
+    });
+  });
+
+  test('an immediate recording interruption cannot stop the next capture', () {
+    run((clock) {
+      final remove = vm.addListener((snapshot) {
+        if (snapshot.phase == SpeechPhase.recording) vm.cancel();
+      });
+      start(clock);
+      remove();
+      expect(clock.nonPeriodicTimerCount, 0);
+      clock.elapse(const Duration(seconds: 2));
+      start(clock);
+      clock.elapse(const Duration(seconds: 58));
+      expect(vm.snapshot.phase, SpeechPhase.recording);
+      expect(input.stops, isEmpty);
+    });
+  });
+
+  test('identical partial results do not rebuild the full transcript', () {
+    run((clock) {
+      start(clock);
+      var changes = 0;
+      final remove = vm.addListener((_) => changes++, fireImmediately: false);
+      for (var i = 0; i < 20; i++) {
+        input.emit('capture_1', SpeechEventKind.partial, text: '正在口述');
+      }
+      expect(changes, 1);
+      input.emit('capture_1', SpeechEventKind.partial, text: '正在口述第二句');
+      expect(changes, 2);
+      remove();
+    });
   });
 
   test(
@@ -222,36 +433,27 @@ void main() {
       expect(vm.snapshot.problem, contains('所选语言'));
     });
   });
-  test(
-    'connectivity misreport submits anyway; reconnecting does not replay',
-    () {
-      run((clock) {
-        online = false;
-        start(clock);
-        finalResult('capture_1');
-        clock.elapse(const Duration(seconds: 2));
-        // 预检误报不再拦截：照常提交一次，失败由请求层落错。
-        expect(submissions, hasLength(1));
-        clock.elapse(const Duration(minutes: 1));
-        expect(submissions, hasLength(1), reason: '不重复提交');
-      });
-    },
-  );
-  test(
-    'cancel while network preflight is pending prevents late submission',
-    () {
-      run((clock) {
-        networkGate = Completer();
-        start(clock);
-        finalResult('capture_1');
-        clock.elapse(const Duration(seconds: 2));
-        vm.cancel();
-        networkGate!.complete(true);
-        clock.flushMicrotasks();
-        expect(submissions, isEmpty);
-      });
-    },
-  );
+  test('a second final after submission cannot replay the accepted input', () {
+    run((clock) {
+      start(clock);
+      finalResult('capture_1');
+      clock.elapse(const Duration(seconds: 2));
+      expect(submissions, hasLength(1));
+      finalResult('capture_1', '迟到的最终结果');
+      clock.elapse(const Duration(minutes: 1));
+      expect(submissions, [('明天开会', 'capture_1')]);
+    });
+  });
+  test('cancellation at the end of preview still prevents submission', () {
+    run((clock) {
+      start(clock);
+      finalResult('capture_1');
+      clock.elapse(const Duration(milliseconds: 1999));
+      vm.cancel();
+      clock.elapse(const Duration(seconds: 1));
+      expect(submissions, isEmpty);
+    });
+  });
   test('cancel after handoff cancels Agent request, never claims rollback', () {
     run((clock) {
       submitGate = Completer();

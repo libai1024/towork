@@ -31,10 +31,15 @@ class AssistBridge(
     }
 
     private val channel = MethodChannel(messenger, "towork/assist")
+    private val timeZone = MethodChannel(messenger, "towork/time-zone")
 
     init {
         if (ownsEngine) AssistHub.attached()
         channel.setMethodCallHandler(::handle)
+        timeZone.setMethodCallHandler { call, result ->
+            if (call.method == "current") result.success(java.util.TimeZone.getDefault().id)
+            else result.notImplemented()
+        }
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -43,6 +48,10 @@ class AssistBridge(
             // Only the main app consumes a handoff; the panel is its source.
             "takeHandoff" -> result.success(if (panel == null) AssistHub.take() else null)
             "launch" -> result.success(panel?.launch())
+            "acknowledgeLaunch" -> {
+                call.argument<String>("requestId")?.let(AssistHub.voiceCaptures::acknowledge)
+                result.success(null)
+            }
             "close" -> { panel?.close(); result.success(null) }
             "hide" -> { panel?.hide(call.argument("notice")); result.success(null) }
             "openApp" -> {
@@ -119,6 +128,7 @@ class AssistBridge(
 
     fun dispose() {
         channel.setMethodCallHandler(null)
+        timeZone.setMethodCallHandler(null)
         if (ownsEngine) AssistHub.detached()
     }
 }

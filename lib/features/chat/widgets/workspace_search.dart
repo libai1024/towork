@@ -12,22 +12,29 @@ import '../../../app/workspace_state.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_inline_input.dart';
-import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/glass_surface.dart';
-import '../../../app/providers.dart';
-import '../../../core/workspace_actions.dart';
 import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import '../../../core/todo/todo_detail_sheet.dart';
+import '../../../core/todo/todo_utils.dart';
+import '../view_models/workspace_search_results.dart';
+import 'chat_messages.dart' show formatRelative;
+
+part 'workspace_search_row.dart';
 
 /// History stays on its own surface; only the bottom search controls float.
 /// Capture the router before opening because a mobile drawer can close while
 /// this route is visible and its original BuildContext can be disposed.
 Future<void> showWorkspaceSearch(BuildContext context) async {
+  // A temporary route restores its previous focus on pop. Clear the mobile
+  // editor first so a search hit can scroll into view without reopening IME.
+  if (!usesDesktopWorkspace(MediaQuery.sizeOf(context))) {
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
   final router = GoRouter.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
-  final sessionId = await showGeneralDialog<String>(
+  final location = await showGeneralDialog<ChatLocation>(
     context: context,
     barrierDismissible: true,
     barrierLabel: context.strings.closeSearch,
@@ -54,8 +61,8 @@ Future<void> showWorkspaceSearch(BuildContext context) async {
       );
     },
   );
-  if (sessionId == null) return;
-  container.read(currentSessionIdProvider.notifier).state = sessionId;
+  if (location == null) return;
+  location.select(container);
   router.go(AppRoutes.home);
 }
 
@@ -81,7 +88,7 @@ class _WorkspaceSearchState extends ConsumerState<_WorkspaceSearch> {
   }
 
   void _changeQuery(String value) {
-    setState(() => _query = value.trim().toLowerCase());
+    setState(() => _query = value.trim());
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
@@ -103,20 +110,8 @@ class _WorkspaceSearchState extends ConsumerState<_WorkspaceSearch> {
     showTodoDetailSheet(
       context,
       todo.id,
-      onDeleted: (deleted) async {
-        final change = await workspaceUi(
-          context,
-          () => ref
-              .read(workspaceUiCommandsProvider)
-              .run((t, c) => t.removeById(deleted.id)),
-        );
-        if (!mounted || change == null) return;
-        AppToast.show(
-          context,
-          message: context.strings.deleted,
-          actionLabel: context.strings.undo,
-          onAction: () => workspaceUi(context, change.undo),
-        );
+      onOpenSession: (location) {
+        if (mounted) Navigator.of(context).pop(location);
       },
     );
   }
@@ -125,29 +120,10 @@ class _WorkspaceSearchState extends ConsumerState<_WorkspaceSearch> {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final media = MediaQuery.of(context);
-    final desktop = media.size.width >= desktopBreakpoint;
-    final sessions =
-        ref
-            .watch(sessionListProvider)
-            .where(
-              (session) =>
-                  _query.isEmpty ||
-                  '${session.title} ${session.lastMessagePreview}'
-                      .toLowerCase()
-                      .contains(_query),
-            )
-            .toList()
-          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    final todos = _query.isEmpty
-        ? <Todo>[]
-        : ref
-              .watch(todoListProvider)
-              .where(
-                (todo) => '${todo.title} ${todo.note ?? ''}'
-                    .toLowerCase()
-                    .contains(_query),
-              )
-              .toList();
+    final desktop = usesDesktopWorkspace(media.size);
+    final results = ref.watch(workspaceSearchResultsProvider(_query));
+    final sessions = results.sessions;
+    final todos = results.todos;
     final hasResults = sessions.isNotEmpty || todos.isNotEmpty;
     final horizontal = desktop ? 24.0 : 16.0;
     final bottomInset = media.viewInsets.bottom > 0
@@ -213,12 +189,19 @@ class _WorkspaceSearchState extends ConsumerState<_WorkspaceSearch> {
                   sliver: SliverList.builder(
                     itemCount: sessions.length,
                     itemBuilder: (context, index) {
-                      final session = sessions[index];
+                      final hit = sessions[index];
+                      final session = hit.session;
                       return _SearchResultRow(
                         key: ValueKey('search-session-${session.id}'),
                         title: session.title,
+                        excerpt: hit.excerpt,
+                        metadata: _query.isEmpty
+                            ? const []
+                            : [formatRelative(session.updatedAt)],
                         desktop: desktop,
-                        onTap: () => Navigator.of(context).pop(session.id),
+                        onTap: () =>
+                            Navigator.of(context)
+                                .pop(ChatLocation(session.id, hit.messageId)),
                       );
                     },
                   ),
@@ -249,10 +232,19 @@ class _WorkspaceSearchState extends ConsumerState<_WorkspaceSearch> {
                     sliver: SliverList.builder(
                       itemCount: todos.length,
                       itemBuilder: (context, index) {
-                        final todo = todos[index];
+                        final hit = todos[index];
+                        final todo = hit.todo;
                         return _SearchResultRow(
                           key: ValueKey('search-todo-${todo.id}'),
                           title: todo.title,
+                          excerpt: hit.excerpt,
+                          metadata: [
+                            todo.status.label,
+                            if (todo.dueAt != null)
+                              dueBadgeLabel(todo, DateTime.now())
+                            else
+                              context.strings.noDueDate,
+                          ],
                           desktop: desktop,
                           onTap: () => _openTodo(todo),
                         );
@@ -375,40 +367,4 @@ class _WorkspaceSearchState extends ConsumerState<_WorkspaceSearch> {
       ),
     );
   }
-}
-
-class _SearchResultRow extends StatelessWidget {
-  const _SearchResultRow({
-    super.key,
-    required this.title,
-    required this.desktop,
-    required this.onTap,
-  });
-
-  final String title;
-  final bool desktop;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => AppPressable(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(16),
-    child: ConstrainedBox(
-      constraints: BoxConstraints(minHeight: desktop ? 44 : 48),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Text(
-            title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.body.copyWith(
-              color: AppColors.of(context).labelPrimary,
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }

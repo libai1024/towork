@@ -7,6 +7,8 @@ import 'package:towork/agent/memory_agent_tools.dart';
 import 'package:towork/data/local/agent_run_store.dart';
 import 'package:towork/data/local/agent_tool_executor.dart';
 import 'package:towork/data/local/app_database.dart';
+import 'package:towork/data/local/app_preferences_store.dart';
+import 'package:towork/domain/ai/permission_policy.dart';
 import 'package:towork/data/local/memory_persistence.dart';
 import 'package:towork/domain/ai/agent_run.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
@@ -290,37 +292,54 @@ void main() {
     expect(decoded[2]['items'], isEmpty);
   });
 
-  test('update replaces content in place and bumps the version', () async {
-    await seedTurn('input_update');
-    final persistence = SqliteMemoryPersistence(db);
-    final original = await persistence.remember(
-      content: '用户在上海工作',
-      kindId: 'fact',
-    );
-    final results = <String>[];
-    final (runner, _) = buildRunner([
-      businessCalls([
-        call('u1', 'memory_update', {
-          'id': original.memoryId,
-          'expected_version': 1,
-          'content': '用户搬到深圳工作了',
-        }),
-      ]),
-      done,
-    ], results);
-    final run = await start(runner, 'input_update');
-    expect(run.status, AgentRunStatus.succeeded);
-    final memories = await persistence.list();
-    expect(memories.single.id, original.memoryId);
-    expect(memories.single.content, '用户搬到深圳工作了');
-    expect(memories.single.kindId, 'fact');
-    expect(memories.single.version, 2);
-    expect(jsonDecode(results.single), {
-      'memory_id': original.memoryId,
-      'version': 2,
-      'epoch': 0,
-    });
-  });
+  test(
+    'a correction leaves the confirmed version intact until approval',
+    () async {
+      await seedTurn('input_update');
+      final persistence = SqliteMemoryPersistence(db);
+      final original = await persistence.remember(
+        content: '用户在上海工作',
+        kindId: 'fact',
+      );
+      final results = <String>[];
+      final (runner, _) = buildRunner([
+        businessCalls([
+          call('u1', 'memory_update', {
+            'id': original.memoryId,
+            'expected_version': 1,
+            'content': '用户搬到深圳工作了',
+          }),
+        ]),
+        done,
+      ], results);
+      final run = await start(runner, 'input_update');
+      expect(run.status, AgentRunStatus.succeeded);
+      final memories = await persistence.list();
+      final prior = memories.singleWhere((m) => m.id == original.memoryId);
+      expect(prior.content, '用户在上海工作');
+      expect(prior.version, 1);
+      expect(prior.reviewStatus, MemoryReviewStatus.confirmed);
+      final pending = memories.singleWhere(
+        (m) => m.reviewStatus == MemoryReviewStatus.pending,
+      );
+      expect(pending.content, '用户搬到深圳工作了');
+      expect(pending.kindId, 'fact');
+      expect(jsonDecode(results.single), {
+        'memory_id': pending.id,
+        'version': 1,
+        'epoch': 0,
+        'status': 'pending',
+        'replaces_id': prior.id,
+      });
+      await persistence.reviewBatch([
+        (id: pending.id, expectedVersion: 1),
+      ], decision: MemoryReviewDecision.confirm);
+      final active = (await persistence.list()).single;
+      expect(active.id, pending.id);
+      expect(active.content, '用户搬到深圳工作了');
+      expect(active.version, 2);
+    },
+  );
 
   test(
     'stale version, missing target and paused memory return readable results',
@@ -375,6 +394,152 @@ void main() {
     },
   );
 
+  AgentApproval approve(
+    AgentRun run, {
+    bool reject = false,
+    List<String>? ids,
+  }) => AgentApproval(
+    runRevision: run.revision,
+    proposalId: run.proposal!['id']! as String,
+    digest: run.proposal!['digest']! as String,
+    reject: reject,
+    selectedToolCallIds: ids,
+  );
+
+  for (final action in [
+    'approve',
+    'reject',
+    'partial',
+    'changed',
+    'pause',
+    'rollback',
+  ]) {
+    test('forget requires approval even in auto mode: $action', () async {
+      final preferences = SqliteAppPreferencesStore(db);
+      final settings = await preferences.loadOrCreate();
+      await preferences.update({
+        'permission': AiWritePermission.auto.name,
+      }, expectedVersion: settings.version);
+      await seedTurn('input_forget');
+      final store = SqliteMemoryPersistence(db);
+      final a = await store.remember(content: '早上喝咖啡', kindId: 'fact');
+      final b = await store.remember(content: '晚上喝茶', kindId: 'fact');
+      final results = <String>[];
+      final (runner, _) = buildRunner([
+        businessCalls([
+          for (final (id, row) in [('one', a), ('two', b)])
+            call(id, 'memory_forget', {
+              'id': row.memoryId,
+              'expected_version': row.version,
+            }),
+        ]),
+        if (action == 'approve')
+          businessCalls([
+            call('create', 'memory_create', {'content': '晚饭不喝茶'}),
+          ]),
+        done,
+      ], results);
+      final run = await start(runner, 'input_forget', content: '我通常喝什么？');
+      expect(run.status, AgentRunStatus.awaitingConfirmation);
+      expect((run.proposal!['calls'] as List).length, 2);
+      expect((await store.list()).length, 2);
+      expect(await store.epoch(), 0);
+      if (action == 'changed') await store.update(b.memoryId, content: '改喝可可');
+      if (action == 'pause') {
+        await store.setPaused(true);
+        await store.setPaused(false);
+      }
+      if (action == 'rollback') {
+        final tools = SqliteAgentToolExecutor(
+          db,
+          beforeJournal: () => throw StateError('rollback'),
+        );
+        await expectLater(
+          tools.execute(run, approval: approve(run)),
+          throwsA(isA<AgentFailure>()),
+        );
+        expect(await store.list(), hasLength(2));
+        expect(await store.epoch(), 0);
+        return;
+      }
+      if (action == 'partial') {
+        final tools = SqliteAgentToolExecutor(db);
+        final decision = approve(run, ids: ['one']);
+        final partial = await tools.execute(run, approval: decision);
+        expect(partial.status, AgentRunStatus.awaitingConfirmation);
+        expect((await store.list()).single.id, b.memoryId);
+        expect(
+          (await tools.execute(run, approval: decision)).revision,
+          partial.revision,
+        );
+        expect(await store.epoch(), 1);
+        await tools.execute(partial, approval: approve(partial, ids: ['two']));
+        expect(await store.list(), isEmpty);
+        expect(await store.epoch(), 2);
+        return;
+      }
+      final result = await runner.resume(
+        run.id,
+        apiKey: 'synthetic-memory',
+        approval: approve(run, reject: action == 'reject'),
+      );
+      expect(result.status, AgentRunStatus.succeeded);
+      if (action == 'approve') {
+        expect(await store.epoch(), 2);
+        expect(result.memoryWriteEpoch, 2);
+        expect((await store.list()).single.content, '晚饭不喝茶');
+        expect(jsonDecode(results[0])['forgotten_id'], a.memoryId);
+        expect(jsonDecode(results[1])['forgotten_id'], b.memoryId);
+        expect(jsonDecode(results[2])['memory_id'], isNotEmpty);
+      } else {
+        expect(await store.list(), hasLength(2));
+        expect(await store.epoch(), action == 'pause' ? 1 : 0);
+        expect(results, hasLength(2));
+        for (final result in results) {
+          expect(
+            result,
+            contains(switch (action) {
+              'changed' => 'memory_version_changed',
+              'pause' => 'memory_epoch_changed',
+              _ => 'user_rejected',
+            }),
+          );
+        }
+      }
+    });
+  }
+
+  test(
+    'structured memory timestamps require a calendar date and an offset',
+    () {
+      for (final date in [
+        '2026-02-30T10:00:00Z',
+        '2026-02-28T10:00:00',
+        '2026-04-31T23:00:00+08:00',
+        '2026-12-11T25:00:00Z',
+      ]) {
+        expect(
+          () => MemoryAgentTools.validate({'content': 'x', 'expires_at': date}),
+          throwsA(isA<WorkspaceFailure>()),
+        );
+      }
+      final parsed = MemoryAgentTools.validate({
+        'content': '财务规则',
+        'kind': 'boundary',
+        'scope': 'table:finance',
+        'topic_key': 'budget.limit',
+        'aliases': ['预算'],
+        'pinned': true,
+        'expires_at': '2028-02-29T10:00:00+08:00',
+      });
+      expect(parsed.fields.expiresAt, DateTime.utc(2028, 2, 29, 2));
+      expect(parsed.fields.pinned, isTrue);
+      expect(parsed.fields.topicKey, 'budget.limit');
+      expect(parsed.fields.scope, 'table:finance');
+      expect(parsed.fields.aliases, ['预算']);
+    },
+  );
+
   test('malformed memory calls are rejected before anything runs', () {
     for (final (name, args) in <(String, JsonObject)>[
       ('memory_search', {'query': 12}),
@@ -412,7 +577,91 @@ void main() {
       'memory_create',
       'memory_search',
       'memory_update',
+      'memory_forget',
     });
+  });
+
+  test('agent extractions enter pending inbox with occurred_at and entities and stay isolated from memory_search until confirmed', () async {
+    await seedTurn('input_d4_extract', content: '9月15日王总确认华北项目周报改周四交');
+    final persistence = SqliteMemoryPersistence(db);
+    await persistence.remember(content: '既有已确认记忆：合同用双签版', kindId: 'fact');
+    final results = <String>[];
+    final (runner, _) = buildRunner([
+      businessCalls([
+        call('c1', 'memory_create', {
+          'content': '华北项目周报改为每周四提交给王总',
+          'kind': 'preference',
+          'occurred_at': '2026-09-15',
+          'entities': [
+            {'type': 'person', 'label': '王总'},
+            {'type': 'project', 'label': '华北项目', 'id': 'proj_north'},
+          ],
+        }),
+      ]),
+      businessCalls([
+        call('s_kw', 'memory_search', {'query': '华北项目'}),
+        call('s_recent', 'memory_search', {}),
+      ]),
+      done,
+    ], results);
+
+    final run = await start(runner, 'input_d4_extract');
+    expect(run.status, AgentRunStatus.succeeded);
+
+    final decoded = results.map((r) => jsonDecode(r) as Map).toList();
+    // Pending candidate must NOT appear in keyword search or recent search!
+    expect(decoded[1]['items'], isEmpty);
+    expect((decoded[2]['items'] as List).map((m) => m['content']), [
+      '既有已确认记忆：合同用双签版',
+    ]);
+
+    final pendingList = await persistence.list(
+      reviewStatus: MemoryReviewStatus.pending,
+    );
+    expect(pendingList, hasLength(1));
+    final candidate = pendingList.single;
+    expect(candidate.occurredAt, DateTime.utc(2026, 9, 15));
+    expect(candidate.sourceSessionId, 'conv_input_d4_extract');
+    expect(candidate.entities.map((e) => (e.type, e.id, e.label)), [
+      ('person', '王总', '王总'),
+      ('project', 'proj_north', '华北项目'),
+    ]);
+
+    // Confirming promotes the candidate into memory_search and entity recall.
+    await persistence.reviewBatch([
+      (id: candidate.id, expectedVersion: candidate.version),
+    ], decision: MemoryReviewDecision.confirm);
+    expect((await persistence.search('华北项目')).map((m) => m.id), [candidate.id]);
+    expect(
+      (await persistence.memoriesForEntity(
+        entityType: 'project',
+        entityId: 'proj_north',
+      )).map((m) => m.id),
+      [candidate.id],
+    );
+
+    // Malformed occurred_at and entities fail tool validation cleanly.
+    for (final bad in <JsonObject>[
+      {'content': 'x', 'occurred_at': '2026-02-30'},
+      {'content': 'x', 'occurred_at': ''},
+      {
+        'content': 'x',
+        'entities': [
+          {'type': 'unknown_type', 'label': '王总'},
+        ],
+      },
+      {
+        'content': 'x',
+        'entities': [
+          {'type': 'person', 'label': '   '},
+        ],
+      },
+    ]) {
+      expect(
+        () => MemoryAgentTools.validateCall('memory_create', bad),
+        throwsA(isA<WorkspaceFailure>()),
+      );
+    }
   });
 }
 

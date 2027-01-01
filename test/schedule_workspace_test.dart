@@ -63,15 +63,30 @@ Finder _date(int month, int day) =>
     find.bySemanticsLabel(RegExp('^2026年$month月$day日'));
 
 void main() {
+  testWidgets('320 dp at 130% keeps a complete week on screen', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await _mount(tester, size: const Size(320, 711));
+    final mon = tester.getRect(_date(9, 21));
+    final sun = tester.getRect(_date(9, 27));
+    expect(sun.top, closeTo(mon.top, .1));
+    expect(mon.left, greaterThanOrEqualTo(0));
+    expect(sun.right, lessThanOrEqualTo(320));
+    expect(sun.width, greaterThanOrEqualTo(44));
+    await tester.tap(_date(9, 27));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   test(
     'agenda excludes cancelled and undated tasks; scope and search share marks',
     () {
       const categories = [
-        Category(id: 'cat_stock', name: '炒股', color: Colors.grey),
+        Category(id: 'cat_stock', name: '炒股', colorValue: 0xFF9E9E9E),
         Category(
           id: 'cat_stock_position',
           name: '持仓',
-          color: Colors.grey,
+          colorValue: 0xFF9E9E9E,
           parentId: 'cat_stock',
         ),
       ];

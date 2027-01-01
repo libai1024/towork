@@ -7,6 +7,7 @@ import '../../../domain/models/memory.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_text_styles.dart';
 import 'memory_card.dart';
+import 'memory_dates.dart';
 
 /// A compact solid content row; metadata and actions remain available in detail.
 class MemoryListRow extends StatelessWidget {
@@ -28,13 +29,14 @@ class MemoryListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final meta = [
+      if (entry.pinned) context.strings.standingMemory,
       entry.source == MemorySource.manual
           ? context.strings.manual
           : context.strings.chatBuild,
       if (entry.isExpired(now))
         context.strings.expired
       else if (entry.isExpiringSoon(now))
-        context.strings.expiresInDays(entry.daysUntilExpiry(now))
+        memoryRemaining(context.strings, entry, now)
       else if (entry.isLowConfidence)
         context.strings.pendingReview
       else
@@ -45,8 +47,8 @@ class MemoryListRow extends StatelessWidget {
       onLongPress: onLongPress,
       semanticLabel: context.strings.memoryBuild(entry.content, meta),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        constraints: const BoxConstraints(minHeight: 68),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: c.separator)),
         ),
@@ -60,17 +62,17 @@ class MemoryListRow extends StatelessWidget {
                     _content(c),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.footnote.copyWith(
+                    style: AppTextStyles.body.copyWith(
                       color: c.labelPrimary,
                       height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 5),
                   Text(
                     meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.caption.copyWith(
+                    style: AppTextStyles.footnote.copyWith(
                       color: c.labelSecondary,
                     ),
                   ),
@@ -78,7 +80,7 @@ class MemoryListRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            Icon(LucideIcons.chevronRight, size: 14, color: c.labelTertiary),
+            Icon(LucideIcons.chevronRight, size: 16, color: c.labelTertiary),
           ],
         ),
       ),

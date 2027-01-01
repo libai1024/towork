@@ -36,6 +36,33 @@ class ControlledPreferences implements AppPreferencesStore {
 }
 
 void main() {
+  test(
+    'a route read waits for a pending manual selection without republishing',
+    () async {
+      final store = ControlledPreferences()
+        ..value = const AppPreferences(version: 1, autoRoute: true)
+        ..pending = Completer<void>();
+      var visible = store.value;
+      final published = <int>[];
+      final controller = AppPreferencesController(
+        current: () => visible,
+        store: () => store,
+        publish: (value) {
+          published.add(value.version);
+          visible = value;
+        },
+      );
+      final pending = controller.save({'auto_route': false});
+      final route = controller.readAutoRoute();
+      await Future<void>.delayed(Duration.zero);
+      expect(visible.autoRoute, isTrue);
+      store.pending!.complete();
+      await pending;
+      expect(await route, isFalse);
+      expect(published, [2]);
+    },
+  );
+
   test('queued unrelated settings read the last committed revision', () async {
     final store = ControlledPreferences()..pending = Completer<void>();
     var visible = store.value;

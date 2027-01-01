@@ -151,7 +151,13 @@ class _GenerateReportSheetState extends ConsumerState<GenerateReportSheet> {
         .read(categoryListProvider.notifier)
         .roots
         .where((e) => _selectedIds.contains(e.id))
-        .map((e) => ReportCategoryRef(id: e.id, name: e.name, color: e.color))
+        .map(
+          (e) => ReportCategoryRef(
+            id: e.id,
+            name: e.name,
+            colorValue: e.colorValue,
+          ),
+        )
         .toList();
     final type = switch (_quick) {
       0 || 1 => ReportType.weekly,

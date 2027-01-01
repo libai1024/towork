@@ -1,19 +1,26 @@
+import 'dart:async';
+
 import 'package:towork/domain/chat/record_target.dart';
 import 'package:towork/l10n/strings.dart';
 
-import 'dart:async';
-
-import '../local_chat_runtime.dart';
-import '../local_workspace_session.dart';
+import '../../core/ai/model_account_labels.dart';
 import '../../domain/ai/agent_run.dart';
+import '../../data/local/recall_turn.dart';
+import '../../domain/ai/context_window.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/ai/model_router.dart';
 import '../../domain/chat/local_chat.dart';
-import '../../domain/repositories/chat_gateway.dart';
 import '../../domain/models/chat_reply.dart';
+import '../../domain/repositories/chat_gateway.dart';
 import '../../domain/settings/model_settings.dart';
 import '../../domain/workspace/workspace_commands.dart';
+import '../local_chat_runtime.dart';
+import '../local_workspace_session.dart';
+import 'chat_credentials.dart';
+import 'local_session_actions.dart';
 import 'chat_view_model.dart';
+
+part 'live_chat_routing.dart';
 
 class LiveChatViewModel extends ChatViewModel {
   LiveChatViewModel({
@@ -27,25 +34,16 @@ class LiveChatViewModel extends ChatViewModel {
        _select = selectSession,
        super(chats: runtime.projection, gateway: _UnusedGateway()) {
     _configuration = runtime.configurations.listen((config) {
-      if (_activeVersion != null && config.version != _activeVersion) cancel();
-    }, onError: (Object _) => cancel());
+      if (_activeVersion != null && config.version != _activeVersion) {
+        _signal?.cancel(configurationChanged: true);
+      }
+    }, onError: (Object _) => _signal?.cancel(configurationChanged: true));
   }
   final LocalChatRuntime runtime;
   final LocalWorkspaceSession? localWorkspace;
 
   /// 用户是否选了「自动」模型。为空或返回 false 时绝不自动换账户。
-  final bool Function()? autoRoute;
-  bool get _auto => autoRoute?.call() ?? false;
-
-  /// 自动模式下按优先级选一个可用账户；没有候选时退回当前配置，
-  /// 让真实的失败原因照常暴露。
-  Future<ModelRuntimeCredential> _acquire({required bool needsVision}) async {
-    if (_auto) {
-      final routed = await runtime.accounts.route(needsVision: needsVision);
-      if (routed != null) return routed.credential;
-    }
-    return runtime.settings.runtimeCredential();
-  }
+  final FutureOr<bool> Function()? autoRoute;
 
   Future<T> _foreground<T>(Future<T> Function() action) =>
       localWorkspace?.foreground(action) ?? action();
@@ -57,6 +55,8 @@ class LiveChatViewModel extends ChatViewModel {
   int? _activeVersion;
   String? _activeRun;
   bool _selecting = false;
+  int _stopEpoch = 0;
+  bool _waitingForStop = false;
   String? _pendingInput, _pendingText, _pendingSession;
   RecordTarget? _pendingRecord;
 
@@ -75,50 +75,102 @@ class LiveChatViewModel extends ChatViewModel {
     RecordTarget? recordTarget,
     int? replacePendingRevision,
     bool fromVoice = false,
+    bool separateSession = false,
   }) async {
     final text = input.trim();
-    if (!mounted || state.isGenerating || text.isEmpty) return false;
-    final originalSession = _current();
+    if (!mounted || text.isEmpty) return false;
+    if (state.isGenerating && !await _afterStop()) return false;
+    final originalSession = separateSession ? null : _current();
     final signal = ModelCancellation();
     _signal = signal;
     state = ChatGenerationState(
       isGenerating: true,
       sessionId: originalSession,
+      separateSession: separateSession,
       isSavingInput: true,
     );
     var accepted = false;
     try {
-      final credential = await _acquire(needsVision: attachmentId != null);
-      _activeVersion = credential.configuration.version;
-      if (signal.isCancelled) {
-        throw const ModelFailure(ModelFailureCode.cancelled);
+      if (attachmentId == null &&
+          recordTarget == null &&
+          replyToInputId == null &&
+          replacePendingRevision == null &&
+          !separateSession) {
+        final id = await tryLocalRecall(
+          runtime.persistence,
+          text,
+          inputId: inputId,
+          sessionId: originalSession,
+          voice: fromVoice,
+          signal: signal,
+        );
+        if (id != null) {
+          accepted = true;
+          _signal = null;
+          _pendingInput = null;
+          await runtime.refresh();
+          if (mounted && _current() == originalSession) _select(id);
+          if (mounted) state = ChatGenerationState(sessionId: id);
+          return true;
+        }
       }
-      if (_pendingInput == null ||
-          (inputId != null && _pendingInput != inputId) ||
-          _pendingText != text ||
-          _pendingRecord != recordTarget ||
-          _pendingSession != originalSession) {
+      final choice = await _acquire(
+        signal,
+        sessionId: originalSession,
+        requiresVision: () {
+          if (attachmentId != null) return true;
+          return runtime.persistence.retainsImages(
+            sessionId: originalSession,
+            replyToInputId: replyToInputId,
+            text: text,
+            agentEnabled: agentEnabled,
+            voice: fromVoice,
+            recordTarget: recordTarget,
+          );
+        },
+      );
+      final credential = choice.credential;
+      signal.checkCancelled();
+      if (!separateSession &&
+          (_pendingInput == null ||
+              (inputId != null && _pendingInput != inputId) ||
+              _pendingText != text ||
+              _pendingRecord != recordTarget ||
+              _pendingSession != originalSession)) {
         _pendingInput = inputId ?? newWorkspaceId('message');
         _pendingText = text;
         _pendingRecord = recordTarget;
         _pendingSession = originalSession;
       }
-      final turn = await runtime.persistence.prepare(
-        inputId: _pendingInput!,
-        content: text,
-        profile: credential.configuration.profile,
-        agentEnabled: agentEnabled,
-        sessionId: originalSession,
-        attachmentId: attachmentId,
-        replyToInputId: replyToInputId,
-        recordTarget: recordTarget,
-        replacePendingRevision: replacePendingRevision,
-        voice: fromVoice,
+      final turn = await choice.commitInput(
+        runtime,
+        signal,
+        () => runtime.persistence.prepare(
+          inputId: separateSession
+              ? inputId ?? newWorkspaceId('message')
+              : _pendingInput!,
+          content: text,
+          profile: credential.configuration.profile,
+          agentEnabled: agentEnabled,
+          sessionId: originalSession,
+          attachmentId: attachmentId,
+          replyToInputId: replyToInputId,
+          recordTarget: recordTarget,
+          replacePendingRevision: replacePendingRevision,
+          voice: fromVoice,
+          automaticRouting: choice.automatic,
+        ),
       );
       accepted = true;
-      _pendingInput = null;
-      await runtime.refresh();
-      if (mounted && !signal.isCancelled && _current() == originalSession) {
+      _activeVersion = credential.configuration.version;
+      if (!separateSession) _pendingInput = null;
+      try {
+        await runtime.refresh();
+      } catch (_) {
+        // The commit already succeeded. The runner reloads its durable turn
+        // and retries the UI refresh when the operation settles.
+      }
+      if (!separateSession && mounted && _current() == originalSession) {
         _selecting = true;
         try {
           _select(turn.sessionId);
@@ -129,13 +181,17 @@ class LiveChatViewModel extends ChatViewModel {
       if (!mounted) {
         signal.cancel();
       }
-      _launch(turn, credential, signal);
+      _launch(turn, choice, signal);
       return true;
     } catch (error) {
       _signal = null;
       _activeVersion = null;
       if (mounted) {
-        state = ChatGenerationState(error: error, sessionId: originalSession);
+        state = ChatGenerationState(
+          error: error,
+          sessionId: originalSession,
+          separateSession: separateSession,
+        );
       }
       // An acknowledged commit may clear the draft even if its projection failed.
       // Before acknowledgement the cached input ID remains available for retry.
@@ -145,32 +201,38 @@ class LiveChatViewModel extends ChatViewModel {
 
   void _launch(
     LocalChatTurn turn,
-    ModelRuntimeCredential credential,
+    ChatModelChoice choice,
     ModelCancellation signal, {
     AgentApproval? approval,
     bool retry = false,
   }) {
     _activeRun = turn.run.id;
     _operation = _foreground(
-      () => _drive(turn, credential, signal, approval: approval, retry: retry),
+      () => _drive(turn, choice, signal, approval: approval, retry: retry),
     );
   }
 
   Future<void> _drive(
     LocalChatTurn turn,
-    ModelRuntimeCredential credential,
+    ChatModelChoice choice,
     ModelCancellation signal, {
     AgentApproval? approval,
     bool retry = false,
   }) async {
+    final separate = mounted && state.separateSession;
+    var revision = turn.run.revision;
     var streaming = '';
     String? notice;
     void publish() {
       if (mounted && identical(_signal, signal)) {
         state = ChatGenerationState(
           isGenerating: true,
+          isStopping: state.isStopping,
+          separateSession: separate,
           sessionId: turn.sessionId,
           runId: turn.run.id,
+          inputId: turn.inputId,
+          baseRevision: revision,
           messageId: 'stream_${turn.run.id}',
           streamingText: streaming,
           notice: notice,
@@ -178,8 +240,12 @@ class LiveChatViewModel extends ChatViewModel {
       }
     }
 
+    final attemptCeiling =
+        turn.run.round + AgentRun.defaultMaxRounds - turn.run.usage.length;
     final runner = runtime.runner(
       turn.agentEnabled,
+      attemptCeiling: attemptCeiling,
+      automatic: choice.automatic,
       onRoundStart: (_) {
         streaming = '';
         publish();
@@ -193,8 +259,7 @@ class LiveChatViewModel extends ChatViewModel {
     Object? error;
     try {
       publish();
-      var key = credential.secret;
-      var revision = turn.run.revision;
+      var key = choice.credential.secret;
       var retrying = retry;
       final tried = <String>{};
       while (true) {
@@ -218,7 +283,21 @@ class LiveChatViewModel extends ChatViewModel {
         }
         // 自动模式下，额度用尽、限流、Key 失效这类失败换下一个账户重试。
         // 每个账户本轮最多试一次；没有候选就把真实失败留给用户。
-        final next = await _failover(ended, signal, tried);
+        // Enabling automatic routing later cannot forward a manual request.
+        if (!choice.automatic ||
+            !turn.run.automaticRouting ||
+            ended.round >= attemptCeiling ||
+            ended.retryBudgetExhausted()) {
+          break;
+        }
+        final _Failover? next;
+        try {
+          next = await _failover(ended, signal, tried);
+        } on SettingsFailure catch (failure) {
+          // A manual choice won. Keep the actual failed turn and its retry.
+          if (failure.code == SettingsFailureCode.conflict) break;
+          rethrow;
+        }
         if (next == null) break;
         notice = next.notice;
         key = next.credential.secret;
@@ -242,6 +321,7 @@ class LiveChatViewModel extends ChatViewModel {
         if (mounted) {
           state = ChatGenerationState(
             error: error,
+            separateSession: separate,
             sessionId: turn.sessionId,
             notice: notice,
           );
@@ -250,99 +330,43 @@ class LiveChatViewModel extends ChatViewModel {
     }
   }
 
-  /// 判断一次失败是否该换账户；该换则冷却失败账户、切到下一个并改绑运行。
-  Future<_Failover?> _failover(
-    AgentRun ended,
-    ModelCancellation signal,
-    Set<String> tried,
-  ) async {
-    if (!_auto || signal.isCancelled || ended.status != AgentRunStatus.failed) {
-      return null;
-    }
-    final advice = ModelRouter.adviceForRunFailure(ended.failureCode);
-    if (advice == null) return null;
-    final before = await runtime.accounts.load();
-    final failed = before.active;
-    if (failed != null) {
-      tried.add(failed.id);
-      await runtime.accounts.penalize(failed.id, advice);
-    }
-    // 接下来的切换是自己发起的，不应被「配置变化即取消」误伤。
-    _activeVersion = null;
-    final routed = await runtime.accounts.route(
-      needsVision: ended.history.any(
-        (message) => message['_towork_attachment_id'] != null,
-      ),
-      exclude: tried,
-    );
-    if (routed == null || signal.isCancelled) return null;
-    final rebound = await runtime.rebind(
-      ended,
-      routed.credential.configuration.profile,
-    );
-    _activeVersion = routed.credential.configuration.version;
-    final from = failed == null
-        ? strings.currentModel
-        : ProviderCatalog.modelLabel(
-            failed.profile.model,
-            kind: failed.profile.product,
-          );
-    final to = ProviderCatalog.modelLabel(
-      routed.account.profile.model,
-      kind: routed.account.profile.product,
-    );
-    return _Failover(
-      rebound,
-      routed.credential,
-      strings.switchedTo(from, advice.reason, to),
-    );
-  }
-
   @override
   Future<void> resumeRun(
     String id, {
     AgentApproval? approval,
     bool retry = false,
+    ResumeModelSelection? selection,
   }) async {
-    if (!mounted || state.isGenerating) return;
+    if (!mounted || (state.isGenerating && !await _afterStop())) return;
     final signal = ModelCancellation();
     _signal = signal;
+    final previous = runtime.projection.turn(id);
     state = ChatGenerationState(
       isGenerating: true,
-      sessionId: _current(),
+      sessionId: previous?.sessionId ?? _current(),
+      separateSession: previous != null && previous.sessionId != _current(),
       runId: id,
+      inputId: previous?.inputId,
+      baseRevision: previous?.run.revision,
     );
     try {
       await runtime.refresh();
-      var turn = runtime.projection.turn(id);
-      if (turn == null ||
-          runtime.projection.sessionById(turn.sessionId) == null) {
+      signal.checkCancelled();
+      final saved = runtime.projection.turn(id);
+      if (saved == null ||
+          runtime.projection.sessionById(saved.sessionId) == null) {
         throw const AgentFailure(AgentFailureCode.conflict);
       }
-      if (retry && turn.undoneAt != null) {
-        throw const AgentFailure(AgentFailureCode.conflict);
-      }
-      final ModelRuntimeCredential credential;
-      if (retry && turn.run.status == AgentRunStatus.failed) {
-        // 重试用的是「现在选中的模型」：失败后换了模型或账户，把这次运行
-        // 改绑过去再继续，不必重新输入。
-        credential = await _acquire(
-          needsVision: turn.run.history.any(
-            (message) => message['_towork_attachment_id'] != null,
-          ),
-        );
-        if (credential.configuration.version != turn.run.profile.revision) {
-          await runtime.rebind(turn.run, credential.configuration.profile);
-          await runtime.refresh();
-          turn = runtime.projection.turn(id)!;
-        }
-      } else {
-        credential = await runtime.settings.runtimeCredential(
-          expectedVersion: turn.run.profile.revision,
-        );
-      }
-      _activeVersion = credential.configuration.version;
-      _launch(turn, credential, signal, approval: approval, retry: retry);
+      final (turn, choice) = await _chooseForResume(
+        saved,
+        signal,
+        retry: retry,
+        selection: selection,
+        approval: approval,
+      );
+      signal.checkCancelled();
+      _activeVersion = choice.credential.configuration.version;
+      _launch(turn, choice, signal, approval: approval, retry: retry);
       await _operation;
     } catch (error) {
       _signal = null;
@@ -350,17 +374,42 @@ class LiveChatViewModel extends ChatViewModel {
       if (mounted) {
         state = ChatGenerationState(
           error: error,
-          sessionId: _current(),
+          sessionId: state.sessionId,
+          separateSession: state.separateSession,
           runId: id,
         );
       }
     }
   }
 
+  // Permit a single immediate follow-up after Stop. A second stop, switching
+  // away and back, or disposing this window invalidates the queued gesture.
+  Future<bool> _afterStop() async {
+    if (!state.isStopping || _waitingForStop) return false;
+    final epoch = _stopEpoch;
+    final session = _current();
+    _waitingForStop = true;
+    try {
+      await for (final next in stream) {
+        if (!next.isGenerating) break;
+      }
+      return mounted &&
+          !state.isGenerating &&
+          epoch == _stopEpoch &&
+          session == _current();
+    } finally {
+      _waitingForStop = false;
+    }
+  }
+
   @override
   void cancel() {
     if (_selecting) return;
+    _stopEpoch++;
     _signal?.cancel();
+    if (mounted && state.isGenerating && !state.isStopping) {
+      state = state.stopping();
+    }
   }
 
   @override
@@ -376,7 +425,7 @@ class LiveChatViewModel extends ChatViewModel {
 
   @override
   bool retry() {
-    if (state.isGenerating) return false;
+    if (state.isGenerating && !state.isStopping) return false;
     final turns =
         runtime.projection.data.turns
             .where((t) => t.sessionId == _current())
@@ -389,18 +438,8 @@ class LiveChatViewModel extends ChatViewModel {
   }
 
   @override
-  Future<void> renameSessionPersisted(String id, String title) async {
-    final conversation = runtime.projection.conversation(id);
-    if (conversation == null) {
-      throw const AgentFailure(AgentFailureCode.conflict);
-    }
-    await runtime.persistence.rename(
-      id,
-      title,
-      expectedRevision: conversation.revision,
-    );
-    await runtime.refresh();
-  }
+  Future<void> renameSessionPersisted(String id, String title) =>
+      renameLocalSession(runtime, id, title);
 
   @override
   Future<void> deleteSessionPersisted(String id) async {
@@ -408,21 +447,7 @@ class LiveChatViewModel extends ChatViewModel {
       cancel();
       await _operation;
     }
-    await runtime.refresh();
-    for (final turn in runtime.projection.data.turns.where(
-      (t) => t.sessionId == id && !t.run.isTerminal,
-    )) {
-      await runtime.runner(true).cancelWaiting(turn.run.id);
-    }
-    final conversation = runtime.projection.conversation(id);
-    if (conversation == null) {
-      throw const AgentFailure(AgentFailureCode.conflict);
-    }
-    await runtime.persistence.delete(
-      id,
-      expectedRevision: conversation.revision,
-    );
-    await runtime.refresh();
+    await deleteLocalSession(runtime, id);
     if (mounted && _current() == id) _select(null);
   }
 
@@ -453,13 +478,6 @@ class LiveChatViewModel extends ChatViewModel {
     unawaited(_configuration?.cancel());
     super.dispose();
   }
-}
-
-class _Failover {
-  const _Failover(this.run, this.credential, this.notice);
-  final AgentRun run;
-  final ModelRuntimeCredential credential;
-  final String notice;
 }
 
 class _UnusedGateway implements ChatGateway {

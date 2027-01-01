@@ -7,6 +7,8 @@ import '../../domain/data_tables/business_validation.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import '../../domain/workspace/workspace_validation.dart';
 import 'app_database.dart';
+import 'workspace_snapshot_reader.dart';
+import 'todo_history.dart';
 
 enum WorkspaceCommitCheckpoint { entitiesWritten, receiptWritten }
 
@@ -34,76 +36,23 @@ class SqliteWorkspaceCommandStore implements WorkspaceCommandStore {
     }
   }
 
-  // A single SELECT gives one consistent SQLite snapshot without acquiring a
-  // write lock, so existing records remain readable on read-only storage.
-  Selectable<QueryRow> _snapshotQuery() => db.customSelect(
-    "SELECT 'todo' AS kind, id, version, payload, created_at, updated_at, deleted_at FROM work_todos "
-    "UNION ALL SELECT 'category' AS kind, id, version, payload, created_at, updated_at, deleted_at FROM work_categories "
-    "UNION ALL SELECT 'series' AS kind, id, version, payload, created_at, updated_at, deleted_at FROM work_todo_series "
-    "UNION ALL SELECT 'dataTable' AS kind, id, version, payload, created_at, updated_at, deleted_at FROM work_data_tables "
-    "UNION ALL SELECT 'dataRow' AS kind, id, version, payload, created_at, updated_at, deleted_at FROM work_data_rows "
-    "UNION ALL SELECT 'tableType' AS kind, id, version, payload, created_at, updated_at, deleted_at FROM work_table_types",
-    readsFrom: {
-      db.workTodos,
-      db.workCategories,
-      db.workTodoSeries,
-      db.workDataTables,
-      db.workDataRows,
-      db.workTableTypes,
-    },
-  );
-
-  WorkspaceSnapshot _decode(List<QueryRow> rows) => WorkspaceSnapshot([
-    for (final row in rows)
-      WorkspaceEntity(
-        kind: WorkspaceEntityKind.values.byName(row.read<String>('kind')),
-        id: row.read<String>('id'),
-        version: row.read<int>('version'),
-        data: (jsonDecode(row.read<String>('payload')) as Map)
-            .cast<String, Object?>(),
-        createdAt: DateTime.fromMicrosecondsSinceEpoch(
-          row.read<int>('created_at'),
-          isUtc: true,
-        ),
-        updatedAt: DateTime.fromMicrosecondsSinceEpoch(
-          row.read<int>('updated_at'),
-          isUtc: true,
-        ),
-        deletedAt: row.readNullable<int>('deleted_at') == null
-            ? null
-            : DateTime.fromMicrosecondsSinceEpoch(
-                row.read<int>('deleted_at'),
-                isUtc: true,
-              ),
-      ),
-  ]);
-
-  Future<WorkspaceSnapshot> _read() async =>
-      _decode(await _snapshotQuery().get());
+  late final _reader = WorkspaceSnapshotReader(db);
 
   @override
-  Future<WorkspaceSnapshot> load() => _guard(_read);
+  Future<WorkspaceSnapshot> load() => _guard(_reader.load);
 
-  /// Table and type entities only. Bounded read paths that page rows directly
-  /// in SQL use this instead of materializing every row in Dart.
-  Future<WorkspaceSnapshot> loadTables() => _guard(
-    () async => _decode(
-      await db
-          .customSelect(
-            "SELECT 'dataTable' AS kind, id, version, payload, created_at, updated_at, deleted_at FROM work_data_tables "
-            "UNION ALL SELECT 'tableType' AS kind, id, version, payload, created_at, updated_at, deleted_at FROM work_table_types",
-            readsFrom: {db.workDataTables, db.workTableTypes},
-          )
-          .get(),
-    ),
-  );
+  int get recentCutoff => _clock()
+      .subtract(const Duration(days: recentTodoDays))
+      .microsecondsSinceEpoch;
+  Future<WorkspaceSnapshot> loadActive() =>
+      _guard(() => _reader.active(recentCutoff));
+  Stream<WorkspaceSnapshot> watchActive() =>
+      _reader.watch(cutoff: recentCutoff);
+
+  Future<WorkspaceSnapshot> loadTables() => _guard(_reader.loadTables);
 
   @override
-  Stream<WorkspaceSnapshot> watch() =>
-      _snapshotQuery().watch().map(_decode).handleError((Object error) {
-        if (error is WorkspaceFailure) throw error;
-        throw const WorkspaceFailure(WorkspaceFailureCode.storageUnavailable);
-      });
+  Stream<WorkspaceSnapshot> watch() => _reader.watch();
 
   String _digest(Map<String, Object?> input) =>
       sha256.convert(utf8.encode(canonicalWorkspaceJson(input))).toString();
@@ -126,7 +75,7 @@ class SqliteWorkspaceCommandStore implements WorkspaceCommandStore {
     validateWorkspaceId(command.operationId);
     if (!{'manual', 'agent', 'system'}.contains(command.source) ||
         command.actions.isEmpty ||
-        command.actions.length > 500) {
+        command.actions.length > WorkspaceCommand.maxActions) {
       throw const WorkspaceFailure(WorkspaceFailureCode.validation);
     }
     final ids = <String>{};
@@ -150,7 +99,7 @@ class SqliteWorkspaceCommandStore implements WorkspaceCommandStore {
       () => db.transaction(() async {
         final existing = await _existing(command.operationId, digest);
         if (existing != null) return existing;
-        final current = await _read();
+        final current = await _reader.read();
         final next = {...current.entities};
         final before = <WorkspaceEntity?>[];
         final affected = <WorkspaceEntity>[];
@@ -263,7 +212,7 @@ class SqliteWorkspaceCommandStore implements WorkspaceCommandStore {
           throw const WorkspaceFailure(WorkspaceFailureCode.notFound);
         }
         final changes = jsonDecode(original.changes) as List;
-        final current = await _read();
+        final current = await _reader.read();
         final next = {...current.entities};
         final before = <WorkspaceEntity?>[];
         final affected = <WorkspaceEntity>[];
@@ -368,7 +317,7 @@ class SqliteWorkspaceCommandStore implements WorkspaceCommandStore {
             latest[after.key] = after;
           }
         }
-        final current = await _read();
+        final current = await _reader.read();
         final next = {...current.entities};
         final before = <WorkspaceEntity?>[], affected = <WorkspaceEntity>[];
         final now = _clock().toUtc();

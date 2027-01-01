@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/appearance_skin_provider.dart';
 import '../app/providers.dart';
+import '../domain/settings/appearance_skin.dart';
+import '../theme/app_spacing.dart';
 import '../theme/app_system_ui.dart';
 
 /// 所有窗口共用的外框：应用内字号和系统栏图标颜色。
@@ -12,6 +15,14 @@ import '../theme/app_system_ui.dart';
 class AppFrame extends ConsumerWidget {
   const AppFrame({super.key, required this.child, this.systemUi});
 
+  // Seasonal surfaces and their textures are discrete light/dark palettes.
+  // Switch their text and backgrounds together, including in Quick Ask.
+  static Duration themeDuration(BuildContext context, AppearanceSkin skin) =>
+      skin != AppearanceSkin.standard ||
+          (MediaQuery.maybeDisableAnimationsOf(context) ?? false)
+      ? Duration.zero
+      : AppMotion.tabSwitch;
+
   final Widget? child;
 
   /// 为空时按当前主题明暗取默认样式。
@@ -19,6 +30,7 @@ class AppFrame extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(appearanceLifecycleProvider);
     final scale = ref.watch(fontScaleProvider);
     final media = MediaQuery.of(context).copyWith(
       textScaler: _AppTextScaler(MediaQuery.textScalerOf(context), scale),

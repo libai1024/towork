@@ -1,13 +1,11 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../models/models.dart';
 import 'data_table_bundle.dart';
+import 'list_store.dart';
 export 'data_table_bundle.dart';
 export 'repository_error.dart';
 
-abstract class DataTableStore extends StateNotifier<DataTableBundle> {
+abstract class DataTableStore extends ValueStore<DataTableBundle> {
   DataTableStore(super.state);
-  DataTableBundle get snapshot => state;
   DataTableDef? tableById(String id);
   List<DataRow> rowsOf(String tableId);
   List<DataChangeLog> logsOfRow(String rowId);
@@ -26,6 +24,7 @@ abstract class DataTableStore extends StateNotifier<DataTableBundle> {
   });
   void renameTable(String id, String name);
   void archiveTable(String id);
+  void unarchiveTable(String id);
 
   /// Removes a table and all its rows in one change. Production undo uses the
   /// workspace changeset; demo mode restores via [restoreTable].

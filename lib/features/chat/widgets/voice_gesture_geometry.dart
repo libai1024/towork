@@ -9,11 +9,22 @@ enum VoiceZone { none, revise, cancel }
 class VoiceGestureGeometry {
   VoiceGestureGeometry(this.size);
   final Size size;
+  static const actionHeight = 44.0;
   double get unit => math.min(size.width, math.min(size.height * .68, 480));
   double get crest =>
       size.height - math.min(size.height * .145, size.width * .31);
   double labelX(bool left) => size.width * (left ? .195 : .805);
   double get labelY => crest - unit * .095;
+  double get actionTop => labelY - actionHeight / 2;
+
+  // The drawn wings get flatter as a panel gets wider. Fit a single line
+  // inside their common inner band without changing the 44-pixel touch area.
+  double get labelHeight => math.min(actionHeight, unit * .128);
+  double get labelAngle => math.atan2(.2 * unit, size.width);
+
+  /// Reserve the higher of the painted wings and their touch targets.
+  double get transcriptLimit =>
+      math.max(0, math.min(actionTop, crest - .2 * unit) - 8);
 
   Path wing(bool left) {
     double x(double fraction) => size.width * (left ? fraction : 1 - fraction);
@@ -27,7 +38,8 @@ class VoiceGestureGeometry {
       ..close();
   }
 
-  Path get base {
+  /// The open waterline avoids stroking the bottom and sides of the viewport.
+  Path get crestLine {
     final w = size.width;
     return Path()
       ..moveTo(0, crest + .096 * unit)
@@ -38,17 +50,42 @@ class VoiceGestureGeometry {
         crest - .032 * unit,
         w,
         crest + .096 * unit,
-      )
-      ..lineTo(w, size.height)
-      ..lineTo(0, size.height)
-      ..close();
+      );
   }
+
+  Path get base => crestLine
+    ..lineTo(size.width, size.height)
+    ..lineTo(0, size.height)
+    ..close();
 
   VoiceZone hit(Offset point) {
     if (wing(true).contains(point)) return VoiceZone.cancel;
     if (wing(false).contains(point)) return VoiceZone.revise;
     return VoiceZone.none;
   }
+}
+
+/// Keep the normal focal point on tall screens. In a short Quick Ask sheet
+/// or landscape window, move the caption and transcript up as one unit.
+class VoiceTranscriptPosition extends SingleChildLayoutDelegate {
+  const VoiceTranscriptPosition(this.limit);
+  final double limit;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints(maxWidth: constraints.maxWidth, maxHeight: limit);
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final centered = const Alignment(0, -.07).alongOffset(
+      Offset(size.width - childSize.width, size.height - childSize.height),
+    );
+    return Offset(centered.dx, math.min(centered.dy, limit - childSize.height));
+  }
+
+  @override
+  bool shouldRelayout(VoiceTranscriptPosition oldDelegate) =>
+      limit != oldDelegate.limit;
 }
 
 VoiceZone voiceZoneAt(GlobalKey surface, Offset global) {

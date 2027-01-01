@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
+import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/app/engine_sync.dart';
 import 'package:towork/data/local/agent_run_store.dart';
 import 'package:towork/data/local/app_database.dart';
@@ -11,6 +13,8 @@ import 'package:towork/data/local/chat_persistence.dart';
 import 'package:towork/domain/ai/agent_run.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/assist/quick_assist.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
+import 'package:towork/domain/settings/model_settings.dart';
 
 class _Peers implements EnginePeers {
   bool others = false;
@@ -50,6 +54,7 @@ void main() {
   late _Peers peers;
   late int refreshed;
   late bool busy;
+  late StreamController<void> work;
   late List<AssistHandoff> handoffs;
   late EngineSync sync;
 
@@ -66,18 +71,21 @@ void main() {
     peers = _Peers();
     refreshed = 0;
     busy = false;
+    work = StreamController<void>.broadcast(sync: true);
     handoffs = [];
     sync = EngineSync(
       db: db,
       peers: peers,
       refresh: () async => refreshed++,
       busy: () => busy,
+      workChanges: work.stream,
       onHandoff: handoffs.add,
       interval: const Duration(milliseconds: 20),
     );
   });
   tearDown(() async {
     sync.dispose();
+    await work.close();
     await db.close();
     await other.close();
     await dir.delete(recursive: true);
@@ -107,7 +115,7 @@ void main() {
       final opening = db.customSelect('PRAGMA user_version').getSingle();
       await Future<void>.delayed(const Duration(milliseconds: 450));
       peer.execute('COMMIT');
-      expect((await opening).read<int>('user_version'), 13);
+      expect((await opening).read<int>('user_version'), db.schemaVersion);
       expect(
         (await db.customSelect('PRAGMA busy_timeout').getSingle())
             .data
@@ -142,8 +150,143 @@ void main() {
           .data
           .values
           .single,
-      13,
+      other.schemaVersion,
     );
+  });
+
+  test('偏好版本冲突后读回对端的选择，下一次编辑不需要重启', () async {
+    final main = SqliteAppPreferencesStore(db);
+    final panel = SqliteAppPreferencesStore(other);
+    var snapshot = await main.loadOrCreate();
+    final controller = AppPreferencesController(
+      current: () => snapshot,
+      store: () => main,
+      publish: (value) => snapshot = value,
+    );
+    final peer = await panel.update({
+      'auto_route': true,
+      'permission': 'askAll',
+    }, expectedVersion: snapshot.version);
+    await expectLater(
+      controller.save({'auto_route': false, 'permission': 'auto'}),
+      throwsA(
+        isA<PreferenceFailure>().having(
+          (e) => e.code,
+          'code',
+          PreferenceFailureCode.conflict,
+        ),
+      ),
+    );
+    expect(snapshot.version, peer.version);
+    expect(snapshot.autoRoute, isTrue);
+    expect(snapshot.permission, peer.permission);
+    await controller.save({'auto_route': false});
+    final stored = await panel.loadOrCreate();
+    expect(stored.autoRoute, isFalse);
+    expect(stored.permission, peer.permission);
+    expect(stored.version, peer.version + 1);
+  });
+
+  test('两条真实连接只回收过期的写入，不会删除仍在使用的凭据引用', () async {
+    await db.stageCredential('fresh', protection: const Duration(minutes: 2));
+    expect(await other.pendingCleanup(), isEmpty);
+    await expectLater(
+      other.stageCredential('conflict', protection: const Duration(minutes: 2)),
+      throwsA(
+        isA<SettingsFailure>().having(
+          (e) => e.code,
+          'code',
+          SettingsFailureCode.conflict,
+        ),
+      ),
+    );
+    await db.customStatement(
+      'UPDATE app_preference_rows SET version = 0 WHERE singleton_id = 4',
+    );
+    expect(await other.pendingCleanup(), ['fresh']);
+    await other.stageCredential('next', protection: const Duration(minutes: 2));
+    await db.finishCleanup('fresh');
+    await other.requireStagedCredential('next');
+    await other.abandonCredential('next');
+    expect(await db.pendingCleanup(), ['next']);
+    await db.finishCleanup('next');
+    expect(await other.pendingCleanup(), isEmpty);
+  });
+
+  test('主窗口在首次同步和对端修改后读取偏好，其他轮询跳过重载', () async {
+    final main = SqliteAppPreferencesStore(db);
+    final panel = SqliteAppPreferencesStore(other);
+    var snapshot = await main.loadOrCreate();
+    final controller = AppPreferencesController(
+      current: () => snapshot,
+      store: () => main,
+      publish: (next) => snapshot = next,
+    );
+    var reads = 0;
+    final seenByChat = <bool>[];
+    sync.dispose();
+    sync = EngineSync(
+      db: db,
+      peers: peers..others = true,
+      refreshPreferences: () async {
+        reads++;
+        await controller.refresh();
+      },
+      refresh: () async => seenByChat.add(snapshot.autoRoute),
+      busy: () => false,
+      onHandoff: handoffs.add,
+    );
+    final first = await panel.update({
+      'auto_route': true,
+    }, expectedVersion: snapshot.version);
+    await sync.check();
+    expect(snapshot.autoRoute, isTrue);
+    await sync.check();
+    expect(reads, 1);
+    final next = await panel.update({
+      'auto_route': false,
+      'font_scale': 1.2,
+    }, expectedVersion: first.version);
+    await sync.check();
+    await sync.check();
+    expect(reads, 2);
+    expect(snapshot.version, next.version);
+    expect(snapshot.fontScale, 1.2);
+    expect(seenByChat, [false]);
+  });
+
+  test('读取对端偏好失败，不把旧快照当成已同步', () async {
+    final main = SqliteAppPreferencesStore(db);
+    final panel = SqliteAppPreferencesStore(other);
+    var snapshot = await main.loadOrCreate();
+    var failOnce = false;
+    sync.dispose();
+    sync = EngineSync(
+      db: db,
+      peers: peers..others = true,
+      refreshPreferences: () async {
+        if (failOnce) {
+          failOnce = false;
+          throw const PreferenceFailure(PreferenceFailureCode.storage);
+        }
+        snapshot = await main.loadOrCreate();
+      },
+      refresh: () async => refreshed++,
+      busy: () => false,
+      onHandoff: handoffs.add,
+    );
+    await sync.check();
+    final next = await panel.update({
+      'auto_route': true,
+    }, expectedVersion: snapshot.version);
+    failOnce = true;
+    await sync.check();
+    expect(refreshed, 0);
+    expect(snapshot.autoRoute, isFalse);
+    await sync.check();
+    expect(refreshed, 1);
+    expect(snapshot.version, next.version);
+    expect(snapshot.autoRoute, isTrue);
   });
 
   test('另一条连接提交后，监听查询重跑并重读会话', () async {
@@ -197,6 +340,48 @@ void main() {
       (await SqliteAgentRunStore(db).read(run.id)).status,
       AgentRunStatus.generating,
     );
+  });
+
+  test('对端退出时本地正忙，释放最后一个占用后自动恢复遗留消息，闲时不轮询', () async {
+    final run = await generating(other, 'abandoned-busy');
+    busy = true;
+    sync.setActive(true);
+    await _until(() => peers.asked == 1);
+    work.add(null);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(peers.asked, 1);
+    expect(refreshed, 0);
+    busy = false;
+    work.add(null);
+    await _until(() => refreshed == 1);
+    expect(
+      (await SqliteAgentRunStore(db).read(run.id)).status,
+      AgentRunStatus.interrupted,
+    );
+    work.add(null);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(peers.asked, 2);
+  });
+
+  test('退到后台时释放占用要等到回前台，期间重新出现的对端仍然受保护', () async {
+    final run = await generating(other, 'peer-resumed');
+    busy = true;
+    sync.setActive(true);
+    await _until(() => peers.asked == 1);
+    sync.setActive(false);
+    busy = false;
+    work.add(null);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(peers.asked, 1);
+    peers.others = true;
+    sync.setActive(true);
+    await _until(() => peers.asked >= 2);
+    sync.setActive(false);
+    expect(
+      (await SqliteAgentRunStore(db).read(run.id)).status,
+      AgentRunStatus.generating,
+    );
+    expect(refreshed, 0);
   });
 
   test('没有别的引擎、自己也空闲时，遗留的「生成中」标为中断', () async {

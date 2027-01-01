@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/app_preferences_provider.dart';
 import 'package:towork/app/providers.dart';
 import 'package:towork/app/workspace_state.dart';
+import 'package:towork/core/widgets/app_pressable.dart';
 import 'package:towork/core/widgets/mobile_sidebar_reveal.dart';
+import 'package:towork/domain/settings/app_preferences.dart';
 import 'package:towork/features/chat/widgets/chat_drawer.dart';
+import 'package:towork/l10n/strings.dart';
 import 'package:towork/main.dart';
 import 'package:towork/theme/app_theme.dart';
 
@@ -20,6 +25,186 @@ Future<void> mount(WidgetTester tester) async {
 }
 
 void main() {
+  for (final reduced in [false, true]) {
+    testWidgets('左右栏打开后聚焦首项，Esc 关闭返回原按钮，减少动态效果 $reduced', (tester) async {
+      final reveal = GlobalKey<MobileSidebarRevealState>();
+      final source = FocusNode();
+      final left = FocusNode();
+      final right = FocusNode();
+      for (final node in [source, left, right]) {
+        addTearDown(node.dispose);
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Material(
+            child: MediaQuery(
+              data: MediaQueryData(disableAnimations: reduced),
+              child: MobileSidebarReveal(
+                key: reveal,
+                sidebar: Column(
+                  children: [
+                    TextButton(
+                      focusNode: left,
+                      onPressed: () {},
+                      child: const Text('左侧首项'),
+                    ),
+                    TextButton(onPressed: () {}, child: const Text('左侧第二项')),
+                  ],
+                ),
+                endSidebar: TextButton(
+                  focusNode: right,
+                  onPressed: () {},
+                  child: const Text('右侧首项'),
+                ),
+                child: Column(
+                  children: [
+                    TextButton(
+                      focusNode: source,
+                      onPressed: () => reveal.currentState!.open(),
+                      child: const Text('入口'),
+                    ),
+                    const TextField(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      source.requestFocus();
+      await tester.pumpAndSettle();
+      for (final node in [left, right, left]) {
+        if (node == left) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        } else {
+          reveal.currentState!.openEnd();
+        }
+        await tester.pumpAndSettle();
+        expect(node.hasPrimaryFocus, isTrue);
+        expect(source.canRequestFocus, isFalse);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(source.hasPrimaryFocus, isTrue);
+        expect(
+          find.byKey(const ValueKey('mobile-sidebar-dismiss')),
+          findsNothing,
+        );
+      }
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      final editor = tester
+          .widget<EditableText>(find.byType(EditableText))
+          .focusNode;
+      expect(editor.hasFocus, isTrue);
+      reveal.currentState!.open();
+      await tester.pumpAndSettle();
+      reveal.currentState!.close();
+      await tester.pumpAndSettle();
+      expect(editor.hasFocus, isFalse);
+    });
+  }
+  testWidgets('左右面板的遮罩播报各自的关闭目标', (tester) async {
+    await mount(tester);
+    final dismiss = find.byKey(const ValueKey('mobile-sidebar-dismiss'));
+    await tester.tap(find.byTooltip('打开今日总览'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(dismiss).label,
+      tester.element(dismiss).strings.collapseDailyOverview,
+    );
+    await tester.tapAt(const Offset(10, 250));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('chat-header-menu')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(dismiss).label,
+      tester.element(dismiss).strings.collapseSidebar,
+    );
+  });
+
+  for (final language in ['zh', 'en', 'ja']) {
+    testWidgets('窄屏大字侧栏能读出每个入口并完成分类排序 $language', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 560);
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appPreferencesSnapshotProvider.overrideWith(
+              (_) => AppPreferences(language: language, fontScale: 1.15),
+            ),
+          ],
+          child: const ToWorkApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('chat-header-menu')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final destinations = find.byKey(const ValueKey('sidebar-destinations'));
+      final search = find.byKey(const ValueKey('sidebar-search'));
+      final labels = tester.element(destinations).strings;
+      expect(labels.localeName, language);
+      final entries = find.descendant(
+        of: destinations,
+        matching: find.byType(AppPressable),
+      );
+      expect(entries, findsNWidgets(6));
+      for (final (i, (_, label, _)) in workspaceEntries.indexed) {
+        final entry = entries.at(i);
+        await Scrollable.ensureVisible(tester.element(entry), alignment: .5);
+        await tester.pumpAndSettle();
+        expect(entry.hitTestable(), findsOneWidget);
+        expect(tester.getSemantics(entry).label, label);
+      }
+      final searchButton = find.descendant(
+        of: search,
+        matching: find.byType(AppPressable),
+      );
+      expect(tester.getSemantics(searchButton).label, labels.search);
+      final sort = find.byTooltip(labels.reorderCategoriesBuild);
+      await Scrollable.ensureVisible(tester.element(sort), alignment: .5);
+      await tester.pumpAndSettle();
+      await tester.tap(sort);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final done = find.byKey(const ValueKey('sidebar-sort-done'));
+      expect(done.hitTestable(), findsOneWidget);
+      await tester.tap(done);
+      await tester.pumpAndSettle();
+      expect(sort, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('首页按钮和侧栏入口只朗读一次名称', (tester) async {
+    await mount(tester);
+    for (final label in ['打开菜单', '附件和模型']) {
+      final target = find.byWidgetPredicate(
+        (w) => w is AppPressable && w.semanticLabel == label,
+      );
+      expect(tester.getSemantics(target).label, label);
+      final tooltip = find
+          .ancestor(of: target, matching: find.byType(Tooltip))
+          .first;
+      expect(tester.widget<Tooltip>(tooltip).excludeFromSemantics, isTrue);
+    }
+    await tester.tap(find.byKey(const ValueKey('chat-header-menu')));
+    await tester.pumpAndSettle();
+    final destinations = find.byKey(const ValueKey('sidebar-destinations'));
+    for (final (_, label, _) in workspaceEntries) {
+      final title = find.descendant(
+        of: destinations,
+        matching: find.text(label),
+      );
+      expect(tester.getSemantics(title).label, label);
+    }
+  });
+
   testWidgets('外部交接选择会话时收起侧栏并显示该会话', (tester) async {
     await mount(tester);
     final container = ProviderScope.containerOf(
@@ -35,22 +220,28 @@ void main() {
     expect(container.read(currentSessionIdProvider), session.id);
   });
 
-  testWidgets('手机侧栏的六个入口与桌面排列一致', (tester) async {
+  testWidgets('手机侧栏单列排列，六个入口整行可点，顺序与桌面一致', (tester) async {
     await mount(tester);
     await tester.tap(find.byTooltip('打开菜单'));
     await tester.pumpAndSettle();
-    final grid = find.byKey(const ValueKey('sidebar-feature-grid'));
-    final points = [
-      for (final label in ['待办', '日程', '报告', '数据', '记忆', '设置'])
-        tester.getCenter(find.descendant(of: grid, matching: find.text(label))),
-    ];
-    expect(points[0].dy, points[1].dy);
-    expect(points[1].dy, points[2].dy);
-    expect(points[3].dy, greaterThan(points[0].dy));
-    expect(points[3].dy, points[4].dy);
-    expect(points[4].dy, points[5].dy);
-    for (var column = 0; column < 3; column++) {
-      expect(points[column].dx, points[column + 3].dx);
+    final destinations = find.byKey(const ValueKey('sidebar-destinations'));
+    final entries = find.descendant(
+      of: destinations,
+      matching: find.byType(AppPressable),
+    );
+    expect(entries, findsNWidgets(workspaceEntries.length));
+    Rect? previous;
+    for (final (i, (_, label, _)) in workspaceEntries.indexed) {
+      final row = entries.at(i);
+      final text = find.descendant(of: row, matching: find.text(label));
+      expect(text, findsOneWidget);
+      final rect = tester.getRect(row);
+      expect(rect.height, greaterThanOrEqualTo(48));
+      expect(rect.width, tester.getSize(destinations).width);
+      if (previous != null) {
+        expect(rect.top, greaterThanOrEqualTo(previous.bottom));
+      }
+      previous = rect;
     }
   });
 

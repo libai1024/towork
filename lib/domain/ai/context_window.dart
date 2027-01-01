@@ -8,6 +8,12 @@ class ContextWindow {
   const ContextWindow({this.tokenBudget = 128000});
   final int tokenBudget;
 
+  /// The transport can hydrate at most this many distinct image messages.
+  static const maxImages = 4;
+
+  static bool hasImages(Iterable<JsonObject> messages) =>
+      messages.any((message) => message['_towork_attachment_id'] != null);
+
   static const notice = <String, Object?>{
     'role': 'system',
     'content':
@@ -19,11 +25,11 @@ class ContextWindow {
       utf8.encode(jsonEncode(json)).length +
       (json is JsonObject && json['_towork_attachment_id'] != null ? 16000 : 0);
 
+  static int _overhead(List<JsonObject> tools) =>
+      256 + _cost(tools) + tools.length * 32;
+
   static int estimateInput(List<JsonObject> messages, List<JsonObject> tools) =>
-      256 +
-      messages.fold<int>(0, (sum, m) => sum + _cost(m) + 16) +
-      _cost(tools) +
-      tools.length * 32;
+      messages.fold<int>(_overhead(tools), (sum, m) => sum + _cost(m) + 16);
 
   ContextSelection select(
     List<JsonObject> history, {
@@ -40,8 +46,10 @@ class ContextWindow {
     // Per-turn clock/undo messages directly before a user move with that turn.
     final pinned = history.first['role'] == 'system' ? 1 : 0;
     final starts = <int>[];
+    var imageCount = 0;
     for (var i = pinned; i < history.length; i++) {
       if (history[i]['role'] != 'user') continue;
+      if (history[i]['_towork_attachment_id'] != null) imageCount++;
       var start = i;
       while (start > pinned &&
           {'system', 'developer'}.contains(history[start - 1]['role'])) {
@@ -53,21 +61,24 @@ class ContextWindow {
       throw const ModelFailure(ModelFailureCode.protocol);
     }
     final costs = [for (final message in history) _cost(message) + 16];
-    var estimate = estimateInput(history, tools);
+    var estimate = costs.fold<int>(_overhead(tools), (sum, cost) => sum + cost);
     var omitted = 0;
     var noticeCost = includeNotice && previouslyOmittedTurns > 0
         ? _cost(notice) + 16
         : 0;
-    while (estimate + noticeCost + outputReserve > tokenBudget &&
-        omitted < starts.length - 1) {
+    bool overBudget() =>
+        imageCount > maxImages ||
+        estimate + noticeCost + outputReserve > tokenBudget;
+    while (overBudget() && omitted < starts.length - 1) {
       for (var i = starts[omitted]; i < starts[omitted + 1]; i++) {
         estimate -= costs[i];
+        if (history[i]['_towork_attachment_id'] != null) imageCount--;
       }
       omitted++;
       noticeCost = includeNotice ? _cost(notice) + 16 : 0;
     }
     // Never shorten the latest input, its reasoning, tool arguments or receipts.
-    if (estimate + noticeCost + outputReserve > tokenBudget) {
+    if (overBudget()) {
       throw const ModelFailure(ModelFailureCode.contextBudget);
     }
     return ContextSelection(
@@ -90,6 +101,11 @@ class ContextWindow {
     final pending = <String>{};
     for (final message in history) {
       final role = message['role'];
+      final image = message['_towork_attachment_id'];
+      if (image != null &&
+          (role != 'user' || image is! String || image.isEmpty)) {
+        throw const ModelFailure(ModelFailureCode.protocol);
+      }
       if (role == 'tool') {
         if (!pending.remove(message['tool_call_id'])) {
           throw const ModelFailure(ModelFailureCode.protocol);

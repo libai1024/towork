@@ -239,6 +239,8 @@ void main() {
     expect(ProviderCatalog.modelLabel('kimi-for-coding'), 'Kimi K2.8');
     expect(ProviderCatalog.modelLabel('glm-5.3'), 'GLM-5.3');
     expect(ProviderCatalog.modelLabel('short-id'), 'short-id');
+    final head = '${'a' * 14}🧑‍💻';
+    expect(ProviderCatalog.modelLabel('${head}private'), '$head…');
     expect(
       ProviderCatalog.modelLabel('a-very-long-unknown-model-identifier'),
       'a-very-long-unk…',

@@ -12,13 +12,13 @@ import '../../../theme/app_text_styles.dart';
 import '../../../core/categories/category_catalog.dart';
 
 /// Keep the arrow's full touch target while indenting child labels by 12 points.
-const double kCategoryRowLeft = 12;
-const double kRootSeparatorIndent = 96;
-const double kChildRowIndent = 72;
-const double kChildSeparatorIndent = 108;
+const double kCategoryRowLeft = 4;
+const double kRootSeparatorIndent = 92;
+const double kChildRowIndent = 64;
+const double kChildSeparatorIndent = 104;
 
 /// 分类行（04 §3.2）：父子分类用缩进区分/ 归档行灰化。
-/// 行内：展开箭头 + 色块图标 + 名称 + 「N 项 P%」统计 + 更多/拖拽手柄。
+/// 分类名下显示未完成数和完成率，排序时只保留拖拽所需的控件。
 class CategoryRow extends StatelessWidget {
   const CategoryRow({
     super.key,
@@ -35,6 +35,7 @@ class CategoryRow extends StatelessWidget {
     this.onLongPress,
     this.onToggleExpand,
     this.onMore,
+    this.moveHandle,
     this.onDragStarted,
     this.onDragEnded,
   });
@@ -46,7 +47,7 @@ class CategoryRow extends StatelessWidget {
   final bool hasChildren;
   final bool expanded;
 
-  /// 排序模式：行尾显示拖拽手柄，点击/长按失效（04 §3.3）。
+  /// 排序时点按行或手柄可直接选择移动位置。
   final bool sortMode;
 
   /// 拖拽悬停 350ms 降级高亮（inset 1px brand 描边 + brand25 底）。
@@ -58,19 +59,35 @@ class CategoryRow extends StatelessWidget {
   final VoidCallback? onLongPress;
   final VoidCallback? onToggleExpand;
   final VoidCallback? onMore;
+  final Widget? moveHandle;
   final VoidCallback? onDragStarted;
   final VoidCallback? onDragEnded;
 
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final minHeight = isChild ? 44.0 : 48.0;
+    final minHeight = isChild ? 52.0 : 60.0;
     final iconColor = archived ? c.labelTertiary : c.categoryForeground;
     final blockColor = archived ? c.fill2 : c.categorySurface(category.color);
     final nameColor = archived ? c.labelTertiary : c.labelPrimary;
 
+    final stacked =
+        !sortMode &&
+        (MediaQuery.sizeOf(context).width < 600 ||
+            MediaQuery.textScalerOf(context).scale(16) > 20 ||
+            stats.open > 999);
+    final name = Text(
+      category.name,
+      style: (isChild ? AppTextStyles.callout : AppTextStyles.subhead).copyWith(
+        color: nameColor,
+      ),
+      maxLines: stacked || sortMode ? 2 : 1,
+      overflow: TextOverflow.ellipsis,
+    );
     final row = AnimatedContainer(
-      duration: AppMotion.tabSwitch,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppMotion.tabSwitch,
       curve: Curves.easeOut,
       constraints: BoxConstraints(minHeight: minHeight),
       decoration: BoxDecoration(
@@ -86,40 +103,51 @@ class CategoryRow extends StatelessWidget {
           if (isChild)
             const SizedBox(width: kChildRowIndent - kCategoryRowLeft)
           else
-            _expandArrow(c),
+            _expandArrow(context, c),
           _colorBlock(c, iconColor, blockColor),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              category.name,
-              style: AppTextStyles.body.copyWith(color: nameColor),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: ExcludeSemantics(
+              child: stacked
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [name, const SizedBox(height: 2), _stats(c)],
+                      ),
+                    )
+                  : name,
             ),
           ),
           const SizedBox(width: 8),
-          _stats(c),
-          if (!isChild && !archived) ...[
+          if (!sortMode && !stacked)
+            Flexible(child: ExcludeSemantics(child: _stats(c))),
+          if (!archived) ...[
             const SizedBox(width: 4),
-            sortMode ? _dragHandle(c) : _moreButton(c),
+            sortMode ? _dragHandle() : _moreButton(c),
           ] else
             const SizedBox(width: 12),
         ],
       ),
     );
 
+    if (sortMode) {
+      return GestureDetector(
+        onTap: onTap,
+        excludeFromSemantics: true,
+        behavior: HitTestBehavior.opaque,
+        child: Opacity(opacity: dragging ? .35 : 1, child: row),
+      );
+    }
     return Semantics(
-      label: _semanticsLabel,
+      container: true,
       child: AppPressable(
-        onTap: sortMode ? null : onTap,
-        onLongPress: (sortMode || archived) ? null : onLongPress,
+        onTap: onTap,
+        onLongPress: archived ? null : onLongPress,
         behavior: HitTestBehavior.opaque,
         semanticLabel: _semanticsLabel,
-        child: AnimatedOpacity(
-          opacity: dragging ? 0.35 : 1,
-          duration: AppMotion.tabSwitch,
-          child: row,
-        ),
+        child: row,
       ),
     );
   }
@@ -144,10 +172,10 @@ class CategoryRow extends StatelessWidget {
   }
 
   /// 展开箭头：仅含子分类时渲染，否则占位保持对齐（04 §3.2）。
-  Widget _expandArrow(AppColors c) {
+  Widget _expandArrow(BuildContext context, AppColors c) {
     if (!hasChildren) return const SizedBox(width: 44);
     return AppPressable(
-      onTap: sortMode ? null : onToggleExpand,
+      onTap: onToggleExpand,
       behavior: HitTestBehavior.opaque,
       semanticLabel: expanded
           ? strings.collapseSubcategories
@@ -155,7 +183,9 @@ class CategoryRow extends StatelessWidget {
       child: Center(
         child: AnimatedRotation(
           turns: expanded ? 0.25 : 0,
-          duration: AppMotion.tabSwitch,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : AppMotion.tabSwitch,
           child: Icon(
             LucideIcons.chevronRight,
             size: 16,
@@ -167,41 +197,32 @@ class CategoryRow extends StatelessWidget {
   }
 
   Widget _colorBlock(AppColors c, Color iconColor, Color blockColor) {
-    final size = isChild ? 24.0 : 28.0;
+    final size = isChild ? 28.0 : 32.0;
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: blockColor, borderRadius: AppRadii.brSm),
+      decoration: BoxDecoration(color: blockColor, borderRadius: AppRadii.brLg),
       child: Icon(
         categoryIconFor(category.iconKey),
-        size: 16,
+        size: isChild ? 16 : 18,
         color: iconColor,
       ),
     );
   }
 
-  /// 「{未完成数} 项 {完成率}%」；完成率保持中性辅助文案；
-  /// 无待办「0 项 —」；归档行停止统计完成率「N 项 —」（04 §3.2）。
   Widget _stats(AppColors c) {
-    final base = AppTextStyles.footnote.copyWith(color: c.labelTertiary);
-    if (archived) {
-      return Text(strings.itemsStats(stats.open), style: base);
-    }
+    final base = AppTextStyles.caption.copyWith(color: c.labelSecondary);
     final rate = stats.completionRate;
-    if (rate == null) {
+    if (archived || rate == null) {
       return Text(strings.itemsStats(stats.open), style: base);
     }
-    return Text.rich(
-      TextSpan(
-        style: base,
-        children: [
-          TextSpan(text: strings.itemsStats2(stats.open)),
-          TextSpan(
-            text: '$rate%',
-            style: TextStyle(color: c.labelTertiary),
-          ),
-        ],
-      ),
+    return Wrap(
+      spacing: 10,
+      runSpacing: 2,
+      children: [
+        Text(strings.categoryPendingCount(stats.open), style: base),
+        Text(strings.completeSemanticslabel(rate), style: base),
+      ],
     );
   }
 
@@ -217,21 +238,17 @@ class CategoryRow extends StatelessWidget {
   }
 
   /// 排序模式拖拽手柄（04 §3.3）：按住手柄拖拽。
-  Widget _dragHandle(AppColors c) {
-    final grip = SizedBox(
-      width: 44,
-      height: 44,
-      child: Center(
-        child: Icon(LucideIcons.gripVertical, size: 16, color: c.labelTertiary),
-      ),
-    );
+  Widget _dragHandle() {
     return Draggable<Category>(
       data: category,
-      feedback: CategoryRowFeedback(category: category, stats: stats),
-      childWhenDragging: Opacity(opacity: 0.3, child: grip),
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: FractionalTranslation(
+        translation: const Offset(-.93, -.5),
+        child: CategoryRowFeedback(category: category, stats: stats),
+      ),
       onDragStarted: onDragStarted,
       onDragEnd: (_) => onDragEnded?.call(),
-      child: grip,
+      child: moveHandle!,
     );
   }
 }

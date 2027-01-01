@@ -19,6 +19,12 @@ colors:
   separator: "#E8E6DC"
   separator-dark: "#3D3D3A"
 typography:
+  home-greeting:
+    fontFamily: "serif, Noto Serif CJK SC, Source Han Serif SC, Songti SC, STSong, Georgia"
+    fontSize: "26px"
+    fontWeight: 400
+    lineHeight: "35px"
+    letterSpacing: "-0.2px"
   display:
     fontFamily: "serif, Noto Serif CJK SC, Source Han Serif SC, Songti SC, STSong, Georgia"
     fontSize: "21px"
@@ -33,52 +39,57 @@ typography:
     letterSpacing: "-0.2px"
   body:
     fontFamily: "Inter, sans-serif"
-    fontSize: "14px"
+    fontSize: "16px"
     fontWeight: 400
-    lineHeight: "20px"
+    lineHeight: "22px"
   chat-body:
     fontFamily: "Inter, sans-serif"
-    fontSize: "15px"
+    fontSize: "16px"
     fontWeight: 400
-    lineHeight: "23px"
+    lineHeight: "24px"
+  response:
+    fontFamily: "serif, Noto Serif CJK SC, Source Han Serif SC, Songti SC, STSong, Georgia"
+    fontSize: "17px"
+    fontWeight: 400
+    lineHeight: "26px"
   chat-heading-1:
-    fontFamily: "Inter, sans-serif"
+    fontFamily: "serif, Noto Serif CJK SC, Source Han Serif SC, Songti SC, STSong, Georgia"
+    fontSize: "22px"
+    fontWeight: 600
+    lineHeight: "30px"
+  chat-heading-2:
+    fontFamily: "serif, Noto Serif CJK SC, Source Han Serif SC, Songti SC, STSong, Georgia"
+    fontSize: "20px"
+    fontWeight: 600
+    lineHeight: "28px"
+  chat-heading-3:
+    fontFamily: "serif, Noto Serif CJK SC, Source Han Serif SC, Songti SC, STSong, Georgia"
     fontSize: "18px"
     fontWeight: 600
     lineHeight: "26px"
-  chat-heading-2:
-    fontFamily: "Inter, sans-serif"
-    fontSize: "17px"
-    fontWeight: 600
-    lineHeight: "25px"
-  chat-heading-3:
-    fontFamily: "Inter, sans-serif"
-    fontSize: "16px"
-    fontWeight: 600
-    lineHeight: "24px"
   chat-code:
     fontFamily: "monospace, Menlo, Courier New"
-    fontSize: "13px"
+    fontSize: "14px"
     fontWeight: 400
     lineHeight: "20px"
   chat-inline-code:
     fontFamily: "monospace, Menlo, Courier New"
-    fontSize: "13px"
+    fontSize: "14px"
     fontWeight: 400
-    lineHeight: "18px"
+    lineHeight: "20px"
   todo-title:
     fontFamily: "Inter, sans-serif"
-    fontSize: "14px"
+    fontSize: "16px"
     fontWeight: 500
-    lineHeight: "20px"
+    lineHeight: "22px"
   chat-input:
     fontFamily: "Inter, sans-serif"
-    fontSize: "15.5px"
+    fontSize: "16px"
     fontWeight: 400
     lineHeight: "22px"
   menu-label:
     fontFamily: "Inter, sans-serif"
-    fontSize: "14.5px"
+    fontSize: "15px"
     fontWeight: 400
     lineHeight: "21px"
   model-label:
@@ -88,9 +99,9 @@ typography:
     lineHeight: "16px"
   footnote:
     fontFamily: "Inter, sans-serif"
-    fontSize: "13px"
+    fontSize: "14px"
     fontWeight: 400
-    lineHeight: "18px"
+    lineHeight: "20px"
   caption:
     fontFamily: "Inter, sans-serif"
     fontSize: "12px"
@@ -100,13 +111,15 @@ rounded:
   quote: "8px"
   code-block: "12px"
   todo-card: "12px"
+  panel: "18px"
+  sheet: "24px"
   field: "16px"
   menu: "20px"
   composer: "24px"
   full: "999px"
 spacing:
   control-inset: "8px"
-  reply-block-gap: "8px"
+  reply-block-gap: "12px"
   page-inset: "16px"
   reading-inset: "20px"
   reply-list-indent: "20px"
@@ -146,23 +159,23 @@ components:
     padding: "8px"
   model-menu:
     textColor: "{colors.brand}"
-    typography: "{typography.model-label}"
-    rounded: "14px"
+    typography: "{typography.menu-label}"
+    rounded: "{rounded.panel}"
     padding: "4px"
-    width: "208px"
-    maxHeight: "300px"
-    minRowHeight: "36px"
-    rowPadding: "4px 6px"
+    width: "240px"
+    maxHeight: "340px"
+    minRowHeight: "48px"
+    rowPadding: "8px 10px"
     iconGap: "6px"
   user-message:
     backgroundColor: "{colors.bg-tertiary}"
     textColor: "{colors.brand}"
     typography: "{typography.chat-body}"
     rounded: "{rounded.menu}"
-    padding: "10px 14px"
+    padding: "11px 14px"
   ai-response:
     textColor: "{colors.brand}"
-    typography: "{typography.chat-body}"
+    typography: "{typography.response}"
   ai-code-block:
     backgroundColor: "{colors.bg-secondary}"
     textColor: "{colors.brand}"
@@ -178,7 +191,7 @@ components:
     backgroundColor: "{colors.bg-primary}"
     textColor: "{colors.brand}"
     typography: "{typography.footnote}"
-    rounded: "{rounded.todo-card}"
+    rounded: "{rounded.panel}"
     padding: "6px 8px"
   ai-question-card:
     backgroundColor: "transparent"
@@ -192,7 +205,7 @@ components:
   agent-review:
     backgroundColor: "{colors.bg-primary}"
     textColor: "{colors.brand}"
-    rounded: "{rounded.todo-card}"
+    rounded: "{rounded.panel}"
     padding: "6px 8px"
   agent-quiet:
     textColor: "{colors.label-secondary}"
@@ -201,9 +214,9 @@ components:
   toast:
     backgroundColor: "{colors.brand}"
     textColor: "{colors.bg-ground}"
-    typography: "{typography.body}"
-    rounded: "{rounded.full}"
-    padding: "4px 16px"
+    typography: "{typography.caption}"
+    rounded: "{rounded.field}"
+    padding: "8px 14px"
   chip:
     backgroundColor: "{colors.bg-tertiary}"
     textColor: "{colors.label-secondary}"
@@ -218,11 +231,11 @@ components:
 
 **Creative North Star — 暖纸、墨色、局部通透**
 
-暖纸或深灰阅读面承载对话和工作内容，文字、间距与轻底色组织层级。浮动操作组、输入区和模型菜单采用局部通透材质，顶部背景透明，滚动内容从控件下方经过。
+暖纸或深灰阅读面承载对话和工作内容，文字、间距与轻底色组织层级。浮动操作组、输入区和模型菜单采用局部通透材质，滚动内容经过顶部控件下方时逐渐淡出。两组按钮之间的留白挡住下层操作，避免误点被遮住的确认按钮。
 
-2026-11-16 的主界面以 Claude iPhone 公开参考校准阅读密度，采用 ToWork 自有「对话 / 工作 / 资料」入口。当前字体数值来自参考截图与运行画面的视觉校准，Claude 专有字体及源码精确字号仍待可核实证据。主界面实施范围、全应用迁移阶段与发布验收记录见计划。UI 提升计划
+本轮参考 [Claude 安卓应用的公开界面](https://play.google.com/store/apps/details?id=com.anthropic.claude) 中的对话层次、轻量工具栏和多行输入方式。ToWork 保留自己的 W 标记、语音操作、侧栏与业务导航。下文尺寸均指 ToWork 在默认字号下的实现。
 
-本文件合并已实现的聊天首页、阅读区、输入区、顶部操作与模型身份规则。工作、资料通过已有路由进入，完整三分支状态保持安排在 P3。既有侧栏和搜索继续以用户提供的 Kimi iOS 参考为依据，业务规范和快问架构沿用对应文档。
+会话、记忆、报告以阅读为主，列表使用对齐的左边界和清晰的主副标题。设置和记录详情通过分组留白与分隔线区分字段，减少层叠阴影。暖白仍为默认皮肤，深色、冬日暖绒和夏日浪花复用同一套布局。
 
 **Key Characteristics**
 
@@ -256,20 +269,22 @@ components:
 
 ## Typography
 
-西文与数字使用随包 Inter 400/500/600/700，中文依赖平台回落。首页问候与半屏短标题沿用衬线回落链。前置 `px` 对应 Flutter 逻辑像素，数值适用于系统与应用缩放均为 1.0 的基准。系统字号与应用内字号叠加。[字阶源码](lib/theme/app_text_styles.dart)
+西文与数字使用随包 Inter 400/500/600/700，中文依赖平台回落。首页问候、助手长文、报告标题与空状态沿用衬线回落链。前置 `px` 对应 Flutter 逻辑像素，数值适用于系统与应用缩放均为 1.0 的基准。系统字号与应用内字号叠加。[字阶源码](lib/theme/app_text_styles.dart)
 
 | Token | 当前用途 |
 | --- | --- |
-| `display` | 首页个性化问候 |
+| `home-greeting` | 首页个性化问候，宽度低于 360 的手机 26/35，其他手机字号 28，桌面字号 30，保持相同行高比例 |
+| `display` | 会员页展示标题 |
 | `display-small` | 半屏问候与短空态标题 |
 | `body` | 通用正文与列表主标题 |
-| `chat-body` | 用户消息、助手正文与流式回复 |
+| `chat-body` | 用户消息，Android 16/24，iOS 17/24 |
+| `response` | 助手流式与完成回复，衬线 17/26 |
 | `chat-heading-1` / `chat-heading-2` / `chat-heading-3` | Markdown 一至三级标题，四至六级标题使用正文尺寸与 600 字重 |
 | `chat-code` / `chat-inline-code` | 可横向滚动的代码块与段落内代码 |
 | `todo-title` | 业务列表与看板的待办标题 |
 | `chat-input` | 输入文字、占位提示与内联语音文案 |
 | `menu-label` | 模型身份行 |
-| `model-label` | 输入区下排的供应商名称 |
+| `model-label` | 桌面输入区及快问中显示的模型名称 |
 | `footnote` | 列表副标题、内容筛选标签、AI 卡片正文与操作文字 |
 | `caption` | AI 卡片日期、状态、数量、分组及表头 |
 
@@ -277,10 +292,12 @@ components:
 
 ## Layout
 
-- 手机首页以居中的 WorkMark 和问候语建立入口，标记与问候间隔 20 逻辑像素。输入区水平留白使用 `page-inset`，贴近底部安全区并保留 10 逻辑像素间距。待办、资料和设置从侧栏进入。
+- 手机首页把[手写 W](lib/core/widgets/home_work_mark.dart) 与[简短问候](lib/features/chat/widgets/chat_home_welcome.dart)居中排在同一行，间距 12 逻辑像素。W 用陶土色，高对比度下跟随文字颜色。空间不足时标志移至文字上方，行间距 10 逻辑像素。昵称和问候在语义边界换行，读屏只读一次完整标题。启动图标仍使用带底板的 WorkMark。
+- 用户未设置称呼时，首页显示「想先做哪件事？」。已设置称呼时，按设备本地时间在 5 时、12 时、18 时切换早上、下午、晚上问候，午夜至 5 时使用中性问候。切回应用后重新核对时段。
+- 输入区水平留白使用 `page-inset`，贴近底部安全区并保留 10 逻辑像素间距。待办、资料和设置从侧栏进入。
 - 对话阅读栏最大宽度为 760 逻辑像素，手机与桌面内边距分别使用 `reading-inset` 与 `desktop-reading-inset`。顶部操作覆盖在同一个 Stack 中，消息初始上留白为 76 逻辑像素。输入区高度由 `ChatComposerLayout` 测量，列表底部留白等于实际输入区高度加 16，末条内容可滚至完整可见。
-- 桌面空首页内容最大宽度为 768 逻辑像素，问候下方保留 40 逻辑像素再呈现输入区。窗口变窄时内容按可用宽度收缩。
-- Desktop breakpoint: 900 logical px. Persistent sidebar 276px; collapsed rail 60px. Desktop feature grid remains exactly 3 columns and 2 rows; mobile uses vertical icon-and-label entries matching the supplied sidebar. Categories immediately follow; recent conversation groups occupy remaining scroll space; glass search and account anchored below. The new-conversation action is aligned to the right edge of the sidebar header on both platforms.
+- 桌面空首页内容最大宽度为 768 逻辑像素，W 与问候相距 14 逻辑像素，问候下方保留 32 逻辑像素再呈现输入区。窗口变窄时内容按可用宽度收缩。
+- [工作区布局](lib/app/workspace_layout.dart)在窗口宽度达到 900 逻辑像素时显示常驻侧栏。Android 与 iOS 同时要求短边达到 600 逻辑像素，横屏手机继续使用抽屉和页面返回键。标准桌面侧栏展开宽 276、收起宽 60，六个入口排成三列两行。手机在大字号窄窗口中改用两列，入口高度随两行文字的实际行高调整。分类和最近会话在入口下方滚动，搜索与账户固定在侧栏两端。
 
 - Mobile sidebar reveal follows the supplied Kimi sliding-page reference: the sidebar stays on the bottom layer while the full-width main page translates right by 85% of the viewport (maximum 380px, at least 48px of the page remains visible). The page keeps its layout and draft, with 36px continuous corners, a fine outline, soft leading shadow and a light wash. No dark scrim covers the sidebar. Edge swipes track the finger; swiping left, tapping the exposed page or Android Back closes it. Vertical scrolling and category long presses remain independent. Reduced motion skips the settling animation. Android system bars are transparent, with safe areas protecting controls.
 
@@ -292,7 +309,9 @@ components:
 
 顶部栏背景保持透明，菜单按钮与右侧操作组分别保留局部玻璃材质。控件亮色 tint 透明度为 0.62，深色为 0.45，模糊 sigma 为 18，关闭投影。消息真实地从操作组下方滚过，初始留白由阅读栏提供。
 
-输入区 tint 透明度为亮色 0.84、深色 0.80，模糊 sigma 为 16。模型菜单沿用共享玻璃默认值，亮色 0.92、深色 0.88，模糊 sigma 为 12。共享悬浮投影分为环境层与近接层，具体值记录于 `.impeccable/design.json`。连续曲率由 `RoundedSuperellipseBorder` 与 `ClipRSuperellipse` 提供。[玻璃组件](lib/core/widgets/glass_surface.dart)
+输入区 tint 透明度为亮色 0.84、深色 0.80，模糊 sigma 为 16。默认暖白给首页左右两组导航使用[渐变和悬浮阴影](lib/theme/white_light_surfaces.dart)，输入框与普通转写结果使用实白底深色字。附件面板保留 0.97 的底色不透明度。模型菜单沿用共享玻璃默认值，亮色 0.92、深色 0.88，模糊 sigma 为 12。共享悬浮投影分为环境层与近接层，具体值记录于 `.impeccable/design.json`。连续曲率由 `RoundedSuperellipseBorder` 与 `ClipRSuperellipse` 提供。[玻璃组件](lib/core/widgets/glass_surface.dart)
+
+[夏日浪花](docs/design/EDGE-SKINS.md#夏日浪花)在左右角和输入框边缘绘制浅海青水线。仅在录音层的弧顶和控件圆角露出泡沫，正文区域保持干净。夏日和冬日材质都沿用原有的触控区域与手势。
 
 高对比度或 `accessibleNavigation` 生效时，玻璃使用实色、清晰边线并关闭模糊与投影。降低动态效果由支持该设置的共享控件关闭过渡。Flutter 当前通过自身材质与模糊实现层级。
 
@@ -302,7 +321,7 @@ AI 待办结果与 Agent 审批使用 `bg-primary` 实体色和细分界线。�
 
 ## Shapes
 
-输入区与顶部操作组使用 `composer` 连续曲率，模型菜单采用 14 逻辑像素圆角，用户消息使用 `menu` 圆角。圆形操作与胶囊使用 `full`，模型触发器使用 `field`。常规业务控件继续使用 `AppRadii`，侧栏揭示页面沿用既有连续曲率。[圆角源码](lib/theme/app_radii.dart)
+输入区与顶部操作组使用 `composer` 连续曲率，模型菜单采用 18 逻辑像素圆角，用户消息使用 `menu` 圆角。圆形操作与胶囊使用 `full`，模型触发器使用 `field`。常规业务控件继续使用 `AppRadii`，侧栏揭示页面沿用既有连续曲率。[圆角源码](lib/theme/app_radii.dart)
 
 ## Components
 
@@ -323,17 +342,25 @@ AI 待办结果与 Agent 审批使用 `bg-primary` 实体色和细分界线。�
 
 ### 输入区
 
-主聊天输入区采用两排布局。文字或语音状态位于上排，下排依次放附件、模型名称和语音、键盘、发送或停止操作。发送与停止使用主题前景实心圆，其他操作保持清晰图标。手机主输入区的圆形操作采用 `button-primary-mobile` 与 `button-ghost-mobile`，语音点击区与模型入口最小尺寸同为 48 逻辑像素。桌面与快问紧凑输入区沿用 44 逻辑像素规格，分别对应基础 `button-primary` 与 `button-ghost`。模型入口使用黑白供应商图标和当前模型名称，标签使用 12/16 字阶。模型菜单、配置表单、模型目录与待办来源使用同一图标映射。已知账户按实际供应商取标，自定义账户使用通用连接图标。侧栏额度卡第一行显示供应商黑白图标和名称，第二行以并排横条显示各周期的剩余百分比。标签按接口返回的周期使用 5h、日限、周限、月限。按量账户显示余额。[输入组件](lib/features/chat/widgets/chat_input_bar.dart)、[模型入口](lib/features/chat/widgets/chat_model_button.dart)
+手机主聊天采用单行输入栏，空白时高 56 逻辑像素。左侧加号打开「附件和模型」，长按直接切换模型。中间保留用户选定的键盘或按住说话模式。右侧随输入状态切换语音、键盘、发送和停止操作。标准皮肤两端的可见圆钮直径 36，触控区为 48 × 48。多行草稿按内容增高，最多展示四行。扣除外边距后，可用宽度达到 320 且可用高度达到 200 时，长草稿把加号、模型和发送移到文字下方。窄屏和低矮窗口保留两侧操作，输入区内部滚动。行间切换保留焦点、选区和输入法组合文本。附件在文字上方预览。已有附件时点加号可直接换模型，保留待发文件、草稿和选区。
+
+桌面主输入区仍分两排，模型名称与附件、发送等操作在下排。横屏键盘或小窗压缩可用高度时，桌面输入框和操作合成一行。桌面与快问的紧凑按钮保留 44 逻辑像素的触控范围。高度不足时暂时收起顶栏，附件预览可在输入区内向上回看。键盘收起或屏幕旋转后恢复原有布局，保留草稿、选区与焦点。
+
+手机加号菜单显示供应商图标与当前模型名称，读屏可获取完整名称。模型菜单、配置表单、模型目录与待办来源使用同一图标映射。内置供应商按账户取标，自定义账户按当前模型匹配图标并允许手动覆盖。侧栏额度卡第一行显示供应商黑白图标和名称，第二行以并排横条显示各周期的剩余百分比。标签按接口返回的周期使用 5h、日限、周限、月限。按量账户显示余额。[输入组件](lib/features/chat/widgets/chat_input_bar.dart)、[模型入口](lib/features/chat/widgets/chat_model_button.dart)
+
+手机端关闭搜索或跳转到结果时保持键盘收起，输入草稿按会话保留。从今日总览跳回来源消息时同时收起遮挡内容的面板。窄桌面总览支持 Esc、系统返回和点遮罩关闭。会话名称尚未保存时，离开编辑页前确认是否放弃。
 
 模型与额度页的 API 和 Plan 卡片等高。供应商图标、名称、计费标记与模型在首行，第二行展示余额或并排的周期横条。周期和百分比沿用侧栏组件，窄屏或大字号时可横向滑动。额度重置时间和账户优先级在更多菜单中查看。
 
-首次使用遵循默认语音偏好，输入模式切换一步可达。输入内容、发送失败草稿、附件、语音取消窗口和键盘快捷键继续由原交互链路管理。主聊天和半屏快问共用按住说话交互。开始录音时轻震，聊天内容隐入当前主题的暖纸或炭灰底色。默认皮肤的居中转写采用与发送键一致的反色文字和背景。[冬日软绒首页](docs/design/EDGE-SKINS.md)的转写框随主题使用燕麦色或石墨色绒面。取消态使用项目警示色。底部弧面供拇指停留，两侧弧区贴着屏幕外缘。手指滑入左侧取消区或右侧编辑区时整片变色并轻震，转写下方显示松手动作。滑回中央松手发送。半屏快问只在卡片内显示录音反馈。选择编辑后将最终转写放入草稿并聚焦输入框。手机文字模式下，空且未聚焦的输入框支持点按打字、长按转文字。已有草稿保留系统选字手势。键盘空格按住与松开共用录音流程，读屏操作与系统语音快捷入口保留直接听写。减少动态效果时使用静态麦克风图标。失败通过简短 Toast 反馈，Android 使用随包本地识别器。
+首次使用遵循默认语音偏好，输入模式切换一步可达。输入内容、发送失败草稿、附件、语音取消窗口和键盘快捷键继续由原交互链路管理。主聊天和半屏快问共用按住说话交互。开始录音时轻震，聊天内容隐入当前主题的暖纸或炭灰底色。默认暖白的转写框使用白底深色字，深色模式使用反色卡片。[冬日暖绒首页](docs/design/EDGE-SKINS.md)的转写框随主题使用奶白色或石墨色绒面。取消态使用项目警示色。底部弧面供拇指停留，两侧弧区贴着屏幕外缘。手指滑入左侧取消区或右侧编辑区时整片变色并轻震，转写下方显示松手动作。滑回中央松手发送。半屏快问只在卡片内显示录音反馈，冬日暖绒的输入框、转写框和弧面沿用首页材质。达到录音时限后显示「录音已结束，松开发送」，松开前仍可滑到取消或编辑。系统授权弹窗打断长按时立即结束本次操作。明确拒绝后显示设置入口，授权后由用户重新发起录音。录音中点编辑或在转写中改选编辑，都会等待最后一句写入草稿再聚焦输入框。系统打断长按、后台切换或音频焦点丢失时停止录音，最多等待 5 秒把尾音补进草稿。超时保留已有文字，不自动发送、重新打开麦克风或弹出键盘。Android 返回键先退出当前录音层。旋转屏幕后，重新以第一个触点确认滑动距离。手机文字模式下，空且未聚焦的输入框支持点按打字、长按转文字。已有草稿保留系统选字手势。键盘空格按住与松开共用录音流程，读屏操作与系统语音快捷入口保留直接听写。减少动态效果时使用静态麦克风图标。失败通过简短 Toast 反馈，Android 使用随包本地识别器。
+
+添加附件时，拍照、选图和文本文件入口按内容等高排列。大字号或空间不足时改为可滚动列表。桌面只显示设备支持的来源。模型菜单的深度思考与分类编辑的归档开关均可点按整行切换，读屏聚焦一次即可获取名称和开关状态。
 
 ### 模型菜单与品牌
 
-菜单锚定输入区模型入口，位置随键盘与窗口变化更新，使用透明遮罩。生产入口先按供应商分组，点击后在同一浮层显示模型名称，并提供返回供应商的操作。浏览供应商时保持当前配置，选择模型后保存。自动换用和管理账户位于一级列表，深度思考位于当前供应商的二级列表。重复供应商账户在二级列表分组，历史和自定义模型仍可选择。模型菜单宽 208、最大高 300 逻辑像素，使用 12/16 字阶。按用户要求采用 36 最小行高的紧凑菜单行，外边距 4、行内水平 6，正文到边缘共 10，图文间距 6。长名称允许两行，系统及应用字号放大后自然撑高；完整模型标识提供读屏标签。可用高度受安全区与键盘限制，内容滚动。主聊天与快问共用入口和两级菜单。[模型菜单](lib/features/chat/widgets/chat_model_picker.dart)、[锚定容器](lib/core/widgets/app_anchored_popover.dart)
+模型菜单在手机端锚定输入栏加号，在桌面与快问锚定模型按钮，位置随键盘和窗口变化更新，使用透明遮罩。生产入口先按供应商分组，点击后在同一浮层显示模型名称，并提供返回供应商的操作。浏览供应商时保持当前配置，选择模型后保存。没有账户时，模型菜单和侧栏都能直接添加第一个账户。此时隐藏自动换用。已有账户时，自动换用和管理账户位于一级列表，深度思考位于当前供应商的二级列表。重复供应商账户在二级列表分组，历史和自定义模型仍可选择。模型菜单基准宽 240、最大高 340 逻辑像素，使用 15/21 字阶。每项最小触控高度 48，外边距 4、行内水平 10，图文间距 6。长名称允许两行，系统及应用字号放大后自然撑高；完整模型标识提供读屏标签。可用高度受安全区与键盘限制，内容滚动。主聊天与快问共用入口和两级菜单。[模型菜单](lib/features/chat/widgets/chat_model_picker.dart)、[锚定容器](lib/core/widgets/app_anchored_popover.dart)
 
-Kimi、DeepSeek、Claude、Gemini 和 OpenAI 使用来源明确的 SVG，浅色主题统一黑色、深色主题统一白色。智谱保留官方 PNG 的字母标识，通过灰度滤镜显示。所有素材保持原始比例。自定义兼容连接使用中性插头图标，模型名称保留真实身份。品牌素材出处与许可集中记录。[素材说明](assets/brands/README.md)、[品牌映射](lib/core/ai/brand_logos.dart)
+Kimi、DeepSeek、Claude、Gemini 和 OpenAI 使用来源明确的 SVG，浅色主题统一黑色、深色主题统一白色。智谱保留官方 PNG 的字母标识，通过灰度滤镜显示。所有素材保持原始比例。自定义连接可以命名，每个模型优先使用该账户保存的手动图标，恢复自动时按模型名称识别。无法识别时显示中性插头图标，模型名称保持原值。品牌素材出处与许可集中记录。[素材说明](assets/brands/README.md)、[品牌映射](lib/core/ai/brand_logos.dart)
 
 ### 手机主入口
 
@@ -341,35 +368,37 @@ Kimi、DeepSeek、Claude、Gemini 和 OpenAI 使用来源明确的 SVG，浅色�
 
 ### 消息与内容容器
 
-用户消息最大宽度按实际阅读栏的 78% 计算，左右留白 14、上下留白 10 逻辑像素。助手正文直接排在阅读面上。内容筛选使用浅底胶囊，选中时采用主题主色，并提供独立于视觉高度的可点击区域。
+用户消息最大宽度按实际阅读栏的 78% 计算，常规手机左右留白 14、上下留白 11 逻辑像素。助手正文直接排在阅读面上。内容筛选使用浅底胶囊，选中时采用主题主色，并提供独立于视觉高度的可点击区域。
 
 ### AI 答复与代码
 
 流式和完成后的答复共用 `AiMarkdown` 的 GFM 块布局，覆盖标题、列表、强调、引用、行内代码、代码块和表格。完成后由 `SelectionArea` 提供文字选择。段间距使用 `reply-block-gap`，列表缩进使用 `reply-list-indent`，加粗使用 600 字重。一至三级标题额外留出 8 逻辑像素顶部空间。独立消息间距为 20 逻辑像素，同轮正文片段与结果卡间距为 8。每轮回复在全部内容之后展示一组操作，复制包含工具调用前后所有可见正文。日期分隔的上下留白为 4 和 8 逻辑像素。引用采用 `quote` 圆角，内边距为水平 12、垂直 8 逻辑像素。[答复排版](lib/core/widgets/ai_markdown.dart)、[流式与完成布局](lib/features/chat/widgets/chat_messages.dart)
 
-代码块顶部显示语言或「代码」，复制按钮点击区至少 48×48，图标为 16 逻辑像素。代码区域内边距为 14 逻辑像素，长行横向滚动，复制操作使用完整原文。表格采用内容固有列宽、横向滚动和可见滚动条，表头采用 12/16、内容采用 13/18 字阶，单元格内边距为水平 6、垂直 5，边线为 0.5 逻辑像素。复制成功后显示「已复制代码」提示。[代码块](lib/core/widgets/ai_code_block.dart)
+代码块顶部显示语言或「代码」，复制按钮点击区至少 48×48，图标为 16 逻辑像素。代码区域内边距为 14 逻辑像素，长行横向滚动，复制操作使用完整原文。表格采用内容固有列宽、横向滚动和可见滚动条，表头和内容均采用 14/20 字阶，表头字重 500，单元格内边距为水平 6、垂直 5，边线为 0.5 逻辑像素。复制成功后显示「已复制代码」提示。[代码块](lib/core/widgets/ai_code_block.dart)
 
 ### 待办结果与完成反馈
 
-`AiTodoCard` 使用实时待办内容，状态文字随当前数据呈现「已创建」「进行中」「已完成」「已取消」或「已恢复为待办」。状态位于标题下的元数据行，修改按钮位于卡片右侧，点击区为 48×48。卡片圆角为 12，边线为 0.5 逻辑像素。标题采用 13/18、元数据采用 12/16，垂直内边距为 4。左右有操作控件时各留 2，无对应操作控件时各留 8。具备完成操作时，卡片左侧放共享 `TodoCheckbox`，保存期间显示局部进度并禁用卡片操作，降低动态效果时使用静态省略号，保存成功后由已提交状态更新勾选和标题。已完成待办可通过同一控件恢复。[待办结果卡](lib/features/chat/widgets/ai_todo_card.dart)
+`AiTodoCard` 使用实时待办内容，状态文字随当前数据呈现「已创建」「进行中」「已完成」「已取消」或「已恢复为待办」。状态位于标题下的元数据行，修改按钮位于卡片右侧，点击区为 48×48。卡片圆角为 12，边线为 0.5 逻辑像素。标题采用 14/20、元数据采用 12/16，垂直内边距为 4。左右有操作控件时各留 2，无对应操作控件时各留 8。具备完成操作时，卡片左侧放共享 `TodoCheckbox`，保存期间显示局部进度并禁用卡片操作，降低动态效果时使用静态省略号，保存成功后由已提交状态更新勾选和标题。已完成待办可通过同一控件恢复。[待办结果卡](lib/features/chat/widgets/ai_todo_card.dart)
 
-结果卡来自持久操作回执投影的 `createdTodoIds` 与 `completedTodoIds`，完成集合按本轮回执中的前后状态推导。两组 ID 合并去重，并按当前仍存在的待办生成内容卡。数据来源沿用 `workspace_operations` 的既有回执结构。生产结果的「撤销本次全部修改」集中在整轮尾部，多个待办共用一个入口。手工完成或恢复后的 Toast 提供本次待办变更的撤销。[回执投影](lib/data/local/chat_todo_results.dart)、[会话结果装配](lib/features/chat/widgets/chat_thread.dart)
+结果卡来自持久操作回执投影的 `createdTodoIds` 与 `completedTodoIds`，完成集合按本轮回执中的前后状态推导。两组 ID 合并去重，并按当前仍存在的待办生成内容卡。数据来源沿用 `workspace_operations` 的既有回执结构。生产结果的「撤销本次全部修改」集中在整轮尾部，多个待办共用一个入口。手工完成或恢复后的 Toast 提供本次待办变更的撤销。[回执投影](lib/data/local/chat_turn_results.dart)、[会话结果装配](lib/features/chat/widgets/chat_thread.dart)
+
+表格写入共用同一份回执。结果按表分组，每页最多展示五行。点表名打开整张表，点行打开实际记录，快问会把目标交接给主窗口。金额、日期时间和单位按表格页的格式显示。拒绝的行不进入结果列表，已删除或归档的记录停止跳转，撤销本轮后只保留决策历史。[表格结果卡](lib/core/agent/agent_table_results.dart)
 
 `TodoCheckbox` 在业务列表中的视觉圆形为 22，AI 结果和分页清单中为 18 逻辑像素，点击区采用 `todo-checkbox`。勾选由左向右显现，持续 240ms，采用 `easeOutCubic`，填充过渡为 160ms。`TodoSummary` 标题使用 200ms `easeOut` 过渡到次要文字色和删除线，日期、分类和优先级在下方自然换行。标题有效字号超过 20 时完整换行，常规字号最多两行。新完成回执卡在首次呈现时播放，进入历史会话时直接呈现已提交状态。降低动态效果时勾选、填充与标题立即更新。[完成控件](lib/core/todo/todo_checkbox.dart)、[待办摘要](lib/core/todo/todo_summary.dart)
 
-`AppToast` 使用反色胶囊，默认展示 2500ms，文案最多两行，操作与关闭点击区至少 44。完成提示附带 20 逻辑像素圆勾，进入时用 250ms 淡入与上移，圆勾从 0.8 缩放至 1。降低动态效果时直接呈现最终状态。提示包含可访问实时播报，按实际操作提供「撤销」或「恢复」。[轻提示](lib/core/widgets/app_toast.dart)
+`AppToast` 使用 12/16 字阶和轻阴影，默认显示 2500ms。普通单行提示高 32，按内容收宽，点按收起。居中的连接反馈允许点击穿透。带操作的单行提示高 36，操作与关闭各保留至少 44 的触控范围。默认字号下普通提示宽度不超过 296，带操作时不超过 316。长文换行，大字号可另起一行放置操作。主聊天和快问按当前输入框及键盘位置避让，窗口过矮时优先保留操作。完成提示附 16 像素圆勾，180ms 淡入并轻微上移。降低动态效果时直接呈现。启用辅助导航时带操作的提示保持到用户处理或下条提示替换。[轻提示](lib/core/widgets/app_toast.dart)和[安卓采样](integration_test/toast_capture_test.dart)覆盖普通、撤销、麦克风、连接、长文、深色与大字号。
 
 ### AI 交互卡片
 
-待办清单和审批使用共享 `AiComponentCard`，水平内边距 8、垂直 6、圆角 12、边线 0.5。标题使用 14/20、正文 13/18、辅助文字 12/16，沿用主题字体和系统字号缩放。逾期文字采用 `overdueForeground`，紧急采用 `accentText`，完成采用绿色并保留状态文字。[共享卡片](lib/core/widgets/ai_component_card.dart)
+待办清单和审批使用共享 `AiComponentCard`，默认水平内边距 8、垂直 6、圆角 18、边线 0.5，高对比度下边线 1。标题使用 16/22、正文 14/20、辅助文字 12/16，沿用主题字体和系统字号缩放。逾期文字采用 `overdueForeground`，紧急采用 `accentText`，完成采用绿色并保留状态文字。[共享卡片](lib/core/widgets/ai_component_card.dart)
 
 待办清单每页展示 5 项，最后一页按实际余量展示。总项数、前后翻页与页码选择共用底部控制区，每个分类在卡片存续期间记住页码。单一清单按当前页内容收高，分页栏紧接末项。分类总览按当前字号、宽度及所有分类中最高的五项页面预留内容高度，分类切换、空分类和短末页保持高度一致，完成或移除后保留高度，宽度或字号改变时重算。长标题完整换行，待办行维持 48 点击区。分页采用紧凑菜单规格，标准控件高 36、箭头宽 48，文字放大后增高；页码显示为 1/24，下拉选项仍高 48。清单卡片底边距为 2，顶部 6、水平 8。放大字号时总项数另起一行。[分页清单](lib/features/chat/widgets/ai_todo_panel.dart)
 
-提问选项按列对齐，题干 15/23，选项 14/20，整行点击区至少为 44。多选提交显示已选数量，提交后在原题下显示所选项和补充文字。同名待办保留当时用于区分记录的内容，业务表保留最近提交的行操作，批量审批列出已确认和已拒绝的具体项目。补充回答展开原位输入，发送失败后保留选择和草稿。表格新增预览按「字段、类型、要求」排成三列，列宽比例为 1.1∶1.4∶0.6，单元格水平内边距为 2、垂直为 5，表头采用 12/16、内容采用 13/18。编辑预览列出变更前后信息，提交继续要求用户确认。各卡片沿用同一轮回复的唯一尾部操作。[提问卡片](lib/features/chat/widgets/ai_question_card.dart)、[表格预览](lib/core/agent/agent_table_preview.dart)
+提问选项按列对齐，题干沿用用户消息字阶，选项 14/20，整行点击区至少为 44。多选提交显示已选数量，提交后在原题下显示所选项和补充文字。同名待办保留当时用于区分记录的内容，业务表保留最近提交的行操作，批量审批列出已确认和已拒绝的具体项目。补充回答展开原位输入，发送失败后保留选择和草稿。表格新增预览按「字段、类型、要求」排成三列，列宽比例为 1.1∶1.4∶0.6，单元格水平内边距为 2、垂直为 5，表头采用 12/16、内容采用 14/20。编辑预览列出变更前后信息，提交继续要求用户确认。各卡片沿用同一轮回复的唯一尾部操作。[提问卡片](lib/features/chat/widgets/ai_question_card.dart)、[表格预览](lib/core/agent/agent_table_preview.dart)
 
 ### Agent 审批与过程状态
 
-待确认、可继续和失败状态使用 `agent-review` 实体卡片，标题采用 14/20 与 500 字重，变更列表最大高度为 320 逻辑像素并可滚动。审批操作文字采用 13/18，点击区至少为 48×48。确认与继续处理的实心按钮采用 8 圆角、水平内边距 10，次要文字操作水平内边距为 8。操作期间根据运行状态禁用交互。确认内容、选择数量、重试、取消和撤销文案沿用真实运行状态。[运行组件](lib/core/agent/agent_run_card.dart)
+待确认、可继续和失败状态使用 `agent-review` 实体卡片，标题采用 16/22 与 500 字重，变更列表最大高度为 320 逻辑像素并可滚动。审批操作文字采用 14/20，点击区至少为 48×48。确认与继续处理的实心按钮采用 8 圆角、水平内边距 10，次要文字操作水平内边距为 8。操作期间根据运行状态禁用交互。确认内容、选择数量、重试、取消和撤销文案沿用真实运行状态。[运行组件](lib/core/agent/agent_run_card.dart)
 
 聊天中的成功回复使用统一尾部，复制与整轮撤销图标为 17 逻辑像素，点击区为 48×48。有结果卡时由卡片呈现业务状态。流式回复结束后显示尾部操作，历史轮仍可复制。失败、等待确认及中断状态将复制并入恢复操作区，停止、撤销和上下文省略提示按实际运行展示。独立图片导入等运行组件沿用原有过程状态和动作。[回复尾部](lib/core/agent/agent_run_summary.dart)
 
@@ -381,9 +410,9 @@ Kimi、DeepSeek、Claude、Gemini 和 OpenAI 使用来源明确的 SVG，浅色�
 
 - Categories are managed in the sidebar: long press enters sorting, drag the handle to reorder siblings, tap the name or pencil to edit icons/colors, and use the inline plus to create. No mobile sidebar close X; swipe or tap the outside area to dismiss.
 
-- 侧栏导航与历史行在桌面至少 44px、手机至少 48px，选中态使用 `fill1`。分类标题使用统一的 13px 辅助字阶。
+- 侧栏导航与历史行在桌面至少 44px、手机至少 48px，选中态使用 `fill1`。分类标题使用统一的 14px 辅助字阶。
 
-- 手机与桌面展开侧栏使用两行三列图标网格，依次为待办、日程、报告、数据、记忆、设置。主聊天长按语音区与输入框共用底色，波形图标和提示文字居中。
+- 手机与桌面展开侧栏使用两行三列图标网格，依次为待办、日程、报告、数据、记忆、设置。主聊天长按语音区与输入框共用底色，提示文字居中。进入语音模式时两侧声纹向外亮起一次。触摸不缩放、不变暗、无凹陷或回弹。录音时底部波形跟随实际音量。
 - 主窗口每次冷启动在首帧后检查更新。有新版时显示可收起的提示，点击查看详情。更新页展开本次与当前版本的说明，历史版本按时间倒序逐条展开。日志使用随包数据，联网时从官网刷新。
 
 - 手机侧栏的头像、昵称和订阅等级组成顶部胶囊，新建会话独立靠右。搜索栏悬浮在底部安全区上方 8 逻辑像素，主题开关位于右侧。分类和历史会话从控件下方滚过，在边缘逐渐淡出。列表首尾预留完整一行的操作空间。
@@ -418,9 +447,11 @@ Kimi、DeepSeek、Claude、Gemini 和 OpenAI 使用来源明确的 SVG，浅色�
 
 ### 表单、设置与工作区
 
-页面标题用 17/22，组内标题 15/20，字段与列表正文 14/20，辅助文字 12/16 或 13/18。中文保留系统字体回退与系统文字缩放。长回复保留 15/23 的阅读行距。
+Android 导航标题用 18/24，iOS 用 17/22。内容区左右各留 16，常规正文 16/22，辅助文字用 14/20 或 12/16。大字号时标题移到操作行下方，横屏或键盘压缩可见高度时收为单行。每个页面的正文留出底部浮动工具栏实际高度和安全区。
 
-设置按组排列，选项左侧显示名称，右侧显示当前值。能直接从当前值读出的信息省略说明。表单使用常驻标签、4 像素标签间距和淡色底，聚焦时显示细边。对话、搜索和就地编辑复用所在容器的背景。按钮至少保留 44 像素触控区域。
+设置列表用 18 圆角分组，长值自动换行或移到名称下方。语言选项按当前字体测量四个选项与勾选图标能否排成两列。字号控件在横向皮肤预览上方。连接表单保留常驻标签和焦点描边，模型标识独占一行。交互区域至少 44 逻辑像素，Android 返回、主输入工具、列表选项和模型菜单优先使用 48。
+
+待办筛选按标签与数量分配宽度，空间不足时横向滚动到已选项。记忆收件箱提示允许动作另起一行。报告列表把周期与数字分区，详情的指标卡逐行等高，大字号时改为单列。数据记录在窄屏或值过长时上下排列字段名和值。
 
 今日总览、分类、看板与日程使用同一新建待办表单。标题后的键盘「下一项」进入备注，日期与时间、分类、优先级、状态和截止提醒在提交前可编辑。打开看板列或日程会带入当前位置。记忆编辑与新增类型复用输入浮窗的标题栏。浮窗按内容收高，顶行依次为关闭、标题和提交。正文与边缘相距 16 逻辑像素，待办属性使用与详情一致的字段行，记忆类型与时效就地展开，选中后显示当前值。单字段表单省去属性行。键盘弹出后保留标题和提交，窄屏或大字号下属性可以折行。[输入浮窗](lib/core/widgets/sheet_composer.dart)
 

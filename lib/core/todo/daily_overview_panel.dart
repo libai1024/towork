@@ -7,9 +7,7 @@ import '../../app/providers.dart';
 import '../../app/routes.dart';
 import '../../app/todo/async_todo_commands.dart';
 import '../../app/todo/daily_overview.dart';
-import '../../app/todo/todo_view_model.dart';
 import '../../domain/models/models.dart';
-import '../../l10n/repository_messages.dart';
 import '../../l10n/strings.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
@@ -17,16 +15,14 @@ import '../../theme/winter_home_palette.dart';
 import '../widgets/app_day_calendar.dart';
 import '../widgets/app_pressable.dart';
 import '../widgets/app_sheet.dart';
-import '../widgets/app_toast.dart';
 import '../widgets/plush_edge.dart';
 import '../widgets/workspace_bottom_bar.dart';
-import '../workspace_actions.dart';
 import 'create_todo_sheet.dart';
 import 'daily_overview_header.dart';
 import 'daily_overview_row.dart';
 import 'daily_overview_timed_row.dart';
 import 'todo_detail_sheet.dart';
-import 'todo_step_actions.dart';
+import 'todo_mutation_feedback.dart';
 
 /// Date-scoped agenda shared by the right drawer and desktop panel.
 /// Local state holds only the selected scope, date and disclosure state.
@@ -78,30 +74,6 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
     });
   }
 
-  Future<void> _mutate(
-    Future<TodoMutation> Function() action,
-    String message,
-  ) async {
-    try {
-      final receipt = await workspaceUi(context, action);
-      if (!mounted || receipt == null) return;
-      if (receipt.count == 0) return;
-      AppToast.show(
-        context,
-        message: message,
-        actionLabel: context.strings.undo,
-        onAction: () => workspaceUi(context, () async {
-          await receipt.undo();
-          return true;
-        }),
-      );
-    } on RepositoryException catch (error) {
-      if (mounted) {
-        AppToast.show(context, message: repositoryErrorMessage(error));
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
@@ -125,12 +97,10 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
         ? splitDailyTimedPreview(data.pending)
         : (timed: <Todo>[], remaining: data.pending);
     final l = context.strings;
-    void addTask() => AppSheet.show<void>(
+    void addTask() => showCreateTodoSheet(
       context,
-      child: CreateTodoSheet(
-        categoryId: categoryId,
-        dueAt: DateTime(data.day.year, data.day.month, data.day.day, 18),
-      ),
+      categoryId: categoryId,
+      dueAt: defaultTodoDeadline(data.day),
     );
     Widget tasks(List<Todo> todos, {bool inTimeline = false}) => SliverPadding(
       padding: EdgeInsets.only(left: inTimeline ? 16 : 2, right: 14),
@@ -140,23 +110,9 @@ class _DailyOverviewPanelState extends ConsumerState<DailyOverviewPanel> {
           final todo = todos[index];
           final category = categories.byId(todo.categoryId);
           final key = ValueKey('overview-task-${todo.id}');
-          Future<void> toggle() async {
-            if (!await confirmRemainingSteps(context, [todo]) ||
-                !context.mounted) {
-              return;
-            }
-            await _mutate(
-              () => model.toggleDone(todo.id),
-              todo.isActive ? l.completed : l.restored,
-            );
-          }
-
-          void open() => showTodoDetailSheet(
-            context,
-            todo.id,
-            onDeleted: (deleted) =>
-                _mutate(() => model.delete([deleted.id]), l.deleted),
-          );
+          Future<void> toggle() =>
+              toggleTodoWithUndo(this.context, model, todo);
+          void open() => showTodoDetailSheet(context, todo.id);
           return inTimeline
               ? DailyOverviewTimedRow(
                   key: key,

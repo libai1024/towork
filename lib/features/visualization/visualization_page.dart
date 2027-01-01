@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/providers.dart';
+import '../../app/routines_provider.dart';
 import '../../app/routes.dart';
 import '../../app/workspace_clock.dart';
 import '../../core/widgets/app_pressable.dart';
@@ -143,7 +144,11 @@ class _VisualizationPageState extends ConsumerState<VisualizationPage> {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final now = ref.watch(workspaceClockProvider).now;
-    final todos = ref.watch(todoListProvider);
+    final visibility = ref.watch(routineVisibilityProvider);
+    final todos = ref
+        .watch(todoListProvider)
+        .where((todo) => !visibility.isPaused(todo))
+        .toList(growable: false);
     final categories = ref.watch(categoryListProvider);
     final roots =
         categories.where((c) => c.parentId == null && !c.archived).toList()
@@ -208,11 +213,7 @@ class _VisualizationPageState extends ConsumerState<VisualizationPage> {
                           setState(() => _weekOnly = value),
                       onSelected: (date) => setState(() => _day = date),
                     )
-                  : _buildAnalysis(
-                      filtered,
-                      categories,
-                      ref.watch(dataTableProvider).rows,
-                    ),
+                  : _buildAnalysis(filtered, categories, now),
             ),
             WorkspaceBottomBar(
               searchController: _searchController,
@@ -221,14 +222,10 @@ class _VisualizationPageState extends ConsumerState<VisualizationPage> {
                 _searchController.clear();
                 setState(() => _query = '');
               },
-              onAdd: () => AppSheet.show<void>(
+              onAdd: () => showCreateTodoSheet(
                 context,
-                child: CreateTodoSheet(
-                  categoryId: activeRoots.length == 1
-                      ? activeRoots.single
-                      : null,
-                  dueAt: DateTime(day.year, day.month, day.day, 18),
-                ),
+                categoryId: activeRoots.length == 1 ? activeRoots.single : null,
+                dueAt: defaultTodoDeadline(day),
               ),
               addLabel: context.strings.createTaskOnSelectedDate,
               hint: context.strings.searchSchedule,
@@ -242,16 +239,19 @@ class _VisualizationPageState extends ConsumerState<VisualizationPage> {
   Widget _buildAnalysis(
     List<Todo> todos,
     List<Category> categories,
-    List<DataRow> dataRows,
+    DateTime now,
   ) {
     final card = switch (_view) {
-      _VizView.heatmap => HeatmapCard(todos: todos, dataRows: dataRows),
+      _VizView.heatmap => HeatmapCard(
+        todos: todos,
+        dataRows: ref.watch(dataTableProvider).rows,
+      ),
       _VizView.calendar => CalendarCard(todos: todos, categories: categories),
       _VizView.distribution => DistributionCard(
-        slices: distributionSlices(todos, categories),
+        slices: distributionSlices(todos, categories, now: now),
         onIsolate: _isolateRoot,
       ),
-      _VizView.trend => TrendCard(todos: todos),
+      _VizView.trend => TrendCard(todos: todos, now: now),
       _VizView.schedule => const SizedBox.shrink(),
     };
     return ListView(

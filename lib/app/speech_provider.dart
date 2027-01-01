@@ -3,11 +3,12 @@ import 'package:towork/l10n/strings.dart';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/services.dart' show MethodChannel, rootBundle;
+import 'package:flutter/services.dart'
+    show MethodChannel, PlatformException, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart' show SqlError, SqliteException;
 
 import '../data/platform/native_speech_input.dart';
 import '../data/platform/offline_asr_model_store.dart';
@@ -15,67 +16,102 @@ import '../data/platform/sherpa_speech_input.dart';
 import '../data/platform/speech_input_selector.dart';
 import '../domain/speech/speech_input.dart';
 
-/// Android 上用原生 AssetManager 流式复制资产，内存占用恒定；
-/// 其他平台资产本就是磁盘文件、体量也只在开发机上使用，退回整体读取。
+/// Android streams from the APK. iOS can read verified files in place.
+/// Keep the large asset out of the Dart heap on both mobile platforms.
 const _assetChannel = MethodChannel('towork/assets');
-AssetFileCopier? get _assetCopier => Platform.isAndroid
-    ? (asset, target) => _assetChannel.invokeMethod<void>('copyAsset', {
-        'asset': asset,
-        'target': target,
-      })
-    : null;
+AssetFileCopier? _assetCopier(AsrModelSpec spec) {
+  if (Platform.isAndroid) {
+    return (asset, target) => _assetChannel.invokeMethod<void>('copyAsset', {
+      'asset': asset,
+      'target': target,
+      'bytes': spec.files[asset.split('/').last],
+    });
+  }
+  if (Platform.isIOS) {
+    // The in-place asset failed verification. Adopt a verified older
+    // installation if available, never read unverified bytes into memory.
+    return (_, _) async => throw StateError('Invalid bundled speech asset');
+  }
+  return null;
+}
 
-/// 随包 SenseVoice。首启由 [prefetchOfflineSpeechProvider] 在后台复制到本地
-///（约 228MB）；若首次录音更早，等待同一次安装。
-final offlineAsrStoreProvider = FutureProvider<OfflineAsrModelStore>((
-  ref,
-) async {
+Future<String?> _resolveBundle(String asset, int bytes, String sha256) =>
+    _assetChannel.invokeMethod<String>('verifiedSpeechAsset', {
+      'asset': asset,
+      'bytes': bytes,
+      'sha256': sha256,
+    });
+
+Future<OfflineAsrModelStore> _prepareStore(AsrModelSpec spec) async {
   final support = await getApplicationSupportDirectory();
-  unawaited(OfflineAsrModelStore.removeRetired(support).catchError((_) {}));
-  final store = OfflineAsrModelStore(Dio(), root: support);
-  // Only publish a ready store. First capture awaits the same installation.
-  await store.installFromAssets(rootBundle.load, copy: _assetCopier);
+  final store = OfflineAsrModelStore(Dio(), root: support, spec: spec);
+  if (spec.family == AsrModelFamily.senseVoice) {
+    await OfflineAsrModelStore.removeRetired(support).catchError((_) {});
+  }
+  if (Platform.isIOS && await store.useVerifiedBundle(_resolveBundle)) {
+    unawaited(store.removeRedundantCopy().catchError((_) {}));
+    return store;
+  }
+  await store.installFromAssets(rootBundle.load, copy: _assetCopier(spec));
   return store;
-});
+}
 
-/// UI 展示用模型总量（app 层转发，features 不直接依赖 data）。
+/// Publish only ready stores. First capture shares the ongoing preparation.
+final offlineAsrStoreProvider = FutureProvider<OfflineAsrModelStore>(
+  (_) => _prepareStore(AsrModelSpec.senseVoiceInt8),
+);
+
 int get offlineAsrModelTotalBytes => OfflineAsrModelStore.totalBytes;
 
-/// 随包 Silero VAD；安装失败只是失去实时预览，不影响最终识别。
-final _vadStoreProvider = FutureProvider<OfflineAsrModelStore>((ref) async {
-  final support = await getApplicationSupportDirectory();
-  final store = OfflineAsrModelStore(
-    Dio(),
-    root: support,
-    spec: AsrModelSpec.sileroVad,
-  );
-  try {
-    await store.installFromAssets(rootBundle.load, copy: _assetCopier);
-  } catch (_) {}
-  return store;
-});
+final offlineVadStoreProvider = FutureProvider<OfflineAsrModelStore>(
+  (_) => _prepareStore(AsrModelSpec.sileroVad),
+);
 
-/// Android 冷启动后台安装离线模型（只写磁盘，不装载进内存）。其他平台
-/// 离线识别只是系统识别的兜底，按需安装即可。失败留给首次录音时报告。
+bool get _preferOffline => Platform.isAndroid || Platform.isIOS;
+
 final prefetchOfflineSpeechProvider = Provider<void Function()>(
   (ref) => () {
-    if (!Platform.isAndroid) return;
+    if (!_preferOffline) return;
     ref.read(offlineAsrStoreProvider.future).ignore();
-    ref.read(_vadStoreProvider.future).ignore();
+    ref.read(offlineVadStoreProvider.future).ignore();
   },
 );
 
 /// 每次开始录音时解析引擎：内置 SenseVoice + VAD（分句与实时预览）。
-final asrEngineLoaderProvider = Provider<AsrEngineLoader>(
-  (ref) => () async {
-    final vad = await ref.read(_vadStoreProvider.future);
-    final bundled = await ref.read(offlineAsrStoreProvider.future);
-    return SherpaSpeechInput.engineOf(
-      bundled,
-      vadPath: vad.isReady ? vad.modelPath : null,
+final asrEngineLoaderProvider = Provider<AsrEngineLoader>((ref) {
+  Future<OfflineAsrModelStore> load(
+    FutureProvider<OfflineAsrModelStore> provider,
+  ) {
+    // Prefetch failures are cached by Riverpod. Retry on a new request, never
+    // while an earlier request is still loading or in a background loop.
+    final state = ref.read(provider);
+    if (!state.isLoading &&
+        (state.hasError || state.valueOrNull?.isReady == false)) {
+      return ref.refresh(provider.future);
+    }
+    return ref.read(provider.future);
+  }
+
+  return () async {
+    final preview = load(offlineVadStoreProvider).then<String?>(
+      (store) => store.isReady ? store.modelPath : null,
+      onError: (Object _) => null,
     );
-  },
-);
+    try {
+      final bundled = await load(offlineAsrStoreProvider);
+      return SherpaSpeechInput.engineOf(bundled, vadPath: await preview);
+    } catch (error) {
+      // Android asset copy, POSIX ENOSPC, or a full model lock store.
+      if (error is PlatformException && error.code == 'no_space' ||
+          error is FileSystemException && error.osError?.errorCode == 28 ||
+          error is SqliteException &&
+              error.resultCode == SqlError.SQLITE_FULL) {
+        throw const SpeechFailure(SpeechFailureCode.storage);
+      }
+      rethrow;
+    }
+  };
+});
 
 /// 离线语音模型状态：未就绪 / 内置安装中 / 下载中（进度）/ 就绪 / 失败。
 class OfflineAsrModelState {
@@ -113,7 +149,10 @@ class OfflineAsrModelController extends StateNotifier<OfflineAsrModelState> {
     }
     state = const OfflineAsrModelState(installing: true);
     try {
-      await _store.installFromAssets(rootBundle.load, copy: _assetCopier);
+      await _store.installFromAssets(
+        rootBundle.load,
+        copy: _assetCopier(_store.spec),
+      );
       state = const OfflineAsrModelState(ready: true);
     } catch (_) {
       // 回到下载兜底；失败原因多为包体异常，提示用户联网下载。
@@ -184,21 +223,42 @@ final offlineAsrModelProvider =
       return controller;
     });
 
+/// Inspect existing files or an in-progress prefetch. The diagnostic screen
+/// alone must not initiate an install, cleanup or permission prompt.
+final offlineSpeechReadyProvider = Provider<Future<bool> Function()>(
+  (ref) => () async {
+    try {
+      if (ref.exists(offlineAsrStoreProvider)) {
+        return (await ref.read(offlineAsrStoreProvider.future)).isReady;
+      }
+      final store = OfflineAsrModelStore(
+        Dio(),
+        root: await getApplicationSupportDirectory(),
+      );
+      return store.isReady ||
+          Platform.isIOS && await store.useVerifiedBundle(_resolveBundle);
+    } catch (_) {
+      return false;
+    }
+  },
+);
+
 /// 离线输入（预热用）。
 final _offlineSpeechProvider = Provider<SherpaSpeechInput>((ref) {
   final input = SherpaSpeechInput(
     loadEngine: ref.watch(asrEngineLoaderProvider),
+    inspectReady: ref.watch(offlineSpeechReadyProvider),
   );
   ref.onDispose(() => unawaited(input.dispose()));
   return input;
 });
 
-/// Android always uses bundled offline ASR, independent of GMS availability.
+/// Mobile hosts use the bundled recognizer. macOS can also use system ASR.
 final speechInputProvider = Provider<SpeechInput>((ref) {
   final input = SpeechInputSelector(
     NativeSpeechInput(),
     ref.watch(_offlineSpeechProvider),
-    preferOffline: Platform.isAndroid,
+    preferOffline: _preferOffline,
   );
   ref.onDispose(() => unawaited(input.dispose()));
   return input;
@@ -209,17 +269,3 @@ final warmOfflineSpeechProvider = Provider<Future<void> Function()>((ref) {
   final offline = ref.watch(_offlineSpeechProvider);
   return offline.warmUp;
 });
-
-/// A network interface is only a preflight hint, not proof Kimi is reachable.
-/// Actual request errors are handled by the durable Agent path.
-final speechNetworkRouteProvider = Provider<Future<bool> Function()>(
-  (ref) => () async {
-    try {
-      return (await Connectivity().checkConnectivity()).any(
-        (r) => r != ConnectivityResult.none,
-      );
-    } catch (_) {
-      return false;
-    }
-  },
-);

@@ -207,27 +207,96 @@ class _RepeatEditorState extends State<TodoRepeatEditor> {
           ],
           if (_spec.freq == RepeatFreq.monthly) ...[
             const SizedBox(height: 12),
+            _editorLabel(c, context.strings.repeatOn),
             Wrap(
               spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: 6,
               children: [
-                _editorLabel(c, context.strings.monthlyBuild),
-                TodoEditorStepper(
-                  label: context.strings.dayOfMonth,
-                  value: _spec.monthDay,
-                  min: 1,
-                  max: 31,
-                  onChanged: (v) => setState(() {
-                    _spec.monthDay = v;
-                  }),
-                ),
-                Text(
-                  context.strings.weekdaySunday,
-                  style: AppTextStyles.body.copyWith(color: c.labelSecondary),
-                ),
+                for (final (label, mode) in [
+                  (
+                    context.strings.routineModeSpecificDay,
+                    MonthlyRepeatMode.dayOfMonth,
+                  ),
+                  (
+                    context.strings.routineModeMonthEnd,
+                    MonthlyRepeatMode.monthEnd,
+                  ),
+                  (
+                    context.strings.routineModeLastWorkday,
+                    MonthlyRepeatMode.lastWorkday,
+                  ),
+                  (
+                    context.strings.routineModeNthWeekday,
+                    MonthlyRepeatMode.nthWeekday,
+                  ),
+                ])
+                  AppChip(
+                    label: label,
+                    selected: _spec.monthlyMode == mode,
+                    onTap: () => setState(() {
+                      _spec.monthlyMode = mode;
+                      if (mode == MonthlyRepeatMode.monthEnd) {
+                        _spec.monthDay = 31;
+                      }
+                    }),
+                  ),
               ],
             ),
+            if (_spec.monthlyMode == MonthlyRepeatMode.dayOfMonth) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _editorLabel(c, context.strings.monthlyDayPrefix),
+                  TodoEditorStepper(
+                    label: context.strings.dayOfMonth,
+                    value: _spec.monthDay,
+                    min: 1,
+                    max: 31,
+                    onChanged: (v) => setState(() {
+                      _spec.monthDay = v;
+                    }),
+                  ),
+                  if (context.strings.monthlyDaySuffix.isNotEmpty)
+                    Text(
+                      context.strings.monthlyDaySuffix,
+                      style: AppTextStyles.body.copyWith(
+                        color: c.labelSecondary,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            if (_spec.monthlyMode == MonthlyRepeatMode.nthWeekday) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final ord in RepeatSpec.supportedOrdinals)
+                    AppChip(
+                      label: RepeatSpec.ordinalLabel(ord),
+                      selected: _spec.monthlyOrdinal == ord,
+                      onTap: () => setState(() => _spec.monthlyOrdinal = ord),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (var d = 1; d <= 7; d++)
+                    AppChip(
+                      label: RepeatSpec.weekdayNames[d - 1],
+                      selected: _spec.monthlyWeekday == d,
+                      onTap: () => setState(() => _spec.monthlyWeekday = d),
+                    ),
+                ],
+              ),
+            ],
           ],
           const SizedBox(height: 12),
           _editorLabel(c, context.strings.ends),
@@ -244,8 +313,7 @@ class _RepeatEditorState extends State<TodoRepeatEditor> {
                   selected: _spec.end == e,
                   onTap: () => setState(() {
                     _spec.end = e;
-                    _spec.until ??= dayOnly(DateTime.now())
-                        .add(const Duration(days: 30));
+                    _spec.until ??= dayOnly(DateTime.now(), offset: 30);
                   }),
                 ),
             ],

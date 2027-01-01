@@ -28,7 +28,10 @@ void main() {
     native = FakeNotifications();
     final prefs = SqliteAppPreferencesStore(db);
     final p = await prefs.loadOrCreate();
-    await prefs.update({'notify_morning': false}, expectedVersion: p.version);
+    await prefs.update({
+      'notify_morning': false,
+      'notify_report': false,
+    }, expectedVersion: p.version);
     await store.execute(
       WorkspaceCommand(
         operationId: 'seed',

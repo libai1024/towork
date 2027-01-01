@@ -11,6 +11,7 @@ import 'package:towork/domain/models/data_table.dart';
 import 'package:towork/domain/repositories/repository_error.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
 import 'package:towork/features/data_tables/widgets/formatters.dart';
+import 'package:towork/features/visualization/viz_stats.dart';
 
 void main() {
   late Directory dir;
@@ -18,6 +19,7 @@ void main() {
   late LocalWorkspaceSession session;
   late LocalBusinessProjection projection;
   late BusinessUiCommands commands;
+  DateTime? fixedTime;
   final columns = [
     DataColumnDef(name: '名称', type: 'text', isRequired: true),
     DataColumnDef(name: '金额', type: 'money'),
@@ -26,7 +28,10 @@ void main() {
   ];
   Future<void> attach() async {
     db = AppDatabase.background(File('${dir.path}/db.sqlite'));
-    final store = SqliteWorkspaceCommandStore(db);
+    final store = SqliteWorkspaceCommandStore(
+      db,
+      clock: () => fixedTime ?? DateTime.now(),
+    );
     session = LocalWorkspaceSession(store, await store.load());
     projection = LocalBusinessProjection(session, db);
     commands = BusinessUiCommands(projection, session: session);
@@ -49,6 +54,7 @@ void main() {
   }
 
   setUp(() async {
+    fixedTime = null;
     dir = await Directory.systemTemp.createTemp('towork-business-ui-');
     await attach();
   });
@@ -69,6 +75,36 @@ void main() {
       expect((await session.store.load()).tableTypes, isEmpty);
       await until(() => !projection.snapshot.historyLoading);
       expect(projection.snapshot.historyError, isFalse);
+    },
+  );
+
+  test(
+    'editing a row the next day preserves its activity date after restart',
+    () async {
+      fixedTime = DateTime(2026, 11, 1, 23, 59);
+      final table = await commands.createTable(name: '费用', columns: columns);
+      final row = await commands.addRow(table, {'名称': '交通', '金额': '0.10'});
+      fixedTime = DateTime(2026, 11, 2, 0, 1);
+      await commands.updateCell(table, row, '名称', '交通和住宿');
+      await until(() => projection.snapshot.rows.singleOrNull?.version == 2);
+      void verify() {
+        final stored = projection.snapshot.rows.single;
+        expect(stored.updatedAt, fixedTime);
+        expect(stored.values['名称'], '交通和住宿');
+        expect(
+          heatmapCounts(
+            todos: const [],
+            metric: HeatMetric.dataRows,
+            dataRows: [stored],
+          ),
+          {DateTime(2026, 11, 1): 1},
+        );
+      }
+
+      verify();
+      await close();
+      await attach();
+      verify();
     },
   );
 
@@ -225,6 +261,11 @@ void main() {
     await attach();
     expect(projection.tableById(table.id)!.archived, isTrue);
     expect(projection.tableById(table.id)!.typeId, b.id);
+    await commands.unarchiveTable(projection.tableById(table.id)!);
+    await close();
+    await attach();
+    expect(projection.tableById(table.id)!.archived, isFalse);
+    expect(projection.tableById(table.id)!.typeId, b.id);
   });
 
   test('datetime conversion rejects calendar normalization and offsets outside the contract', () {
@@ -289,6 +330,152 @@ void main() {
       projection.rowsOf(table.id).firstWhere((r) => r.values['名称'] == 'A'),
       isNotNull,
     );
+  });
+
+  test('adding an optional column to 500 records neither rewrites rows nor changes their order', () async {
+    final table = await commands.createTable(
+      name: '大表',
+      columns: columns,
+      seedRows: [
+        for (var i = 0; i < 499; i++) {'名称': '项目$i'},
+      ],
+    );
+    await until(() => projection.rowsOf(table.id).length == 499);
+    await commands.addRow(table, {'名称': '最后一行'});
+    await until(() => projection.rowsOf(table.id).length == 500);
+    Future<Map<String, (int, DateTime)>> versions() async => {
+      for (final row in (await session.store.load()).dataRows)
+        row.id: (row.version, row.updatedAt),
+    };
+    final before = await versions();
+    final change = await commands.addField(
+      table,
+      DataColumnDef(name: '备注', type: 'text'),
+    );
+    await until(() => projection.tableById(table.id)!.columns.length == 5);
+    expect(await versions(), before);
+    final updated = projection.tableById(table.id)!;
+    await expectLater(
+      commands.addField(
+        updated,
+        DataColumnDef(name: '默认', type: 'text', isRequired: true),
+        backfillValue: '越界',
+      ),
+      throwsA(isA<WorkspaceFailure>()),
+    );
+    expect(await versions(), before);
+    await change.undo();
+    await until(() => projection.tableById(table.id)!.columns.length == 4);
+    expect(await versions(), before);
+  });
+
+  test(
+    'field removal includes explicit nulls and undo restores blank cells',
+    () async {
+      final table = await commands.createTable(
+        name: '清空过的字段',
+        columns: columns,
+        seedRows: [
+          {'名称': '甲', '金额': '3.0'},
+          {'名称': '乙'},
+        ],
+      );
+      await until(() => projection.rowsOf(table.id).length == 2);
+      final row = projection
+          .rowsOf(table.id)
+          .firstWhere((r) => r.values['名称'] == '甲');
+      final id = table.columns[1].id!;
+      await commands.updateCell(table, row, '金额', '');
+      await until(
+        () => projection
+            .rowsOf(table.id)
+            .every((r) => !r.values.containsKey('金额')),
+      );
+      expect(commands.fieldUsageCount(table, id), 1);
+      Future<Map<String, Object?>> cells() async =>
+          (await session.store.load())
+                  .find(WorkspaceEntityKind.dataRow, row.id)!
+                  .data['values']!
+              as Map<String, Object?>;
+      expect(await cells(), containsPair(id, null));
+      final change = await commands.removeField(table, id);
+      expect(await cells(), isNot(contains(id)));
+      await change.undo();
+      expect(await cells(), containsPair(id, null));
+    },
+  );
+
+  test('typed backfills retain calendar days, instants and false across SQLite reopen and undo', () async {
+    final table = await commands.createTable(
+      name: '项目',
+      columns: columns,
+      seedRows: [
+        {'名称': '甲'},
+        {'名称': '乙'},
+      ],
+    );
+    await until(() => projection.rowsOf(table.id).length == 2);
+    final fields = <(String, String, String, Object)>[
+      ('日期', 'date', '2028-02-29', '2028-02-29'),
+      (
+        '提交时间',
+        'datetime',
+        '2028-02-29T16:11:00.000Z',
+        '2028-02-29T16:11:00.000Z',
+      ),
+      ('发布', 'bool', 'false', false),
+      ('阶段', 'enum', '草案', '草案'),
+    ];
+    for (final (name, type, raw, expected) in fields) {
+      final before = projection.tableById(table.id)!.columns.length;
+      final field = DataColumnDef(
+        name: name,
+        type: type,
+        isRequired: true,
+        enumOptions: type == 'enum' ? ['草案', '完成'] : const [],
+      );
+      final change = await commands.addField(
+        projection.tableById(table.id)!,
+        field,
+        backfillValue: raw,
+      );
+      await until(
+        () => projection
+            .rowsOf(table.id)
+            .every((r) => r.values.containsKey(name)),
+      );
+      final id = projection.tableById(table.id)!.columns.last.id!;
+      final snapshot = await session.store.load();
+      for (final row in snapshot.dataRows) {
+        expect(row.data['values'], containsPair(id, expected));
+      }
+      await change.undo();
+      await until(
+        () => projection.tableById(table.id)!.columns.length == before,
+      );
+      for (final row in (await session.store.load()).dataRows) {
+        expect(row.data['values'], isNot(contains(id)));
+      }
+      await commands.addField(
+        projection.tableById(table.id)!,
+        field,
+        backfillValue: raw,
+      );
+      await until(
+        () => projection
+            .rowsOf(table.id)
+            .every((r) => r.values.containsKey(name)),
+      );
+    }
+    await close();
+    await attach();
+    final rows = projection.rowsOf(table.id);
+    expect(rows, hasLength(2));
+    for (final row in rows) {
+      for (final (name, _, raw, _) in fields) {
+        expect(row.values[name], raw);
+      }
+    }
   });
 
   test('required field addition backfills all rows atomically; missing backfill writes nothing', () async {
@@ -361,6 +548,20 @@ void main() {
       );
       final removed = projection.tableById(table.id)!;
       expect(removed.schemaVersion, 2);
+      await until(() => projection.snapshot.logs.length == 4);
+      final first = projection
+          .rowsOf(table.id)
+          .firstWhere((r) => r.values['名称'] == 'A');
+      final log = projection.logsOfRow(first.id);
+      expect(log.first.beforeValues, {'名称': 'A', '金额': '12.30'});
+      expect(log.first.afterValues, {'名称': 'A'});
+      expect(log.first.canRestoreTo(removed), isTrue);
+      expect(log.last.canRestoreTo(removed), isFalse);
+      await expectLater(
+        commands.restoreRow(first, log.last),
+        throwsA(isA<WorkspaceFailure>()),
+      );
+      expect(log.first.beforeTable!.columns.any((f) => f.name == '金额'), isTrue);
       for (final row in projection.rowsOf(table.id)) {
         expect(row.values.containsKey('金额'), isFalse);
         expect(row.values['名称'], isNotNull);
@@ -372,6 +573,14 @@ void main() {
       );
       final restored = projection.tableById(table.id)!;
       expect(restored.schemaVersion, 1);
+      expect(log.last.canRestoreTo(restored), isTrue);
+      await close();
+      await attach();
+      await until(() => projection.snapshot.logs.length == 6);
+      final history = projection.logsOfRow(first.id);
+      expect(history[1].beforeValues, {'名称': 'A', '金额': '12.30'});
+      expect(history[1].afterValues, {'名称': 'A'});
+      expect(history.first.afterValues!['金额'], '12.30');
       expect(
         projection
             .rowsOf(table.id)
@@ -404,6 +613,19 @@ void main() {
     await until(() => projection.tableById(table.id) != null);
     final restored = projection.tableById(table.id)!;
     expect(restored.schemaVersion, 1);
+    await close();
+    await attach();
+    await until(() => projection.snapshot.logs.length == 6);
+    for (final row in projection.rowsOf(table.id)) {
+      final history = projection.logsOfRow(row.id);
+      expect(history.map((log) => log.restoredFromDeletion), [
+        true,
+        false,
+        false,
+      ]);
+      expect(history.first.afterValues, row.values);
+      expect(history[1].canRestoreTo(restored), isFalse);
+    }
     expect(
       projection
           .rowsOf(table.id)

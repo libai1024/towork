@@ -17,6 +17,7 @@ from check_commit_message import validate
 from check_release_version import read_version, validate_tag
 from check_size_baseline import violations
 from prepare_android_signing import prepare, property_value
+from generate_android_patches import explicit_bases
 from promote_android_release import promote
 from promote_macos_release import promote as promote_macos
 from verify_android_artifact import verify_badging
@@ -74,6 +75,7 @@ def check_android_dry_run(directory, badging):
         'PATH': f'{binary}{os.pathsep}{os.environ["PATH"]}',
         'TOWORK_SKIP_BUILD': '1',
         'TOWORK_DRY_RUN': '1',
+        'TOWORK_ANDROID_DELTA_BASES': '',
     }
     result = subprocess.run(
         ['bash', 'tool/publish_android.sh', '测试发布'], cwd=project,
@@ -84,8 +86,72 @@ def check_android_dry_run(directory, badging):
     assert 'DRY RUN：产物写到' in result.stdout, result.stdout
     manifest = json.loads((project / 'build/releases/1.2.3+4/latest.json').read_text())
     assert manifest['android']['certSha256'] == 'a' * 64
+    # Trial APKs can serve as sources, never as a stable release target.
+    trial = badging.replace("versionCode='4'", "versionCode='3'").replace(
+        "versionName='1.2.3'", "versionName='1.2.3-preview'")
+    rejects(lambda: explicit_bases([apk], manifest, signer))
+    aapt.write_text(f'#!/usr/bin/env python3\nprint({trial!r})\n')
+    assert explicit_bases([apk], manifest, signer) == [(3, hashlib.sha256(apk.read_bytes()).hexdigest(), apk)]
+    rejects(lambda: explicit_bases([apk, apk], manifest, signer))
+    rejects(lambda: explicit_bases([apk] * 4, manifest, signer))
+    different = dict(manifest, android=dict(manifest['android'], certSha256='b' * 64))
+    rejects(lambda: explicit_bases([apk], different, signer))
+    debug = trial + '\napplication-debuggable'
+    aapt.write_text(f'#!/usr/bin/env python3\nprint({debug!r})\n')
+    rejects(lambda: explicit_bases([apk], manifest, signer))
     assert manifest['releaseNotes'] == ['测试发布']
     assert manifest['android']['full']['sha256'] == hashlib.sha256(apk.read_bytes()).hexdigest()
+
+
+def check_mobile_startup(directory):
+    """Only an offline emulator losing DDS before the UI test may retry once."""
+    tools = directory / 'mobile' / 'tool'
+    tools.mkdir(parents=True)
+    shutil.copy2(ROOT / 'tool/verify_mobile_device.sh', tools)
+    (tools / 'mobile_workspace_smoke.py').write_text('print("smoke")\n')
+    commands = {
+        'git': 'echo fixture',
+        'xcrun': 'exit 0',
+        'adb': '''
+case "$3" in
+  get-state)
+    if [[ "$CASE" == connected ]]; then echo device; exit 0; fi
+    echo "error: device offline" >&2; exit 1 ;;
+  shell) echo 1 ;;
+  exec-out) exit 1 ;;
+  logcat) echo diagnostic ;;
+esac''',
+        'flutter': '''
+echo attempt >> attempts
+if [[ "$CASE" == healthy || ("$CASE" == recover && $(wc -l < attempts) -eq 2) ]]; then exit 0; fi
+if [[ "$CASE" == assertion ]]; then echo '00:01 +0 -1: create todo [E]'; exit 1; fi
+echo '00:00 +0 -1: loading /ci/integration_test/free_workspace_ui_test.dart [E]'
+if [[ "$CASE" == build ]]; then echo 'Gradle failed'; exit 1; fi
+echo '  Failed to load "/ci/integration_test/free_workspace_ui_test.dart": Failed to start Dart Development Service'
+exit 1''',
+    }
+    for name, script in commands.items():
+        (tools / name).write_text('#!/usr/bin/env bash\n' + script + '\n')
+        (tools / name).chmod(0o755)
+    for case in ['healthy', 'assertion', 'build', 'connected', 'ios', 'persistent', 'recover']:
+        platform = 'ios' if case == 'ios' else 'android'
+        device = 'simulator' if case == 'ios' else 'emulator-5554'
+        out = tools.parent / 'build/mobile-verification' / platform
+        attempts = tools.parent / 'attempts'
+        attempts.write_text('')
+        result = subprocess.run(
+            ['bash', 'tool/verify_mobile_device.sh', platform, device], cwd=tools.parent,
+            env=dict(os.environ, CASE=case, PATH=str(tools) + os.pathsep + os.environ['PATH']),
+            capture_output=True, text=True, timeout=10)
+        succeeds = case in ('healthy', 'recover')
+        assert (result.returncode == 0) == succeeds, (case, result)
+        assert ('smoke' in result.stdout) == succeeds, case
+        retried = case in ('persistent', 'recover')
+        assert len(attempts.read_text().splitlines()) == (2 if retried else 1), case
+        if retried:
+            assert 'Failed to start Dart' in (out / 'ui-dds-offline.log').read_text()
+        if case == 'assertion':
+            assert 'diagnostic' in (out / 'ui-host.log').read_text()
 
 
 def main():
@@ -142,12 +208,17 @@ def main():
     good = ("package: name='com.towork.towork' versionCode='4' versionName='1.2.3'\n"
             "application-label:'towork'\nnative-code: 'arm64-v8a'\n")
     verify_badging(good, '1.2.3', 4)
+    preview = good.replace("versionName='1.2.3'", "versionName='1.2.3-preview'")
+    verify_badging(preview, '1.2.3-preview', 4)
+    rejects(lambda: verify_badging(preview, '1.2.3', 4))
+    rejects(lambda: verify_badging(good, '1.2.3-preview', 4))
     for bad in [good + 'application-debuggable\n', good.replace("'towork'", "'towork 自动化测试'"),
                 good.replace('arm64-v8a', 'x86_64'), good.replace("versionCode='4'", "versionCode='5'")]:
         rejects(lambda: verify_badging(bad, '1.2.3', 4))
 
     with tempfile.TemporaryDirectory(prefix='towork-delivery-') as temporary:
         directory = Path(temporary)
+        check_mobile_startup(directory)
         check_android_dry_run(directory, good)
         (directory / 'android').mkdir()
         rejects(lambda: prepare(directory, directory, {}))

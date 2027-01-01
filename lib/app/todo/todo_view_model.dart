@@ -4,6 +4,7 @@ import 'dart:ui' show Color;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers.dart';
+import '../routines_provider.dart';
 import '../workspace_clock.dart';
 import '../../domain/models/models.dart';
 import '../../core/todo/todo_utils.dart';
@@ -20,6 +21,8 @@ final categoryTodoScopesProvider = Provider.autoDispose
     .family<List<CategoryTodoScope>, String>((ref, rootId) {
       final categories = ref.watch(categoryListProvider);
       final todos = ref.watch(todoListProvider);
+      final visibility = ref.watch(routineVisibilityProvider);
+      final now = ref.watch(workspaceClockProvider).now;
       final children =
           categories
               .where(
@@ -33,7 +36,15 @@ final categoryTodoScopesProvider = Provider.autoDispose
             category,
             todos
                 .where(
-                  (todo) => todo.isActive && todo.categoryId == category.id,
+                  (todo) =>
+                      todo.isActive &&
+                      todo.categoryId == category.id &&
+                      !visibility.isPaused(todo) &&
+                      isWithinAdvanceWindow(
+                        todo,
+                        now,
+                        seriesLeadDays: visibility.leadDaysBySeriesId,
+                      ),
                 )
                 .length,
           ),
@@ -45,6 +56,7 @@ final todoViewModelProvider = Provider<TodoQueries>(
     todos: ref.watch(todoListProvider.notifier),
     categories: ref.watch(categoryListProvider.notifier),
     clock: ref.watch(workspaceNowProvider),
+    visibility: () => ref.read(routineVisibilityProvider),
   ),
 );
 
@@ -54,6 +66,7 @@ final todoOverviewProvider = Provider.autoDispose
     .family<TodoOverview, TodoQuery>((ref, query) {
       final todos = ref.watch(todoListProvider);
       ref.watch(categoryListProvider);
+      ref.watch(routineVisibilityProvider);
       final clock = ref.watch(workspaceClockProvider);
       final overview = ref.watch(todoViewModelProvider).overview(query);
       // A deadline can fall between minute ticks. Counts cover all tasks, so
@@ -165,15 +178,19 @@ class TodoQueries {
     required TodoReadStore todos,
     required this._categories,
     DateTime Function()? clock,
+    RoutineVisibility Function()? visibility,
   }) : _reader = todos,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _visibility = visibility ?? (() => RoutineVisibility.empty);
 
   final TodoReadStore _reader;
   final CategoryStore _categories;
   final DateTime Function() _clock;
+  final RoutineVisibility Function() _visibility;
 
   TodoOverview overview(TodoQuery query) {
     final now = _clock();
+    final visibility = _visibility();
     final categoryIds = query.categoryId == null
         ? null
         : _categories.subtreeIds(query.categoryId!);
@@ -188,6 +205,8 @@ class TodoQueries {
       now,
       query: query.search,
       showCompleted: query.showCompleted,
+      pausedTodoIds: visibility.pausedTodoIds,
+      seriesLeadDays: visibility.leadDaysBySeriesId,
     );
     List<Todo> column(TodoStatus status) {
       final items = visible
@@ -228,7 +247,13 @@ class TodoQueries {
       ],
       counts: {
         for (final filter in TodoQuickFilter.values)
-          filter: countForFilter(scopedTodos, filter, now),
+          filter: countForFilter(
+            scopedTodos,
+            filter,
+            now,
+            pausedTodoIds: visibility.pausedTodoIds,
+            seriesLeadDays: visibility.leadDaysBySeriesId,
+          ),
       },
     );
   }
@@ -313,7 +338,7 @@ class TodoViewModel extends TodoQueries {
   int setDue(Iterable<String> ids, DateTime? dueAt) {
     final targets = _targets(ids);
     for (final todo in targets) {
-      _todos.updateTodo(todo.copyWith(dueAt: dueAt));
+      _todos.updateTodo(todo.rescheduled(dueAt));
     }
     return targets.length;
   }

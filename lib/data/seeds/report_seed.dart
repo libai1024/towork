@@ -2,25 +2,25 @@ import '../../domain/models/models.dart';
 import 'seed_palette.dart';
 
 // 分类快照保留与分类种子相同的存储颜色。
-final _archiveRef = ReportCategoryRef(
+const _archiveRef = ReportCategoryRef(
   id: 'cat_archive',
   name: '档案馆',
-  color: SeedPalette.cyan,
+  colorValue: SeedPalette.cyanValue,
 );
-final _stockRef = ReportCategoryRef(
+const _stockRef = ReportCategoryRef(
   id: 'cat_stock',
   name: '炒股',
-  color: SeedPalette.red,
+  colorValue: SeedPalette.redValue,
 );
-final _familyRef = ReportCategoryRef(
+const _familyRef = ReportCategoryRef(
   id: 'cat_family',
   name: '家庭',
-  color: SeedPalette.green,
+  colorValue: SeedPalette.greenValue,
 );
-final _workRef = ReportCategoryRef(
+const _workRef = ReportCategoryRef(
   id: 'cat_work',
   name: '工作',
-  color: SeedPalette.brand,
+  colorValue: SeedPalette.brandValue,
 );
 
 DateTime _guardFuture(DateTime t, DateTime now) =>

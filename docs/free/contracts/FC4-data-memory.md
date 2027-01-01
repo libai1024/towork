@@ -22,9 +22,11 @@ schema 含稳定 table_id、schema_version、field_id、字段名称、类型、
 
 ## 记忆输入、授权与检索
 
-memory 包含 id/version/content/type、source_message_id/source_record_id、显式或自动来源、创建/更新时间。独立设置 `memory_paused, memory_epoch, auto_extract_enabled`；默认值在 F3 UI 中明确。暂停禁止所有新记忆（包括手动新增），允许查看/修改/删除存量；普通对话不停止。
+工作区 schema 20 保存主题、适用范围、别名、常驻标记和召回统计。相同范围和主题下，候选保存拟替换的记录及版本。确认时复核原版本和主题是否被占用，成功后旧记录退出检索。AI 重复提取同一内容不会改写手工规则的类型、常驻标记或期限。暂停时保留已有记忆的读取能力，停止召回计数和写入。候选、失效来源、过期和已被替换的内容不会进入新一轮记忆提示。
 
-提取任务持有启动 epoch；提交时重新检查暂停、epoch 和来源是否仍存在。删除/清空递增 epoch，并删除相关向量/索引项；迟到旧任务不得恢复被删内容。显式“记住”作为用户明确意图，但暂停时仍拒绝并解释。
+memory 包含 id/version/content/type、发生时间 `occurred_at`（缺失保持 `null` 未知，不虚构为创建时间）、审核状态 `status`（`pending` / `confirmed` / `discarded`）、关联实体 `memory_entities`、source_message_id/source_session_id/source_record_id/source_todo_id/source_capture_id、显式或自动来源、创建/更新时间。独立设置 `memory_paused, memory_epoch`；暂停禁止所有新记忆和待确认候选入库（包括手动新增与批量确认），允许查看、丢弃候选、删除单条或清空存量；普通对话不停止。
+
+用户手动保存直接进入 `confirmed`；Agent 的 `memory_create` 与 `memory_update` 先写入 `pending` 收件箱。只有未删除、未过期、来源仍有效且 `status = 'confirmed'` 的记忆可进入普通检索、实体联查、`memory_search` 和对话上下文注入。提取任务持有启动 epoch；提交时重新检查暂停、epoch 和来源是否仍存在。删除、丢弃或清空递增 epoch，同步清理 `memory_entities` 与检索索引词项；迟到旧任务不得恢复被删内容。显式“记住”作为用户明确意图，但暂停时仍拒绝并解释。
 
 成功：`{"memory_id":"m1","version":1,"source_message_id":"msg1","epoch":4}`。
 
@@ -144,11 +146,15 @@ memory 包含 id/version/content/type、source_message_id/source_record_id、显
 
 `ChatPersistence.prepare(..., attachmentId)` 验证 ready、input_id 绑定、选中表有效，并与会话/run 原子登记。持久 history 的用户消息保持可见文本，另存 `_towork_attachment_id`；图片 Base64 只在配置校验后的请求边界由 `AttachmentStore.hydrate` 临时展开，数据库和运行日志不保存图片 Base64。本地 ContextWindow 每图预留 16000 单位，最多同时展开 4 张图；这是保守本地预算，不是供应商实际视觉 token 数或套餐余额。
 
+普通聊天附图不指定表。纯聊天可以用 `show_question` 澄清疑点。启用工作区操作时还可计算、换算日期和提出新待办，提案在三档权限下都需要用户逐项或整批确认。回答图片澄清卡时仍受同一范围约束，连续追问或历史图片超出上下文也不能跳过确认。用户另发普通消息时恢复当前聊天设置。当前图片不授权读取工作区列表、查写记忆或修改既有记录。发送端与本地执行器共用[图片工具范围](../../../lib/domain/attachments/image_tool_scope.dart)，本地先校验整批操作，再计算工具结果。[聊天图片用例](../../../test/agent/chat_image_scope_test.dart)覆盖真实图片副本、待办预览、部分接受、拒绝、撤销和越界混批。
+
+续聊时只附上本轮命中的记忆检索片段，旧检索片段、过期的图片操作说明不会作为本轮指令重发。该策略不改写存档，也不删除用户或助手已说过的内容。
+
 图片导入只向模型公开所选表的 data_table_get、data_row_list/get/create/update；工具 schema 把 table_id 固定为该表。执行器再次基于本地附件输入绑定校验范围，拒绝其他表、待办、删除或结构工具，图片文字不构成扩大权限的依据。新行 source_message_id 自动绑定此 input，编辑仍保留原创建来源；所有本次修改可通过 run receipts 与 workspace_operations 关联到原图。
 
 图片 create/update 必须返回 `uncertain_field_ids`：空数组表示模型声明所提供字段清晰，非空触发 `requires_review`，在三档下都先进入共享确认卡。它是模型的不确定性声明，不是校准过的置信概率。缺失必填/未知字段/错误值继续整批拒绝；提示要求模型先询问，不使用 0/false 或编造文本凑齐。用户批准仍绑定表/行版本、提案摘要，沿用 FC2 部分接受/拒绝、刷新和多批撤销。
 
-`LocalImageImportPage` 提供真实本地预览、导入要求、明确发送提示、已保存图片、恢复待确认结果、停止识别和共享 AgentRunCard。同一识别运行可在聊天历史中查看。行详情“查看来源图片”通过真实提交历史找图片，可查看完整原始字节；撤销业务修改不会清掉来源图。选择图片不会调用模型；按分析才使用用户当前 Kimi 配置，Code 仍为个人主动交互，不后台自动补跑。
+`LocalImageImportPage` 提供真实本地预览、导入要求、明确发送提示、已保存图片、恢复待确认结果、停止识别和共享 AgentRunCard。同一识别运行可在聊天历史中查看。行详情“查看来源图片”通过真实提交历史找图片，可查看完整原始字节；撤销业务修改不会清掉来源图。删除会话后，导入页同步收起关联图片的预览和识别结果，已入表记录仍可按回执查看原图。导入页打开期间，切换不同图片时各自保存未发送的要求，不会把上一张图片的要求附到下一张。选中图片只做本地预览。点「分析并导入」后才按当前手选或自动换用设置发送，始终单独建立识别会话，保留原聊天和草稿。找不到可用看图模型时保留图片和说明。网络失败后由用户主动重试，复用同一识别记录。
 
 ### 依据与验证边界
 
@@ -164,3 +170,20 @@ memory 包含 id/version/content/type、source_message_id/source_record_id、显
 - 排序：`sort_field_id` 按该单元格值排序（number/money 数值序、其余类型字节序），缺失值恒排最后，id 升序稳定断开平局；默认 id 升序不变。
 - 游标摘要绑定 条件 + 表版本 + 总数 + 版本和 + 最大 updated_at：数据变化后旧 token 返回 `cursor_stale`，与既有快照游词语义一致；不承诺捕获摘要碰撞外的极端竞态。
 - `data_row_get` 在同路径按 id 单行取回后复用原快照校验/分段逻辑；行预览结构（截断/省略字段标记）与快照路径完全一致，模型无感切换。FE 大数据量表页仍读全量投影，SQL 列表下沉属后续轮。
+
+## D4：记忆收件箱、实体关联与来源核验
+
+[审核表定义](../../../lib/data/local/memory_review_schema.dart)通过 `installMemoryReviewSchema(AppDatabase db)` 安装原始 SQL 表 `memory_reviews` 与 `memory_entities`，并与[持久化实现](../../../lib/data/local/memory_persistence.dart)、[Agent 记忆执行](../../../lib/data/local/agent_memory_execution.dart)及[记忆页面](../../../lib/features/memory/memory_page.dart)协同工作：
+
+- **表结构与旧库回填**：
+  - `memory_reviews(memory_id PRIMARY KEY, status CHECK(status IN ('pending','confirmed','discarded')), occurred_at, source_todo_id, source_capture_id, reviewed_at, updated_at)`：升级或首次安装时将既有 `local_memories` 中 `deleted_at IS NULL` 的存量幂等回填为 `'confirmed'`，已软删除行回填为 `'discarded'`；缺失的发生时间保持 `occurred_at = NULL`（界面显示“未知”，不回填创建或更新时间），原有 `expires_at`、`confidence` 和来源字段原样保留。
+  - `memory_entities(memory_id, entity_type, entity_id, entity_label, created_at, PRIMARY KEY(memory_id, entity_type, entity_id))`：按规范化类型（`person`、`project`、`topic`、`organization`、`todo`、`category`、`table`、`record`）与稳定键独立存储关联实体。
+- **来源与可见性隔离**：
+  - 普通用户手动新增默认 `status = 'confirmed'`；Agent 调用 `memory_create` 或 `memory_update` 写入 `status = 'pending'`（可选附带 `occurred_at` 与 `entities`），仅在收件箱可见。
+  - 关键词检索（`MemoryPersistence.search` 与 `LocalTextSearch` 接线）、实体联查（`MemoryPersistence.memoriesForEntity`）、Agent `memory_search` 及[对话上下文注入](../../../lib/data/local/chat_prompt_context.dart)统一复核 `deleted_at IS NULL`、`status = 'confirmed'`、`expires_at IS NULL OR expires_at > now` 以及所引用的会话/消息、待办、业务行或快记原话仍然存活。待确认、已过期、已丢弃或来源已删除的条目不会作为可用事实召回。
+- **事务化批量审批与冲突差异**：
+  - 收件箱批量确认或丢弃（`MemoryPersistence.reviewBatch`）在同一 SQLite 写事务内按选中项 `{id, expectedVersion}` 和 `expectedEpoch` 复核：确认操作额外复核 `!paused` 与来源有效性；丢弃在免记忆模式下仍允许执行清理。
+  - 任一条目已被并发修改、已被处理/删除、来源失效或纪元变化时，**整批不落盘**，立即刷新最新列表并向用户展示变更前后的冲突差异，需重新选择后仅作用于新选目标。
+  - 丢弃、单条删除或清空全部记忆在同一事务内标记 `deleted_at` 与 `status = 'discarded'`，清除 `memory_entities` 关联及 `search_index` 词项，并推进 `local_memory_state.epoch`，确保迟到的旧提取任务及索引重建均无法复活已清理的原文或实体关系。
+- **实时来源核验与导航**：
+  - [来源导航](../../../lib/features/memory/widgets/memory_source_navigation.dart)在打开前通过 `MemoryPersistence.resolveSource` 再次核验目标状态：原消息定位到对应会话与消息；原待办通过 `showTodoDetailSheet(context, id)` 打开（兼容历史归档待办按需加载）；原表格记录跳转对应业务表与行；快记原话打开只读原话弹层；源记录已删除或原话已清除时隐藏原文并提示不可用。

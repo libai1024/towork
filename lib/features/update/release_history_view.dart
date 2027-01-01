@@ -16,10 +16,10 @@ class ReleaseNotes extends StatelessWidget {
     children: [
       for (final note in notes)
         Padding(
-          padding: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.only(top: 6),
           child: Text(
             note,
-            style: AppTextStyles.footnote.copyWith(
+            style: AppTextStyles.callout.copyWith(
               color: AppColors.of(context).labelSecondary,
             ),
           ),
@@ -34,10 +34,12 @@ class ReleaseHistoryView extends StatefulWidget {
     required this.entries,
     required this.currentId,
     this.offeredId,
+    this.showHistoryLabel = true,
   });
   final List<ReleaseHistoryEntry> entries;
   final String currentId;
   final String? offeredId;
+  final bool showHistoryLabel;
   @override
   State<ReleaseHistoryView> createState() => _ReleaseHistoryViewState();
 }
@@ -63,10 +65,10 @@ class _ReleaseHistoryViewState extends State<ReleaseHistoryView> {
           DecoratedBox(
             decoration: BoxDecoration(
               color: c.bgSecondary,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(18),
             ),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -93,9 +95,11 @@ class _ReleaseHistoryViewState extends State<ReleaseHistoryView> {
           ),
         ],
         if (older.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(context.strings.versionHistory, style: secondary),
-          const SizedBox(height: 4),
+          if (widget.showHistoryLabel) ...[
+            const SizedBox(height: 16),
+            Text(context.strings.versionHistory, style: secondary),
+            const SizedBox(height: 4),
+          ],
           for (final entry in older) ...[
             AppPressable(
               semanticLabel:
@@ -104,7 +108,7 @@ class _ReleaseHistoryViewState extends State<ReleaseHistoryView> {
                 () => expanded = expanded == entry.id ? null : entry.id,
               ),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
+                padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   children: [
                     Expanded(

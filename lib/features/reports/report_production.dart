@@ -1,68 +1,23 @@
 import 'package:towork/l10n/strings.dart';
 
-import 'dart:convert';
-
-import 'package:drift/drift.dart' show QueryRow;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/local_database_provider.dart';
+import '../../app/report_generation.dart';
 import '../../domain/recurrence/recurrence_schedule.dart';
 import '../../domain/reports/report_documents.dart';
 
-/// 报告周期使用的时区。项目内暂无全局「用户时区」设置（重复规则的时区也是
-/// 每条待办单独选择、默认 Asia/Shanghai），因此报告统一按 Asia/Shanghai
-/// 计算周期边界，并在列表脚注与详情头注明；`DateTime.now().timeZoneName`
-/// 在不同平台返回值不稳定，不作为依据。
-const String kProductionReportTimezone = 'Asia/Shanghai';
+export '../../app/report_generation.dart' show productionReportListProvider;
 
-/// 生产模式的报告列表（新→旧）。读取走 [localDatabaseProvider] 的同一连接，
-/// 解码口径与 SqliteReportStore 一致；行映射放在 provider 闭包内以推断
-/// AppDatabase 类型（架构规则禁止 features 直接 import data 层）。
-final productionReportListProvider = FutureProvider<List<ReportDocument>>((
-  ref,
-) async {
-  final db = await ref.watch(localDatabaseProvider.future);
-  final rows = await db
-      .customSelect(
-        'SELECT id, kind, start_at, end_at, timezone, snapshot, status, '
-        'summary, template_id, created_at, updated_at FROM local_reports '
-        'ORDER BY start_at DESC, id DESC',
-      )
-      .get();
-  return [for (final row in rows) _decodeReportRow(row)];
-});
-
-/// 生产模式的单份报告；依赖列表 provider，列表失效时自动刷新。
-final productionReportProvider = FutureProvider.family<ReportDocument?, String>(
-  (ref, id) async {
-    final reports = await ref.watch(productionReportListProvider.future);
-    for (final report in reports) {
-      if (report.id == id) return report;
-    }
-    return null;
-  },
-);
-
-ReportDocument _decodeReportRow(QueryRow row) {
-  final snapshot = (jsonDecode(row.read<String>('snapshot')) as Map)
-      .cast<String, Object?>();
-  return ReportDocument(
-    id: row.read<String>('id'),
-    kind: ReportPeriodKind.values.byName(row.read<String>('kind')),
-    startAt: row.read<int>('start_at'),
-    endAt: row.read<int>('end_at'),
-    timezone: row.read<String>('timezone'),
-    status: ReportDocumentStatus.values.byName(row.read<String>('status')),
-    summary: row.readNullable<String>('summary'),
-    templateId: row.readNullable<String>('template_id'),
-    snapshotId: reportSnapshotId(snapshot),
-    metrics: ReportMetrics.fromJson(
-      (snapshot['metrics']! as Map).cast<String, Object?>(),
-    ),
-    createdAt: row.read<int>('created_at'),
-    updatedAt: row.read<int>('updated_at'),
-  );
-}
+/// 详情与列表使用同一份归档，切换页面无需重新读取或手动刷新。
+final productionReportProvider = Provider.autoDispose
+    .family<AsyncValue<ReportDocument?>, String>((ref, id) {
+      return ref.watch(productionReportListProvider).whenData((reports) {
+        for (final report in reports) {
+          if (report.id == id) return report;
+        }
+        return null;
+      });
+    });
 
 // ---------------------------------------------------------------------------
 // 周期与状态文案（全部按报告自身 timezone 的墙上时间换算）
@@ -76,6 +31,21 @@ DateTime _civilAt(ReportDocument report, int micros) =>
       report.timezone,
     );
 
+/// First and last included dates use the archive's calendar, even when the
+/// viewer has travelled. The stored upper bound is exclusive.
+({DateTime start, DateTime lastDay}) productionPeriodDays(
+  ReportDocument report,
+) => (
+  start: _civilAt(report, report.startAt),
+  lastDay: _civilAt(report, report.endAt - 1),
+);
+
+String productionKindLabel(ReportDocument report) => switch (report.kind) {
+  ReportPeriodKind.weekly => strings.weeklyReport,
+  ReportPeriodKind.monthly => strings.monthlyReport,
+  ReportPeriodKind.custom => strings.customReport,
+};
+
 /// 周起始日的「当月第几周」：以包含当月 1 日的那个周一周期为第 1 周。
 int _weekOfMonth(DateTime monday) {
   final firstOfMonth = DateTime.utc(monday.year, monday.month, 1);
@@ -84,8 +54,7 @@ int _weekOfMonth(DateTime monday) {
 
 /// 「09/21–09/27」；endAt 为排他边界，展示时回退 1 微秒取末日。
 String productionRangeLabel(ReportDocument report) {
-  final start = _civilAt(report, report.startAt);
-  final lastDay = _civilAt(report, report.endAt - 1);
+  final (:start, :lastDay) = productionPeriodDays(report);
   return '${_two(start.month)}/${_two(start.day)}'
       '–${_two(lastDay.month)}/${_two(lastDay.day)}';
 }
@@ -124,19 +93,78 @@ String productionNavTitle(ReportDocument report) {
 }
 
 /// 状态 chip 文案：待总结 / 已总结 / 失败。
-String productionStatusChip(ReportDocument report) => switch (report.status) {
-  ReportDocumentStatus.snapshotReady => strings.awaitingSummary,
-  ReportDocumentStatus.summaryReady => strings.summarized,
-  ReportDocumentStatus.failed => strings.failed,
-};
+String periodStateLabel(ReportDocument report) => report.isDraft
+    ? strings.reportDraftState
+    : '${strings.reportFinalized}  ${strings.reportRevisionNumber(report.revision)}';
 
-/// 完成率整数百分比；分母为 0 时显示「—」。
+String productionStatusChip(ReportDocument report) => report.summaryStale
+    ? strings.reportSummaryStale
+    : switch (report.status) {
+        ReportDocumentStatus.snapshotReady => strings.awaitingSummary,
+        ReportDocumentStatus.summaryReady => strings.summarized,
+        ReportDocumentStatus.failed => strings.failed,
+      };
+
+/// 三种输出和详情共用同一精度。没有到期事项时显示「—」。
 String productionCompletionLabel(ReportDocument report) {
   final value = report.metrics.completion.value;
-  return value == null ? '—' : '${value.round()}%';
+  return value == null
+      ? '—'
+      : '${value.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')}%';
 }
 
 /// 完成率的分子/分母，如「2/4」。
 String productionCompletionFraction(ReportDocument report) =>
     '${report.metrics.completion.numerator}'
     '/${report.metrics.completion.denominator}';
+
+String productionRateTitle(ReportMetrics metrics) => metrics.metricsVersion == 1
+    ? strings.completionRateBuildpie
+    : strings.reportDueRate;
+
+String reportCategoryName(ReportCategoryMetric category) =>
+    category.id.isEmpty ? strings.uncategorized : category.name;
+
+String productionCarryTitle(ReportMetrics metrics) =>
+    metrics.metricsVersion == 1 ? strings.overdueBuild : strings.reportCarried;
+
+String productionRateBasis(ReportMetrics metrics) {
+  if (metrics.metricsVersion == 1) {
+    return '${strings.reportLegacyBasis} ${metrics.completion.label}';
+  }
+  final count = metrics.unknownCancellations;
+  return [
+    strings.trendCompletionBasis,
+    if (count > 0) strings.reportMissingHistory(count),
+  ].join(' ');
+}
+
+String productionRateHeading(ReportDocument report) =>
+    report.metrics.completion.value == null
+    ? productionRateTitle(report.metrics)
+    : '${productionRateTitle(report.metrics)} ${productionCompletionFraction(report)}';
+
+String _signed(int delta) => delta > 0 ? '+$delta' : '$delta';
+
+String productionRateComparison(ReportMetrics metrics) {
+  if (!metrics.sameBasis) return strings.reportDifferentBasis;
+  final points = metrics.changePoints;
+  if (points == null) {
+    return metrics.completion.value == null
+        ? strings.reportNoRate
+        : strings.noPreviousCompletionRate;
+  }
+  return strings.reportRateChange(
+    _signed(points),
+    metrics.previousCompletion!.value!.round(),
+  );
+}
+
+String productionCountComparison(ReportMetrics metrics) {
+  final previous = metrics.previousCompleted;
+  if (previous == null) return strings.noPreviousRecords;
+  return strings.reportCountChange(
+    _signed(metrics.completed - previous),
+    previous,
+  );
+}

@@ -26,8 +26,26 @@ class VoiceOverlayController extends ChangeNotifier {
 
 class _ChatVoiceOverlayState extends State<ChatVoiceOverlay> {
   final _portal = OverlayPortalController()..show();
+  final _scope = FocusScopeNode(debugLabel: 'Voice input');
   Rect? _rect;
   bool _scheduled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // An external keyboard may still own a suggestion, model or shortcut.
+    // A held Space moves into this scope with the original recognizer and
+    // must keep focus until its key-up.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_scope.hasFocus) _scope.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _scope.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -72,33 +90,46 @@ class _ChatVoiceOverlayState extends State<ChatVoiceOverlay> {
   }
 
   @override
-  Widget build(BuildContext context) => OverlayPortal(
-    controller: _portal,
-    overlayChildBuilder: (_) => AnimatedBuilder(
-      animation: widget.changes,
-      builder: (context, _) {
-        if (widget.boundary == null) {
-          return SizedBox.expand(child: widget.stage(context));
-        }
-        final bounds = _rect;
-        if (bounds == null) return const SizedBox.shrink();
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fromRect(
-              rect: bounds,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(32),
-                child: widget.stage(context),
-              ),
+  Widget build(BuildContext context) => BlockSemantics(
+    child: Semantics(
+      container: true,
+      child: FocusScope(
+        node: _scope,
+        child: OverlayPortal(
+          controller: _portal,
+          overlayChildBuilder: (_) => AnimatedBuilder(
+            animation: widget.changes,
+            builder: (context, _) {
+              if (widget.boundary == null) {
+                return SizedBox.expand(child: widget.stage(context));
+              }
+              final bounds = _rect;
+              if (bounds == null) return const SizedBox.shrink();
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fromRect(
+                    rect: bounds,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(32),
+                      child: widget.stage(context),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+          child: ExcludeFocusTraversal(
+            // OverlayPortal attaches the panel's accessibility tree to
+            // this anchor. An offstage-only child would have zero width.
+            child: SizedBox(
+              width: double.infinity,
+              height: widget.changes.composerHeight,
+              child: Offstage(child: widget.press),
             ),
-          ],
-        );
-      },
-    ),
-    child: SizedBox(
-      height: widget.changes.composerHeight,
-      child: Offstage(child: widget.press),
+          ),
+        ),
+      ),
     ),
   );
 }

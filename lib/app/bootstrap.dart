@@ -2,9 +2,10 @@ import '../data/services/input_preferences_service.dart';
 import 'workspace_state.dart';
 
 class InputPreferenceBootstrap {
-  const InputPreferenceBootstrap(this.mode, {this.error});
+  const InputPreferenceBootstrap(this.mode, {this.error, this.stackTrace});
   final ChatInputMode mode;
   final Object? error;
+  final StackTrace? stackTrace;
 }
 
 /// A failed local read must not prevent the entire application from starting.
@@ -18,7 +19,11 @@ Future<InputPreferenceBootstrap> loadInputPreference(
           ? ChatInputMode.keyboard
           : ChatInputMode.voice,
     );
-  } catch (error) {
-    return InputPreferenceBootstrap(ChatInputMode.voice, error: error);
+  } catch (error, stackTrace) {
+    return InputPreferenceBootstrap(
+      ChatInputMode.voice,
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 }

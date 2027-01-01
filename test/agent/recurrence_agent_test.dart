@@ -3,14 +3,19 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/agent/todo_agent_tools.dart';
+import 'package:towork/app/local_workspace_session.dart';
+import 'package:towork/app/recurrence_window.dart';
+import 'package:towork/app/routines_provider.dart';
 import 'package:towork/data/local/agent_run_store.dart';
 import 'package:towork/data/local/agent_tool_executor.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/app_preferences_store.dart';
+import 'package:towork/data/local/chat_persistence.dart';
 import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/domain/ai/agent_run.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/ai/permission_policy.dart';
+import 'package:towork/domain/chat/record_target.dart';
 import 'package:towork/domain/recurrence/recurrence_plans.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
 
@@ -53,7 +58,7 @@ void main() {
     }, expectedVersion: old.version);
   }
 
-  Future<AgentRun> propose(List<JsonObject> calls) async {
+  Future<AgentRun> propose(List<JsonObject> calls, {String? choice}) async {
     sequence++;
     final queued = await runs.create(
       AgentRun(
@@ -61,7 +66,8 @@ void main() {
         sessionId: 'session',
         inputId: 'input$sequence',
         profile: ModelProfile(model: 'fixture', product: ProviderKind.kimiCode),
-        history: const [
+        history: [
+          if (choice != null) recordContext((id: choice, tableId: null)),
           {'role': 'user', 'content': '管理重复待办'},
         ],
       ),
@@ -130,6 +136,120 @@ void main() {
   tearDown(() async {
     await db.close();
     await directory.delete(recursive: true);
+  });
+
+  test('selected recurring record is scoped and stays reviewable after refresh in auto mode', () async {
+    final snapshot = await seed();
+    final todo = snapshot.todos.first;
+    final args = target(snapshot, todo, 'current');
+    await expectLater(
+      propose([
+        _call('todo_repeat_delete', args),
+      ], choice: snapshot.todos.last.id),
+      throwsA(isA<AgentFailure>()),
+    );
+    for (final name in ['todo_repeat_update', 'todo_repeat_delete']) {
+      final ready = await propose([
+        _call(name, {
+          ...args,
+          if (name == 'todo_repeat_update') 'patch': {'title': '仅本次'},
+        }),
+      ], choice: todo.id);
+      final waiting = await tools.execute(ready);
+      expect(waiting.status, AgentRunStatus.awaitingConfirmation);
+      expect(waiting.receipts, isEmpty);
+      final refreshed = await tools.refreshProposal(
+        waiting.id,
+        expectedRevision: waiting.revision,
+      );
+      expect(
+        (refreshed.proposal!['calls']! as List).single['requires_review'],
+        isTrue,
+      );
+      expect(
+        (await tools.execute(refreshed)).status,
+        AgentRunStatus.awaitingConfirmation,
+      );
+      await tools.execute(
+        refreshed,
+        approval: approve(refreshed, reject: true),
+      );
+    }
+    expect((await workspace.load()).todos, hasLength(4));
+    expect((await workspace.load()).todos.every((e) => e.version == 1), isTrue);
+  });
+
+  test('series creation shows only its anchor, edits and starts never add future cards', () async {
+    await policy(AiWritePermission.auto);
+    Future<AgentRun> write(String name, JsonObject args) async {
+      final turn = await ChatPersistence(db, clock: () => _now).prepare(
+        inputId: 'series${++sequence}',
+        content: '调整重复待办',
+        profile: ModelProfile(model: 'fixture'),
+        agentEnabled: true,
+      );
+      final running = await runs.save(
+        turn.run.next(AgentRunStatus.generating, round: 1),
+        expectedRevision: turn.run.revision,
+      );
+      final committed = await tools.execute(
+        await tools.propose(running, _tools([_call(name, args)])),
+      );
+      return runs.save(
+        committed.next(AgentRunStatus.succeeded),
+        expectedRevision: committed.revision,
+      );
+    }
+
+    Future<List<String>> cards(AgentRun run) async => (await ChatPersistence(
+      db,
+    ).load()).turns.singleWhere((t) => t.run.id == run.id).createdTodoIds;
+
+    final create = await write('todo_repeat_create', {
+      ..._create(),
+      'repeat_rule': 'FREQ=DAILY',
+    });
+    final snapshot = await workspace.load();
+    expect(snapshot.todos, hasLength(65));
+    final anchor = snapshot.todos.singleWhere(
+      (t) => t.data['occurrence_index'] == 0,
+    );
+    expect(await cards(create), [anchor.id]);
+    final second = snapshot.todos.singleWhere(
+      (t) => t.data['occurrence_index'] == 1,
+    );
+    final edit = await write('todo_repeat_update', {
+      ...target(snapshot, second),
+      'patch': {'title': '以后提前复盘', 'repeat_rule': 'FREQ=WEEKLY;COUNT=5'},
+    });
+    expect(await cards(edit), isEmpty);
+    final plain = await write('todo_create', {
+      'title': '每周发简报',
+      'due_at': _create()['due_at'],
+    });
+    final id = (await cards(plain)).single;
+    final start = await write('todo_repeat_start', {
+      'id': id,
+      'expected_version': 1,
+      'repeat_rule': 'FREQ=WEEKLY;COUNT=3',
+      'repeat_timezone': 'Asia/Shanghai',
+    });
+    await db.close();
+    connect();
+    expect(await cards(create), [anchor.id]);
+    expect(await cards(edit), isEmpty);
+    expect(await cards(plain), [id]);
+    expect(await cards(start), isEmpty);
+    expect(
+      (await workspace.load()).todos.where((e) => e.data['title'] == '每周发简报'),
+      hasLength(3),
+    );
+    await ChatPersistence(db).undo(start.id);
+    expect(
+      (await workspace.load()).todos.where((e) => e.data['title'] == '每周发简报'),
+      hasLength(1),
+    );
+    expect(await cards(plain), [id]);
   });
 
   test('create series is one approval, atomic after reopen, exact decision replay and undo', () async {
@@ -565,8 +685,10 @@ void main() {
         'memory_create',
         'memory_search',
         'memory_update',
+        'memory_forget',
         'calculate',
         'calendar_lookup',
+        'report_monthly',
         'todo_stats',
         'show_todo_list',
         'show_todo_overview',
@@ -585,5 +707,81 @@ void main() {
         'todo_repeat_delete',
       },
     );
+  });
+
+  test('monthly rent routine tool call previews scheduled dates, writes zero on reject and converges after confirm', () async {
+    await policy(AiWritePermission.askAll);
+    final rentCall = _call('todo_repeat_create', {
+      'title': '交房租',
+      'due_at': '2026-10-10T01:00:00.000Z',
+      'repeat_rule': 'FREQ=MONTHLY;BYMONTHDAY=10',
+      'repeat_timezone': 'Asia/Shanghai',
+      'routine_group': '账单',
+      'routine_catch_up': 'all',
+      'routine_lead_days': 7,
+    });
+
+    final rejectedDraft = await propose([rentCall]);
+    final awaitingReject = await tools.execute(rejectedDraft);
+    expect(awaitingReject.status, AgentRunStatus.awaitingConfirmation);
+    final previewChange =
+        (awaitingReject.proposal!['calls']! as List).single as JsonObject;
+    expect(
+      (previewChange['after'] as Map)['repeat_rule'],
+      'FREQ=MONTHLY;BYMONTHDAY=10',
+    );
+    final todoEffects = (previewChange['effects'] as List)
+        .where((e) => (e as Map)['kind'] == 'todo')
+        .cast<Map<Object?, Object?>>()
+        .toList();
+    expect(todoEffects.map((e) => (e['after'] as Map)['due_at']).toList(), [
+      '2026-10-10T01:00:00.000Z',
+      '2026-11-10T01:00:00.000Z',
+      '2026-12-10T01:00:00.000Z',
+    ]);
+
+    await tools.execute(
+      awaitingReject,
+      approval: approve(awaitingReject, reject: true),
+    );
+    expect((await workspace.load()).entities, isEmpty);
+
+    final confirmedDraft = await propose([rentCall]);
+    final awaitingConfirm = await tools.execute(confirmedDraft);
+    await tools.execute(awaitingConfirm, approval: approve(awaitingConfirm));
+
+    final afterConfirm = await workspace.load();
+    expect(afterConfirm.series, hasLength(1));
+    final overview = buildRoutinesOverview(afterConfirm, now: _now);
+    expect(overview.totalCount, 1);
+    expect(overview.items.single.title, '交房租');
+    expect(overview.items.single.config.group, '账单');
+
+    final session = LocalWorkspaceSession(
+      workspace,
+      afterConfirm,
+      elapsed: () => const Duration(minutes: 5),
+    );
+    final window = RecurrenceWindow(
+      session,
+      clock: () => _now,
+      autoSchedule: false,
+    );
+    try {
+      await window.refresh();
+      final countAfterFirst = (await workspace.load()).todos.length;
+      await window.refresh();
+      final afterSecond = await workspace.load();
+      expect(afterSecond.todos, hasLength(countAfterFirst));
+      expect(
+        afterSecond.todos.map((e) => e.data['occurrence_index']).toSet(),
+        hasLength(countAfterFirst),
+      );
+    } finally {
+      window.dispose();
+      await session.dispose();
+      session.todos.dispose();
+      session.categories.dispose();
+    }
   });
 }

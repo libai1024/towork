@@ -1,5 +1,6 @@
 import 'package:characters/characters.dart';
 
+import '../recurrence/routine_policy.dart';
 import '../workspace/workspace_commands.dart';
 
 /// Counts use the target local calendar day, not a fixed 24-hour interval.
@@ -22,6 +23,7 @@ String dailyDigest(
   var overdue = 0;
   for (final todo in snapshot.todos) {
     if (!{'pending', 'inProgress'}.contains(todo.data['status'])) continue;
+    if (isExcludedOrPausedTodoEntity(snapshot, todo)) continue;
     final raw = todo.data['due_at'];
     if (raw == null) continue;
     final at = DateTime.parse(raw as String);

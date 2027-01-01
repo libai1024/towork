@@ -7,22 +7,29 @@ import '../../agent/memory_agent_tools.dart';
 import '../../agent/todo_agent_tools.dart';
 import '../../agent/business_agent_tools.dart';
 import '../../agent/agent_tool_changes.dart';
-import '../../agent/recurrence_agent_tools.dart';
+import '../../agent/agent_proposal_refresh.dart';
 import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/model_gateway.dart';
+import '../../domain/attachments/image_tool_scope.dart';
+import '../../domain/chat/record_target.dart';
 import '../../domain/data_tables/business_queries.dart';
 import '../../domain/repositories/memory_persistence.dart';
+import '../../domain/reports/monthly_review_target.dart';
 import '../../domain/settings/app_preferences.dart';
 import '../../domain/workspace/workspace_commands.dart';
-import '../../domain/workspace/workspace_validation.dart';
+import 'agent_report_execution.dart';
 import 'agent_run_store.dart';
 import 'app_database.dart';
 import 'app_preferences_store.dart';
 import 'memory_persistence.dart';
+import 'memory_rules.dart';
+import 'model_account_store.dart';
 import 'sqlite_row_query.dart';
 import 'workspace_command_store.dart';
+import 'workspace_database_lock.dart';
 
 part 'agent_memory_execution.dart';
+part 'agent_image_scope.dart';
 
 /// Network and user interaction stay outside SQLite transactions. All business
 /// effects and their tool messages are committed on the same database connection.
@@ -32,14 +39,20 @@ class SqliteAgentToolExecutor
     this.db, {
     DateTime Function()? clock,
     this.beforeJournal,
+    this.beforeReportOpen,
+    this.deviceTimezone,
     this.requireCurrentConfiguration = false,
+    this.automaticRouting,
   }) : _clock = clock ?? DateTime.now;
   final AppDatabase db;
   final DateTime Function() _clock;
 
   /// Synchronous fault injection for the business-write / journal crash window.
   final void Function()? beforeJournal;
+  final Future<void> Function()? beforeReportOpen;
+  final Future<String> Function()? deviceTimezone;
   final bool requireCurrentConfiguration;
+  final bool? automaticRouting;
   @override
   List<JsonObject> get schemas => TodoAgentTools.schemas;
 
@@ -49,7 +62,7 @@ class SqliteAgentToolExecutor
     String id, {
     required int expectedRevision,
   }) => _guard(
-    () => db.transaction(() async {
+    () => db.transactionWithBusyRetry(() async {
       final store = SqliteAgentRunStore(db);
       final run = await store.read(id);
       if (run.revision != expectedRevision ||
@@ -64,51 +77,8 @@ class SqliteAgentToolExecutor
       }
       final snapshot = await SqliteWorkspaceCommandStore(db).load();
       final now = _clock().toUtc();
-      final calls = <JsonObject>[];
-      final entities = {...snapshot.entities};
-      for (final call in (run.proposal!['calls']! as List).cast<JsonObject>()) {
-        if (call['business_intent'] != null || call['table_intent'] != null) {
-          calls.add(BusinessAgentTools.refresh(call, snapshot, now));
-          continue;
-        }
-        if (call['recurrence_intent'] != null) {
-          calls.add(RecurrenceAgentTools.refresh(call, snapshot, now));
-          continue;
-        }
-        calls.add(AgentToolChanges.refreshTodo(call, snapshot, now));
-      }
-      final targets = <String>{};
-      for (final call in calls) {
-        for (final mutation in AgentToolChanges.mutations(call)) {
-          if (!targets.add(mutation.key)) {
-            throw const AgentFailure(AgentFailureCode.invalid);
-          }
-          entities[mutation.key] = AgentToolChanges.project(
-            mutation,
-            snapshot,
-            now,
-          );
-        }
-      }
-      if (targets.length > 500) {
-        throw const AgentFailure(AgentFailureCode.budget);
-      }
-      validateWorkspaceGraph(entities.values);
-      final proposal = <String, Object?>{
-        'id':
-            'ap_${TodoAgentTools.digest({'refresh': run.proposal!['id'], 'revision': run.revision})}',
-        'run_id': run.id,
-        'round': run.round,
-        'calls': calls,
-      };
-      if (utf8.encode(jsonEncode(proposal)).length > 2 * 1024 * 1024) {
-        throw const AgentFailure(AgentFailureCode.budget);
-      }
       return store.save(
-        run.next(
-          AgentRunStatus.awaitingConfirmation,
-          proposal: {...proposal, 'digest': TodoAgentTools.digest(proposal)},
-        ),
+        refreshAgentProposal(run, snapshot, now),
         expectedRevision: run.revision,
       );
     }),
@@ -129,6 +99,8 @@ class SqliteAgentToolExecutor
       rethrow;
     } on PreferenceFailure {
       rethrow;
+    } on ReportArchiveFailure {
+      rethrow;
     } on FormatException {
       throw const AgentFailure(AgentFailureCode.invalid);
     } catch (_) {
@@ -141,15 +113,23 @@ class SqliteAgentToolExecutor
       throw const AgentFailure(AgentFailureCode.conflict);
     }
     try {
-      return await db.transaction(() async {
+      final rawCalls = completion.assistantMessage['tool_calls'];
+      final reports = reportToolCalls(rawCalls);
+      // The platform channel can suspend. Do not hold the SQLite writer
+      // while the host resolves its zone. Recheck the run inside the lock.
+      final zone = reports.isEmpty
+          ? null
+          : await resolveExecutorTimeZone(deviceTimezone);
+      return await db.transactionWithBusyRetry(() async {
         final store = SqliteAgentRunStore(db);
         final persisted = await store.read(run.id);
         if (persisted.revision != run.revision ||
+            persisted.inputId != run.inputId ||
             persisted.memoryWriteEpoch != run.memoryWriteEpoch) {
           throw const AgentFailure(AgentFailureCode.conflict);
         }
         final commandStore = SqliteWorkspaceCommandStore(db);
-        final rawCalls = completion.assistantMessage['tool_calls'];
+        final image = await _validateImageCalls(persisted, rawCalls);
         final pureRead =
             rawCalls is List &&
             rawCalls.every(
@@ -167,10 +147,17 @@ class SqliteAgentToolExecutor
           snapshot,
           rawCalls,
         );
-        // Memory tools execute inline at propose time: the user's own
-        // instruction is the intent, so pause/epoch/version gate them, never
-        // the write tiers. Failures become readable tool results, not thrown
-        // errors. A later failure in the batch rolls these writes back too.
+        final clockSample = _clock();
+        await precomputeReportCalls(
+          db: db,
+          persisted: persisted,
+          calls: reports,
+          clockSample: clockSample,
+          precomputed: precomputed,
+          zone: zone,
+        );
+        // Search and inbox proposals share this transaction. A forget call
+        // prepares a versioned preview only, even under auto-execution.
         if (rawCalls is List) {
           for (final raw in rawCalls) {
             if (raw is! Map ||
@@ -180,6 +167,9 @@ class SqliteAgentToolExecutor
                 raw['function']['arguments'] is! String) {
               continue;
             }
+            if (selectedRecord(persisted.history) != null) {
+              throw const AgentFailure(AgentFailureCode.invalid);
+            }
             final decoded = jsonDecode(raw['function']['arguments']! as String);
             if (decoded is! Map<String, Object?>) {
               throw const AgentFailure(AgentFailureCode.invalid);
@@ -187,67 +177,30 @@ class SqliteAgentToolExecutor
             precomputed[raw['id']! as String] = await _memory(
               raw['function']['name']! as String,
               decoded,
-              run,
+              persisted,
             );
           }
         }
-        // Image import has a locally selected table scope. Image text cannot
-        // authorize deletes, todo actions or another table, even in auto mode.
-        final image = await (db.select(
-          db.localAttachments,
-        )..where((r) => r.inputId.equals(run.inputId))).getSingleOrNull();
-        if (image != null) {
-          final calls = completion.assistantMessage['tool_calls'];
-          if (calls is! List) {
-            throw const AgentFailure(AgentFailureCode.invalid);
-          }
-          for (final raw in calls) {
-            if (raw is! Map || raw['function'] is! Map) {
-              throw const AgentFailure(AgentFailureCode.invalid);
-            }
-            final function = raw['function'] as Map;
-            if (!{
-                  'data_table_get',
-                  'data_row_list',
-                  'data_row_get',
-                  'data_row_create',
-                  'data_row_update',
-                }.contains(function['name']) ||
-                function['arguments'] is! String) {
-              throw const AgentFailure(AgentFailureCode.invalid);
-            }
-            final args = jsonDecode(function['arguments'] as String);
-            if ({
-                  'data_row_create',
-                  'data_row_update',
-                }.contains(function['name']) &&
-                (args is! Map || args['uncertain_field_ids'] is! List)) {
-              throw const AgentFailure(AgentFailureCode.invalid);
-            }
-            if (args is! Map || args['table_id'] != image.tableId) {
-              throw const AgentFailure(AgentFailureCode.invalid);
-            }
-          }
-        }
         final proposal = TodoAgentTools.prepare(
-          run,
+          persisted,
           completion,
           snapshot,
-          _clock().toUtc(),
+          clockSample.toUtc(),
           precomputed: precomputed,
-          localOffset: _clock().timeZoneOffset,
+          reviewTodoWrites: image,
+          localOffset: clockSample.timeZoneOffset,
         );
         if (utf8.encode(jsonEncode(proposal)).length > 2 * 1024 * 1024) {
           throw const AgentFailure(AgentFailureCode.budget);
         }
         return store.save(
-          run.next(
+          persisted.next(
             AgentRunStatus.ready,
-            history: [...run.history, completion.assistantMessage],
+            history: [...persisted.history, completion.assistantMessage],
             proposal: proposal,
             usage: [
-              ...run.usage,
-              {'round': run.round, 'usage': completion.usage},
+              ...persisted.usage,
+              {'round': persisted.round, 'usage': completion.usage},
             ],
           ),
           expectedRevision: run.revision,
@@ -353,17 +306,11 @@ class SqliteAgentToolExecutor
     final decision = AgentToolDecision.forRun(run, approval);
     final proposal = decision.proposal;
     final decisionDigest = decision.digest;
-    return db.transaction(() async {
+    return db.transactionWithBusyRetry(() async {
       final store = SqliteAgentRunStore(db);
       if (requireCurrentConfiguration) {
-        final config = await db.readConfiguration();
-        if (config.version != run.profile.revision ||
-            config.credentialRef == null ||
-            config.profile.model != run.profile.model ||
-            config.profile.product != run.profile.product ||
-            config.profile.region != run.profile.region) {
-          throw const ModelFailure(ModelFailureCode.configuration);
-        }
+        await SqliteModelAccountStore(db)
+            .requireSelection(run.profile, automatic: automaticRouting);
       }
       final current = await store.read(run.id);
       // The caller may only execute the exact durable preview, not a reconstructed
@@ -429,11 +376,23 @@ class SqliteAgentToolExecutor
               ),
             );
       checkCancelled();
+      final forgotten = await _forgetApproved(run, executing, approval);
       final results = <JsonObject>[];
       for (final call in executing) {
+        final reportIntent = call['report_intent'] as JsonObject?;
         final effects = AgentToolChanges.mutations(call);
         final write = effects.isNotEmpty;
-        final result = approval?.reject == true && write
+        final result = call['memory_intent'] != null
+            ? forgotten.results[call['tool_call_id']]!
+            : reportIntent != null
+            ? await executeReportIntent(
+                db: db,
+                intent: reportIntent,
+                now: _clock(),
+                rejected: approval?.reject == true,
+                beforeReportOpen: beforeReportOpen,
+              )
+            : approval?.reject == true && write
             ? {'status': 'not_executed', 'reason': 'user_rejected'}
             : !write
             ? call['result']
@@ -500,8 +459,12 @@ class SqliteAgentToolExecutor
                   'ap_${TodoAgentTools.digest({'previous': proposal['id'], 'revision': run.revision})}',
               'run_id': run.id,
               'round': run.round,
-              'calls': remaining,
+              'calls': BusinessAgentTools.afterTableWrite(remaining, receipt),
             };
+      if (remainder != null &&
+          utf8.encode(jsonEncode(remainder)).length > 2 * 1024 * 1024) {
+        throw const AgentFailure(AgentFailureCode.budget);
+      }
       beforeJournal?.call();
       final committed = await store.save(
         run.next(
@@ -512,12 +475,14 @@ class SqliteAgentToolExecutor
               ? null
               : {...remainder, 'digest': TodoAgentTools.digest(remainder)},
           history: [...run.history, ...results],
+          approvedMemoryEpoch: forgotten.epoch,
           approvalChoices: decision.choicesAfter(run, executing),
           clearProposal: remainder == null,
           receipts: [...run.receipts, if (receipt != null) receipt.operationId],
         ),
         expectedRevision: run.revision,
         decisionDigest: decisionDigest,
+        approvedForgetCount: forgotten.count,
       );
       checkCancelled();
       return committed;
