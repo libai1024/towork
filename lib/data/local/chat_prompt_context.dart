@@ -41,7 +41,10 @@ extension _ChatPromptContext on ChatPersistence {
       final content = message['content'];
       // Drop both halves of prior memory calls, including search excerpts and
       // unconfirmed proposals. Preserve other calls from the same completion.
-      if (message case {'role': 'assistant', 'tool_calls': final List calls}) {
+      if (message case {
+        'role': 'assistant',
+        'tool_calls': final List<Object?> calls,
+      }) {
         memoryCallIds.clear();
         final retained = calls.where((call) {
           if (call
