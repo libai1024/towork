@@ -103,6 +103,57 @@ def check_android_dry_run(directory, badging):
     assert manifest['android']['full']['sha256'] == hashlib.sha256(apk.read_bytes()).hexdigest()
 
 
+def check_mobile_startup(directory):
+    """Only an offline emulator losing DDS before the UI test may retry once."""
+    tools = directory / 'mobile' / 'tool'
+    tools.mkdir(parents=True)
+    shutil.copy2(ROOT / 'tool/verify_mobile_device.sh', tools)
+    (tools / 'mobile_workspace_smoke.py').write_text('print("smoke")\n')
+    commands = {
+        'git': 'echo fixture',
+        'xcrun': 'exit 0',
+        'adb': '''
+case "$3" in
+  get-state)
+    if [[ "$CASE" == connected ]]; then echo device; exit 0; fi
+    echo "error: device offline" >&2; exit 1 ;;
+  shell) echo 1 ;;
+  exec-out) exit 1 ;;
+  logcat) echo diagnostic ;;
+esac''',
+        'flutter': '''
+echo attempt >> attempts
+if [[ "$CASE" == healthy || ("$CASE" == recover && $(wc -l < attempts) -eq 2) ]]; then exit 0; fi
+if [[ "$CASE" == assertion ]]; then echo '00:01 +0 -1: create todo [E]'; exit 1; fi
+echo '00:00 +0 -1: loading /ci/integration_test/free_workspace_ui_test.dart [E]'
+if [[ "$CASE" == build ]]; then echo 'Gradle failed'; exit 1; fi
+echo '  Failed to load "/ci/integration_test/free_workspace_ui_test.dart": Failed to start Dart Development Service'
+exit 1''',
+    }
+    for name, script in commands.items():
+        (tools / name).write_text('#!/usr/bin/env bash\n' + script + '\n')
+        (tools / name).chmod(0o755)
+    for case in ['healthy', 'assertion', 'build', 'connected', 'ios', 'persistent', 'recover']:
+        platform = 'ios' if case == 'ios' else 'android'
+        device = 'simulator' if case == 'ios' else 'emulator-5554'
+        out = tools.parent / 'build/mobile-verification' / platform
+        attempts = tools.parent / 'attempts'
+        attempts.write_text('')
+        result = subprocess.run(
+            ['bash', 'tool/verify_mobile_device.sh', platform, device], cwd=tools.parent,
+            env=dict(os.environ, CASE=case, PATH=str(tools) + os.pathsep + os.environ['PATH']),
+            capture_output=True, text=True, timeout=10)
+        succeeds = case in ('healthy', 'recover')
+        assert (result.returncode == 0) == succeeds, (case, result)
+        assert ('smoke' in result.stdout) == succeeds, case
+        retried = case in ('persistent', 'recover')
+        assert len(attempts.read_text().splitlines()) == (2 if retried else 1), case
+        if retried:
+            assert 'Failed to start Dart' in (out / 'ui-dds-offline.log').read_text()
+        if case == 'assertion':
+            assert 'diagnostic' in (out / 'ui-host.log').read_text()
+
+
 def main():
     for path in [*ROOT.glob('tool/*.sh'), *ROOT.glob('.githooks/*')]:
         subprocess.run(['bash', '-n', str(path)], check=True)
@@ -167,6 +218,7 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix='towork-delivery-') as temporary:
         directory = Path(temporary)
+        check_mobile_startup(directory)
         check_android_dry_run(directory, good)
         (directory / 'android').mkdir()
         rejects(lambda: prepare(directory, directory, {}))

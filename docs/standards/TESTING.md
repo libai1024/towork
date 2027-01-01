@@ -63,6 +63,8 @@ ASR 集成测试通过实时节奏回放 WAV，使用真正的 SenseVoice/VAD FF
 
 `bash tool/verify_mobile_device.sh android <模拟器序号>` 与 `bash tool/verify_mobile_device.sh ios <模拟器 UUID>` 先验证 Flutter 界面新建、完成，再以独立测试入口验证系统终止和重启。每轮使用独立目录、合成待办和唯一操作 ID。Android 先启动快问，主应用核对双引擎共存、一次性交接与记录版本。输出位于 `build/mobile-verification/`，包括两次 PID、实体 ID、版本和分段耗时。失败时保留日志与截图。
 
+Android 模拟器加载界面测试时，如果 Dart Development Service 启动失败且 ADB 确认设备离线，脚本会等待设备恢复，最多 45 秒。恢复后保留首次日志 `ui-dds-offline.log`，重新启动一次完整界面测试。构建错误、已开始的用例失败和进程重启测试失败均直接报错。
+
 在专用 iPhone 模拟器运行 `bash tool/verify_ios_model_consent.sh <UUID>`。驱动操作 Swift 原生弹窗，两个合成 HTTPS origin 经测试传输适配器接入回环服务，覆盖首次允许、已授权、拒绝、更换来源、撤回与切后台。此测试会重置该模拟器 ToWork 的模型授权。Mac App Store 策略用 `flutter test --dart-define=TOWORK_MAC_APP_STORE=true test/data/ai/apple_consent_test.dart` 单独验证。
 
 数据库升级在 `test/data/local/mobile_migration_test.dart` 验收。版本 12 使用存档 DDL 与合成待办、操作回执和凭据引用，两条真实后台连接争用同一数据库。版本 13 的 DDL 固定在 `test/fixtures/local/schema_v13.sql`。下次实际提升 schema 时保留旧夹具，记录新的结构，测试旧版本至新版本的迁移。
