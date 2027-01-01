@@ -26,6 +26,7 @@ import 'memory_rules.dart';
 import 'model_account_store.dart';
 import 'sqlite_row_query.dart';
 import 'workspace_command_store.dart';
+import 'workspace_database_lock.dart';
 
 part 'agent_memory_execution.dart';
 part 'agent_image_scope.dart';
@@ -61,7 +62,7 @@ class SqliteAgentToolExecutor
     String id, {
     required int expectedRevision,
   }) => _guard(
-    () => db.transaction(() async {
+    () => db.transactionWithBusyRetry(() async {
       final store = SqliteAgentRunStore(db);
       final run = await store.read(id);
       if (run.revision != expectedRevision ||
@@ -112,7 +113,14 @@ class SqliteAgentToolExecutor
       throw const AgentFailure(AgentFailureCode.conflict);
     }
     try {
-      return await db.transaction(() async {
+      final rawCalls = completion.assistantMessage['tool_calls'];
+      final reports = reportToolCalls(rawCalls);
+      // The platform channel can suspend. Do not hold the SQLite writer
+      // while the host resolves its zone. Recheck the run inside the lock.
+      final zone = reports.isEmpty
+          ? null
+          : await resolveExecutorTimeZone(deviceTimezone);
+      return await db.transactionWithBusyRetry(() async {
         final store = SqliteAgentRunStore(db);
         final persisted = await store.read(run.id);
         if (persisted.revision != run.revision ||
@@ -121,7 +129,6 @@ class SqliteAgentToolExecutor
           throw const AgentFailure(AgentFailureCode.conflict);
         }
         final commandStore = SqliteWorkspaceCommandStore(db);
-        final rawCalls = completion.assistantMessage['tool_calls'];
         final image = await _validateImageCalls(persisted, rawCalls);
         final pureRead =
             rawCalls is List &&
@@ -144,10 +151,10 @@ class SqliteAgentToolExecutor
         await precomputeReportCalls(
           db: db,
           persisted: persisted,
-          rawCalls: rawCalls,
+          calls: reports,
           clockSample: clockSample,
           precomputed: precomputed,
-          deviceTimezone: deviceTimezone,
+          zone: zone,
         );
         // Search and inbox proposals share this transaction. A forget call
         // prepares a versioned preview only, even under auto-execution.
@@ -299,7 +306,7 @@ class SqliteAgentToolExecutor
     final decision = AgentToolDecision.forRun(run, approval);
     final proposal = decision.proposal;
     final decisionDigest = decision.digest;
-    return db.transaction(() async {
+    return db.transactionWithBusyRetry(() async {
       final store = SqliteAgentRunStore(db);
       if (requireCurrentConfiguration) {
         await SqliteModelAccountStore(db)

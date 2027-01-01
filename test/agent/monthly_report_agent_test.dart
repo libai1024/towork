@@ -15,6 +15,7 @@ import 'package:towork/data/local/agent_run_store.dart';
 import 'package:towork/data/local/agent_tool_executor.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/app_preferences_store.dart';
+import 'package:towork/data/local/period_report_opener.dart';
 import 'package:towork/data/local/report_store.dart';
 import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/domain/ai/agent_run.dart';
@@ -46,6 +47,10 @@ ModelCompleted _toolTurn(List<JsonObject> calls) => ModelCompleted(
   finishReason: 'tool_calls',
   usage: const {'total_tokens': 12},
 );
+
+ModelCompleted _previousMonth(String id) => _toolTurn([
+  _toolCall(id, ReportAgentTools.name, const {'month': 'previous_month'}),
+]);
 
 ModelCompleted _textTurn(String text) => ModelCompleted(
   assistantMessage: {'role': 'assistant', 'content': text},
@@ -180,16 +185,8 @@ void main() {
       },
     );
     final gateway = _ScriptedGateway([
-      _toolTurn([
-        _toolCall('c1', ReportAgentTools.name, const {
-          'month': 'previous_month',
-        }),
-      ]),
-      _toolTurn([
-        _toolCall('c2', ReportAgentTools.name, const {
-          'month': 'previous_month',
-        }),
-      ]),
+      _previousMonth('c1'),
+      _previousMonth('c2'),
       _textTurn('2026年12月完成 1 项，结转 1 项，可打开月报查看详情。'),
     ]);
     final runner = AgentRunner(
@@ -370,6 +367,41 @@ void main() {
     },
   );
 
+  _ScriptedGateway quickReport() =>
+      _ScriptedGateway([_previousMonth('qa1'), _textTurn('上个月完成 1 项，结转 1 项。')]);
+
+  test('快问读取设备时区期间主应用定稿，提案复用已提交的月报', () async {
+    final peer = AppDatabase.background(dbFile);
+    addTearDown(peer.close);
+    final gateway = quickReport();
+    ReportDocument? published;
+    final runner = AgentRunner(
+      gateway: gateway,
+      store: SqliteAgentRunStore(peer),
+      tools: SqliteAgentToolExecutor(
+        peer,
+        clock: () => now,
+        deviceTimezone: () async {
+          published = await SqlitePeriodReports(db).open(
+            ReportPeriodKind.monthly,
+            now: now,
+            timezone: 'Asia/Shanghai',
+            previous: true,
+          );
+          return 'Asia/Shanghai';
+        },
+      ),
+    );
+    final run = await runner.start(_newRun(), apiKey: _apiKey);
+    expect(run.status, AgentRunStatus.succeeded);
+    expect(published, isNotNull);
+    expect(gateway.toolResultsInRequest(1)['qa1']!['report_id'], published!.id);
+    expect(
+      (await SqliteReportStore(db).list()).single.revision,
+      published!.revision,
+    );
+  });
+
   testWidgets('双入口并发与快问跳转：快问「总结一下上个月」与主应用同时打开指向同一份报告，零额外 AI 小结请求', (
     tester,
   ) async {
@@ -387,23 +419,14 @@ void main() {
         deviceTimezone: () async => 'Asia/Shanghai',
       );
 
-      final assistRuns = SqliteAgentRunStore(peerDb);
       final assistExecutor = SqliteAgentToolExecutor(
         peerDb,
         clock: () => now,
         deviceTimezone: () async => 'Asia/Shanghai',
       );
-      final assistGateway = _ScriptedGateway([
-        _toolTurn([
-          _toolCall('qa1', ReportAgentTools.name, const {
-            'month': 'previous_month',
-          }),
-        ]),
-        _textTurn('上个月完成 1 项，结转 1 项。'),
-      ]);
       final assistRunner = AgentRunner(
-        gateway: assistGateway,
-        store: assistRuns,
+        gateway: quickReport(),
+        store: SqliteAgentRunStore(peerDb),
         tools: assistExecutor,
       );
 

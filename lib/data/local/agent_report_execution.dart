@@ -25,43 +25,42 @@ Future<String?> resolveExecutorTimeZone(
   }
 }
 
+typedef ReportToolCall = ({String callId, String arguments});
+
+List<ReportToolCall> reportToolCalls(Object? calls) => [
+  if (calls is List)
+    for (final call in calls)
+      if (call case {
+        'id': final String id,
+        'function': {
+          'name': ReportAgentTools.name,
+          'arguments': final String arguments,
+        },
+      })
+        (callId: id, arguments: arguments),
+];
+
 /// Precomputes read-only finalized report lookups or prepares a write-gated
 /// `report_intent` call during `SqliteAgentToolExecutor._propose`.
 Future<void> precomputeReportCalls({
   required AppDatabase db,
   required AgentRun persisted,
-  required Object? rawCalls,
+  required List<ReportToolCall> calls,
   required DateTime clockSample,
   required Map<String, Object?> precomputed,
-  Future<String> Function()? deviceTimezone,
+  required String? zone,
 }) async {
-  if (rawCalls is! List) return;
-  final hasReportCall = rawCalls.any(
-    (raw) =>
-        raw is Map &&
-        raw['function'] is Map &&
-        raw['function']['name'] == ReportAgentTools.name,
-  );
-  if (!hasReportCall) return;
+  if (calls.isEmpty) return;
   if (selectedRecord(persisted.history) != null) {
     throw const AgentFailure(AgentFailureCode.invalid);
   }
-  final zone = await resolveExecutorTimeZone(deviceTimezone);
   final now = clockSample.toUtc();
   final store = SqliteReportStore(db);
-  for (final raw in rawCalls) {
-    if (raw is! Map ||
-        raw['id'] is! String ||
-        raw['function'] is! Map ||
-        raw['function']['name'] != ReportAgentTools.name ||
-        raw['function']['arguments'] is! String) {
-      continue;
-    }
-    final decoded = jsonDecode(raw['function']['arguments']! as String);
+  for (final (:callId, :arguments) in calls) {
+    final decoded = jsonDecode(arguments);
     if (decoded is! Map<String, Object?>) {
       throw const AgentFailure(AgentFailureCode.invalid);
     }
-    final callId = raw['id']! as String;
     final resolved = ReportAgentTools.resolve(
       decoded,
       now: now,

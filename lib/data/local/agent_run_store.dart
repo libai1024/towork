@@ -7,6 +7,7 @@ import '../../domain/ai/agent_run.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import 'app_database.dart';
+import 'workspace_database_lock.dart';
 
 class SqliteAgentRunStore implements AgentRunStore {
   SqliteAgentRunStore(this.db);
@@ -61,7 +62,7 @@ class SqliteAgentRunStore implements AgentRunStore {
           utf8.encode(canonicalWorkspaceJson({...run.toJson()}..remove('id'))),
         )
         .toString();
-    return db.transaction(() async {
+    return db.transactionWithBusyRetry(() async {
       final old =
           await (db.select(db.agentRunRows)..where(
                 (r) =>
@@ -119,7 +120,7 @@ class SqliteAgentRunStore implements AgentRunStore {
     String? decisionDigest,
     int approvedForgetCount = 0,
   }) => _guard(
-    () => db.transaction(() async {
+    () => db.transactionWithBusyRetry(() async {
       final old = await read(next.id);
       if (old.revision != expectedRevision ||
           next.revision != expectedRevision + 1 ||
@@ -190,7 +191,7 @@ class SqliteAgentRunStore implements AgentRunStore {
     required ModelProfile profile,
     bool? automaticRouting,
   }) => _guard(
-    () => db.transaction(() async {
+    () => db.transactionWithBusyRetry(() async {
       final old = await read(id);
       if (old.revision != expectedRevision) {
         throw const AgentFailure(AgentFailureCode.conflict);
@@ -240,7 +241,7 @@ class SqliteAgentRunStore implements AgentRunStore {
   /// Call only at application startup after the previous process has ended.
   /// Never use this as a concurrent-worker lease or silently replay network work.
   Future<int> interruptAbandonedGenerations() => _guard(
-    () => db.transaction(() async {
+    () => db.transactionWithBusyRetry(() async {
       final rows = await (db.select(
         db.agentRunRows,
       )..where((r) => r.status.equals(AgentRunStatus.generating.name))).get();

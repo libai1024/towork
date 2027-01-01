@@ -54,6 +54,7 @@ Android 主 Activity 与透明 AssistActivity 各自创建 Flutter engine，快�
 代码补丁运行时按进程加载主入口。主引擎由 `MainFlutterEngine` 在进程内复用，Activity 重建时重新绑定平台通道，维持已加载的代码和工作区。主引擎存活计数跟随进程，快问引擎计数跟随自身销毁，后台主引擎仍被视为可能执行中的同伴。
 
 - 每条后台连接设置五秒 busy timeout 和 WAL。首次 WAL 切换遇到 SQLITE_BUSY 时在五秒范围内重试。
+- 快问提出月报操作前先读取设备时区，再进入事务核对会话版本和月报定稿状态。主窗口与快问争用写锁时，Agent 和报告仓库只在事务开始前对 SQLITE_BUSY 做有限重试。事务主体或提交失败时不重放操作。[并发测试](../test/data/local/workspace_database_lock_test.dart)
 - 建库和升级使用 `BEGIN IMMEDIATE`。拿到写锁后重新读取 `user_version`，schema 变更和版本号一起提交，失败回滚。两个引擎同时首次打开时，后获得锁的一方读取已完成的版本。
 - 本地身份和初始偏好使用冲突忽略的单次插入，然后重新读取唯一记录。
 - Kotlin `AssistHub` 统计当前进程的活跃引擎并存放最新交接。启动恢复仅在没有其他活跃引擎时中断遗留生成。

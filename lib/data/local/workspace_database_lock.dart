@@ -1,7 +1,8 @@
 import 'dart:io';
 
-import 'package:sqlite3/sqlite3.dart';
+import 'package:drift/drift.dart' show DatabaseConnectionUser;
 import 'package:drift/isolate.dart' show DriftRemoteException;
+import 'package:sqlite3/sqlite3.dart';
 
 void configureWorkspaceConnection(Database database) {
   database.execute('PRAGMA busy_timeout = 5000');
@@ -22,6 +23,39 @@ void configureWorkspaceConnection(Database database) {
   }
 }
 
+// Drift may serialize the SQLite exception to text across isolates.
+bool _isBusy(Object error) => switch (error) {
+  SqliteException() => (error.resultCode & 255) == 5,
+  DriftRemoteException() => error.toString().startsWith('SqliteException(5):'),
+  _ => false,
+};
+
+extension WorkspaceWriteTransaction on DatabaseConnectionUser {
+  /// Both engines can be publishing the same report. Drift requests the
+  /// SQLite writer at BEGIN IMMEDIATE, before invoking the transaction body.
+  /// Yield to the current writer, but never replay work or retry a commit.
+  Future<T> transactionWithBusyRetry<T>(Future<T> Function() body) async {
+    final elapsed = Stopwatch()..start();
+    var entered = false;
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await transaction(() {
+          entered = true;
+          return body();
+        });
+      } catch (error) {
+        if (entered ||
+            !_isBusy(error) ||
+            attempt >= 4 ||
+            elapsed.elapsed >= const Duration(seconds: 6)) {
+          rethrow;
+        }
+        await Future<void>.delayed(Duration(milliseconds: 25 << attempt));
+      }
+    }
+  }
+}
+
 /// Both Flutter engines can enter onCreate before either has committed. Retry
 /// only lock acquisition, never a partially executed migration.
 Future<void> beginWorkspaceMigration(
@@ -37,13 +71,7 @@ Future<void> beginWorkspaceMigration(
         await execute('BEGIN IMMEDIATE');
         return;
       } catch (error) {
-        // Drift's isolate protocol can serialize the cause to a string.
-        final busy = switch (error) {
-          SqliteException() => (error.resultCode & 255) == 5,
-          DriftRemoteException() => '$error'.startsWith('SqliteException(5):'),
-          _ => false,
-        };
-        if (!busy || elapsed.elapsed >= const Duration(seconds: 15)) {
+        if (!_isBusy(error) || elapsed.elapsed >= const Duration(seconds: 15)) {
           rethrow;
         }
         await Future<void>.delayed(const Duration(milliseconds: 40));

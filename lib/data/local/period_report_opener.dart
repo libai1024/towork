@@ -8,6 +8,7 @@ import 'report_archive_migration.dart';
 import 'report_snapshot_builder.dart';
 import 'report_store.dart';
 import 'workspace_command_store.dart';
+import 'workspace_database_lock.dart';
 
 /// Civil period boundaries in an explicit IANA timezone.
 class ReportPeriodCalendar {
@@ -142,7 +143,7 @@ class SqlitePeriodReports {
         ? saved.categoryScope
         : (categoryIds?.toList()?..sort());
     await db.loadOrCreateProfile();
-    final metrics = await db.transaction(() async {
+    final metrics = await db.transactionWithBusyRetry(() async {
       final profile = await db.select(db.localProfiles).getSingle();
       final snapshot = await SqliteWorkspaceCommandStore(db).load();
       final rows = snapshot.dataRows

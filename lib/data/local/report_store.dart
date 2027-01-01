@@ -7,6 +7,7 @@ import '../../domain/reports/report_documents.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import 'app_database.dart';
 import 'report_archive_migration.dart';
+import 'workspace_database_lock.dart';
 
 class SqliteReportStore implements ReportDocumentStore {
   SqliteReportStore(this._db, {this.beforePublish});
@@ -18,12 +19,13 @@ class SqliteReportStore implements ReportDocumentStore {
 
   /// Reserve the SQLite writer before establishing a read snapshot. Otherwise
   /// two engines can both try upgrading a WAL read transaction to a writer.
-  Future<T> _write<T>(Future<T> Function() body) => _db.transaction(() async {
-    await _db.customStatement(
-      'UPDATE report_periods SET report_id=report_id WHERE 0',
-    );
-    return body();
-  });
+  Future<T> _write<T>(Future<T> Function() body) =>
+      _db.transactionWithBusyRetry(() async {
+        await _db.customStatement(
+          'UPDATE report_periods SET report_id=report_id WHERE 0',
+        );
+        return body();
+      });
 
   static const _archive =
       "SELECT r.*, (r.kind='custom' OR p.report_id IS NOT NULL) AS is_current "
