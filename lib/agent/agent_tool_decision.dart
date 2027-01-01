@@ -82,7 +82,8 @@ class AgentToolDecision {
           (call) =>
               call['operation'] == 'query' ||
               (approval == null
-                  ? call['requires_review'] != true &&
+                  ? call['memory_intent'] == null &&
+                        call['requires_review'] != true &&
                         !BusinessAgentTools.writes.contains(call['name']) &&
                         evaluatePermission(
                               permission,

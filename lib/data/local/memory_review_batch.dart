@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../domain/repositories/memory_persistence.dart';
 import 'app_database.dart';
 import 'memory_review_queries.dart';
+import 'memory_rules.dart';
 
 Future<List<PersistedMemory>> queryMemoriesForEntity(
   AppDatabase db, {
@@ -24,7 +25,7 @@ Future<List<PersistedMemory>> queryMemoriesForEntity(
     return const [];
   }
   final clauses = <String>[
-    'm.deleted_at IS NULL',
+    'm.deleted_at IS NULL AND m.superseded_by IS NULL',
     "COALESCE(r.status, 'confirmed') = 'confirmed'",
     '(m.expires_at IS NULL OR m.expires_at > ?)',
   ];
@@ -181,9 +182,23 @@ Future<List<PersistedMemory>> executeMemoryReviewBatch(
   }
 
   if (decision == MemoryReviewDecision.confirm) {
+    final slots = <(String, String)>{};
     for (final target in targets) {
       final id = target.id.trim();
       final current = hydrated[id]!;
+      final topic = current.topicKey;
+      if (topic != null && !slots.add((current.scope, topic))) {
+        fail(MemoryPersistenceFailureCode.versionConflict);
+      }
+      await activateMemory(
+        db,
+        id: id,
+        scope: current.scope,
+        topic: topic,
+        now: nowUs,
+        replaces: current.replaces,
+        reviewing: true,
+      );
       final changed =
           await (db.update(db.localMemories)..where(
                 (r) =>
@@ -193,6 +208,8 @@ Future<List<PersistedMemory>> executeMemoryReviewBatch(
               ))
               .write(
                 LocalMemoriesCompanion(
+                  replacesId: const Value(null),
+                  replacesVersion: const Value(null),
                   version: Value(target.expectedVersion + 1),
                   updatedAt: Value(nowUs),
                 ),

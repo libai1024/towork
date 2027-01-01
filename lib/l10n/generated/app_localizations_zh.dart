@@ -7518,4 +7518,42 @@ class AppLocalizationsZh extends AppLocalizations {
   ) {
     return '有效事件：$total（新建 $created / 完成 $completed / 改期 $rescheduled / 取消 $cancelled）';
   }
+
+  @override
+  String confirmForgetMemory(String content) {
+    return '确认忘记这条记忆？\n$content';
+  }
+
+  @override
+  String get standingMemory => '常驻规则';
+
+  @override
+  String get memoryScopeLabel => '适用范围';
+
+  @override
+  String get memoryTopicLabel => '主题';
+
+  @override
+  String get memoryAliasLabel => '别名';
+
+  @override
+  String get memoryRecallLabel => '召回次数';
+
+  @override
+  String get memoryRhythm => '作息';
+
+  @override
+  String get memoryRouting => '分类规则';
+
+  @override
+  String get memoryAliasKind => '术语';
+
+  @override
+  String get memoryProcedure => '固定流程';
+
+  @override
+  String get memoryBoundary => '禁忌';
+
+  @override
+  String get memoryReplacesRule => '确认后将替换原规则';
 }

@@ -685,6 +685,7 @@ void main() {
         'memory_create',
         'memory_search',
         'memory_update',
+        'memory_forget',
         'calculate',
         'calendar_lookup',
         'report_monthly',

@@ -92,7 +92,8 @@ void main() {
     });
 
     test('专业用户文风与分隔符规则随系统提示词生效', () {
-      expect(AgentPrompt.version, 15);
+      expect(AgentPrompt.version, 16);
+      expect(policy, contains('memory_forget'));
       expect(policy, contains('用户确认后才生效'));
       expect(policy, contains('查询不新建待办或记忆'));
       expect(policy, contains('report_monthly'));

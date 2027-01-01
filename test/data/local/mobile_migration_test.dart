@@ -58,10 +58,80 @@ void main() {
     );
     expect(
       db.schemaVersion,
-      19,
+      20,
       reason: 'Keep this archive for the next real migration and add its successor.',
     );
   });
+
+  for (final schema in [
+    '13',
+    '14',
+    '14_memory',
+    '15',
+    '16',
+    '17',
+    '18',
+    '19',
+  ]) {
+    test(
+      'v$schema migrates concurrently to v20 without losing memory or reports',
+      () async {
+        final raw = sqlite.sqlite3.open(file.path);
+        raw.execute(fixture('schema_v$schema'));
+        raw.execute("PRAGMA user_version = ${schema.split('_').first}");
+        final structured = schema == '14_memory';
+        raw.execute(
+          "INSERT INTO local_memories(id,epoch,kind_id,content,source,confidence,version,created_at,updated_at) "
+          "VALUES('fixture',0,'preference','记得周报','manual',1,3,1,2)",
+        );
+        if (structured) {
+          raw.execute(
+            "UPDATE local_memories SET topic_key='report', pinned=1, use_count=4",
+          );
+        }
+        if (['18', '19'].contains(schema)) {
+          raw.execute(
+            "INSERT INTO memory_reviews(memory_id,status,updated_at) VALUES('fixture','pending',2)",
+          );
+        }
+        raw.close();
+        final peers = [open(), open()];
+        await Future.wait(
+          peers.map((db) async {
+            final item = await db.select(db.localMemories).getSingle();
+            expect(item.content, '记得周报');
+            expect(item.pinned, structured);
+            expect(item.useCount, structured ? 4 : 0);
+            expect(item.version, 3);
+            expect(item.topicKey, structured ? 'report' : null);
+            expect(item.replacesId, isNull);
+            expect(
+              (await db.customSelect('PRAGMA user_version').getSingle())
+                  .data
+                  .values
+                  .single,
+              20,
+            );
+            expect(
+              (await db
+                      .customSelect('SELECT status FROM memory_reviews')
+                      .getSingle())
+                  .data['status'],
+              ['18', '19'].contains(schema) ? 'pending' : 'confirmed',
+            );
+            expect(await db.select(db.reportPeriods).get(), isEmpty);
+            expect(await db.select(db.localReports).get(), isEmpty);
+          }),
+        );
+        await closeAll();
+        final reopened = open();
+        expect(
+          (await reopened.select(reopened.localMemories).getSingle()).id,
+          'fixture',
+        );
+      },
+    );
+  }
 
   void seed13({bool interrupt = false}) {
     final raw = sqlite.sqlite3.open(file.path);

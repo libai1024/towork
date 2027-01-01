@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../domain/settings/model_settings.dart';
 import 'app_database.dart';
 import 'report_archive_migration.dart';
+import 'memory_schema_upgrade.dart';
 import 'workspace_database_lock.dart';
 import 'workspace_evolution.dart';
 
@@ -20,6 +21,7 @@ extension WorkspaceSchemaUpgrade on AppDatabase {
         await _upgrade(m, version, schemaVersion);
       }
       await installWorkspaceExtensions(this, version);
+      if (version < 20) await installStructuredMemories(this, m, version);
       await customStatement('PRAGMA user_version = $schemaVersion');
       await customStatement('COMMIT');
     } catch (_) {
@@ -32,7 +34,9 @@ extension WorkspaceSchemaUpgrade on AppDatabase {
     if (from < 1 || from >= to || to != schemaVersion) {
       throw const SettingsFailure(SettingsFailureCode.storage);
     }
-    if (from >= 14) return;
+    // Two development builds assigned v14 to independent migrations.
+    // A memory-only v14 still needs all of the reporting migration.
+    if (from > 14 || (from == 14 && !await isMemoryOnlyV14(this))) return;
     final unexpected = from < 5
         ? await customSelect(
             "SELECT name FROM sqlite_master WHERE name IN ('agent_run_rows', 'agent_run_events')",

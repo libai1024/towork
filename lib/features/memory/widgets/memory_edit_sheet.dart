@@ -21,6 +21,7 @@ class MemoryDraft {
     this.customTypeId,
     this.occurredAt,
     this.expiresAt,
+    this.pinned = false,
   });
 
   final String content;
@@ -28,6 +29,7 @@ class MemoryDraft {
   final String? customTypeId;
   final DateTime? occurredAt;
   final DateTime? expiresAt;
+  final bool pinned;
 }
 
 /// 编辑（existing != null）或新增记忆（existing == null）底部 Sheet。
@@ -88,6 +90,7 @@ class _MemoryEditFormState extends ConsumerState<_MemoryEditForm> {
   late DateTime? _occurredAt = widget.existing?.occurredAt;
   late DateTime? _expiresAt = widget.existing?.expiresAt;
   bool _saving = false;
+  late bool _pinned = widget.existing?.pinned ?? false;
 
   @override
   void initState() {
@@ -150,7 +153,12 @@ class _MemoryEditFormState extends ConsumerState<_MemoryEditForm> {
   MemoryDraft get _draft => MemoryDraft(
     content: _controller.text.trim(),
     type: _type,
-    customTypeId: _kind.isBuiltIn ? null : _kind.id,
+    customTypeId: _kind == _initialKind && widget.existing != null
+        ? widget.existing!.customTypeId
+        : _kind.isBuiltIn
+        ? null
+        : _kind.id,
+    pinned: _pinned,
     occurredAt: _occurredAt,
     expiresAt: _expiresAt,
   );
@@ -189,6 +197,7 @@ class _MemoryEditFormState extends ConsumerState<_MemoryEditForm> {
       hasChanges: () =>
           _controller.text != (widget.existing?.content ?? '') ||
           _kind != _initialKind ||
+          _pinned != (widget.existing?.pinned ?? false) ||
           _type != _initialType ||
           _occurredAt != widget.existing?.occurredAt ||
           _expiresAt != widget.existing?.expiresAt,
@@ -214,6 +223,12 @@ class _MemoryEditFormState extends ConsumerState<_MemoryEditForm> {
               });
             }
           },
+        ),
+        SheetChoice(
+          icon: _pinned ? LucideIcons.pin : LucideIcons.pinOff,
+          label: context.strings.standingMemory,
+          value: _pinned ? context.strings.yes : context.strings.no,
+          onOpen: (_) async => setState(() => _pinned = !_pinned),
         ),
         SheetChoice(
           icon: LucideIcons.clock,

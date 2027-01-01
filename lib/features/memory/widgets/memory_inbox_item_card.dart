@@ -132,6 +132,20 @@ class MemoryInboxItemCard extends StatelessWidget {
               ),
             ],
           ),
+          if (entry.correction) Text(l.memoryReplacesRule),
+          if (entry.pinned ||
+              entry.topicKey != null ||
+              entry.scope != 'global' ||
+              entry.aliases.isNotEmpty)
+            Text(
+              [
+                if (entry.pinned) l.standingMemory,
+                ?entry.topicKey,
+                if (entry.scope != 'global') entry.scope,
+                ...entry.aliases,
+              ].join('  '),
+              style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+            ),
           if (entry.entities.isNotEmpty) ...[
             const SizedBox(height: 8),
             Wrap(

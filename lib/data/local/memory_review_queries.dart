@@ -451,6 +451,16 @@ Future<List<PersistedMemory>> hydratePersistedMemories(
           sourceTarget: resolveTarget(row, meta),
           confidence: row.confidence,
           expiresAt: _utcOrNull(row.expiresAt),
+          topicKey: row.topicKey,
+          scope: row.scope,
+          aliases: (jsonDecode(row.aliases) as List).cast<String>(),
+          pinned: row.pinned,
+          supersededBy: row.supersededBy,
+          lastUsedAt: _utcOrNull(row.lastUsedAt),
+          useCount: row.useCount,
+          replaces: row.replacesId == null
+              ? null
+              : (id: row.replacesId!, expectedVersion: row.replacesVersion!),
           reviewedAt: meta?.reviewedAt,
           version: row.version,
           createdAt: DateTime.fromMicrosecondsSinceEpoch(

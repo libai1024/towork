@@ -11,7 +11,7 @@ abstract final class BackupSchema {
   static const String stagedAttachmentsDirName = 'attachments';
 
   static const int currentFormatVersion = 1;
-  static const int currentSchemaVersion = 19;
+  static const int currentSchemaVersion = 20;
   static const Set<int> supportedSchemaVersions = <int>{
     13,
     14,
@@ -20,6 +20,7 @@ abstract final class BackupSchema {
     17,
     18,
     19,
+    20,
   };
 
   static const int maxArchiveBytes = 512 * 1024 * 1024;
@@ -355,6 +356,20 @@ abstract final class BackupSchema {
     final columns = _commonColumns[table];
     if (columns == null) {
       throw const BackupFormatException(BackupFormatException.invalidFormat);
+    }
+    if (table == 'local_memories' && schemaVersion >= 20) {
+      return [
+        ...columns,
+        'topic_key',
+        'scope',
+        'aliases',
+        'pinned',
+        'superseded_by',
+        'use_count',
+        'last_used_at',
+        'replaces_id',
+        'replaces_version',
+      ];
     }
     return columns;
   }

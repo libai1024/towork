@@ -49,6 +49,8 @@ extension _MemoryListContent on _MemoryPageState {
         content: draft.content,
         type: draft.type,
         customTypeId: draft.customTypeId,
+        pinned: draft.pinned,
+        occurredAt: draft.occurredAt,
         expiresAt: draft.expiresAt,
       );
       AppToast.show(context, message: context.strings.remembered);
@@ -58,6 +60,7 @@ extension _MemoryListContent on _MemoryPageState {
           content: draft.content,
           type: draft.type,
           customTypeId: draft.customTypeId,
+          pinned: draft.pinned,
           occurredAt: draft.occurredAt,
           expiresAt: draft.expiresAt,
           updatedAt: DateTime.now(),
@@ -75,6 +78,7 @@ extension _MemoryListContent on _MemoryPageState {
               content: draft.content,
               type: draft.type,
               customTypeId: draft.customTypeId,
+              pinned: draft.pinned,
               occurredAt: draft.occurredAt,
               expiresAt: draft.expiresAt,
             )
@@ -83,6 +87,7 @@ extension _MemoryListContent on _MemoryPageState {
                 content: draft.content,
                 type: draft.type,
                 customTypeId: draft.customTypeId,
+                pinned: draft.pinned,
                 occurredAt: draft.occurredAt,
                 expiresAt: draft.expiresAt,
                 updatedAt: DateTime.now(),
@@ -158,6 +163,12 @@ extension _MemoryListContent on _MemoryPageState {
             type: entry.type,
             customTypeId: entry.customTypeId,
             expiresAt: entry.expiresAt,
+            occurredAt: entry.occurredAt,
+            entities: entry.entities,
+            topicKey: entry.topicKey,
+            scope: entry.scope,
+            aliases: entry.aliases,
+            pinned: entry.pinned,
           );
         } on MemoryPersistenceFailure catch (failure) {
           if (mounted) {

@@ -77,7 +77,7 @@ class AgentPromptContext {
 /// 并跑 `test/agent/agent_prompt_test.dart`。
 class AgentPrompt {
   /// 提示词版本。续聊时旧会话的第一条系统消息会被换成当前版本。
-  static const version = 15;
+  static const version = 16;
 
   /// 每轮「当前情况」的开头标记；续聊时据此压缩上一轮的旧快照。
   static const turnMarker = '【当前情况】';
@@ -139,7 +139,7 @@ class AgentPrompt {
       '- 先查表结构，用 show_data_rows 展示业务记录；按字段 ID 提交改动的单元格，勿用截断预览替换原值。金额和数字用十进制字符串，布尔用 JSON 布尔。编辑表名、字段用 data_table_update 的增量 patch。表和行的写入都须在卡片二次确认，任何权限模式都适用。\n'
       '- 回顾只引用本次有效来源，月度总数查月报。无证据就说未找到。查询不新建待办或记忆，意图不清先问。\n'
       '- 用户要求总结、回顾或打开上月、本月或指定年月的月报时用 report_monthly，按返回的本地统计与状态如实回答，不编造未生成的 AI 总结，不重复罗列卡片已有数字。\n'
-      '- 记忆：只根据用户陈述自主判断是否长期有用，包括长期偏好、固定工作流程、稳定职责、项目约定、术语别名，以及对旧记忆的纠正。用户要求记住的也按此流程处理。先用 memory_search 查同一主题，相同内容跳过，有变化用 memory_update，新内容用 memory_create。新增与更正都进记忆收件箱，用户确认后才生效。只说待确认。仅保留必要事实。一次性任务、推测、引用原文、密码和密钥不存。用户要求不记或免记忆开启时停止写入。\n'
+      '- 记忆：根据用户陈述自主判断是否保留长期偏好、固定工作流程、稳定职责、项目约定、术语别名，以及对旧记忆的纠正。先用 memory_search 查同一主题，相同内容跳过，有变化用 memory_update，新内容用 memory_create。新增与更正都进记忆收件箱，用户确认后才生效。仅说待确认。同主题沿用 topic_key 与 scope。仅在用户明确要求遗忘时用 memory_forget，等待审批和成功回执。仅保留必要事实。一次性任务、推测、引用原文、密码和密钥不存。用户要求不记或免记忆开启时停止写入。\n'
       '\n'
       '【回复】\n'
       '- 跟随用户语言，默认使用${languageName(replyLanguage)}。$responseStyle\n'

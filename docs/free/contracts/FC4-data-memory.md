@@ -22,6 +22,8 @@ schema 含稳定 table_id、schema_version、field_id、字段名称、类型、
 
 ## 记忆输入、授权与检索
 
+工作区 schema 20 保存主题、适用范围、别名、常驻标记和召回统计。相同范围和主题下，候选保存拟替换的记录及版本。确认时复核原版本和主题是否被占用，成功后旧记录退出检索。AI 重复提取同一内容不会改写手工规则的类型、常驻标记或期限。暂停时保留已有记忆的读取能力，停止召回计数和写入。候选、失效来源、过期和已被替换的内容不会进入新一轮记忆提示。
+
 memory 包含 id/version/content/type、发生时间 `occurred_at`（缺失保持 `null` 未知，不虚构为创建时间）、审核状态 `status`（`pending` / `confirmed` / `discarded`）、关联实体 `memory_entities`、source_message_id/source_session_id/source_record_id/source_todo_id/source_capture_id、显式或自动来源、创建/更新时间。独立设置 `memory_paused, memory_epoch`；暂停禁止所有新记忆和待确认候选入库（包括手动新增与批量确认），允许查看、丢弃候选、删除单条或清空存量；普通对话不停止。
 
 用户手动保存直接进入 `confirmed`；Agent 的 `memory_create` 与 `memory_update` 先写入 `pending` 收件箱。只有未删除、未过期、来源仍有效且 `status = 'confirmed'` 的记忆可进入普通检索、实体联查、`memory_search` 和对话上下文注入。提取任务持有启动 epoch；提交时重新检查暂停、epoch 和来源是否仍存在。删除、丢弃或清空递增 epoch，同步清理 `memory_entities` 与检索索引词项；迟到旧任务不得恢复被删内容。显式“记住”作为用户明确意图，但暂停时仍拒绝并解释。

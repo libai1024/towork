@@ -181,6 +181,27 @@ class TodoAgentTools {
           throw const AgentFailure(AgentFailureCode.invalid);
         }
         MemoryAgentTools.validateCall(name, args);
+        if (name == 'memory_forget' && result['error'] == null) {
+          final target = MemoryAgentTools.validateForget(args);
+          if (!targets.add('memory:${target.id}')) {
+            throw const AgentFailure(AgentFailureCode.invalid);
+          }
+          calls.add({
+            'tool_call_id': raw['id'],
+            'name': name,
+            'operation': 'delete',
+            'requires_review': true,
+            'target_id': target.id,
+            'memory_intent': {
+              'id': target.id,
+              'expected_version': target.expectedVersion,
+            },
+            'before': {
+              'data': {'title': result['content']},
+            },
+          });
+          continue;
+        }
         calls.add({
           'tool_call_id': raw['id'],
           'name': name,

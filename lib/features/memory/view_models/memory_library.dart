@@ -16,6 +16,8 @@ class MemoryLibrary {
     bool matchesKeyword(MemoryEntry entry) =>
         keyword.isEmpty ||
         entry.content.toLowerCase().contains(keyword) ||
+        (entry.topicKey?.toLowerCase().contains(keyword) ?? false) ||
+        entry.aliases.any((a) => a.toLowerCase().contains(keyword)) ||
         entry.entities.any((e) => e.label.toLowerCase().contains(keyword));
 
     final pendingAll =

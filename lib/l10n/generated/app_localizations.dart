@@ -13280,6 +13280,78 @@ abstract class AppLocalizations {
     int rescheduled,
     int cancelled,
   );
+
+  /// No description provided for @confirmForgetMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Forget this memory?\n{content}'**
+  String confirmForgetMemory(String content);
+
+  /// No description provided for @standingMemory.
+  ///
+  /// In en, this message translates to:
+  /// **'Standing rule'**
+  String get standingMemory;
+
+  /// No description provided for @memoryScopeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to'**
+  String get memoryScopeLabel;
+
+  /// No description provided for @memoryTopicLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Topic'**
+  String get memoryTopicLabel;
+
+  /// No description provided for @memoryAliasLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Aliases'**
+  String get memoryAliasLabel;
+
+  /// No description provided for @memoryRecallLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Recall count'**
+  String get memoryRecallLabel;
+
+  /// No description provided for @memoryRhythm.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get memoryRhythm;
+
+  /// No description provided for @memoryRouting.
+  ///
+  /// In en, this message translates to:
+  /// **'Categorization'**
+  String get memoryRouting;
+
+  /// No description provided for @memoryAliasKind.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminology'**
+  String get memoryAliasKind;
+
+  /// No description provided for @memoryProcedure.
+  ///
+  /// In en, this message translates to:
+  /// **'Workflow'**
+  String get memoryProcedure;
+
+  /// No description provided for @memoryBoundary.
+  ///
+  /// In en, this message translates to:
+  /// **'Things to avoid'**
+  String get memoryBoundary;
+
+  /// No description provided for @memoryReplacesRule.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaces the previous rule once confirmed'**
+  String get memoryReplacesRule;
 }
 
 class _AppLocalizationsDelegate

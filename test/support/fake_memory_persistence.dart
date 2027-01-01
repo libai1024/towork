@@ -70,12 +70,25 @@ class FakeMemoryPersistence implements MemoryPersistence {
     String? sourceSessionId,
     MemorySourceTarget? sourceTarget,
     Object? expiresAt = keepMemoryExpiry,
+    Object? topicKey = keepMemoryField,
+    String? scope,
+    List<String>? aliases,
+    bool? pinned,
     DateTime? reviewedAt,
     int? version,
     DateTime? updatedAt,
     DateTime? deletedAt,
   }) => PersistedMemory(
     id: base.id,
+    pinned: pinned ?? base.pinned,
+    scope: scope ?? base.scope,
+    aliases: aliases ?? base.aliases,
+    topicKey: identical(topicKey, keepMemoryField)
+        ? base.topicKey
+        : topicKey as String?,
+    useCount: base.useCount,
+    lastUsedAt: base.lastUsedAt,
+    replaces: base.replaces,
     epoch: base.epoch,
     kindId: kindId ?? base.kindId,
     content: content ?? base.content,
@@ -164,6 +177,11 @@ class FakeMemoryPersistence implements MemoryPersistence {
     String? sourceCaptureId,
     double? confidence,
     DateTime? expiresAt,
+    String? topicKey,
+    String scope = 'global',
+    List<String> aliases = const [],
+    bool pinned = false,
+    MemoryVersionTarget? replaces,
     int? expectedEpoch,
   }) async {
     _checkInjected();
@@ -202,6 +220,11 @@ class FakeMemoryPersistence implements MemoryPersistence {
       kindId: kind,
       content: text,
       source: origin,
+      topicKey: topicKey,
+      scope: scope,
+      aliases: aliases,
+      pinned: pinned,
+      replaces: replaces,
       reviewStatus: initialStatus,
       occurredAt: occurredAt,
       entities: entities,
@@ -296,6 +319,7 @@ class FakeMemoryPersistence implements MemoryPersistence {
   @override
   Future<List<PersistedMemory>> list({
     bool includeDeleted = false,
+    bool includeSuperseded = false,
     MemoryReviewStatus? reviewStatus,
   }) async => [
     for (final record in _records.values)
@@ -310,6 +334,10 @@ class FakeMemoryPersistence implements MemoryPersistence {
     String? content,
     String? kindId,
     Object? expiresAt = keepMemoryExpiry,
+    Object? topicKey = keepMemoryField,
+    String? scope,
+    List<String>? aliases,
+    bool? pinned,
     Object? occurredAt = keepMemoryOccurredAt,
     List<MemoryEntityRef>? entities,
     MemoryReviewStatus? reviewStatus,
@@ -332,6 +360,10 @@ class FakeMemoryPersistence implements MemoryPersistence {
     }
     final next = _copyRecord(
       row,
+      topicKey: topicKey,
+      scope: scope,
+      aliases: aliases,
+      pinned: pinned,
       kindId: kindId == null ? null : _validatedKind(kindId),
       content: content == null ? null : _validatedContent(content),
       reviewStatus: reviewStatus,

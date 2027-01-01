@@ -84,7 +84,7 @@ class LocalTextSearch {
     coalesce(json_extract(t.payload,'\$.note'),'')||char(10)||
     coalesce((SELECT group_concat(json_extract(value,'\$.title'),char(10)) FROM json_each(t.payload,'\$.steps')),'')||char(10)||
     coalesce((SELECT group_concat('#'||value,char(10)) FROM json_each(t.payload,'\$.tags')),'')""";
-  static const _memoryVisible = '''m.deleted_at IS NULL AND m.id IS NOT NULL
+  static const _memoryVisible = '''m.deleted_at IS NULL AND m.superseded_by IS NULL AND m.id IS NOT NULL
     AND EXISTS(SELECT 1 FROM memory_reviews a WHERE a.memory_id=m.id AND a.status='confirmed'
       AND (a.source_todo_id IS NULL OR EXISTS(SELECT 1 FROM work_todos mt WHERE mt.id=a.source_todo_id AND mt.deleted_at IS NULL))
       AND (a.source_capture_id IS NULL OR EXISTS(SELECT 1 FROM capture_log v WHERE v.capture_id=a.source_capture_id

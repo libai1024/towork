@@ -39,6 +39,13 @@ class AgentChangePreview extends ConsumerWidget {
   final JsonObject change;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (change['memory_intent'] != null) {
+      final before = (change['before'] as Map)['data'] as Map;
+      return Text(
+        context.strings.confirmForgetMemory(before['title'] as String),
+        style: Theme.of(context).textTheme.bodyMedium,
+      );
+    }
     if (change['table_intent'] != null) {
       return AgentTablePreview(change: change);
     }

@@ -5,7 +5,7 @@ import 'local_text_search.dart';
 import 'todo_history.dart';
 import 'memory_review_schema.dart';
 
-const currentWorkspaceSchema = 19;
+const currentWorkspaceSchema = 20;
 
 /// Invoked for both a new database and an upgrade inside the version lock.
 Future<void> installWorkspaceExtensions(AppDatabase db, int version) async {

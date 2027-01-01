@@ -2191,5 +2191,24 @@
   "activityTimelineExportConfirmMonth": "导出 {month}",
   "activityTimelineMarkdownHeading": "月度活动记录 {month}",
   "activityTimelineMarkdownRange": "时间范围：{range}",
-  "activityTimelineMarkdownSummary": "有效事件：{total}（新建 {created} / 完成 {completed} / 改期 {rescheduled} / 取消 {cancelled}）"
+  "activityTimelineMarkdownSummary": "有效事件：{total}（新建 {created} / 完成 {completed} / 改期 {rescheduled} / 取消 {cancelled}）",
+  "confirmForgetMemory": "确认忘记这条记忆？\n{content}",
+  "standingMemory": "常驻规则",
+  "memoryScopeLabel": "适用范围",
+  "memoryTopicLabel": "主题",
+  "memoryAliasLabel": "别名",
+  "memoryRecallLabel": "召回次数",
+  "memoryRhythm": "作息",
+  "memoryRouting": "分类规则",
+  "memoryAliasKind": "术语",
+  "memoryProcedure": "固定流程",
+  "memoryBoundary": "禁忌",
+  "memoryReplacesRule": "确认后将替换原规则",
+  "@confirmForgetMemory": {
+    "placeholders": {
+      "content": {
+        "type": "String"
+      }
+    }
+  }
 }

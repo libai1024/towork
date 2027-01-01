@@ -8096,4 +8096,42 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return 'Active events: $total (Added $created / Completed $completed / Rescheduled $rescheduled / Canceled $cancelled)';
   }
+
+  @override
+  String confirmForgetMemory(String content) {
+    return 'Forget this memory?\n$content';
+  }
+
+  @override
+  String get standingMemory => 'Standing rule';
+
+  @override
+  String get memoryScopeLabel => 'Applies to';
+
+  @override
+  String get memoryTopicLabel => 'Topic';
+
+  @override
+  String get memoryAliasLabel => 'Aliases';
+
+  @override
+  String get memoryRecallLabel => 'Recall count';
+
+  @override
+  String get memoryRhythm => 'Schedule';
+
+  @override
+  String get memoryRouting => 'Categorization';
+
+  @override
+  String get memoryAliasKind => 'Terminology';
+
+  @override
+  String get memoryProcedure => 'Workflow';
+
+  @override
+  String get memoryBoundary => 'Things to avoid';
+
+  @override
+  String get memoryReplacesRule => 'Replaces the previous rule once confirmed';
 }

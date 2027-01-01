@@ -24,6 +24,8 @@ class MemoryRepository extends MemoryStore {
     required MemoryType type,
     String? customTypeId,
     DateTime? expiresAt,
+    DateTime? occurredAt,
+    bool pinned = false,
   }) {
     final now = _clock();
     String id;
@@ -40,6 +42,8 @@ class MemoryRepository extends MemoryStore {
       source: MemorySource.manual,
       confidence: 1.0,
       expiresAt: expiresAt,
+      occurredAt: occurredAt,
+      pinned: pinned,
       createdAt: now,
       updatedAt: now,
     );

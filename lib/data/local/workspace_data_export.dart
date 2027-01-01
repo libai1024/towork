@@ -73,7 +73,7 @@ class WorkspaceDataExport {
       await read(
         'memories',
         'SELECT id, kind_id, content, expires_at, created_at, updated_at '
-            'FROM local_memories WHERE deleted_at IS NULL ORDER BY created_at, id',
+            'FROM local_memories WHERE deleted_at IS NULL AND superseded_by IS NULL ORDER BY created_at, id',
       );
     }
     return records;

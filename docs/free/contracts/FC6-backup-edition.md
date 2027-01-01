@@ -17,7 +17,7 @@
 | `app` / `format` | `"ToWork"` / `"towork_portable_backup"` | 固定应用与包格式标识 |
 | `format_version` | `int`（当前 `1`） | 包容器版本；非 `1` 返回 `unsupported_version` |
 | `backup_id` | `String`（`^[A-Za-z0-9_-]{1,128}$`） | 稳定备份包唯一标识，用于恢复去重与审计 |
-| `schema_version` | `int`（支持 `13` 至 `19`） | 源库逻辑 schema；低于 `13` 或高于 `19` 返回 `unsupported_version` |
+| `schema_version` | `int`（支持 `13` 至 `20`） | 源库逻辑 schema；低于 `13` 或高于 `20` 返回 `unsupported_version` |
 | `app_version` | `String`（1–64 可见字符） | 生成备份时的客户端版本 |
 | `created_at` | RFC3339 UTC 字符串 | 一致性快照生成时间 |
 | `local_user_id` | `String`（与 `local_profiles` 一致） | 工作区本地身份 ID |
@@ -33,7 +33,7 @@
 - **快记原话**（schema 17 起）独立勾选，默认关闭。仅转移已提交的 `capture_log` 与 `capture_todo_links`，校验来源操作、待办和删除状态。清除或撤销后原文为空。音频、暂存命令、未提交草稿和本机指标不入包。待处理草稿会阻止替换。恢复点保留已保存的原话。
 - **核心必选表（schema 14 起共 13 张；schema 13 无 `report_periods`、`report_revisions` 共 11 张）**：`local_profiles`（仅 `singleton_id = 1`）、`app_preference_rows`（仅 `singleton_id = 1` 便携业务偏好）、`work_categories`、`work_todo_series`、`work_todos`、`work_table_types`、`work_data_tables`、`work_data_rows`、`workspace_operations`（按 `rowid` 保序以维持撤销与表格变更历史因果链）、`local_reports`、`report_periods`、`report_revisions`、`local_attachments`（仅 `state = 'ready'`）。
 - **会话可选表（`scope.conversations = true` 时导出）**：`chat_conversations`（排除已软删除会话）、`chat_turns`、`agent_run_rows`、`agent_run_events`。导出时所有非终态运行（`queued`、`generating`、`ready`、`awaitingConfirmation`）统一转为 `interrupted`，所有待执行或残留 `proposal` 清空并补齐 `not_executed` 工具结果配对，包内与暂存库均无任何可重放提案。
-- **记忆可选表（`scope.memories = true` 时导出）**：`local_memories`（排除已删除记录）、`local_memory_state`。
+- **记忆可选表（`scope.memories = true` 时导出）**：`local_memories`（排除已删除与已被替换的记录）、`local_memory_state`。schema 20 增加记忆主题、范围、别名、常驻、召回统计与候选更正所依据的版本。
 - **关闭选区后的防旁路保证**：
   - `conversations = false` 时，4 张会话/Agent 表不写入归档且计数为 `0`；纯聊天图片（`table_id == ''`）与已绑定会话轮次的图片附件一并排除，仅保留未进入会话的业务表附件；若同时勾选 `memories = true`，记忆行的 `source_message_id` 与 `source_session_id` 清空为 `null`，避免悬挂外键或反向泄露。
   - `memories = false` 时，`local_memories` 与 `local_memory_state` 不写入归档且计数为 `0`。
@@ -72,13 +72,13 @@
 - **路径与链接拒绝**：拒绝符号链接源文件/目标目录、ZIP 内符号链接或特殊设备节点、路径穿越（`..`、`.`）、绝对路径、反斜杠、驱动器前缀、重复中央目录条目及白名单命名空间外的任何路径。
 - **结构、外键与领域核验**：逐表核对白名单列集合、主键唯一性、领域字段格式（状态枚举、十进制金额字符串、严格日历日期、IANA 时区、报告摘要哈希、图片 PNG/JPEG 文件头、`proposal == null`）以及跨表外键与附件双向引用。
 - **旧版 schema 兼容（13 → 14）**：`schema_version = 13` 的备份按 11 列白名单写入新建的当前版本暂存库 `local_reports`，再调用 [`rebuildReportPeriods`](../../../lib/data/local/report_archive_migration.dart) 补齐 `metrics_hash`、`metrics_version`、`summary_hash`、`summary_revision` 并重建 `report_periods` 周期唯一索引。
-- **隔离暂存与重开对账（`PortableBackup.stage`）**：仅接受空的 `emptyDestination`，写入 `towork-free.sqlite` 与 `attachments/`，执行 WAL `TRUNCATE` checkpoint 并关闭连接后，重新打开独立 `AppDatabase` 核验 `PRAGMA integrity_check`、`user_version == 19`、全部白名单表计数、全部排除表为 `0`、模型凭据为空、无未中断或带提案的 Agent 运行以及磁盘附件逐文件长度与 SHA-256。任一步失败立即清理暂存目录，不改动当前活动工作区。
+- **隔离暂存与重开对账（`PortableBackup.stage`）**：仅接受空的 `emptyDestination`，写入 `towork-free.sqlite` 与 `attachments/`，执行 WAL `TRUNCATE` checkpoint 并关闭连接后，重新打开独立 `AppDatabase` 核验 `PRAGMA integrity_check`、`user_version == 20`、全部白名单表计数、全部排除表为 `0`、模型凭据为空、无未中断或带提案的 Agent 运行以及磁盘附件逐文件长度与 SHA-256。任一步失败立即清理暂存目录，不改动当前活动工作区。
 
 ### `BackupFormatException.code` 稳定错误码
 
 | 错误码 | 触发条件 |
 | --- | --- |
-| `unsupported_version` | `format_version != 1`、`schema_version` 超出 `13–19`、包标记 `encrypted: true` 或 ZIP 条目加密 |
+| `unsupported_version` | `format_version != 1`、`schema_version` 超出 `13–20`、包标记 `encrypted: true` 或 ZIP 条目加密 |
 | `size_limit` | 归档大小、条目数、单文件字节数、总解压字节数或解压膨胀比超限 |
 | `invalid_path` | 路径穿越/绝对路径/反斜杠、非允许命名空间（含 `local_error_logs/`、`.lock`、`.tmp`）、符号链接或非空暂存目标目录 |
 | `checksum` | ZIP CRC32、`manifest.files` 的长度/SHA-256、`local_attachments` 记录哈希或暂存重开对账不一致 |

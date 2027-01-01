@@ -233,6 +233,7 @@ class PortableSnapshotReader {
       var maxEpoch = 0;
       final mems = <Map<String, Object?>>[];
       for (final r in rawMems) {
+        if (r['superseded_by'] != null) continue;
         final epoch = r['epoch']! as int;
         if (epoch > maxEpoch) maxEpoch = epoch;
         final msgId = r['source_message_id'] as String?;

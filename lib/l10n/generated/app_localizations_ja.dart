@@ -7642,4 +7642,42 @@ class AppLocalizationsJa extends AppLocalizations {
   ) {
     return '有効な記録: $total（作成 $created / 完了 $completed / 期限変更 $rescheduled / 中止 $cancelled）';
   }
+
+  @override
+  String confirmForgetMemory(String content) {
+    return 'このメモリを削除しますか？\n$content';
+  }
+
+  @override
+  String get standingMemory => '常時適用するルール';
+
+  @override
+  String get memoryScopeLabel => '適用範囲';
+
+  @override
+  String get memoryTopicLabel => 'トピック';
+
+  @override
+  String get memoryAliasLabel => '別名';
+
+  @override
+  String get memoryRecallLabel => '参照回数';
+
+  @override
+  String get memoryRhythm => '生活リズム';
+
+  @override
+  String get memoryRouting => '分類ルール';
+
+  @override
+  String get memoryAliasKind => '用語';
+
+  @override
+  String get memoryProcedure => '手順';
+
+  @override
+  String get memoryBoundary => '避けること';
+
+  @override
+  String get memoryReplacesRule => '確認すると以前のルールを置き換えます';
 }

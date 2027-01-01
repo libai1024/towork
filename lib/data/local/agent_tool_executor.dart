@@ -22,6 +22,7 @@ import 'agent_run_store.dart';
 import 'app_database.dart';
 import 'app_preferences_store.dart';
 import 'memory_persistence.dart';
+import 'memory_rules.dart';
 import 'model_account_store.dart';
 import 'sqlite_row_query.dart';
 import 'workspace_command_store.dart';
@@ -148,10 +149,8 @@ class SqliteAgentToolExecutor
           precomputed: precomputed,
           deviceTimezone: deviceTimezone,
         );
-        // Memory tools execute inline at propose time: the user's own
-        // instruction is the intent, so pause/epoch/version gate them, never
-        // the write tiers. Failures become readable tool results, not thrown
-        // errors. A later failure in the batch rolls these writes back too.
+        // Search and inbox proposals share this transaction. A forget call
+        // prepares a versioned preview only, even under auto-execution.
         if (rawCalls is List) {
           for (final raw in rawCalls) {
             if (raw is! Map ||
@@ -370,12 +369,15 @@ class SqliteAgentToolExecutor
               ),
             );
       checkCancelled();
+      final forgotten = await _forgetApproved(run, executing, approval);
       final results = <JsonObject>[];
       for (final call in executing) {
         final reportIntent = call['report_intent'] as JsonObject?;
         final effects = AgentToolChanges.mutations(call);
         final write = effects.isNotEmpty;
-        final result = reportIntent != null
+        final result = call['memory_intent'] != null
+            ? forgotten.results[call['tool_call_id']]!
+            : reportIntent != null
             ? await executeReportIntent(
                 db: db,
                 intent: reportIntent,
@@ -466,12 +468,14 @@ class SqliteAgentToolExecutor
               ? null
               : {...remainder, 'digest': TodoAgentTools.digest(remainder)},
           history: [...run.history, ...results],
+          approvedMemoryEpoch: forgotten.epoch,
           approvalChoices: decision.choicesAfter(run, executing),
           clearProposal: remainder == null,
           receipts: [...run.receipts, if (receipt != null) receipt.operationId],
         ),
         expectedRevision: run.revision,
         decisionDigest: decisionDigest,
+        approvedForgetCount: forgotten.count,
       );
       checkCancelled();
       return committed;

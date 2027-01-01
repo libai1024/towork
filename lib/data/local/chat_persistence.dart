@@ -22,6 +22,7 @@ import 'chat_turn_results.dart';
 import 'app_database.dart';
 import 'app_preferences_store.dart';
 import 'memory_persistence.dart';
+import 'memory_prompt_assembler.dart';
 import 'workspace_command_store.dart';
 
 part 'chat_prompt_context.dart';

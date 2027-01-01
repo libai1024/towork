@@ -23,7 +23,7 @@
 
 ## 数据与操作
 
-生产工作区由 `FreeWorkspaceBootstrap` 读入本地身份、偏好、工作区和会话，再挂载页面。加载失败显示可重试状态。工作区使用 [schema 19](../lib/data/local/workspace_evolution.dart)。以报告版本库 v14 为起点，v15–19 依次引入待办历史、本地搜索、快记、记忆审核和活动时间线。拿到 SQLite 写锁后重读版本，在同一事务内安装并提交。未恢复过的工作区沿用应用支持目录中的 `towork-free.sqlite` 和 `attachments/`。恢复后由 [WorkspaceLease](../lib/data/backup/workspace_generations.dart) 选择同一目录下的数据库与附件。测试通过 ProviderScope 和独立 SQLite 文件注入替身。
+生产工作区由 `FreeWorkspaceBootstrap` 读入本地身份、偏好、工作区和会话，再挂载页面。加载失败显示可重试状态。工作区使用 [schema 20](../lib/data/local/workspace_evolution.dart)。以报告版本库 v14 为起点，v15–19 依次引入待办历史、本地搜索、快记、记忆审核和活动时间线。v20 为记忆增加主题、范围、别名、常驻标记、召回统计和待确认更正的原版本。迁移时按表结构区分报告版和记忆版两种 v14，给记忆版补齐报告表并保留原有规则。拿到 SQLite 写锁后重读版本，在同一事务内安装并提交。未恢复过的工作区沿用应用支持目录中的 `towork-free.sqlite` 和 `attachments/`。恢复后由 [WorkspaceLease](../lib/data/backup/workspace_generations.dart) 选择同一目录下的数据库与附件。测试通过 ProviderScope 和独立 SQLite 文件注入替身。
 
 固定事项的月度规则、仅本次例外、暂停区间与补记策略由主应用和快问共用。旧宿主缺少新规则的执行能力和系统入口，当前版本需安装新宿主。升级前保留可恢复副本。回退须使用旧版兼容的升级前副本，禁止让旧版热更代码写入已迁移工作区。
 

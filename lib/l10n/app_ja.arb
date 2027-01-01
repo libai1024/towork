@@ -2191,5 +2191,24 @@
   "activityTimelineExportConfirmMonth": "{month} を書き出す",
   "activityTimelineMarkdownHeading": "月間アクティビティ記録 {month}",
   "activityTimelineMarkdownRange": "対象期間: {range}",
-  "activityTimelineMarkdownSummary": "有効な記録: {total}（作成 {created} / 完了 {completed} / 期限変更 {rescheduled} / 中止 {cancelled}）"
+  "activityTimelineMarkdownSummary": "有効な記録: {total}（作成 {created} / 完了 {completed} / 期限変更 {rescheduled} / 中止 {cancelled}）",
+  "confirmForgetMemory": "このメモリを削除しますか？\n{content}",
+  "standingMemory": "常時適用するルール",
+  "memoryScopeLabel": "適用範囲",
+  "memoryTopicLabel": "トピック",
+  "memoryAliasLabel": "別名",
+  "memoryRecallLabel": "参照回数",
+  "memoryRhythm": "生活リズム",
+  "memoryRouting": "分類ルール",
+  "memoryAliasKind": "用語",
+  "memoryProcedure": "手順",
+  "memoryBoundary": "避けること",
+  "memoryReplacesRule": "確認すると以前のルールを置き換えます",
+  "@confirmForgetMemory": {
+    "placeholders": {
+      "content": {
+        "type": "String"
+      }
+    }
+  }
 }

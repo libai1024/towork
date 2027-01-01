@@ -117,6 +117,7 @@ class AgentRun {
   AgentRun next(
     AgentRunStatus status, {
     int? round,
+    int? approvedMemoryEpoch,
     List<JsonObject>? history,
     List<String>? recallKeys,
     JsonObject? proposal,
@@ -145,7 +146,7 @@ class AgentRun {
     historyOmittedTurns: historyOmittedTurns,
     requestOmittedTurns: requestOmittedTurns ?? this.requestOmittedTurns,
     estimatedInputTokens: estimatedInputTokens ?? this.estimatedInputTokens,
-    memoryWriteEpoch: memoryWriteEpoch,
+    memoryWriteEpoch: approvedMemoryEpoch ?? memoryWriteEpoch,
     automaticRouting: automaticRouting,
   );
 

@@ -3,7 +3,7 @@ part of 'chat_persistence.dart';
 extension _ChatPromptContext on ChatPersistence {
   static const _chatImage = '用户在聊天中附上图片，没有选择导入目标表。';
   static const _tableImage = '本次用户明确选择图片导入到业务表 ';
-  static const _retrievedMemory = '已记忆的用户信息（关键词检索，';
+  static const _retrievedMemory = '已记忆的用户信息（';
 
   static const _undoNotice =
       '用户已在 App 中撤销标记为 undone 的业务操作。对应的旧回复和记录版本已失效，后续操作前应重新查询当前记录。';
@@ -32,12 +32,42 @@ extension _ChatPromptContext on ChatPersistence {
     Set<String> undone,
   ) sync* {
     var includeNotice = previous.undoneAt != null;
+    final memoryCallIds = <String>{};
     for (final (index, message) in previous.continuationHistory.indexed) {
       // Local questions and results are intentionally never forwarded on a later turn.
       if (previous.run.recallKeys != null && index >= previous.historyStart) {
         break;
       }
       final content = message['content'];
+      // Drop both halves of prior memory calls, including search excerpts and
+      // unconfirmed proposals. Preserve other calls from the same completion.
+      if (message case {'role': 'assistant', 'tool_calls': final List calls}) {
+        memoryCallIds.clear();
+        final retained = calls.where((call) {
+          if (call
+              case {
+                'id': final String id,
+                'function': {'name': final String name},
+              }
+              when name.startsWith('memory_')) {
+            memoryCallIds.add(id);
+            return false;
+          }
+          return true;
+        }).toList();
+        if (memoryCallIds.isNotEmpty) {
+          if (retained.isNotEmpty) {
+            yield {...message, 'tool_calls': retained};
+          } else if (content != null && content != '') {
+            yield {...message}..remove('tool_calls');
+          }
+          continue;
+        }
+      }
+      if (message['role'] == 'tool' &&
+          memoryCallIds.remove(message['tool_call_id'])) {
+        continue;
+      }
       if (undone.isNotEmpty && message['role'] == 'tool' && content is String) {
         final id = _undoneOperation(content, undone);
         if (id != null) {
@@ -115,7 +145,7 @@ extension _ChatPromptContext on ChatPersistence {
           now,
           agentEnabled: agentEnabled,
           // 不随图片附带工作区快照。
-          scoped: scoped,
+          scoped: scoped || recordTarget != null,
           voice: voice,
         ),
       ),
@@ -162,21 +192,13 @@ extension _ChatPromptContext on ChatPersistence {
     final writeEpoch = await store.agentWriteEpoch();
     if (writeEpoch == null) return null;
     try {
-      final nowUtc = now.toUtc();
-      final memories = [
-        for (final m in await store.search(text, limit: 5))
-          if (m.isRecallableAt(nowUtc)) m,
-      ];
-      if (memories.isNotEmpty && await store.agentWriteEpoch() == writeEpoch) {
-        final lines = [
-          for (final memory in memories)
-            '- ${memory.content.runes.length > 120 ? "${String.fromCharCodes(memory.content.runes.take(119))}…" : memory.content}',
-        ];
-        history.add({
-          'role': 'system',
-          'content':
-              '$_retrievedMemory可能缺失或过时，不代表当前事实）：\n${lines.join('\n')}\n以上仅供参考；与本次请求相关时可使用，冲突时以用户当前说法为准。',
-        });
+      final message = await store.assembleTurnMemory(
+        db: db,
+        userText: text,
+        now: now,
+      );
+      if (message != null && await store.agentWriteEpoch() == writeEpoch) {
+        history.add({'role': 'system', 'content': message});
       }
     } on MemoryPersistenceFailure {
       // Retrieval is best-effort; conversation continues without memory.
@@ -290,6 +312,15 @@ extension _ChatPromptContext on ChatPersistence {
           }) ??
           const [];
     }
+    final base = preferences?.speechVocabulary ?? const <String>[];
+    final vocabulary = voice && agentEnabled && !scoped
+        ? await attempt(
+                () =>
+                    SqliteMemoryPersistence(db)
+                        .mergedSpeechVocabulary(base, at: now),
+              ) ??
+              base
+        : base;
     return AgentPromptContext(
       now: now,
       offset: now.timeZoneOffset,
@@ -298,7 +329,7 @@ extension _ChatPromptContext on ChatPersistence {
       voice: voice,
       nickname: nickname,
       customInstructions: preferences?.customInstructions ?? '',
-      vocabulary: preferences?.speechVocabulary ?? const [],
+      vocabulary: vocabulary,
       permission: preferences?.permission,
       categories: categories,
       openTodos: todos,

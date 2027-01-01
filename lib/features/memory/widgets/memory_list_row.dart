@@ -29,6 +29,7 @@ class MemoryListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final meta = [
+      if (entry.pinned) context.strings.standingMemory,
       entry.source == MemorySource.manual
           ? context.strings.manual
           : context.strings.chatBuild,

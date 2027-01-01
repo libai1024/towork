@@ -117,6 +117,7 @@ class SqliteAgentRunStore implements AgentRunStore {
     AgentRun next, {
     required int expectedRevision,
     String? decisionDigest,
+    int approvedForgetCount = 0,
   }) => _guard(
     () => db.transaction(() async {
       final old = await read(next.id);
@@ -125,7 +126,16 @@ class SqliteAgentRunStore implements AgentRunStore {
           old.sessionId != next.sessionId ||
           old.inputId != next.inputId ||
           old.historyOmittedTurns != next.historyOmittedTurns ||
-          old.memoryWriteEpoch != next.memoryWriteEpoch ||
+          (approvedForgetCount == 0
+              ? old.memoryWriteEpoch != next.memoryWriteEpoch
+              : (old.status != AgentRunStatus.awaitingConfirmation ||
+                    decisionDigest == null ||
+                    old.memoryWriteEpoch == null ||
+                    approvedForgetCount < 1 ||
+                    next.memoryWriteEpoch !=
+                        old.memoryWriteEpoch! + approvedForgetCount ||
+                    (await db.select(db.localMemoryState).getSingle()).epoch !=
+                        next.memoryWriteEpoch)) ||
           old.automaticRouting != next.automaticRouting ||
           canonicalWorkspaceJson(old.toJson()['profile']) !=
               canonicalWorkspaceJson(next.toJson()['profile']) ||

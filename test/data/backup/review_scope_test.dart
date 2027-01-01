@@ -82,7 +82,21 @@ void main() {
       entities: [MemoryEntityRef.named(type: 'topic', label: '饮品')],
     );
     expect(pending.reviewStatus, MemoryReviewStatus.pending);
-    final saved = await store.remember(content: '咖啡不加冰', kindId: 'fact');
+    await store.remember(
+      content: '咖啡加冰',
+      kindId: 'fact',
+      topicKey: 'drink.ice',
+      scope: 'table:drinks',
+    );
+    final saved = await store.remember(
+      content: '咖啡不加冰',
+      kindId: 'fact',
+      topicKey: 'drink.ice',
+      scope: 'table:drinks',
+      aliases: ['冰咖啡'],
+      pinned: true,
+    );
+    await store.recordRecall([saved.memoryId]);
     for (final enabled in [false, true]) {
       final archive = await backup.write(
         dir,
@@ -100,6 +114,15 @@ void main() {
         expect(await memory.list(), isEmpty);
         continue;
       }
+      final rule = (await memory.list(
+        reviewStatus: MemoryReviewStatus.confirmed,
+      )).single;
+      expect(rule.scope, 'table:drinks');
+      expect(rule.pinned, isTrue);
+      expect(rule.topicKey, 'drink.ice');
+      expect(rule.aliases, ['冰咖啡']);
+      expect(rule.useCount, 1);
+      expect(rule.lastUsedAt, isNotNull);
       for (final prompt in [false, true]) {
         expect(
           (await local.search('咖啡', forPrompt: prompt)).hits.single.id,

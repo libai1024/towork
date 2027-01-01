@@ -1,5 +1,5 @@
 {
-  "lib/data/local/app_database.dart": 644,
+  "lib/data/local/app_database.dart": 620,
   "lib/data/repositories/data_table_repository.dart": 991,
   "lib/features/data_tables/data_table_detail_page.dart": 785,
   "lib/features/data_tables/widgets/screenshot_flow_page.dart": 523,

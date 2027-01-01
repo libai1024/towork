@@ -24,6 +24,49 @@ class MemoryKind {
     MemoryKind(id: 'event', label: '事件', semanticType: MemoryType.event),
     MemoryKind(id: 'profile', label: '画像', semanticType: MemoryType.profile),
   ];
+
+  /// Todo 领域细分类型（归入四大主语义下展示，同时支持结构化工作流召回）。
+  static const todoSubKinds = [
+    MemoryKind(
+      id: 'rhythm',
+      label: '作息节律',
+      semanticType: MemoryType.preference,
+    ),
+    MemoryKind(
+      id: 'routing',
+      label: '归类路由',
+      semanticType: MemoryType.preference,
+    ),
+    MemoryKind(id: 'alias', label: '术语别名', semanticType: MemoryType.fact),
+    MemoryKind(
+      id: 'procedure',
+      label: '流程模板',
+      semanticType: MemoryType.preference,
+    ),
+    MemoryKind(
+      id: 'boundary',
+      label: '明确禁忌',
+      semanticType: MemoryType.preference,
+    ),
+  ];
+
+  static MemoryKind? resolve(String kindId) {
+    for (final k in builtIn) {
+      if (k.id == kindId) return k;
+    }
+    for (final k in todoSubKinds) {
+      if (k.id == kindId) return k;
+    }
+    return null;
+  }
+
+  static String? subKindLabel(String? kindId) {
+    if (kindId == null) return null;
+    for (final k in todoSubKinds) {
+      if (k.id == kindId) return k.label;
+    }
+    return null;
+  }
 }
 
 enum MemoryExpiryFilter {
@@ -161,10 +204,19 @@ class MemoryEntry {
     List<String> categoryIds = const [],
     this.confidence = 1.0,
     this.expiresAt,
+    this.topicKey,
+    this.scope = 'global',
+    List<String> aliases = const [],
+    this.pinned = false,
+    this.correction = false,
+    this.supersededBy,
+    this.useCount = 0,
+    this.lastUsedAt,
     this.version = 1,
     required this.createdAt,
     required this.updatedAt,
   }) : categoryIds = List<String>.unmodifiable(categoryIds),
+       aliases = List<String>.unmodifiable(aliases),
        entities = List<MemoryEntityRef>.unmodifiable(entities) {
     if (!confidence.isFinite || confidence < 0 || confidence > 1) {
       throw ArgumentError.value(
@@ -181,7 +233,10 @@ class MemoryEntry {
 
   /// 可选的用户整理类型，不覆盖既有事实/偏好/事件/画像语义。
   final String? customTypeId;
-  String get typeScopeId => customTypeId ?? type.name;
+  String get typeScopeId => MemoryKind.subKindLabel(customTypeId) != null
+      ? type.name
+      : (customTypeId ?? type.name);
+
   final MemorySource source;
   final MemoryReviewStatus reviewStatus;
 
@@ -204,6 +259,18 @@ class MemoryEntry {
 
   /// null = 长期有效。
   final DateTime? expiresAt;
+
+  /// 结构化主题槽位（如 `rhythm.morning_floor`），同槽位更新自动接替旧记录。
+  final String? topicKey;
+  final String scope;
+  final List<String> aliases;
+
+  /// 常驻核心规则（Tier-0）：在规划与待办对话中零关键词重叠也可召回。
+  final bool pinned;
+  final bool correction;
+  final String? supersededBy;
+  final int useCount;
+  final DateTime? lastUsedAt;
   final int version;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -259,6 +326,13 @@ class MemoryEntry {
     Object? sourceTarget = _keep,
     List<String>? categoryIds,
     double? confidence,
+    Object? topicKey = _keep,
+    String? scope,
+    List<String>? aliases,
+    bool? pinned,
+    Object? supersededBy = _keep,
+    int? useCount,
+    Object? lastUsedAt = _keep,
     int? version,
     // Legacy flag remains compatible; prefer expiresAt: null when clearing.
     bool clearExpiry = false,
@@ -305,6 +379,20 @@ class MemoryEntry {
           : identical(expiresAt, _keep)
           ? this.expiresAt
           : expiresAt as DateTime?,
+      topicKey: identical(topicKey, _keep)
+          ? this.topicKey
+          : topicKey as String?,
+      scope: scope ?? this.scope,
+      aliases: aliases ?? this.aliases,
+      pinned: pinned ?? this.pinned,
+      correction: correction,
+      supersededBy: identical(supersededBy, _keep)
+          ? this.supersededBy
+          : supersededBy as String?,
+      useCount: useCount ?? this.useCount,
+      lastUsedAt: identical(lastUsedAt, _keep)
+          ? this.lastUsedAt
+          : lastUsedAt as DateTime?,
       version: version ?? this.version,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,

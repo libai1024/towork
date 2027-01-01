@@ -14,6 +14,7 @@ export '../models/memory.dart'
 
 /// [MemoryPersistence.update] 的 expiresAt 保留哨兵：参数缺省时保持库内
 /// 现值，显式 DateTime 替换，显式 null 清除。
+const Object keepMemoryField = Object();
 const Object keepMemoryExpiry = Object();
 
 /// [MemoryPersistence.update] 的 occurredAt 保留哨兵：参数缺省时保持库内
@@ -83,12 +84,21 @@ class PersistedMemory {
     this.sourceTarget = MemorySourceTarget.none,
     required this.confidence,
     this.expiresAt,
+    this.topicKey,
+    this.scope = 'global',
+    List<String> aliases = const [],
+    this.pinned = false,
+    this.supersededBy,
+    this.useCount = 0,
+    this.lastUsedAt,
+    this.replaces,
     this.reviewedAt,
     required this.version,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
-  }) : entities = List<MemoryEntityRef>.unmodifiable(entities);
+  }) : aliases = List.unmodifiable(aliases),
+       entities = List<MemoryEntityRef>.unmodifiable(entities);
 
   final String id, kindId, content;
   final int epoch, version;
@@ -101,6 +111,15 @@ class PersistedMemory {
   final MemorySourceTarget sourceTarget;
   final double confidence;
   final DateTime? expiresAt;
+  final String? topicKey;
+  final String scope;
+  final List<String> aliases;
+  final bool pinned;
+  final String? supersededBy;
+  final int useCount;
+  final DateTime? lastUsedAt;
+  final MemoryVersionTarget? replaces;
+  bool get isSuperseded => supersededBy != null;
   final DateTime? reviewedAt;
   final DateTime createdAt, updatedAt;
   final DateTime? deletedAt;
@@ -112,6 +131,7 @@ class PersistedMemory {
 
   bool isRecallableAt(DateTime now) =>
       !isDeleted &&
+      !isSuperseded &&
       reviewStatus == MemoryReviewStatus.confirmed &&
       (expiresAt == null || expiresAt!.isAfter(now)) &&
       hasValidSource;
@@ -122,10 +142,14 @@ class MemoryPersistenceWrite {
     required this.memoryId,
     required this.version,
     required this.epoch,
+    this.deduplicated = false,
+    this.supersededId,
     this.reviewStatus = MemoryReviewStatus.confirmed,
   });
   final String memoryId;
   final int version, epoch;
+  final bool deduplicated;
+  final String? supersededId;
   final MemoryReviewStatus reviewStatus;
 }
 
@@ -152,11 +176,17 @@ abstract interface class MemoryPersistence {
     String? sourceCaptureId,
     double confidence,
     DateTime? expiresAt,
+    String? topicKey,
+    String scope,
+    List<String> aliases,
+    bool pinned,
+    MemoryVersionTarget? replaces,
     int? expectedEpoch,
   });
 
   Future<List<PersistedMemory>> list({
     bool includeDeleted,
+    bool includeSuperseded,
     MemoryReviewStatus? reviewStatus,
   });
 
@@ -184,6 +214,10 @@ abstract interface class MemoryPersistence {
     String? content,
     String? kindId,
     Object? expiresAt = keepMemoryExpiry,
+    Object? topicKey = keepMemoryField,
+    String? scope,
+    List<String>? aliases,
+    bool? pinned,
     Object? occurredAt = keepMemoryOccurredAt,
     List<MemoryEntityRef>? entities,
     MemoryReviewStatus? reviewStatus,

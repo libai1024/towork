@@ -68,7 +68,23 @@ Future<MemoryDetailAction?> showMemoryDetailSheet(
               style: AppTextStyles.body.copyWith(color: c.labelPrimary),
             ),
             const SizedBox(height: 10),
-            detail(context.strings.type, typeLabel),
+            detail(context.strings.type, switch (entry.customTypeId) {
+              'rhythm' => l.memoryRhythm,
+              'routing' => l.memoryRouting,
+              'alias' => l.memoryAliasKind,
+              'procedure' => l.memoryProcedure,
+              'boundary' => l.memoryBoundary,
+              _ => typeLabel,
+            }),
+            if (entry.pinned) detail(l.standingMemory, l.yes),
+            if (entry.topicKey case final topic?)
+              detail(l.memoryTopicLabel, topic),
+            if (entry.scope != 'global')
+              detail(l.memoryScopeLabel, entry.scope),
+            if (entry.aliases.isNotEmpty)
+              detail(l.memoryAliasLabel, entry.aliases.join('、')),
+            if (entry.useCount > 0)
+              detail(l.memoryRecallLabel, entry.useCount.toString()),
             detail(
               context.strings.source,
               entry.source == MemorySource.manual

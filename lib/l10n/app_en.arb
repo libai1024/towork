@@ -5623,5 +5623,24 @@
         "type": "int"
       }
     }
+  },
+  "confirmForgetMemory": "Forget this memory?\n{content}",
+  "standingMemory": "Standing rule",
+  "memoryScopeLabel": "Applies to",
+  "memoryTopicLabel": "Topic",
+  "memoryAliasLabel": "Aliases",
+  "memoryRecallLabel": "Recall count",
+  "memoryRhythm": "Schedule",
+  "memoryRouting": "Categorization",
+  "memoryAliasKind": "Terminology",
+  "memoryProcedure": "Workflow",
+  "memoryBoundary": "Things to avoid",
+  "memoryReplacesRule": "Replaces the previous rule once confirmed",
+  "@confirmForgetMemory": {
+    "placeholders": {
+      "content": {
+        "type": "String"
+      }
+    }
   }
 }

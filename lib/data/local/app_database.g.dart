@@ -9606,6 +9606,108 @@ class $LocalMemoriesTable extends LocalMemories
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _topicKeyMeta = const VerificationMeta(
+    'topicKey',
+  );
+  @override
+  late final GeneratedColumn<String> topicKey = GeneratedColumn<String>(
+    'topic_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _scopeMeta = const VerificationMeta('scope');
+  @override
+  late final GeneratedColumn<String> scope = GeneratedColumn<String>(
+    'scope',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('global'),
+  );
+  static const VerificationMeta _aliasesMeta = const VerificationMeta(
+    'aliases',
+  );
+  @override
+  late final GeneratedColumn<String> aliases = GeneratedColumn<String>(
+    'aliases',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _pinnedMeta = const VerificationMeta('pinned');
+  @override
+  late final GeneratedColumn<bool> pinned = GeneratedColumn<bool>(
+    'pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _supersededByMeta = const VerificationMeta(
+    'supersededBy',
+  );
+  @override
+  late final GeneratedColumn<String> supersededBy = GeneratedColumn<String>(
+    'superseded_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _useCountMeta = const VerificationMeta(
+    'useCount',
+  );
+  @override
+  late final GeneratedColumn<int> useCount = GeneratedColumn<int>(
+    'use_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _lastUsedAtMeta = const VerificationMeta(
+    'lastUsedAt',
+  );
+  @override
+  late final GeneratedColumn<int> lastUsedAt = GeneratedColumn<int>(
+    'last_used_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _replacesIdMeta = const VerificationMeta(
+    'replacesId',
+  );
+  @override
+  late final GeneratedColumn<String> replacesId = GeneratedColumn<String>(
+    'replaces_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _replacesVersionMeta = const VerificationMeta(
+    'replacesVersion',
+  );
+  @override
+  late final GeneratedColumn<int> replacesVersion = GeneratedColumn<int>(
+    'replaces_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _versionMeta = const VerificationMeta(
     'version',
   );
@@ -9662,6 +9764,15 @@ class $LocalMemoriesTable extends LocalMemories
     sourceRecordId,
     confidence,
     expiresAt,
+    topicKey,
+    scope,
+    aliases,
+    pinned,
+    supersededBy,
+    useCount,
+    lastUsedAt,
+    replacesId,
+    replacesVersion,
     version,
     createdAt,
     updatedAt,
@@ -9757,6 +9868,69 @@ class $LocalMemoriesTable extends LocalMemories
         expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
       );
     }
+    if (data.containsKey('topic_key')) {
+      context.handle(
+        _topicKeyMeta,
+        topicKey.isAcceptableOrUnknown(data['topic_key']!, _topicKeyMeta),
+      );
+    }
+    if (data.containsKey('scope')) {
+      context.handle(
+        _scopeMeta,
+        scope.isAcceptableOrUnknown(data['scope']!, _scopeMeta),
+      );
+    }
+    if (data.containsKey('aliases')) {
+      context.handle(
+        _aliasesMeta,
+        aliases.isAcceptableOrUnknown(data['aliases']!, _aliasesMeta),
+      );
+    }
+    if (data.containsKey('pinned')) {
+      context.handle(
+        _pinnedMeta,
+        pinned.isAcceptableOrUnknown(data['pinned']!, _pinnedMeta),
+      );
+    }
+    if (data.containsKey('superseded_by')) {
+      context.handle(
+        _supersededByMeta,
+        supersededBy.isAcceptableOrUnknown(
+          data['superseded_by']!,
+          _supersededByMeta,
+        ),
+      );
+    }
+    if (data.containsKey('use_count')) {
+      context.handle(
+        _useCountMeta,
+        useCount.isAcceptableOrUnknown(data['use_count']!, _useCountMeta),
+      );
+    }
+    if (data.containsKey('last_used_at')) {
+      context.handle(
+        _lastUsedAtMeta,
+        lastUsedAt.isAcceptableOrUnknown(
+          data['last_used_at']!,
+          _lastUsedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('replaces_id')) {
+      context.handle(
+        _replacesIdMeta,
+        replacesId.isAcceptableOrUnknown(data['replaces_id']!, _replacesIdMeta),
+      );
+    }
+    if (data.containsKey('replaces_version')) {
+      context.handle(
+        _replacesVersionMeta,
+        replacesVersion.isAcceptableOrUnknown(
+          data['replaces_version']!,
+          _replacesVersionMeta,
+        ),
+      );
+    }
     if (data.containsKey('version')) {
       context.handle(
         _versionMeta,
@@ -9836,6 +10010,42 @@ class $LocalMemoriesTable extends LocalMemories
         DriftSqlType.int,
         data['${effectivePrefix}expires_at'],
       ),
+      topicKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}topic_key'],
+      ),
+      scope: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}scope'],
+      )!,
+      aliases: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}aliases'],
+      )!,
+      pinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}pinned'],
+      )!,
+      supersededBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}superseded_by'],
+      ),
+      useCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}use_count'],
+      )!,
+      lastUsedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_used_at'],
+      ),
+      replacesId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}replaces_id'],
+      ),
+      replacesVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}replaces_version'],
+      ),
       version: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}version'],
@@ -9872,6 +10082,15 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
   final String? sourceRecordId;
   final double confidence;
   final int? expiresAt;
+  final String? topicKey;
+  final String scope;
+  final String aliases;
+  final bool pinned;
+  final String? supersededBy;
+  final int useCount;
+  final int? lastUsedAt;
+  final String? replacesId;
+  final int? replacesVersion;
   final int version;
   final int createdAt;
   final int updatedAt;
@@ -9887,6 +10106,15 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
     this.sourceRecordId,
     required this.confidence,
     this.expiresAt,
+    this.topicKey,
+    required this.scope,
+    required this.aliases,
+    required this.pinned,
+    this.supersededBy,
+    required this.useCount,
+    this.lastUsedAt,
+    this.replacesId,
+    this.replacesVersion,
     required this.version,
     required this.createdAt,
     required this.updatedAt,
@@ -9912,6 +10140,25 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
     map['confidence'] = Variable<double>(confidence);
     if (!nullToAbsent || expiresAt != null) {
       map['expires_at'] = Variable<int>(expiresAt);
+    }
+    if (!nullToAbsent || topicKey != null) {
+      map['topic_key'] = Variable<String>(topicKey);
+    }
+    map['scope'] = Variable<String>(scope);
+    map['aliases'] = Variable<String>(aliases);
+    map['pinned'] = Variable<bool>(pinned);
+    if (!nullToAbsent || supersededBy != null) {
+      map['superseded_by'] = Variable<String>(supersededBy);
+    }
+    map['use_count'] = Variable<int>(useCount);
+    if (!nullToAbsent || lastUsedAt != null) {
+      map['last_used_at'] = Variable<int>(lastUsedAt);
+    }
+    if (!nullToAbsent || replacesId != null) {
+      map['replaces_id'] = Variable<String>(replacesId);
+    }
+    if (!nullToAbsent || replacesVersion != null) {
+      map['replaces_version'] = Variable<int>(replacesVersion);
     }
     map['version'] = Variable<int>(version);
     map['created_at'] = Variable<int>(createdAt);
@@ -9942,6 +10189,25 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
       expiresAt: expiresAt == null && nullToAbsent
           ? const Value.absent()
           : Value(expiresAt),
+      topicKey: topicKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(topicKey),
+      scope: Value(scope),
+      aliases: Value(aliases),
+      pinned: Value(pinned),
+      supersededBy: supersededBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(supersededBy),
+      useCount: Value(useCount),
+      lastUsedAt: lastUsedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastUsedAt),
+      replacesId: replacesId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(replacesId),
+      replacesVersion: replacesVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(replacesVersion),
       version: Value(version),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
@@ -9967,6 +10233,15 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
       sourceRecordId: serializer.fromJson<String?>(json['sourceRecordId']),
       confidence: serializer.fromJson<double>(json['confidence']),
       expiresAt: serializer.fromJson<int?>(json['expiresAt']),
+      topicKey: serializer.fromJson<String?>(json['topicKey']),
+      scope: serializer.fromJson<String>(json['scope']),
+      aliases: serializer.fromJson<String>(json['aliases']),
+      pinned: serializer.fromJson<bool>(json['pinned']),
+      supersededBy: serializer.fromJson<String?>(json['supersededBy']),
+      useCount: serializer.fromJson<int>(json['useCount']),
+      lastUsedAt: serializer.fromJson<int?>(json['lastUsedAt']),
+      replacesId: serializer.fromJson<String?>(json['replacesId']),
+      replacesVersion: serializer.fromJson<int?>(json['replacesVersion']),
       version: serializer.fromJson<int>(json['version']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
@@ -9987,6 +10262,15 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
       'sourceRecordId': serializer.toJson<String?>(sourceRecordId),
       'confidence': serializer.toJson<double>(confidence),
       'expiresAt': serializer.toJson<int?>(expiresAt),
+      'topicKey': serializer.toJson<String?>(topicKey),
+      'scope': serializer.toJson<String>(scope),
+      'aliases': serializer.toJson<String>(aliases),
+      'pinned': serializer.toJson<bool>(pinned),
+      'supersededBy': serializer.toJson<String?>(supersededBy),
+      'useCount': serializer.toJson<int>(useCount),
+      'lastUsedAt': serializer.toJson<int?>(lastUsedAt),
+      'replacesId': serializer.toJson<String?>(replacesId),
+      'replacesVersion': serializer.toJson<int?>(replacesVersion),
       'version': serializer.toJson<int>(version),
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
@@ -10005,6 +10289,15 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
     Value<String?> sourceRecordId = const Value.absent(),
     double? confidence,
     Value<int?> expiresAt = const Value.absent(),
+    Value<String?> topicKey = const Value.absent(),
+    String? scope,
+    String? aliases,
+    bool? pinned,
+    Value<String?> supersededBy = const Value.absent(),
+    int? useCount,
+    Value<int?> lastUsedAt = const Value.absent(),
+    Value<String?> replacesId = const Value.absent(),
+    Value<int?> replacesVersion = const Value.absent(),
     int? version,
     int? createdAt,
     int? updatedAt,
@@ -10026,6 +10319,17 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
         : this.sourceRecordId,
     confidence: confidence ?? this.confidence,
     expiresAt: expiresAt.present ? expiresAt.value : this.expiresAt,
+    topicKey: topicKey.present ? topicKey.value : this.topicKey,
+    scope: scope ?? this.scope,
+    aliases: aliases ?? this.aliases,
+    pinned: pinned ?? this.pinned,
+    supersededBy: supersededBy.present ? supersededBy.value : this.supersededBy,
+    useCount: useCount ?? this.useCount,
+    lastUsedAt: lastUsedAt.present ? lastUsedAt.value : this.lastUsedAt,
+    replacesId: replacesId.present ? replacesId.value : this.replacesId,
+    replacesVersion: replacesVersion.present
+        ? replacesVersion.value
+        : this.replacesVersion,
     version: version ?? this.version,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -10051,6 +10355,23 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
           ? data.confidence.value
           : this.confidence,
       expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      topicKey: data.topicKey.present ? data.topicKey.value : this.topicKey,
+      scope: data.scope.present ? data.scope.value : this.scope,
+      aliases: data.aliases.present ? data.aliases.value : this.aliases,
+      pinned: data.pinned.present ? data.pinned.value : this.pinned,
+      supersededBy: data.supersededBy.present
+          ? data.supersededBy.value
+          : this.supersededBy,
+      useCount: data.useCount.present ? data.useCount.value : this.useCount,
+      lastUsedAt: data.lastUsedAt.present
+          ? data.lastUsedAt.value
+          : this.lastUsedAt,
+      replacesId: data.replacesId.present
+          ? data.replacesId.value
+          : this.replacesId,
+      replacesVersion: data.replacesVersion.present
+          ? data.replacesVersion.value
+          : this.replacesVersion,
       version: data.version.present ? data.version.value : this.version,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -10071,6 +10392,15 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
           ..write('sourceRecordId: $sourceRecordId, ')
           ..write('confidence: $confidence, ')
           ..write('expiresAt: $expiresAt, ')
+          ..write('topicKey: $topicKey, ')
+          ..write('scope: $scope, ')
+          ..write('aliases: $aliases, ')
+          ..write('pinned: $pinned, ')
+          ..write('supersededBy: $supersededBy, ')
+          ..write('useCount: $useCount, ')
+          ..write('lastUsedAt: $lastUsedAt, ')
+          ..write('replacesId: $replacesId, ')
+          ..write('replacesVersion: $replacesVersion, ')
           ..write('version: $version, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -10080,7 +10410,7 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     epoch,
     kindId,
@@ -10091,11 +10421,20 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
     sourceRecordId,
     confidence,
     expiresAt,
+    topicKey,
+    scope,
+    aliases,
+    pinned,
+    supersededBy,
+    useCount,
+    lastUsedAt,
+    replacesId,
+    replacesVersion,
     version,
     createdAt,
     updatedAt,
     deletedAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -10110,6 +10449,15 @@ class LocalMemory extends DataClass implements Insertable<LocalMemory> {
           other.sourceRecordId == this.sourceRecordId &&
           other.confidence == this.confidence &&
           other.expiresAt == this.expiresAt &&
+          other.topicKey == this.topicKey &&
+          other.scope == this.scope &&
+          other.aliases == this.aliases &&
+          other.pinned == this.pinned &&
+          other.supersededBy == this.supersededBy &&
+          other.useCount == this.useCount &&
+          other.lastUsedAt == this.lastUsedAt &&
+          other.replacesId == this.replacesId &&
+          other.replacesVersion == this.replacesVersion &&
           other.version == this.version &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
@@ -10127,6 +10475,15 @@ class LocalMemoriesCompanion extends UpdateCompanion<LocalMemory> {
   final Value<String?> sourceRecordId;
   final Value<double> confidence;
   final Value<int?> expiresAt;
+  final Value<String?> topicKey;
+  final Value<String> scope;
+  final Value<String> aliases;
+  final Value<bool> pinned;
+  final Value<String?> supersededBy;
+  final Value<int> useCount;
+  final Value<int?> lastUsedAt;
+  final Value<String?> replacesId;
+  final Value<int?> replacesVersion;
   final Value<int> version;
   final Value<int> createdAt;
   final Value<int> updatedAt;
@@ -10143,6 +10500,15 @@ class LocalMemoriesCompanion extends UpdateCompanion<LocalMemory> {
     this.sourceRecordId = const Value.absent(),
     this.confidence = const Value.absent(),
     this.expiresAt = const Value.absent(),
+    this.topicKey = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.aliases = const Value.absent(),
+    this.pinned = const Value.absent(),
+    this.supersededBy = const Value.absent(),
+    this.useCount = const Value.absent(),
+    this.lastUsedAt = const Value.absent(),
+    this.replacesId = const Value.absent(),
+    this.replacesVersion = const Value.absent(),
     this.version = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -10160,6 +10526,15 @@ class LocalMemoriesCompanion extends UpdateCompanion<LocalMemory> {
     this.sourceRecordId = const Value.absent(),
     required double confidence,
     this.expiresAt = const Value.absent(),
+    this.topicKey = const Value.absent(),
+    this.scope = const Value.absent(),
+    this.aliases = const Value.absent(),
+    this.pinned = const Value.absent(),
+    this.supersededBy = const Value.absent(),
+    this.useCount = const Value.absent(),
+    this.lastUsedAt = const Value.absent(),
+    this.replacesId = const Value.absent(),
+    this.replacesVersion = const Value.absent(),
     required int version,
     required int createdAt,
     required int updatedAt,
@@ -10185,6 +10560,15 @@ class LocalMemoriesCompanion extends UpdateCompanion<LocalMemory> {
     Expression<String>? sourceRecordId,
     Expression<double>? confidence,
     Expression<int>? expiresAt,
+    Expression<String>? topicKey,
+    Expression<String>? scope,
+    Expression<String>? aliases,
+    Expression<bool>? pinned,
+    Expression<String>? supersededBy,
+    Expression<int>? useCount,
+    Expression<int>? lastUsedAt,
+    Expression<String>? replacesId,
+    Expression<int>? replacesVersion,
     Expression<int>? version,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
@@ -10202,6 +10586,15 @@ class LocalMemoriesCompanion extends UpdateCompanion<LocalMemory> {
       if (sourceRecordId != null) 'source_record_id': sourceRecordId,
       if (confidence != null) 'confidence': confidence,
       if (expiresAt != null) 'expires_at': expiresAt,
+      if (topicKey != null) 'topic_key': topicKey,
+      if (scope != null) 'scope': scope,
+      if (aliases != null) 'aliases': aliases,
+      if (pinned != null) 'pinned': pinned,
+      if (supersededBy != null) 'superseded_by': supersededBy,
+      if (useCount != null) 'use_count': useCount,
+      if (lastUsedAt != null) 'last_used_at': lastUsedAt,
+      if (replacesId != null) 'replaces_id': replacesId,
+      if (replacesVersion != null) 'replaces_version': replacesVersion,
       if (version != null) 'version': version,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -10221,6 +10614,15 @@ class LocalMemoriesCompanion extends UpdateCompanion<LocalMemory> {
     Value<String?>? sourceRecordId,
     Value<double>? confidence,
     Value<int?>? expiresAt,
+    Value<String?>? topicKey,
+    Value<String>? scope,
+    Value<String>? aliases,
+    Value<bool>? pinned,
+    Value<String?>? supersededBy,
+    Value<int>? useCount,
+    Value<int?>? lastUsedAt,
+    Value<String?>? replacesId,
+    Value<int?>? replacesVersion,
     Value<int>? version,
     Value<int>? createdAt,
     Value<int>? updatedAt,
@@ -10238,6 +10640,15 @@ class LocalMemoriesCompanion extends UpdateCompanion<LocalMemory> {
       sourceRecordId: sourceRecordId ?? this.sourceRecordId,
       confidence: confidence ?? this.confidence,
       expiresAt: expiresAt ?? this.expiresAt,
+      topicKey: topicKey ?? this.topicKey,
+      scope: scope ?? this.scope,
+      aliases: aliases ?? this.aliases,
+      pinned: pinned ?? this.pinned,
+      supersededBy: supersededBy ?? this.supersededBy,
+      useCount: useCount ?? this.useCount,
+      lastUsedAt: lastUsedAt ?? this.lastUsedAt,
+      replacesId: replacesId ?? this.replacesId,
+      replacesVersion: replacesVersion ?? this.replacesVersion,
       version: version ?? this.version,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -10279,6 +10690,33 @@ class LocalMemoriesCompanion extends UpdateCompanion<LocalMemory> {
     if (expiresAt.present) {
       map['expires_at'] = Variable<int>(expiresAt.value);
     }
+    if (topicKey.present) {
+      map['topic_key'] = Variable<String>(topicKey.value);
+    }
+    if (scope.present) {
+      map['scope'] = Variable<String>(scope.value);
+    }
+    if (aliases.present) {
+      map['aliases'] = Variable<String>(aliases.value);
+    }
+    if (pinned.present) {
+      map['pinned'] = Variable<bool>(pinned.value);
+    }
+    if (supersededBy.present) {
+      map['superseded_by'] = Variable<String>(supersededBy.value);
+    }
+    if (useCount.present) {
+      map['use_count'] = Variable<int>(useCount.value);
+    }
+    if (lastUsedAt.present) {
+      map['last_used_at'] = Variable<int>(lastUsedAt.value);
+    }
+    if (replacesId.present) {
+      map['replaces_id'] = Variable<String>(replacesId.value);
+    }
+    if (replacesVersion.present) {
+      map['replaces_version'] = Variable<int>(replacesVersion.value);
+    }
     if (version.present) {
       map['version'] = Variable<int>(version.value);
     }
@@ -10310,6 +10748,15 @@ class LocalMemoriesCompanion extends UpdateCompanion<LocalMemory> {
           ..write('sourceRecordId: $sourceRecordId, ')
           ..write('confidence: $confidence, ')
           ..write('expiresAt: $expiresAt, ')
+          ..write('topicKey: $topicKey, ')
+          ..write('scope: $scope, ')
+          ..write('aliases: $aliases, ')
+          ..write('pinned: $pinned, ')
+          ..write('supersededBy: $supersededBy, ')
+          ..write('useCount: $useCount, ')
+          ..write('lastUsedAt: $lastUsedAt, ')
+          ..write('replacesId: $replacesId, ')
+          ..write('replacesVersion: $replacesVersion, ')
           ..write('version: $version, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
@@ -12193,6 +12640,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'work_data_rows_table',
     'CREATE INDEX work_data_rows_table ON work_data_rows (table_id, deleted_at)',
   );
+  late final Index localMemoriesActiveTopic = Index(
+    'local_memories_active_topic',
+    'CREATE INDEX local_memories_active_topic ON local_memories (topic_key, scope, deleted_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -12229,6 +12680,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     workCategoriesParent,
     workDataTablesType,
     workDataRowsTable,
+    localMemoriesActiveTopic,
   ];
 }
 
@@ -17308,6 +17760,15 @@ typedef $$LocalMemoriesTableCreateCompanionBuilder =
       Value<String?> sourceRecordId,
       required double confidence,
       Value<int?> expiresAt,
+      Value<String?> topicKey,
+      Value<String> scope,
+      Value<String> aliases,
+      Value<bool> pinned,
+      Value<String?> supersededBy,
+      Value<int> useCount,
+      Value<int?> lastUsedAt,
+      Value<String?> replacesId,
+      Value<int?> replacesVersion,
       required int version,
       required int createdAt,
       required int updatedAt,
@@ -17326,6 +17787,15 @@ typedef $$LocalMemoriesTableUpdateCompanionBuilder =
       Value<String?> sourceRecordId,
       Value<double> confidence,
       Value<int?> expiresAt,
+      Value<String?> topicKey,
+      Value<String> scope,
+      Value<String> aliases,
+      Value<bool> pinned,
+      Value<String?> supersededBy,
+      Value<int> useCount,
+      Value<int?> lastUsedAt,
+      Value<String?> replacesId,
+      Value<int?> replacesVersion,
       Value<int> version,
       Value<int> createdAt,
       Value<int> updatedAt,
@@ -17389,6 +17859,51 @@ class $$LocalMemoriesTableFilterComposer
 
   ColumnFilters<int> get expiresAt => $composableBuilder(
     column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get topicKey => $composableBuilder(
+    column: $table.topicKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get aliases => $composableBuilder(
+    column: $table.aliases,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get supersededBy => $composableBuilder(
+    column: $table.supersededBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get useCount => $composableBuilder(
+    column: $table.useCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get replacesId => $composableBuilder(
+    column: $table.replacesId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get replacesVersion => $composableBuilder(
+    column: $table.replacesVersion,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -17472,6 +17987,51 @@ class $$LocalMemoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get topicKey => $composableBuilder(
+    column: $table.topicKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get aliases => $composableBuilder(
+    column: $table.aliases,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get supersededBy => $composableBuilder(
+    column: $table.supersededBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get useCount => $composableBuilder(
+    column: $table.useCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get replacesId => $composableBuilder(
+    column: $table.replacesId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get replacesVersion => $composableBuilder(
+    column: $table.replacesVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get version => $composableBuilder(
     column: $table.version,
     builder: (column) => ColumnOrderings(column),
@@ -17540,6 +18100,41 @@ class $$LocalMemoriesTableAnnotationComposer
   GeneratedColumn<int> get expiresAt =>
       $composableBuilder(column: $table.expiresAt, builder: (column) => column);
 
+  GeneratedColumn<String> get topicKey =>
+      $composableBuilder(column: $table.topicKey, builder: (column) => column);
+
+  GeneratedColumn<String> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<String> get aliases =>
+      $composableBuilder(column: $table.aliases, builder: (column) => column);
+
+  GeneratedColumn<bool> get pinned =>
+      $composableBuilder(column: $table.pinned, builder: (column) => column);
+
+  GeneratedColumn<String> get supersededBy => $composableBuilder(
+    column: $table.supersededBy,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get useCount =>
+      $composableBuilder(column: $table.useCount, builder: (column) => column);
+
+  GeneratedColumn<int> get lastUsedAt => $composableBuilder(
+    column: $table.lastUsedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get replacesId => $composableBuilder(
+    column: $table.replacesId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get replacesVersion => $composableBuilder(
+    column: $table.replacesVersion,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get version =>
       $composableBuilder(column: $table.version, builder: (column) => column);
 
@@ -17594,6 +18189,15 @@ class $$LocalMemoriesTableTableManager
                 Value<String?> sourceRecordId = const Value.absent(),
                 Value<double> confidence = const Value.absent(),
                 Value<int?> expiresAt = const Value.absent(),
+                Value<String?> topicKey = const Value.absent(),
+                Value<String> scope = const Value.absent(),
+                Value<String> aliases = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
+                Value<String?> supersededBy = const Value.absent(),
+                Value<int> useCount = const Value.absent(),
+                Value<int?> lastUsedAt = const Value.absent(),
+                Value<String?> replacesId = const Value.absent(),
+                Value<int?> replacesVersion = const Value.absent(),
                 Value<int> version = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
@@ -17610,6 +18214,15 @@ class $$LocalMemoriesTableTableManager
                 sourceRecordId: sourceRecordId,
                 confidence: confidence,
                 expiresAt: expiresAt,
+                topicKey: topicKey,
+                scope: scope,
+                aliases: aliases,
+                pinned: pinned,
+                supersededBy: supersededBy,
+                useCount: useCount,
+                lastUsedAt: lastUsedAt,
+                replacesId: replacesId,
+                replacesVersion: replacesVersion,
                 version: version,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
@@ -17628,6 +18241,15 @@ class $$LocalMemoriesTableTableManager
                 Value<String?> sourceRecordId = const Value.absent(),
                 required double confidence,
                 Value<int?> expiresAt = const Value.absent(),
+                Value<String?> topicKey = const Value.absent(),
+                Value<String> scope = const Value.absent(),
+                Value<String> aliases = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
+                Value<String?> supersededBy = const Value.absent(),
+                Value<int> useCount = const Value.absent(),
+                Value<int?> lastUsedAt = const Value.absent(),
+                Value<String?> replacesId = const Value.absent(),
+                Value<int?> replacesVersion = const Value.absent(),
                 required int version,
                 required int createdAt,
                 required int updatedAt,
@@ -17644,6 +18266,15 @@ class $$LocalMemoriesTableTableManager
                 sourceRecordId: sourceRecordId,
                 confidence: confidence,
                 expiresAt: expiresAt,
+                topicKey: topicKey,
+                scope: scope,
+                aliases: aliases,
+                pinned: pinned,
+                supersededBy: supersededBy,
+                useCount: useCount,
+                lastUsedAt: lastUsedAt,
+                replacesId: replacesId,
+                replacesVersion: replacesVersion,
                 version: version,
                 createdAt: createdAt,
                 updatedAt: updatedAt,

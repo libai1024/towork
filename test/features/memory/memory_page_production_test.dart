@@ -114,7 +114,14 @@ void main() {
 
   testWidgets('删除撤销改为重新记住：内容恢复且使用新 ID', (tester) async {
     final fake = FakeMemoryPersistence();
-    await fake.remember(content: '用户常驻上海', kindId: 'fact');
+    await fake.remember(
+      content: '用户常驻上海',
+      kindId: 'fact',
+      pinned: true,
+      scope: 'category:work',
+      topicKey: 'home',
+      aliases: ['上海'],
+    );
     await fake.remember(content: '另一条事实', kindId: 'fact');
     await pumpProduction(tester, fake);
 
@@ -137,6 +144,11 @@ void main() {
 
     final restored = await fake.list();
     expect(restored, hasLength(2));
+    final again = restored.singleWhere((e) => e.content == '用户常驻上海');
+    expect(again.scope, 'category:work');
+    expect(again.topicKey, 'home');
+    expect(again.aliases, ['上海']);
+    expect(again.pinned, isTrue);
     expect(restored.map((r) => r.content), contains('用户常驻上海'));
     // 生产撤销走 addManual，恢复的是内容而非原 ID。
     expect(restored.any((r) => r.id == 'fake_mem_0'), isFalse);

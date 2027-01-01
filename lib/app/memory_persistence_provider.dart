@@ -38,7 +38,7 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
     return MemoryEntry(
       id: record.id,
       content: record.content,
-      type: kind?.semanticType ?? MemoryType.fact,
+      type: MemoryKind.resolve(record.kindId)?.semanticType ?? MemoryType.fact,
       customTypeId: kind == null ? record.kindId : null,
       source: record.source == MemoryPersistSource.ai
           ? MemorySource.ai
@@ -55,6 +55,14 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
       sourceTarget: record.sourceTarget,
       confidence: record.confidence,
       expiresAt: record.expiresAt,
+      topicKey: record.topicKey,
+      scope: record.scope,
+      aliases: record.aliases,
+      pinned: record.pinned,
+      useCount: record.useCount,
+      lastUsedAt: record.lastUsedAt,
+      supersededBy: record.supersededBy,
+      correction: record.replaces != null,
       version: record.version,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
@@ -80,6 +88,10 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
     DateTime? occurredAt,
     List<MemoryEntityRef> entities = const [],
     DateTime? expiresAt,
+    String? topicKey,
+    String scope = 'global',
+    List<String> aliases = const [],
+    bool pinned = false,
   }) async {
     final kindId = customTypeId ?? type.name;
     final write = await _persistence.remember(
@@ -88,6 +100,10 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
       occurredAt: occurredAt,
       entities: entities,
       expiresAt: expiresAt,
+      topicKey: topicKey,
+      scope: scope,
+      aliases: aliases,
+      pinned: pinned,
     );
     await load();
     return state.firstWhere((e) => e.id == write.memoryId);
@@ -100,7 +116,8 @@ class MemoryVaultController extends StateNotifier<List<MemoryEntry>> {
       kindId: _kindId(entry),
       occurredAt: entry.occurredAt,
       expiresAt: entry.expiresAt,
-      expectedVersion: _versions[entry.id] ?? entry.version,
+      pinned: entry.pinned,
+      expectedVersion: entry.version,
     );
     await load();
   }

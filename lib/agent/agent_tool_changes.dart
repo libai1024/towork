@@ -68,6 +68,7 @@ class AgentToolChanges {
   static bool isWrite(JsonObject call) =>
       call['mutation'] != null ||
       call['mutations'] != null ||
+      call['memory_intent'] != null ||
       call['report_intent'] != null;
 
   static List<WorkspaceMutation> mutations(JsonObject call) {
