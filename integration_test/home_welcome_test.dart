@@ -109,12 +109,9 @@ void main() {
       expect(glyph.overlaps(words), isFalse);
       expect(words.bottom, lessThan(tester.getTopLeft(composer).dy));
       expect(find.byKey(const ValueKey('voice-input')), findsOneWidget);
-      if (scene == 'white' &&
-          words.width + glyph.width + 12 <=
-              tester.view.physicalSize.width / tester.view.devicePixelRatio -
-                  40) {
-        expect((glyph.center.dy - words.center.dy).abs(), lessThan(1));
-        expect(glyph.right, lessThan(words.left));
+      if (Platform.isAndroid || Platform.isIOS) {
+        expect(glyph.bottom, lessThan(words.top));
+        expect(glyph.center.dx, closeTo(words.center.dx, 1));
       }
       final boundary =
           key.currentContext!.findRenderObject()! as RenderRepaintBoundary;

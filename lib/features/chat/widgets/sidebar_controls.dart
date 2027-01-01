@@ -133,13 +133,21 @@ class SidebarHeader extends StatelessWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  AppAvatar(
-                                    nickname: user.displayName(
-                                      context.strings.defaultNickname,
+                                  // On narrow phones reserve the space for
+                                  // the name and the separate plan action.
+                                  if (bounds.maxWidth >=
+                                      MediaQuery.textScalerOf(context)
+                                                  .scale(16) *
+                                              5 +
+                                          100) ...[
+                                    AppAvatar(
+                                      nickname: user.displayName(
+                                        context.strings.defaultNickname,
+                                      ),
+                                      size: 30,
                                     ),
-                                    size: 30,
-                                  ),
-                                  const SizedBox(width: 7),
+                                    const SizedBox(width: 7),
+                                  ],
                                   Flexible(
                                     child: Text(
                                       user.displayName(

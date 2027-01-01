@@ -288,6 +288,11 @@ class _TrendCardState extends State<TrendCard> {
                 Text(l.trendCompletionBasis, style: caption),
               ] else
                 Text(l.trendNoRate, style: caption),
+              if (trend.unknownCancellations > 0)
+                Text(
+                  l.reportMissingHistory(trend.unknownCancellations),
+                  style: caption,
+                ),
             ],
           ),
         ),

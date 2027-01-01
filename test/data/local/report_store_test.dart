@@ -1,10 +1,14 @@
 import 'dart:io';
+import 'dart:ui' show Color;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
+import 'package:towork/app/category_color.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/report_snapshot_builder.dart';
 import 'package:towork/data/local/report_store.dart';
+import 'package:towork/data/local/workspace_model_codec.dart';
+import 'package:towork/domain/models/models.dart';
 import 'package:towork/domain/reports/report_documents.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
 
@@ -13,9 +17,12 @@ WorkspaceEntity _todo(
   String status = 'pending',
   DateTime? completedAt,
   DateTime? dueAt,
+  DateTime? cancelledAt,
+  DateTime? deletedAt,
   String? categoryId,
   DateTime? createdAt,
   String? seriesId,
+  String? rule,
 }) => WorkspaceEntity(
   kind: WorkspaceEntityKind.todo,
   id: id,
@@ -28,7 +35,7 @@ WorkspaceEntity _todo(
     'due_at': dueAt?.toUtc().toIso8601String(),
     'remind_at': null,
     'remind_rules': <Object?>[],
-    'repeat_rule': null,
+    'repeat_rule': rule,
     'repeat_timezone': null,
     'series_id': seriesId,
     'occurrence_key': null,
@@ -39,13 +46,190 @@ WorkspaceEntity _todo(
     'source_message_id': null,
     'tags': <Object?>[],
     'sort_order': 0,
+    if (cancelledAt != null)
+      'cancelled_at': cancelledAt.toUtc().toIso8601String(),
     'completed_at': completedAt?.toUtc().toIso8601String(),
   },
   createdAt: createdAt ?? DateTime.utc(2026, 9, 20),
+  deletedAt: deletedAt,
   updatedAt: DateTime.utc(2026, 9, 20),
 );
 
+ReportMetrics _month(int month, List<WorkspaceEntity> items) =>
+    ReportSnapshotBuilder.build(
+      snapshot: WorkspaceSnapshot(items),
+      nickname: '林',
+      startAt: DateTime.utc(2026, month).microsecondsSinceEpoch,
+      endAt: DateTime.utc(2026, month + 1).microsecondsSinceEpoch,
+      previousStartAt: DateTime.utc(2026, month - 1).microsecondsSinceEpoch,
+      categoryIds: items
+          .where((e) => e.kind == WorkspaceEntityKind.category)
+          .map((e) => e.id),
+    );
+
 void main() {
+  test('月度固定事项按到期月份归属，按周统计首尾截断且不重复', () {
+    final m = _month(11, [
+      for (final day in [1, 30, 31])
+        _todo(
+          '账单$day',
+          seriesId: 'rent',
+          rule: 'FREQ=MONTHLY;BYMONTHDAY=1',
+          dueAt: DateTime.utc(2026, 11, day),
+          status: day == 1 ? 'done' : 'pending',
+          completedAt: day == 1 ? DateTime.utc(2026, 11, 1) : null,
+        ),
+      _todo(
+        '周会',
+        seriesId: 'weekly',
+        rule: 'FREQ=WEEKLY',
+        dueAt: DateTime.utc(2026, 11, 9),
+      ),
+    ]);
+    expect(m.routines.single.completed, 1);
+    expect(m.routines.single.total, 2);
+    expect(m.weeks.first.label, '11/1–11/1');
+    expect(m.weeks.last.label, '11/30–11/30');
+    expect(m.weeks.fold(0, (n, x) => n + x.created), m.created);
+    expect(m.weeks.fold(0, (n, x) => n + x.completed), m.completed);
+    expect(ReportMetrics.fromJson(m.toJson()).toJson(), m.toJson());
+  });
+
+  test('B3 later completions do not rewrite November', () {
+    final items = [
+      for (var i = 0; i < 10; i++)
+        _todo(
+          'task$i',
+          status: 'done',
+          createdAt: DateTime.utc(2026, 11),
+          dueAt: DateTime.utc(2026, 11, 10),
+          completedAt: DateTime.utc(2026, i < 5 ? 11 : 12, 3),
+        ),
+    ];
+    final november = _month(11, items);
+    expect(november.completion.value, 50);
+    expect(november.completion.numerator, 5);
+    expect(november.completion.denominator, 10);
+    expect(november.overdueAtEnd, 5);
+    final december = _month(12, items);
+    expect(december.completed, 5);
+    expect(december.previousCompletion?.value, 50);
+    expect(december.completion.value, isNull);
+  });
+
+  test('B4 future slots do not dilute December or inflate new tasks', () {
+    final december = _month(12, [
+      for (var i = 0; i < 36; i++)
+        _todo(
+          'slot$i',
+          status: 'done',
+          seriesId: i < 31 ? 'daily' : 'month$i',
+          createdAt: DateTime.utc(2026, 11),
+          dueAt: DateTime.utc(2026, 12, i % 31 + 1),
+          completedAt: DateTime.utc(2026, 12, i % 31 + 1),
+        ),
+      for (var i = 1; i <= 90; i++)
+        _todo(
+          'future$i',
+          seriesId: 'daily',
+          createdAt: DateTime.utc(2026, 12, 31),
+          dueAt: DateTime.utc(2027, 1, i),
+        ),
+    ]);
+    expect(december.completion.denominator, 36);
+    expect(december.completion.numerator, 36);
+    expect(december.created, 36);
+    expect(december.completed, 36);
+    expect(december.openAtEnd, 0);
+    expect(december.byCategory.single.created, 36);
+  });
+
+  test('end is exclusive for cancellation and completion, no deadline and tombstones', () {
+    final end = DateTime.utc(2026, 12);
+    final day = end.subtract(const Duration(days: 1));
+    final todos = [
+      _todo('before', status: 'cancelled', dueAt: day, cancelledAt: day),
+      _todo('at', status: 'cancelled', dueAt: day, cancelledAt: end),
+      _todo('next', status: 'done', dueAt: day, completedAt: end),
+      _todo('undated', status: 'done', completedAt: day, createdAt: day),
+      _todo(
+        'deleted',
+        status: 'done',
+        completedAt: day,
+        dueAt: day,
+        deletedAt: end,
+      ),
+    ];
+    final m = _month(11, todos);
+    expect((m.completed, m.cancelledInWindow, m.carried), (1, 1, 2));
+    expect((m.completion.numerator, m.completion.denominator), (0, 2));
+    final next = _month(12, todos);
+    expect((next.completed, next.cancelledInWindow, next.carried), (1, 1, 0));
+    final single = _month(11, [todos[3]]);
+    expect((single.created, single.completed, single.carried), (1, 1, 0));
+    expect(single.completion.value, isNull);
+    expect(single.changePoints, isNull);
+  });
+
+  test(
+    'an early completion counts by due date, missing evidence is explicit',
+    () {
+      final nov = DateTime.utc(2026, 11);
+      final m = _month(11, [
+        _todo(
+          'early',
+          status: 'done',
+          completedAt: DateTime.utc(2026, 10, 30),
+          dueAt: nov,
+        ),
+        _todo('lost', status: 'cancelled', dueAt: nov),
+        _todo('later', status: 'pending', dueAt: DateTime.utc(2026, 12)),
+      ]);
+      expect((m.unknownCancellations, m.cancelledInWindow), (1, 0));
+      expect((m.completed, m.openAtEnd, m.carried), (0, 1, 0));
+      expect(m.completion.value, 100);
+      expect(ReportMetrics.fromJson(m.toJson()).toJson(), m.toJson());
+    },
+  );
+
+  test('v1 digest and label survive reads, mixed versions suppress change', () {
+    final v2 = _month(11, [
+      _todo('prev', dueAt: DateTime.utc(2026, 10)),
+      _todo(
+        'next',
+        status: 'done',
+        completedAt: DateTime.utc(2026, 11),
+        dueAt: DateTime.utc(2026, 11),
+      ),
+    ]).toJson();
+    final decoded = ReportMetrics.fromJson(v2);
+    expect(decoded.metricsVersion, 2);
+    expect(decoded.completion.label, startsWith('v2'));
+    expect(decoded.changePoints, 100);
+    expect(decoded.toJson(), v2);
+    expect(
+      ReportMetrics.fromJson({...v2, 'previous_metrics_version': 1})
+          .changePoints,
+      isNull,
+    );
+    final legacy = <String, Object?>{
+      'created': 3,
+      'completed': 2,
+      'cancelled_in_window': 1,
+      'open_at_end': 3,
+      'overdue_at_end': 2,
+      'by_category': <Object?>[],
+      'nickname': '旧称',
+      'completion': {'numerator': 2, 'denominator': 5, 'label': '原口径'},
+      'data_rows_total': 0,
+      'data_rows_created': 0,
+    };
+    final old = ReportMetrics.fromJson(legacy);
+    expect(old.metricsVersion, 1);
+    expect(old.toJson(), legacy);
+    expect(reportSnapshotId(old.toJson()), reportSnapshotId(legacy));
+  });
+
   // 周：2026-09-14 00:00 UTC → 09-21 00:00 UTC（Asia/Shanghai 日历周由调用方换算）。
   final start = DateTime.utc(2026, 9, 14).microsecondsSinceEpoch;
   final end = DateTime.utc(2026, 9, 21).microsecondsSinceEpoch;
@@ -56,6 +240,7 @@ void main() {
       // 周内创建、周内完成。
       _todo(
         'done_in',
+        dueAt: DateTime.utc(2026, 9, 16),
         status: 'done',
         completedAt: DateTime.utc(2026, 9, 16),
         createdAt: DateTime.utc(2026, 9, 15),
@@ -64,6 +249,7 @@ void main() {
       // 重复实例：同样按实例计入完成。
       _todo(
         'repeat_instance',
+        dueAt: DateTime.utc(2026, 9, 17),
         status: 'done',
         completedAt: DateTime.utc(2026, 9, 17),
         createdAt: DateTime.utc(2026, 9, 14),
@@ -77,9 +263,9 @@ void main() {
         completedAt: DateTime.utc(2026, 9, 10),
         createdAt: DateTime.utc(2026, 9, 8),
       ),
-      // 周内创建、期末仍未完成 → 分母 +1。
+      // 周内创建、无截止，只计未完成。
       _todo('open_new', createdAt: DateTime.utc(2026, 9, 18)),
-      // 周前创建、期末未完成且已逾期 → 分母 +1、逾期 +1。
+      // 周前创建并到期，只计结转。
       _todo(
         'overdue_old',
         createdAt: DateTime.utc(2026, 9, 10),
@@ -88,6 +274,7 @@ void main() {
       // 周内取消：不计完成；取消也不占分母。
       _todo(
         'cancelled',
+        cancelledAt: DateTime.utc(2026, 9, 18),
         status: 'cancelled',
         createdAt: DateTime.utc(2026, 9, 15),
       ),
@@ -134,9 +321,9 @@ void main() {
     expect(metrics.openAtEnd, 2, reason: 'open_new + overdue_old');
     expect(metrics.overdueAtEnd, 1);
     expect(metrics.completion.numerator, 2);
-    expect(metrics.completion.denominator, 4);
-    expect(metrics.completion.value, 50.0);
-    expect(metrics.completion.label, contains('取消不计完成'));
+    expect(metrics.completion.denominator, 2);
+    expect(metrics.completion.value, 100.0);
+    expect(metrics.completion.label, contains('期末前未取消'));
     expect(metrics.previousCompleted, 1, reason: '上周完成 done_before');
     final work = metrics.byCategory.singleWhere((c) => c.id == 'cat_work');
     expect(work.name, '工作');
@@ -257,7 +444,7 @@ void main() {
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      13,
+      db.schemaVersion,
     );
     expect((await db.loadOrCreateProfile()).nickname, '保留姓名');
     await db.close();
@@ -275,5 +462,51 @@ void main() {
     expect(raw.select('PRAGMA user_version').single['user_version'], 11);
     raw.close();
     await dir.delete(recursive: true);
+  });
+
+  test('legacy ARGB category values stay identical across workspace codec, report metrics and UI Color', () async {
+    const legacyArgb = 0xFF4A6B76;
+    final createdAt = DateTime.utc(2026, 11, 2);
+    final categoryEntity = WorkspaceEntity(
+      kind: WorkspaceEntityKind.category,
+      id: 'cat_legacy',
+      version: 1,
+      data: const {
+        'name': '历史档案',
+        'color_value': legacyArgb,
+        'icon_key': 'archive',
+        'parent_id': null,
+        'sort_order': 0,
+        'archived': false,
+      },
+      createdAt: createdAt,
+      updatedAt: createdAt,
+    );
+    final decodedCategory = workspaceCategory(categoryEntity);
+    expect(decodedCategory.colorValue, legacyArgb);
+    expect(decodedCategory.color, const Color(legacyArgb));
+    expect(categoryWorkspaceData(decodedCategory)['color_value'], legacyArgb);
+
+    final metrics = _month(11, [
+      categoryEntity,
+      _todo(
+        'archived_item',
+        status: 'done',
+        categoryId: 'cat_legacy',
+        createdAt: DateTime.utc(2026, 11, 5),
+        dueAt: DateTime.utc(2026, 11, 10),
+        completedAt: DateTime.utc(2026, 11, 8),
+      ),
+    ]);
+    final metric = metrics.byCategory.singleWhere(
+      (item) => item.id == 'cat_legacy',
+    );
+    expect(metric.colorValue, legacyArgb);
+    final ref = ReportCategoryRef(
+      id: decodedCategory.id,
+      name: decodedCategory.name,
+      colorValue: decodedCategory.colorValue,
+    );
+    expect(ref.color, Color(metric.colorValue));
   });
 }

@@ -13,18 +13,20 @@ import '../../../domain/models/models.dart';
 import 'memory_dates.dart';
 import 'memory_kind_label.dart';
 
-/// 编辑/手动新增弹层结果（08-memory.md §5.4、§8.4：仅 content/type/expiresAt 可改）。
+/// 编辑/手动新增弹层结果（08-memory.md §5.4、§8.4、FC4 D4）。
 class MemoryDraft {
   const MemoryDraft({
     required this.content,
     required this.type,
     this.customTypeId,
+    this.occurredAt,
     this.expiresAt,
   });
 
   final String content;
   final MemoryType type;
   final String? customTypeId;
+  final DateTime? occurredAt;
   final DateTime? expiresAt;
 }
 
@@ -83,6 +85,7 @@ class _MemoryEditFormState extends ConsumerState<_MemoryEditForm> {
   late final MemoryType _initialType =
       _initialKind.semanticType ?? widget.existing?.type ?? MemoryType.fact;
   late MemoryType _type = _initialType;
+  late DateTime? _occurredAt = widget.existing?.occurredAt;
   late DateTime? _expiresAt = widget.existing?.expiresAt;
   bool _saving = false;
 
@@ -125,10 +128,30 @@ class _MemoryEditFormState extends ConsumerState<_MemoryEditForm> {
     setState(() => _expiresAt = picked);
   }
 
+  Future<void> _pickOccurredDate() async {
+    final now = ref.read(workspaceNowProvider)().toLocal();
+    final current = _occurredAt?.toLocal();
+    final initial = current == null ? dayOnly(now) : dayOnly(current);
+    final first = DateTime(1970, 1, 1);
+    final limit = DateTime(now.year + 5, 12, 31);
+    final picked = await showDatePicker(
+      context: context,
+      currentDate: now,
+      initialDate: initial.isBefore(first)
+          ? first
+          : (initial.isAfter(limit) ? limit : initial),
+      firstDate: first,
+      lastDate: initial.isAfter(limit) ? initial : limit,
+    );
+    if (!mounted || picked == null) return;
+    setState(() => _occurredAt = picked);
+  }
+
   MemoryDraft get _draft => MemoryDraft(
     content: _controller.text.trim(),
     type: _type,
     customTypeId: _kind.isBuiltIn ? null : _kind.id,
+    occurredAt: _occurredAt,
     expiresAt: _expiresAt,
   );
 
@@ -167,6 +190,7 @@ class _MemoryEditFormState extends ConsumerState<_MemoryEditForm> {
           _controller.text != (widget.existing?.content ?? '') ||
           _kind != _initialKind ||
           _type != _initialType ||
+          _occurredAt != widget.existing?.occurredAt ||
           _expiresAt != widget.existing?.expiresAt,
       onCommit: _submit,
       tools: [
@@ -188,6 +212,37 @@ class _MemoryEditFormState extends ConsumerState<_MemoryEditForm> {
                 _kind = next;
                 _type = next.semanticType ?? _type;
               });
+            }
+          },
+        ),
+        SheetChoice(
+          icon: LucideIcons.clock,
+          label: context.strings.memoryOccurredAtLabel,
+          value: _occurredAt == null
+              ? context.strings.memoryOccurredUnknown
+              : memoryDate(context.strings, _occurredAt!),
+          onOpen: (anchor) async {
+            final custom = await showWorkspaceActionMenu<bool>(
+              anchor,
+              selected: _occurredAt != null,
+              items: [
+                (
+                  value: false,
+                  label: context.strings.memoryOccurredUnknown,
+                  icon: LucideIcons.circleHelp,
+                ),
+                (
+                  value: true,
+                  label: context.strings.customDate,
+                  icon: LucideIcons.calendar,
+                ),
+              ],
+            );
+            if (custom == null || !mounted) return;
+            if (custom) {
+              await _pickOccurredDate();
+            } else {
+              setState(() => _occurredAt = null);
             }
           },
         ),

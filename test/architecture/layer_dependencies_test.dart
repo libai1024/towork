@@ -4,41 +4,98 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'source_rules.dart';
 
+List<String> _checkSourceSnippet(
+  String source,
+  String content, {
+  Set<String> existingTargets = const {},
+}) {
+  final violations = <String>[];
+  final partTargets = partDirectives(content).toSet();
+  for (final directive in localDirectives(content)) {
+    if (directive.contains(':') && !directive.startsWith('package:towork/')) {
+      final problem = externalDependencyViolation(source, directive);
+      if (problem != null) violations.add('$source -> $directive: $problem');
+      continue;
+    }
+    final target = directive.startsWith('package:towork/')
+        ? directive.substring('package:towork/'.length)
+        : Uri.parse('file:///lib/$source')
+              .resolve(directive)
+              .path
+              .substring('/lib/'.length);
+    if (!existingTargets.contains(target)) {
+      violations.add('$source -> $directive: use an existing path inside lib');
+      continue;
+    }
+    final layerProblem = dependencyViolation(source, target);
+    if (layerProblem != null) {
+      violations.add('$source -> $target: $layerProblem');
+    }
+    if (partTargets.contains(directive)) {
+      final partProblem = handwrittenPartViolation(source, target);
+      if (partProblem != null) {
+        violations.add('$source -> $target: $partProblem');
+      }
+    }
+  }
+  if (hasPartOfDirective(content)) {
+    final partOfProblem = handwrittenPartOfViolation(source, content: content);
+    if (partOfProblem != null) violations.add('$source: $partOfProblem');
+  }
+  return violations;
+}
+
 void main() {
-  test(
-    'dependency direction and mock composition boundaries stay enforced',
-    () {
-      final root = Directory.current.uri.resolve('lib/');
-      final violations = <String>[];
-      for (final file in Directory.fromUri(
-        root,
-      ).listSync(recursive: true).whereType<File>()) {
-        if (!file.path.endsWith('.dart')) continue;
-        final source = file.uri.path.substring(root.path.length);
-        for (final import in localDirectives(file.readAsStringSync())) {
-          if (import.contains(':') && !import.startsWith('package:towork/')) {
-            final problem = externalDependencyViolation(source, import);
-            if (problem != null) violations.add('$source -> $import: $problem');
-            continue;
+  test('dependency direction, zero domain exemptions and handwritten part baseline stay enforced', () {
+    final root = Directory.current.uri.resolve('lib/');
+    final violations = <String>[];
+    for (final file in Directory.fromUri(
+      root,
+    ).listSync(recursive: true).whereType<File>()) {
+      if (!file.path.endsWith('.dart')) continue;
+      final source = file.uri.path.substring(root.path.length);
+      final content = file.readAsStringSync();
+      final declaredParts = partDirectives(content).toSet();
+      for (final import in localDirectives(content)) {
+        if (import.contains(':') && !import.startsWith('package:towork/')) {
+          final problem = externalDependencyViolation(source, import);
+          if (problem != null) violations.add('$source -> $import: $problem');
+          continue;
+        }
+        final targetUri = import.startsWith('package:towork/')
+            ? root.resolve(import.substring('package:towork/'.length))
+            : file.uri.resolve(import);
+        final targetFile = File.fromUri(targetUri);
+        if (!targetUri.path.startsWith(root.path) || !targetFile.existsSync()) {
+          violations.add('$source -> $import: use an existing path inside lib');
+          continue;
+        }
+        final target = targetUri.path.substring(root.path.length);
+        final problem = dependencyViolation(source, target);
+        if (problem != null) violations.add('$source -> $target: $problem');
+        if (declaredParts.contains(import)) {
+          final partProblem = handwrittenPartViolation(
+            source,
+            target,
+            targetContent: targetFile.readAsStringSync(),
+          );
+          if (partProblem != null) {
+            violations.add('$source -> $target: $partProblem');
           }
-          final targetUri = import.startsWith('package:towork/')
-              ? root.resolve(import.substring('package:towork/'.length))
-              : file.uri.resolve(import);
-          if (!targetUri.path.startsWith(root.path) ||
-              !File.fromUri(targetUri).existsSync()) {
-            violations.add(
-              '$source -> $import: use an existing path inside lib',
-            );
-            continue;
-          }
-          final target = targetUri.path.substring(root.path.length);
-          final problem = dependencyViolation(source, target);
-          if (problem != null) violations.add('$source -> $target: $problem');
         }
       }
-      expect(violations, isEmpty, reason: violations.join('\n'));
-    },
-  );
+      if (hasPartOfDirective(content)) {
+        final partOfProblem = handwrittenPartOfViolation(
+          source,
+          content: content,
+        );
+        if (partOfProblem != null) {
+          violations.add('$source: $partOfProblem');
+        }
+      }
+    }
+    expect(violations, isEmpty, reason: violations.join('\n'));
+  });
 
   test('guard rejects reverse, cross-feature and indirect re-export edges', () {
     for (final (source, target) in [
@@ -75,10 +132,14 @@ void main() {
     );
   });
 
-  test('domain and Agent cannot acquire host or persistence packages', () {
+  test('domain and Agent reject host, UI and state frameworks with zero legacy exemptions', () {
     for (final uri in [
       'dart:ui',
       'dart:io',
+      'package:flutter/foundation.dart',
+      'package:flutter/material.dart',
+      'package:flutter/widgets.dart',
+      'package:flutter_riverpod/flutter_riverpod.dart',
       'package:drift/drift.dart',
       'package:path_provider/path_provider.dart',
     ]) {
@@ -91,16 +152,134 @@ void main() {
         isNotNull,
       );
     }
+    for (final (migratedFile, formerExemption) in [
+      ('domain/models/category.dart', 'dart:ui'),
+      ('domain/models/report.dart', 'dart:ui'),
+      (
+        'domain/repositories/category_store.dart',
+        'package:flutter/material.dart',
+      ),
+      (
+        'domain/repositories/data_table_store.dart',
+        'package:flutter_riverpod/flutter_riverpod.dart',
+      ),
+      (
+        'domain/repositories/list_store.dart',
+        'package:flutter/foundation.dart',
+      ),
+      (
+        'domain/repositories/list_store.dart',
+        'package:flutter_riverpod/flutter_riverpod.dart',
+      ),
+      (
+        'domain/repositories/quota_store.dart',
+        'package:flutter_riverpod/flutter_riverpod.dart',
+      ),
+    ]) {
+      expect(
+        externalDependencyViolation(migratedFile, formerExemption),
+        isNotNull,
+        reason: '$migratedFile must not re-acquire $formerExemption',
+      );
+    }
     expect(
-      externalDependencyViolation('domain/models/category.dart', 'dart:ui'),
+      externalDependencyViolation(
+        'domain/repositories/list_store.dart',
+        'dart:collection',
+      ),
       isNull,
     );
     expect(
       externalDependencyViolation(
-        'domain/models/category.dart',
-        'package:flutter/widgets.dart',
+        'domain/reports/report_documents.dart',
+        'package:crypto/crypto.dart',
       ),
-      isNotNull,
+      isNull,
+    );
+  });
+
+  test('indirect exports and conditional framework imports in migrated domain files report exact paths', () {
+    final exportViolations = _checkSourceSnippet(
+      'domain/models/category.dart',
+      "export 'package:flutter/widgets.dart';",
+    );
+    expect(exportViolations, [
+      contains('domain/models/category.dart -> package:flutter/widgets.dart:'),
+    ]);
+
+    final conditionalViolations = _checkSourceSnippet(
+      'domain/repositories/list_store.dart',
+      '''
+import 'pure_store.dart'
+    if (dart.library.ui) 'package:flutter_riverpod/flutter_riverpod.dart';
+''',
+      existingTargets: const {'domain/repositories/pure_store.dart'},
+    );
+    expect(conditionalViolations, [
+      contains(
+        'domain/repositories/list_store.dart -> package:flutter_riverpod/flutter_riverpod.dart:',
+      ),
+    ]);
+
+    final pureContractViolations = _checkSourceSnippet(
+      'domain/repositories/list_store.dart',
+      '''
+import 'dart:collection';
+import 'package:crypto/crypto.dart';
+import 'pure_store.dart';
+''',
+      existingTargets: const {'domain/repositories/pure_store.dart'},
+    );
+    expect(pureContractViolations, isEmpty);
+  });
+
+  test('new handwritten part splits fail with path while generated parts and independent libraries pass', () {
+    final newPartViolations = _checkSourceSnippet(
+      'domain/workspace/rule_owner.dart',
+      "part 'rule_part.dart';",
+      existingTargets: const {'domain/workspace/rule_part.dart'},
+    );
+    expect(newPartViolations, [
+      contains(
+        'domain/workspace/rule_owner.dart -> domain/workspace/rule_part.dart:',
+      ),
+    ]);
+
+    final newPartOfViolations = _checkSourceSnippet(
+      'domain/workspace/rule_part.dart',
+      "part of 'rule_owner.dart';",
+    );
+    expect(newPartOfViolations, [contains('domain/workspace/rule_part.dart:')]);
+
+    final generatedOwnerViolations = _checkSourceSnippet(
+      'data/local/new_table.dart',
+      "part 'new_table.g.dart';",
+      existingTargets: const {'data/local/new_table.g.dart'},
+    );
+    expect(generatedOwnerViolations, isEmpty);
+
+    final generatedPartViolations = _checkSourceSnippet(
+      'data/local/new_table.g.dart',
+      "part of 'new_table.dart';",
+    );
+    expect(generatedPartViolations, isEmpty);
+
+    final independentLibraryViolations = _checkSourceSnippet(
+      'app/store_providers.dart',
+      '''
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../domain/repositories/list_store.dart';
+''',
+      existingTargets: const {'domain/repositories/list_store.dart'},
+    );
+    expect(independentLibraryViolations, isEmpty);
+
+    expect(
+      handwrittenPartViolation(
+        'app/chat/chat_view_model.dart',
+        'app/chat/chat_generation_state.dart',
+      ),
+      isNull,
     );
   });
 

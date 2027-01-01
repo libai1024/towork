@@ -132,11 +132,14 @@ class _HomeSample extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const HomeWorkMark(width: 34),
+                      const HomeWorkMark(width: 37),
                       const SizedBox(width: 12),
                       Text(
                         context.strings.homePrompt,
-                        style: AppTextStyles.homeGreeting.copyWith(color: ink),
+                        style: AppTextStyles.homeGreeting.copyWith(
+                          fontSize: 28,
+                          color: ink,
+                        ),
                       ),
                     ],
                   ),

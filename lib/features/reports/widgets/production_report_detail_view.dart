@@ -14,16 +14,17 @@ import '../../../core/widgets/workspace_nav_bar.dart';
 import '../../../domain/reports/report_documents.dart';
 import '../../../domain/settings/model_settings.dart';
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_radii.dart';
 import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
 import '../report_production.dart';
 import '../report_summary_activity.dart';
 import 'report_layout.dart';
+import 'report_version_controls.dart';
+import 'report_carry_view.dart';
 import 'report_poster.dart';
 import 'production_report_summary.dart';
-
-part 'report_stat_card.dart';
+import 'report_stat_card.dart';
+import 'report_statistics.dart';
 
 /// 报告详情的生产分支：读取 SQLite 归档的冻结快照渲染数字，
 /// 总结仅在用户主动点击时调用模型。演示模式不构建本视图。
@@ -40,6 +41,43 @@ class ProductionReportDetailView extends ConsumerStatefulWidget {
 class _ProductionReportDetailViewState
     extends ConsumerState<ProductionReportDetailView> {
   ReportModelTarget? _preparing;
+  ReportDocument? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshDraft(widget.reportId);
+  }
+
+  @override
+  void didUpdateWidget(ProductionReportDetailView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reportId != widget.reportId) {
+      _selected = null;
+      _refreshDraft(widget.reportId);
+    }
+  }
+
+  Future<void> _refreshDraft(String id) async {
+    try {
+      final service = await ref.read(reportGenerationProvider.future);
+      if (!mounted || id != widget.reportId || service == null) return;
+      await service.reopen(id);
+    } on Object {
+      if (mounted &&
+          id == widget.reportId &&
+          ref.read(productionReportProvider(id)).valueOrNull?.isDraft == true) {
+        AppToast.show(
+          context,
+          message: context.strings.reportGenerationFailedTryAgain,
+          actionLabel: context.strings.retry,
+          onAction: () {
+            if (mounted) _refreshDraft(id);
+          },
+        );
+      }
+    }
+  }
 
   Future<void> _summarize(
     ReportDocument report,
@@ -148,14 +186,24 @@ class _ProductionReportDetailViewState
     ],
   );
 
-  Widget _buildContent(AppColors c, ReportDocument report) {
+  Widget _buildContent(AppColors c, ReportDocument latest) {
+    final report = _selected ?? latest;
     final m = report.metrics;
+    final weekly = report.kind == ReportPeriodKind.weekly;
+    final readOnly = _selected != null || !latest.isCurrent;
+    final monthly =
+        report.kind == ReportPeriodKind.monthly && m.weeks.isNotEmpty;
     final activity = ref.watch(
       reportSummaryActivities.select((runs) => runs[report.id]),
     );
     return Column(
       children: [
-        WorkspaceNavBar(title: productionNavTitle(report), onBack: _back),
+        WorkspaceNavBar(
+          title: weekly
+              ? productionNavTitle(report)
+              : productionKindLabel(report),
+          onBack: _back,
+        ),
         Expanded(
           child: ListView(
             key: const ValueKey('production-report-detail'),
@@ -166,276 +214,185 @@ class _ProductionReportDetailViewState
               AppSpacing.xxl,
             ),
             children: [
-              Text(
-                '${productionKindLabel(report)} ${productionRangeLabel(report)} '
-                '${report.timezone}',
-                style: AppTextStyles.footnote.copyWith(color: c.labelTertiary),
+              Semantics(
+                header: true,
+                child: Text(
+                  weekly
+                      ? productionRangeLabel(report)
+                      : productionPeriodLabel(report),
+                  style: AppTextStyles.display.copyWith(
+                    color: c.labelPrimary,
+                    fontSize: 24,
+                  ),
+                ),
               ),
-              const SizedBox(height: AppSpacing.xxs),
+              const SizedBox(height: 4),
               Text(
-                productionPeriodLabel(report),
-                style: AppTextStyles.title1.copyWith(color: c.labelPrimary),
+                report.kind == ReportPeriodKind.monthly
+                    ? '${productionRangeLabel(report)}  ${report.timezone}'
+                    : report.timezone,
+                style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
               ),
-              const SizedBox(height: AppSpacing.md),
-              _completionCard(c, report),
-              const SizedBox(height: AppSpacing.xs),
-              ReportMetricsLayout(
-                cards: true,
-                children: [
-                  _StatCard(
-                    value: '${m.created}',
-                    label: context.strings.add,
-                    sub: context.strings.tasksCreatedDuringThePeriod,
-                  ),
-                  _StatCard(
-                    value: '${m.completed}',
-                    label: context.strings.complete,
-                  ),
-                  _StatCard(
-                    value: '${m.overdueAtEnd}',
-                    label: context.strings.overdueBuild,
-                    emphasized: m.overdueAtEnd > 0,
-                  ),
-                  _StatCard(
-                    value: '${m.openAtEnd}',
-                    label: context.strings.unfinishedAtPeriodEnd,
-                  ),
-                ],
+              ReportVersionControls(
+                latest: latest,
+                shown: report,
+                select: (doc) => setState(() => _selected = doc),
               ),
               const SizedBox(height: AppSpacing.sm),
+              if (monthly)
+                monthlyReportHeader(context, c, report)
+              else ...[
+                reportCompletionCard(c, report),
+                const SizedBox(height: AppSpacing.xs),
+                ReportMetricsLayout(
+                  cards: true,
+                  children: [
+                    ReportStatCard(
+                      value: '${m.created}',
+                      label: context.strings.add,
+                      sub: m.metricsVersion == 1
+                          ? context.strings.tasksCreatedDuringThePeriod
+                          : context.strings.reportNewTaskBasis,
+                    ),
+                    ReportStatCard(
+                      value: '${m.completed}',
+                      label: context.strings.complete,
+                    ),
+                    ReportStatCard(
+                      value: '${m.overdueAtEnd}',
+                      label: productionCarryTitle(m),
+                      sub: m.metricsVersion == 1
+                          ? null
+                          : context.strings.reportCarryBasis,
+                      emphasized: m.overdueAtEnd > 0,
+                    ),
+                    ReportStatCard(
+                      value: '${m.openAtEnd}',
+                      label: context.strings.unfinishedAtPeriodEnd,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              if (m.carryItems.isNotEmpty) ...[
+                Text(
+                  context.strings.reportCarryList,
+                  style: AppTextStyles.title3,
+                ),
+                if (!readOnly && !report.isDraft)
+                  Text(
+                    context.strings.reportCarryNotice,
+                    style: AppTextStyles.caption,
+                  ),
+                for (final item in m.carryItems)
+                  if (!readOnly)
+                    ReportCarryView(
+                      key: ValueKey('${report.metricsHash}/${item.id}'),
+                      item: item,
+                      endAt: report.endAt,
+                    )
+                  else
+                    Text(item.title),
+                const SizedBox(height: AppSpacing.sm),
+              ],
+              if (monthly) ...[
+                const SizedBox(height: AppSpacing.sm),
+                _section(
+                  c,
+                  title: context.strings.reportMonthlyRoutines,
+                  child: reportPlainCard(
+                    c,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (m.routines.isEmpty)
+                          Text(context.strings.reportNoRoutines),
+                        for (final item in m.routines)
+                          ReportPair(
+                            label: Text(item.title),
+                            value: Text('${item.completed}/${item.total}'),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _section(
+                  c,
+                  title: context.strings.reportWeekBreakdown,
+                  child: reportPlainCard(
+                    c,
+                    child: Column(
+                      children: [
+                        for (final w in m.weeks)
+                          ReportPair(
+                            label: Text(w.label),
+                            value: Text(
+                              context.strings.reportWeekFigures(
+                                w.created,
+                                w.completed,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               _section(
                 c,
                 title: context.strings.byCategory,
-                child: _categoryList(c, report),
+                child: reportCategoryList(context, c, report),
               ),
               const SizedBox(height: AppSpacing.sm),
               _section(
                 c,
                 title: context.strings.vsLastPeriod,
-                child: _compareList(c, report),
+                child: reportComparisonList(context, c, report),
               ),
               const SizedBox(height: AppSpacing.sm),
               _section(
                 c,
                 title: context.strings.dataRows,
-                child: _dataRowsCard(c, report),
+                child: reportDataRowsCard(context, c, report),
               ),
               const SizedBox(height: AppSpacing.sm),
-              ProductionReportSummary(
-                report: report,
-                pending: activity?.target ?? _preparing,
-                onStop: activity == null
-                    ? null
-                    : () {
-                        if (activity.stop()) {
-                          AppToast.show(
-                            context,
-                            message: context.strings.stopped,
-                          );
-                        }
-                      },
-                onGenerate: (target) => _summarize(report, target),
-              ),
+              if (readOnly) ...[
+                if (report.summary != null)
+                  _section(
+                    c,
+                    title: report.summaryStale
+                        ? context.strings.reportSummaryStale
+                        : context.strings.aiSummary,
+                    child: Text(report.summary!),
+                  ),
+              ] else
+                ProductionReportSummary(
+                  report: report,
+                  pending: activity?.target ?? _preparing,
+                  onStop: activity == null
+                      ? null
+                      : () {
+                          if (activity.stop()) {
+                            AppToast.show(
+                              context,
+                              message: context.strings.stopped,
+                            );
+                          }
+                        },
+                  onGenerate: (target) => _summarize(report, target),
+                ),
               const SizedBox(height: AppSpacing.sm),
               _section(
                 c,
-                title: context.strings.poster,
+                title: context.strings.reportOutput,
                 child: ReportPosterPanel(report: report),
               ),
             ],
           ),
         ),
       ],
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // 大数字卡
-  // ---------------------------------------------------------------------------
-
-  Widget _completionCard(AppColors c, ReportDocument report) {
-    final completion = report.metrics.completion;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: c.bgPrimary,
-        borderRadius: AppRadii.brLg,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ReportPair(
-            align: WrapAlignment.start,
-            label: Text(
-              productionCompletionLabel(report),
-              style: AppTextStyles.title1.copyWith(
-                color: completion.value == null
-                    ? c.labelQuaternary
-                    : c.labelPrimary,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            value: Text(
-              context.strings.completionRateCompletioncard(
-                productionCompletionFraction(report),
-              ),
-              style: AppTextStyles.body.copyWith(
-                color: c.labelPrimary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            completion.label,
-            style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // 分类分布 / 上期对比 / 数据行
-  // ---------------------------------------------------------------------------
-
-  Widget _categoryList(AppColors c, ReportDocument report) {
-    final byCategory = report.metrics.byCategory;
-    if (byCategory.isEmpty) {
-      return _plainCard(
-        c,
-        child: Text(
-          context.strings.noCategoryRecordsThisPeriod,
-          style: AppTextStyles.footnote.copyWith(color: c.labelTertiary),
-        ),
-      );
-    }
-    return _plainCard(
-      c,
-      child: Column(
-        children: [
-          for (var i = 0; i < byCategory.length; i++) ...[
-            if (i > 0) const SizedBox(height: AppSpacing.sm),
-            ReportPair(
-              leading: Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: Color(byCategory[i].colorValue),
-                  shape: BoxShape.circle,
-                ),
-              ),
-              label: Text(
-                byCategory[i].name,
-                style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
-              ),
-              value: Text(
-                context.strings.createdCompleted(
-                  byCategory[i].created,
-                  byCategory[i].completed,
-                ),
-                style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _compareList(AppColors c, ReportDocument report) {
-    final m = report.metrics;
-    final previousCompleted = m.previousCompleted;
-    final previousRate = m.previousCompletion?.value;
-    final currentRate = m.completion.value;
-    final rateText = previousRate == null || currentRate == null
-        ? context.strings.noPreviousCompletionRate
-        : '${context.strings.previousPeriod(_signed(currentRate - previousRate, 'pt'))}'
-              '${previousRate.round()}%）';
-    return _plainCard(
-      c,
-      child: Column(
-        children: [
-          _compareRow(
-            c,
-            icon: _trendIcon(
-              previousCompleted == null ? 0 : m.completed - previousCompleted,
-            ),
-            label: context.strings.complete,
-            text: previousCompleted == null
-                ? context.strings.noPreviousRecords
-                : '${context.strings.previousPeriod(_signed(m.completed - previousCompleted, context.strings.itemsComparelist))}'
-                      '${context.strings.itemsComparelist2(previousCompleted)}',
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          _compareRow(
-            c,
-            icon: previousRate == null || currentRate == null
-                ? LucideIcons.minus
-                : _trendIcon(currentRate - previousRate),
-            label: context.strings.completionRateBuildpie,
-            text: rateText,
-          ),
-        ],
-      ),
-    );
-  }
-
-  IconData _trendIcon(num delta) => delta > 0
-      ? LucideIcons.trendingUp
-      : delta < 0
-      ? LucideIcons.trendingDown
-      : LucideIcons.minus;
-
-  String _signed(num delta, String unit) {
-    final rounded = (delta * 10).round() / 10;
-    final text = rounded == rounded.roundToDouble()
-        ? rounded.toInt().toString()
-        : '$rounded';
-    return delta > 0
-        ? '+$text $unit'
-        : delta < 0
-        ? '$text $unit'
-        : '0 $unit';
-  }
-
-  Widget _compareRow(
-    AppColors c, {
-    required IconData icon,
-    required String label,
-    required String text,
-  }) {
-    return ReportPair(
-      leading: Icon(icon, size: 12, color: c.labelSecondary),
-      label: Text(
-        label,
-        style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
-      ),
-      value: Text(
-        text,
-        style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
-      ),
-    );
-  }
-
-  Widget _dataRowsCard(AppColors c, ReportDocument report) {
-    final m = report.metrics;
-    return _plainCard(
-      c,
-      child: ReportPair(
-        label: Text(
-          context.strings.totalRows(m.dataRowsTotal),
-          style: AppTextStyles.footnote.copyWith(color: c.labelPrimary),
-        ),
-        value: Text(
-          context.strings.rowsAddedThisPeriod(m.dataRowsCreated),
-          style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
-        ),
-      ),
     );
   }
 
@@ -456,12 +413,5 @@ class _ProductionReportDetailViewState
       const SizedBox(height: AppSpacing.xs),
       child,
     ],
-  );
-
-  Widget _plainCard(AppColors c, {required Widget child}) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(AppSpacing.sm),
-    decoration: BoxDecoration(color: c.bgPrimary, borderRadius: AppRadii.brLg),
-    child: child,
   );
 }

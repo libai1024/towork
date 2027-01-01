@@ -405,21 +405,21 @@ void main() {
     expect(menuText('DS V4 Pro'), findsNothing);
     expect(
       tester.getSize(find.byKey(const ValueKey('model-picker'))).width,
-      208,
+      240,
     );
-    expect(tester.widget<Text>(menuText('DeepSeek')).style!.fontSize, 12);
+    expect(tester.widget<Text>(menuText('DeepSeek')).style!.fontSize, 15);
     final panel = tester.getRect(find.byKey(const ValueKey('model-picker')));
     final row = tester.getRect(find.byKey(const ValueKey('provider-deepseek')));
-    expect(row.size, const Size(200, 36));
-    expect(panel.height, 157);
-    expect(tester.getRect(menuText('DeepSeek')).left - panel.left, 32);
+    expect(row.size, const Size(232, 48));
+    expect(panel.height, 205);
+    expect(tester.getRect(menuText('DeepSeek')).left - panel.left, 36);
     expect(tester.getSize(find.byTooltip('选择模型')).height, 44);
     await provider(tester, 'deepseek');
     expect(store.configuration, same(before));
     expect(menuText('DS V4 Pro'), findsOneWidget);
     final models = tester.getRect(find.byKey(const ValueKey('model-picker')));
-    expect(models.width, 208);
-    expect(tester.getRect(menuText('DS V4 Pro')).left - models.left, 32);
+    expect(models.width, 240);
+    expect(tester.getRect(menuText('DS V4 Pro')).left - models.left, 36);
     final modelRow = find.ancestor(
       of: menuText('DS V4 Pro'),
       matching: find.byType(AppPressable),
@@ -544,9 +544,9 @@ void main() {
     await tester.ensureVisible(label);
     await tester.pumpAndSettle();
     final row = find.ancestor(of: label, matching: find.byType(AppPressable));
-    expect(tester.getSize(row).height, greaterThan(36));
+    expect(tester.getSize(row).height, greaterThan(48));
     final panel = tester.getRect(find.byKey(const ValueKey('model-picker')));
-    expect(panel.width, 208);
+    expect(panel.width, 240);
     expect(panel.top, greaterThanOrEqualTo(8));
     expect(panel.bottom, lessThanOrEqualTo(408));
     expect(label.hitTestable(), findsOneWidget);
@@ -565,7 +565,7 @@ void main() {
     await tester.ensureVisible(label);
     await tester.pumpAndSettle();
     final panel = tester.getRect(find.byKey(const ValueKey('model-picker')));
-    expect(panel.width, greaterThan(208));
+    expect(panel.width, greaterThan(240));
     expect(panel.left, greaterThanOrEqualTo(8));
     expect(panel.right, lessThanOrEqualTo(312));
     expect(panel.bottom, lessThanOrEqualTo(408));

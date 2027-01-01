@@ -1,6 +1,14 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:towork/l10n/strings.dart';
 
 import 'widgets/todo_option_menu_row.dart';
+import 'widgets/todo_history_view.dart';
+import 'widgets/monthly_routines_entry.dart';
+import 'widgets/monthly_review_banner.dart';
 import 'widgets/todo_selection_bars.dart';
 import '../../core/todo/todo_step_actions.dart';
 import '../../core/todo/todo_confirmation.dart';
@@ -10,13 +18,6 @@ import '../../domain/workspace/workspace_commands.dart' show WorkspaceCommand;
 import '../../core/todo/recurrence_action_sheet.dart';
 import 'widgets/recurrence_window_status.dart';
 import '../../app/routes.dart';
-
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-
 import '../../core/widgets/app_empty_state.dart';
 import '../../core/widgets/workspace_nav_bar.dart';
 import '../../core/widgets/app_pressable.dart';
@@ -37,6 +38,7 @@ import '../../core/todo/create_todo_sheet.dart';
 import 'widgets/todo_quick_filter_bar.dart';
 import '../../core/categories/widgets/category_edit_sheet.dart';
 import '../../core/widgets/workspace_scope_rail.dart';
+import '../../core/capture/todo_quick_capture_button.dart';
 import '../../core/widgets/workspace_bottom_bar.dart';
 import '../../core/widgets/workspace_dock_layer.dart';
 
@@ -247,9 +249,6 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     final visible = category == null
         ? overview.visible
         : _categorySelectable(overview);
-    final activeCount = category == null
-        ? null
-        : ref.watch(activeTodoCountProvider(category.id));
     final media = MediaQuery.of(context);
     final active = ModalRoute.isCurrentOf(context) ?? true;
     // Only the active page should follow its own keyboard. A modal editor
@@ -280,6 +279,10 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
                       : context.strings.categoryBuild(category.name),
                 ),
               _buildFilterBar(c, overview, category: category != null),
+              if (category == null &&
+                  !_selectionMode &&
+                  _view == _TodoView.board)
+                const MonthlyBoardHeader(),
               const RecurrenceWindowStatus(),
             ],
             Expanded(
@@ -298,14 +301,15 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
                           selectedChild,
                           clearance,
                         );
-                  if (category == null || tight) return body;
+                  if (category == null || tight || category.parentId != null) {
+                    return body;
+                  }
+                  final all = childScopes.isEmpty
+                      ? category.name
+                      : context.strings.categoryWithChildren;
                   return WorkspaceScopeLayout(
                     items: [
-                      WorkspaceScopeItem(
-                        id: 'all',
-                        label: context.strings.allLabel,
-                        count: activeCount,
-                      ),
+                      WorkspaceScopeItem(id: 'all', label: all),
                       for (final scope in childScopes)
                         WorkspaceScopeItem(
                           id: scope.category.id,
@@ -319,9 +323,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
                       _selectedIds.clear();
                       _selectionMode = false;
                     }),
-                    onAdd: category.parentId == null
-                        ? () => _addCategoryType(category)
-                        : null,
+                    onAdd: () => _addCategoryType(category),
                     child: body,
                   );
                 },
@@ -505,6 +507,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     hint: context.strings.searchTasks,
     onSearchChanged: (_) => setState(() {}),
     onClear: () => setState(_searchCtrl.clear),
+    extraAction: TodoQuickCaptureButton(categoryId: _effectiveCategoryId),
     onAdd: _openCreateTodo,
     addLabel: context.strings.newTask,
   );
@@ -539,11 +542,15 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     TodoOverview overview,
     double bottomClearance,
   ) {
-    if (overview.visible.isEmpty) return _buildEmpty(c);
     final now = overview.now;
     final groups = overview.groups;
-
-    final entries = <Object>[];
+    final entries = <Object>[
+      if (!_selectionMode) ...const [
+        MonthlyReviewBanner(),
+        MonthlyRoutinesBanner(),
+      ],
+      if (overview.visible.isEmpty) _buildEmpty(c),
+    ];
     for (final g in groups) {
       entries.add(g);
       if (!_collapsed.contains(g.key)) {
@@ -559,6 +566,7 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
       itemCount: entries.length,
       itemBuilder: (context, index) {
         final entry = entries[index];
+        if (entry is Widget) return entry;
         if (entry is _DividerEntry) {
           return Divider(height: 0.5, indent: 56, color: c.separator);
         }
@@ -663,9 +671,6 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
     );
   }
 
-  // 看板视图（02 §3.5）
-
-  // 空状态（02 §6.2，按过滤语境分文案）
   Widget _buildEmpty(AppColors c) {
     final allTodos = ref.read(todoListProvider);
     if (_searchCtrl.text.trim().isNotEmpty) {
@@ -774,31 +779,19 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
                   ),
               ],
               Divider(height: 16, color: c.separator),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: SizedBox(
-                  height: 40,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          context.strings.showCompleted,
-                          style: AppTextStyles.body.copyWith(
-                            color: c.labelPrimary,
-                          ),
-                        ),
-                      ),
-                      Switch(
-                        value: _showCompleted,
-                        onChanged: (v) {
-                          setState(() => _showCompleted = v);
-                          setSheetState(() {});
-                        },
-                      ),
-                    ],
-                  ),
+              SwitchListTile(
+                title: Text(
+                  context.strings.showCompleted,
+                  style: AppTextStyles.body.copyWith(color: c.labelPrimary),
                 ),
+                value: _showCompleted,
+                onChanged: (v) {
+                  setState(() => _showCompleted = v);
+                  setSheetState(() {});
+                },
               ),
+              const MonthlyRoutinesMenuEntry(),
+              const TodoHistoryEntry(),
               TodoOptionMenuRow(
                 icon: LucideIcons.folder,
                 label: context.strings.manageCategories,
@@ -821,19 +814,6 @@ class _TodoListPageState extends ConsumerState<TodoListPage> {
           );
         },
       ),
-    );
-  }
-
-  Widget _buildBatchBar(List<Todo> visible) {
-    final tasks = _selected(visible);
-    return TodoBatchBar(
-      count: tasks.length,
-      onComplete: tasks.any((todo) => todo.isActive)
-          ? () => _batchDone(tasks)
-          : null,
-      onCategory: () => _batchSetCategory(tasks),
-      onDeadline: () => _batchSetDue(tasks),
-      onDelete: () => _batchDelete(tasks),
     );
   }
 }

@@ -111,10 +111,10 @@ class _MemoryCardState extends State<MemoryCard>
       onHorizontalDragEnd: _onDragEnd,
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: c.bgPrimary,
-          borderRadius: AppRadii.brXl,
+          borderRadius: AppRadii.brPanel,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -365,7 +365,7 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 20,
+      constraints: const BoxConstraints(minHeight: 24),
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(color: background, borderRadius: AppRadii.brXs),
       child: Row(

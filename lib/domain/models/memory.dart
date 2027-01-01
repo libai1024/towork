@@ -37,7 +37,110 @@ enum MemoryExpiryFilter {
 
 enum MemorySource { ai, manual }
 
-/// 记忆条目（08-memory.md §8.1）。
+/// 记忆审核状态（D4）：旧存量与手动新增为 [confirmed]，Agent 提取为 [pending]，
+/// 丢弃或删除为 [discarded]。只有未过期的 [confirmed] 参与检索与模型上下文。
+enum MemoryReviewStatus {
+  pending,
+  confirmed,
+  discarded;
+
+  String get wire => name;
+
+  static MemoryReviewStatus fromWire(String? raw) => switch (raw) {
+    'pending' => MemoryReviewStatus.pending,
+    'discarded' => MemoryReviewStatus.discarded,
+    _ => MemoryReviewStatus.confirmed,
+  };
+}
+
+/// 记忆关联实体（D4 `memory_entities`）。
+class MemoryEntityRef {
+  const MemoryEntityRef({
+    required this.type,
+    required this.id,
+    required this.label,
+  });
+
+  static const supportedTypes = {
+    'person',
+    'project',
+    'topic',
+    'organization',
+    'todo',
+    'category',
+    'table',
+    'record',
+  };
+
+  final String type;
+  final String id;
+  final String label;
+
+  factory MemoryEntityRef.named({
+    required String type,
+    required String label,
+    String? id,
+  }) {
+    final cleanType = type.trim().toLowerCase();
+    final cleanLabel = label.trim();
+    final cleanId = (id == null || id.trim().isEmpty)
+        ? cleanLabel.toLowerCase()
+        : id.trim();
+    return MemoryEntityRef(type: cleanType, id: cleanId, label: cleanLabel);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is MemoryEntityRef &&
+      other.type == type &&
+      other.id == id &&
+      other.label == label;
+
+  @override
+  int get hashCode => Object.hash(type, id, label);
+}
+
+enum MemorySourceKind { none, chatMessage, todo, dataRow, utterance }
+
+/// 实时核验后的记忆出处状态；源已删除或原话已清除时 [available] 为 false 且不携带原文。
+class MemorySourceTarget {
+  const MemorySourceTarget({
+    required this.kind,
+    required this.available,
+    this.sessionId,
+    this.sessionTitle,
+    this.messageId,
+    this.todoId,
+    this.todoTitle,
+    this.tableId,
+    this.recordId,
+    this.captureId,
+    this.utterance,
+    this.recordedAt,
+  });
+
+  static const none = MemorySourceTarget(
+    kind: MemorySourceKind.none,
+    available: false,
+  );
+
+  final MemorySourceKind kind;
+  final bool available;
+  final String? sessionId;
+  final String? sessionTitle;
+  final String? messageId;
+  final String? todoId;
+  final String? todoTitle;
+  final String? tableId;
+  final String? recordId;
+  final String? captureId;
+  final String? utterance;
+  final DateTime? recordedAt;
+
+  bool get hasSource => kind != MemorySourceKind.none;
+}
+
+/// 记忆条目（08-memory.md §8.1、FC4 D4）。
 class MemoryEntry {
   MemoryEntry({
     required this.id,
@@ -45,14 +148,24 @@ class MemoryEntry {
     required this.type,
     this.customTypeId,
     this.source = MemorySource.ai,
+    this.reviewStatus = MemoryReviewStatus.confirmed,
+    this.occurredAt,
+    List<MemoryEntityRef> entities = const [],
+    this.sourceMessageId,
     this.sourceSessionId,
     this.sourceSessionTitle,
+    this.sourceTodoId,
+    this.sourceRecordId,
+    this.sourceCaptureId,
+    this.sourceTarget,
     List<String> categoryIds = const [],
     this.confidence = 1.0,
     this.expiresAt,
+    this.version = 1,
     required this.createdAt,
     required this.updatedAt,
-  }) : categoryIds = List<String>.unmodifiable(categoryIds) {
+  }) : categoryIds = List<String>.unmodifiable(categoryIds),
+       entities = List<MemoryEntityRef>.unmodifiable(entities) {
     if (!confidence.isFinite || confidence < 0 || confidence > 1) {
       throw ArgumentError.value(
         confidence,
@@ -70,10 +183,20 @@ class MemoryEntry {
   final String? customTypeId;
   String get typeScopeId => customTypeId ?? type.name;
   final MemorySource source;
+  final MemoryReviewStatus reviewStatus;
 
-  /// AI 提取时的来源会话（可跳溯源）；手动新增为空。
+  /// 事实/事件发生时间；缺失时保持 null（未知），绝不虚构为创建时间。
+  final DateTime? occurredAt;
+  final List<MemoryEntityRef> entities;
+
+  /// AI 提取时的来源会话、消息、待办、表格记录或快记原话；手动新增为空。
+  final String? sourceMessageId;
   final String? sourceSessionId;
   final String? sourceSessionTitle;
+  final String? sourceTodoId;
+  final String? sourceRecordId;
+  final String? sourceCaptureId;
+  final MemorySourceTarget? sourceTarget;
   final List<String> categoryIds;
 
   /// 0–1，分档：高 ≥0.85 / 中 0.6–0.85 / 低 <0.6。
@@ -81,8 +204,20 @@ class MemoryEntry {
 
   /// null = 长期有效。
   final DateTime? expiresAt;
+  final int version;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  bool get isPendingReview => reviewStatus == MemoryReviewStatus.pending;
+
+  bool get hasSourceReference =>
+      (sourceTarget?.hasSource ?? false) ||
+      sourceMessageId != null ||
+      sourceSessionId != null ||
+      sourceSessionTitle != null ||
+      sourceTodoId != null ||
+      sourceRecordId != null ||
+      sourceCaptureId != null;
 
   String get typeLabel => switch (type) {
     MemoryType.fact => '事实',
@@ -111,11 +246,20 @@ class MemoryEntry {
     String? content,
     MemoryType? type,
     Object? customTypeId = _keep,
+    MemoryReviewStatus? reviewStatus,
+    Object? occurredAt = _keep,
+    List<MemoryEntityRef>? entities,
     Object? expiresAt = _keep,
+    Object? sourceMessageId = _keep,
     Object? sourceSessionId = _keep,
     Object? sourceSessionTitle = _keep,
+    Object? sourceTodoId = _keep,
+    Object? sourceRecordId = _keep,
+    Object? sourceCaptureId = _keep,
+    Object? sourceTarget = _keep,
     List<String>? categoryIds,
     double? confidence,
+    int? version,
     // Legacy flag remains compatible; prefer expiresAt: null when clearing.
     bool clearExpiry = false,
     DateTime? updatedAt,
@@ -128,12 +272,32 @@ class MemoryEntry {
           ? this.customTypeId
           : customTypeId as String?,
       source: source,
+      reviewStatus: reviewStatus ?? this.reviewStatus,
+      occurredAt: identical(occurredAt, _keep)
+          ? this.occurredAt
+          : occurredAt as DateTime?,
+      entities: entities ?? this.entities,
+      sourceMessageId: identical(sourceMessageId, _keep)
+          ? this.sourceMessageId
+          : sourceMessageId as String?,
       sourceSessionId: identical(sourceSessionId, _keep)
           ? this.sourceSessionId
           : sourceSessionId as String?,
       sourceSessionTitle: identical(sourceSessionTitle, _keep)
           ? this.sourceSessionTitle
           : sourceSessionTitle as String?,
+      sourceTodoId: identical(sourceTodoId, _keep)
+          ? this.sourceTodoId
+          : sourceTodoId as String?,
+      sourceRecordId: identical(sourceRecordId, _keep)
+          ? this.sourceRecordId
+          : sourceRecordId as String?,
+      sourceCaptureId: identical(sourceCaptureId, _keep)
+          ? this.sourceCaptureId
+          : sourceCaptureId as String?,
+      sourceTarget: identical(sourceTarget, _keep)
+          ? this.sourceTarget
+          : sourceTarget as MemorySourceTarget?,
       categoryIds: categoryIds ?? this.categoryIds,
       confidence: confidence ?? this.confidence,
       expiresAt: clearExpiry
@@ -141,6 +305,7 @@ class MemoryEntry {
           : identical(expiresAt, _keep)
           ? this.expiresAt
           : expiresAt as DateTime?,
+      version: version ?? this.version,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

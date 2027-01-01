@@ -43,7 +43,7 @@ List<(IconData, String, String)> get workspaceEntries => [
   (LucideIcons.settings2, strings.settings, AppRoutes.settings),
 ];
 
-/// Shared workspace destinations in two rows of three shortcuts.
+/// Named destinations on phones and a compact grid on desktop.
 class ChatDrawer extends ConsumerStatefulWidget {
   const ChatDrawer({
     super.key,
@@ -106,7 +106,7 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer>
     final categories = ref.watch(categoryListProvider);
 
     final controlHeight = math.max(
-      44.0,
+      widget.desktop ? 44.0 : 48.0,
       MediaQuery.textScalerOf(context).scale(14) * (20 / 14) + 8,
     );
     final header = SidebarHeader(
@@ -134,8 +134,10 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer>
       ),
       leading: [
         SidebarQuotaStrip(onNavigate: _go),
-        _featureGrid(c, route, winter),
-        const SizedBox(height: 10),
+        _destinations(c, route, winter),
+        SizedBox(height: widget.desktop ? 14 : 6),
+        const Divider(indent: 8, endIndent: 8),
+        const SizedBox(height: 4),
         SidebarCategoryHeader(
           open: _categoriesOpen,
           sorting: _sorting,
@@ -162,7 +164,10 @@ class _ChatDrawerState extends ConsumerState<ChatDrawer>
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
           child: Text(
             context.strings.chatHistory,
-            style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
+            style: AppTextStyles.footnote.copyWith(
+              color: c.labelSecondary,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],

@@ -1,43 +1,32 @@
-import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:towork/l10n/strings.dart';
 
 import '../../../app/exports.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_toast.dart';
 import '../../../core/widgets/clipboard_feedback.dart';
-import '../../../theme/app_spacing.dart';
-import '../report_export.dart';
-
 import '../../../domain/reports/report_documents.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_radii.dart';
+import '../../../theme/app_spacing.dart';
 import '../../../theme/app_text_styles.dart';
-import '../report_production.dart';
+import '../report_export.dart';
 import 'report_layout.dart';
 
-/// 报告海报（FC5 render 产物）：数字全部来自冻结快照；无总结时显示待生成提示。
-/// 被 RepaintBoundary 包裹后以最高 3x 像素比导出 PNG。
+/// 报告海报（FC5 render 产物）：与 Markdown / PDF 共用 [StructuredReportView]，
+/// 展示同一修订的周期、版本、状态、统计与原文，并清晰区分过期总结。
 class ReportPoster extends ConsumerWidget {
   const ReportPoster({super.key, required this.report});
   final ReportDocument report;
 
-  String get _periodLabel {
-    if (report.kind != ReportPeriodKind.weekly) {
-      return productionPeriodLabel(report);
-    }
-    final (:start, :lastDay) = productionPeriodDays(report);
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${strings.weeklyReportPeriodlabel(two(start.month), two(start.day))}'
-        '${two(lastDay.month)}/${two(lastDay.day)}';
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AppColors.of(context);
-    final metrics = report.metrics;
-    final rate = metrics.completion.value;
+    final l10n = context.strings;
+    final view = StructuredReportView.from(report);
+    final statusBadge = '${view.periodStateText}  ${view.revisionLabel}';
     return Container(
       key: const ValueKey('report-poster'),
       width: double.infinity,
@@ -52,51 +41,110 @@ class ReportPoster extends ConsumerWidget {
         children: [
           ReportPair(
             label: Text(
-              _periodLabel,
+              view.posterPeriodLabel,
               style: AppTextStyles.title3.copyWith(color: c.labelPrimary),
             ),
             value: Text(
               report.kind == ReportPeriodKind.weekly
-                  ? report.timezone
-                  : productionKindLabel(report),
+                  ? view.timezone
+                  : view.kindLabel,
               style: AppTextStyles.caption.copyWith(color: c.brand),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            context.strings.sToworkReport(metrics.nickname),
-            style: AppTextStyles.footnote.copyWith(color: c.labelTertiary),
+          if (report.kind != ReportPeriodKind.weekly)
+            Text(
+              view.timezone,
+              style: AppTextStyles.caption.copyWith(color: c.labelTertiary),
+            ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xxs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _badge(c, text: statusBadge, emphasized: false),
+              if (view.summaryStale)
+                _badge(c, text: l10n.reportSummaryStale, emphasized: true),
+              if (view.nickname.trim().isNotEmpty)
+                Text(
+                  view.nickname,
+                  style: AppTextStyles.footnote.copyWith(
+                    color: c.labelTertiary,
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 16),
           ReportMetricsLayout(
             children: [
-              _big(c, context.strings.complete, '${metrics.completed}'),
-              _big(
-                c,
-                context.strings.completionRateBuildpie,
-                rate == null ? '—' : '${rate.toStringAsFixed(0)}%',
-              ),
-              _big(c, context.strings.add, '${metrics.created}'),
-              _big(c, context.strings.overdueBuild, '${metrics.overdueAtEnd}'),
+              _big(c, l10n.complete, '${view.completed}'),
+              _big(c, view.rateTitle, view.rateRoundedLabel),
+              _big(c, l10n.add, '${view.created}'),
+              _big(c, view.carryTitle, '${view.carried}'),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            context.strings.methodThisPeriod(
-              metrics.completion.label,
-              metrics.completion.numerator,
-              metrics.completion.denominator,
-            ),
+            view.rateValue == null
+                ? view.rateBasis
+                : l10n.methodThisPeriod(
+                    view.rateBasis,
+                    view.rateNumerator,
+                    view.rateDenominator,
+                  ),
             style: AppTextStyles.caption.copyWith(color: c.labelQuaternary),
           ),
           const SizedBox(height: 14),
-          if (metrics.byCategory.isNotEmpty) ...[
-            Text(
-              context.strings.completedByCategory,
-              style: AppTextStyles.subhead,
-            ),
+          if (view.routines.isNotEmpty) ...[
+            Text(l10n.reportMonthlyRoutines, style: AppTextStyles.subhead),
             const SizedBox(height: 8),
-            for (final category in metrics.byCategory.take(5))
+            for (final item in view.routines.take(4))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: ReportPair(
+                  label: Text(
+                    item.title,
+                    style: AppTextStyles.footnote.copyWith(
+                      color: c.labelSecondary,
+                    ),
+                  ),
+                  value: Text(
+                    '${item.completed}/${item.total}',
+                    style: AppTextStyles.footnote.copyWith(
+                      color: c.labelSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+          ],
+          if (view.weeks.isNotEmpty) ...[
+            Text(l10n.reportWeekBreakdown, style: AppTextStyles.subhead),
+            const SizedBox(height: 8),
+            for (final week in view.weeks.take(6))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: ReportPair(
+                  label: Text(
+                    week.label,
+                    style: AppTextStyles.footnote.copyWith(
+                      color: c.labelSecondary,
+                    ),
+                  ),
+                  value: Text(
+                    l10n.reportWeekFigures(week.created, week.completed),
+                    style: AppTextStyles.footnote.copyWith(
+                      color: c.labelSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+          ],
+          if (view.categories.isNotEmpty) ...[
+            Text(l10n.completedByCategory, style: AppTextStyles.subhead),
+            const SizedBox(height: 8),
+            for (final category in view.categories.take(5))
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: ReportPair(
@@ -104,7 +152,7 @@ class ReportPoster extends ConsumerWidget {
                     width: 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: Color(category.colorValue),
+                      color: c.categoryAccent(Color(category.colorValue)),
                       shape: BoxShape.circle,
                     ),
                   ),
@@ -115,10 +163,7 @@ class ReportPoster extends ConsumerWidget {
                     ),
                   ),
                   value: Text(
-                    context.strings.completedAdded(
-                      category.completed,
-                      category.created,
-                    ),
+                    l10n.completedAdded(category.completed, category.created),
                     style: AppTextStyles.footnote.copyWith(
                       color: c.labelSecondary,
                     ),
@@ -127,18 +172,70 @@ class ReportPoster extends ConsumerWidget {
               ),
             const SizedBox(height: 8),
           ],
-          Text(context.strings.summaryBuild, style: AppTextStyles.subhead),
+          if (view.carryItems.isNotEmpty) ...[
+            Text(
+              '${l10n.reportCarryList} (${view.carryItems.length})',
+              style: AppTextStyles.subhead,
+            ),
+            const SizedBox(height: 6),
+            for (final item in view.carryItems.take(4))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  item.title,
+                  style: AppTextStyles.footnote.copyWith(
+                    color: c.labelSecondary,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+          ],
+          Text(l10n.summaryBuild, style: AppTextStyles.subhead),
           const SizedBox(height: 6),
+          if (view.summaryStale) ...[
+            Container(
+              key: const ValueKey('report-poster-stale-summary'),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.xs,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: c.accentSoft,
+                borderRadius: AppRadii.brSm,
+              ),
+              child: Text(
+                l10n.reportSummaryOutdatedNote,
+                style: AppTextStyles.caption.copyWith(color: c.accentText),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           Text(
-            report.summary ?? context.strings.noSummaryYetOpenTheReportTo,
+            view.summary ??
+                (view.summaryFailed
+                    ? l10n.summaryFailedSnapshotRetained
+                    : l10n.reportSummaryEmpty),
             style: AppTextStyles.body.copyWith(color: c.labelSecondary),
           ),
-          const SizedBox(height: 16),
-          Text(
-            'ToWork',
-            style: AppTextStyles.caption.copyWith(color: c.labelQuaternary),
-          ),
         ],
+      ),
+    );
+  }
+
+  Widget _badge(AppColors c, {required String text, required bool emphasized}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: emphasized ? c.accentSoft : c.fill1,
+        borderRadius: AppRadii.brFull,
+      ),
+      child: Text(
+        text,
+        style: AppTextStyles.caption.copyWith(
+          color: emphasized ? c.accentText : c.labelSecondary,
+          fontWeight: FontWeight.w500,
+        ),
       ),
     );
   }
@@ -168,55 +265,37 @@ class ReportPosterPanel extends ConsumerStatefulWidget {
   ConsumerState<ReportPosterPanel> createState() => _ReportPosterPanelState();
 }
 
-enum _ReportFile { png, markdown }
-
 class _ReportPosterPanelState extends ConsumerState<ReportPosterPanel> {
-  _ReportFile? _exporting;
+  ReportExportFormat? _exporting;
   final GlobalKey _posterKey = GlobalKey();
 
-  Future<void> _export(_ReportFile format) async {
+  Future<void> _export(ReportExportFormat format) async {
     if (_exporting != null) return;
     final report = widget.report;
-    final poster = format == _ReportFile.png;
     setState(() => _exporting = format);
     try {
       final route = ModalRoute.of(context);
-      final receipt = await ref
-          .read(fileExportProvider)
-          .save(
-            (directory) => poster
-                ? exportReportPosterPng(_posterKey, report, directory)
-                : writeReportMarkdown(
-                    directory,
-                    report.id,
-                    reportMarkdown(report),
-                  ),
-            active: () =>
-                mounted &&
-                widget.report.id == report.id &&
-                widget.report.snapshotId == report.snapshotId &&
-                widget.report.updatedAt == report.updatedAt &&
-                route?.isCurrent != false,
-          );
+      final receipt = await saveReportExport(
+        exporter: ref.read(fileExportProvider),
+        report: report,
+        format: format,
+        posterBoundaryKey: _posterKey,
+        active: () =>
+            mounted &&
+            isSameReportExportTarget(widget.report, report) &&
+            route?.isCurrent != false,
+      );
       if (mounted && receipt != null) {
-        final strings = context.strings;
         AppToast.show(
           context,
-          message: switch ((poster, receipt.picked)) {
-            (true, true) => strings.exportPosterSaved,
-            (true, false) => strings.posterSaved(receipt.desktopPath!),
-            (false, true) => strings.exportFileSaved,
-            (false, false) => strings.exported(receipt.name),
-          },
+          message: reportExportSavedMessage(context.strings, format, receipt),
         );
       }
     } on Object {
       if (mounted) {
         AppToast.show(
           context,
-          message: poster
-              ? context.strings.posterExportFailedTryAgain
-              : context.strings.exportFailedTryAgain,
+          message: reportExportFailedMessage(context.strings, format),
         );
       }
     } finally {
@@ -227,6 +306,8 @@ class _ReportPosterPanelState extends ConsumerState<ReportPosterPanel> {
   @override
   Widget build(BuildContext context) {
     final report = widget.report;
+    final l10n = context.strings;
+    final busy = _exporting != null;
     return Column(
       children: [
         RepaintBoundary(
@@ -241,32 +322,45 @@ class _ReportPosterPanelState extends ConsumerState<ReportPosterPanel> {
           overflowSpacing: AppSpacing.xs,
           children: [
             AppButton(
-              label: context.strings.exportPosterPng,
+              key: const ValueKey('report-export-png'),
+              label: l10n.exportPosterPng,
               maxLabelLines: null,
               icon: LucideIcons.imageDown,
               type: AppButtonType.secondary,
-              enabled: _exporting != _ReportFile.markdown,
-              loading: _exporting == _ReportFile.png,
-              onPressed: () => _export(_ReportFile.png),
+              enabled: !busy || _exporting == ReportExportFormat.png,
+              loading: _exporting == ReportExportFormat.png,
+              onPressed: () => _export(ReportExportFormat.png),
             ),
             AppButton(
-              label: context.strings.exportMarkdown,
+              key: const ValueKey('report-export-pdf'),
+              label: l10n.exportPdf,
+              maxLabelLines: null,
+              icon: LucideIcons.fileText,
+              type: AppButtonType.secondary,
+              enabled: !busy || _exporting == ReportExportFormat.pdf,
+              loading: _exporting == ReportExportFormat.pdf,
+              onPressed: () => _export(ReportExportFormat.pdf),
+            ),
+            AppButton(
+              key: const ValueKey('report-export-markdown'),
+              label: l10n.exportMarkdown,
               maxLabelLines: null,
               icon: LucideIcons.fileDown,
               type: AppButtonType.secondary,
-              enabled: _exporting != _ReportFile.png,
-              loading: _exporting == _ReportFile.markdown,
-              onPressed: () => _export(_ReportFile.markdown),
+              enabled: !busy || _exporting == ReportExportFormat.markdown,
+              loading: _exporting == ReportExportFormat.markdown,
+              onPressed: () => _export(ReportExportFormat.markdown),
             ),
             AppButton(
-              label: context.strings.copyMarkdown,
+              key: const ValueKey('report-copy-markdown'),
+              label: l10n.copyMarkdown,
               maxLabelLines: null,
               icon: LucideIcons.clipboardCopy,
               type: AppButtonType.ghost,
               onPressed: () => copyTextWithFeedback(
                 context,
                 reportMarkdown(report),
-                success: context.strings.markdownCopied,
+                success: l10n.markdownCopied,
               ),
             ),
           ],

@@ -48,7 +48,7 @@ Future<void> showChatModels(
   return AppAnchoredPopover.show<void>(
     context,
     anchorKey: anchorKey,
-    maxWidth: 208 * _menuScale(context),
+    maxWidth: 240 * _menuScale(context),
     scrollContent: false,
     barrierColor: Colors.transparent,
     builder: (_) => _ModelSwitcherPopover(demo: demo),
@@ -173,13 +173,13 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
         consumeOutsideTaps: true,
         onTapOutside: (_) => AppSheet.finish<void>(context),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: 300 * _menuScale(context)),
+          constraints: BoxConstraints(maxHeight: 340 * _menuScale(context)),
           child: GlassSurface(
             key: const ValueKey('model-picker'),
             homeSurface: AppSkinTheme.summerOf(context)
                 ? HomeSurface.rail
                 : null,
-            radius: 14,
+            radius: 18,
             padding: const EdgeInsets.all(4),
             child: !ready
                 ? SingleChildScrollView(
@@ -465,7 +465,7 @@ class _ModelSwitcherPopoverState extends ConsumerState<_ModelSwitcherPopover> {
   Widget _thinkingRow(bool value, ValueChanged<bool> onChanged) => AppSwitchRow(
     padding: const EdgeInsets.only(left: 6),
     label: context.strings.deepThinking,
-    style: AppTextStyles.modelLabel,
+    style: AppTextStyles.menuLabel,
     value: value,
     onChanged: _saving ? null : onChanged,
   );

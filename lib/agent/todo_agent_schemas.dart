@@ -3,6 +3,7 @@ import 'agent_reminders.dart';
 import 'agent_tool_registry.dart';
 import 'business_agent_tools.dart';
 import 'memory_agent_tools.dart';
+import 'report_agent_tools.dart';
 import 'todo_step_agent_edit.dart';
 
 class TodoAgentSchemas {
@@ -10,6 +11,7 @@ class TodoAgentSchemas {
     ...BusinessAgentTools.schemas,
     ...MemoryAgentTools.schemas,
     ...AgentToolRegistry.schemas,
+    ReportAgentTools.schema,
     _schema(
       'todo_list',
       'Query materialized local todos before selecting an exact target. Combine filters with AND. due_from is inclusive; due_before is exclusive; write both as local time with the UTC offset from the time anchor (2026-11-15T00:00:00+08:00). Results carry *_local copies of stored UTC times; quote those to the user. Results include versions. Note/tag previews may be truncated as flagged; use todo_get before replacing notes or tags. All queries in a batch see the pre-write snapshot. Use next_page_token with unchanged filters; cursor_stale means restart. Recurring future windows may be incomplete; do not claim exhaustive future totals.',
@@ -139,14 +141,14 @@ class TodoAgentSchemas {
     ),
     _schema(
       'todo_repeat_create',
-      'Create a recurring todo atomically. Supply the first due date (local time with offset), RRULE (DAILY/WEEKLY/MONTHLY) and IANA timezone. Ask if date, timezone or recurrence intent is unclear. Future instances are generated locally in bounded windows.',
-      {...fields, ..._repeatFields},
+      'Create a recurring todo atomically. Supply the first due date (local time with offset), RRULE (DAILY/WEEKLY/MONTHLY/YEARLY; MONTHLY supports BYMONTHDAY=1..31 where 31/-1 clamps to month-end, BYDAY=1MO..4SU or -1FR / BYDAY=FR;BYSETPOS=-1 for Nth weekday, and BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1 for last workday, plus INTERVAL) and IANA timezone. Ask if date, timezone or recurrence intent is unclear. Monthly series automatically enter monthly routines management. Future instances are generated locally in bounded windows.',
+      {...fields, ..._repeatFields, ..._routineFields},
       const ['title', 'due_at', 'repeat_rule', 'repeat_timezone'],
     ),
     _schema(
       'todo_repeat_start',
       'Start a repeat series from a previously queried non-series todo with a due date.',
-      {..._target, ..._repeatFields},
+      {..._target, ..._repeatFields, ..._routineFields},
       const ['id', 'expected_version', 'repeat_rule', 'repeat_timezone'],
     ),
     _schema(
@@ -189,6 +191,24 @@ class TodoAgentSchemas {
     'repeat_timezone': {
       'type': 'string',
       'description': 'IANA timezone, e.g. Asia/Shanghai',
+    },
+  };
+  static const _routineFields = <String, Object?>{
+    'routine_group': {
+      'type': ['string', 'null'],
+      'maxLength': 80,
+      'description': 'Optional group name for monthly routines.',
+    },
+    'routine_catch_up': {
+      'type': 'string',
+      'enum': ['all', 'latest'],
+      'description': 'Optional catch-up policy: all keeps every missed period overdue; latest keeps only the most recent missed period and skips older ones.',
+    },
+    'routine_lead_days': {
+      'type': 'integer',
+      'minimum': 0,
+      'maximum': 90,
+      'description': 'Optional advance visibility days in the default task list (default 7 for monthly).',
     },
   };
   static const _repeatTarget = <String, Object?>{

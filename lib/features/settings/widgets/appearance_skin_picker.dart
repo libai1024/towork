@@ -177,11 +177,11 @@ class _SkinCard extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: AppTextStyles.caption.copyWith(
+              style: AppTextStyles.footnote.copyWith(
                 color: selected ? accent : c.labelSecondary,
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
               ),

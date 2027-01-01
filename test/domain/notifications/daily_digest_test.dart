@@ -51,7 +51,7 @@ void main() {
     ]);
     List<ReminderPlan> plans(WorkspaceSnapshot s, DateTime n) => reminderPlans(
       s,
-      const AppPreferences(notifyDue: false),
+      const AppPreferences(notifyDue: false, notifyReport: false),
       n,
       reminderWording('zh'),
     );

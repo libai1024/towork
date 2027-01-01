@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../domain/settings/appearance_skin.dart';
 import 'app_colors.dart';
+import 'app_radii.dart';
 import 'app_skin_theme.dart';
 import 'app_text_styles.dart';
 import 'app_system_ui.dart';
@@ -38,7 +39,7 @@ class AppTheme {
     );
 
     OutlineInputBorder fieldBorder(BorderSide side) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: BorderRadius.circular(AppRadii.field),
       borderSide: side,
     );
     final fieldShape = fieldBorder(BorderSide.none);
@@ -51,6 +52,12 @@ class AppTheme {
       scaffoldBackgroundColor: colors.bgGround,
       canvasColor: colors.bgGround,
       dividerColor: colors.separator,
+      iconTheme: IconThemeData(color: colors.labelPrimary, size: 20),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: colors.brand,
+        selectionColor: colors.accent.withValues(alpha: .22),
+        selectionHandleColor: colors.accentText,
+      ),
       dividerTheme: DividerThemeData(
         color: colors.separator,
         thickness: 0.5,
@@ -86,14 +93,18 @@ class AppTheme {
         color: colors.bgPrimary,
         elevation: 0,
         margin: EdgeInsets.zero,
+        shape: AppRadii.surface(AppRadii.panel),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.bgPrimary,
         modalBackgroundColor: colors.bgPrimary,
         elevation: 0,
         modalElevation: 0,
+        surfaceTintColor: Colors.transparent,
       ),
       dialogTheme: DialogThemeData(
+        shape: AppRadii.surface(AppRadii.sheet),
+        surfaceTintColor: Colors.transparent,
         backgroundColor: colors.bgPrimary,
         titleTextStyle: AppTextStyles.title3.copyWith(
           color: colors.labelPrimary,
@@ -119,7 +130,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          shape: const StadiumBorder(),
+          shape: AppRadii.surface(AppRadii.field),
           minimumSize: const Size(44, 44),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           textStyle: AppTextStyles.body.copyWith(fontWeight: FontWeight.w600),
@@ -127,7 +138,7 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          shape: const StadiumBorder(),
+          shape: AppRadii.surface(AppRadii.field),
           minimumSize: const Size(44, 44),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           textStyle: AppTextStyles.body.copyWith(fontWeight: FontWeight.w500),
@@ -135,7 +146,7 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          shape: const StadiumBorder(),
+          shape: AppRadii.surface(AppRadii.field),
           minimumSize: const Size(44, 44),
           side: BorderSide(color: colors.separator),
         ),
@@ -149,8 +160,8 @@ class AppTheme {
         errorStyle: AppTextStyles.caption.copyWith(color: colors.red),
         errorMaxLines: 3,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 12,
+          horizontal: 14,
+          vertical: 13,
         ),
         border: fieldShape,
         enabledBorder: fieldShape,
@@ -160,11 +171,11 @@ class AppTheme {
         focusedErrorBorder: errorShape,
       ),
       popupMenuTheme: PopupMenuThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        shape: AppRadii.surface(AppRadii.panel),
         color: colors.bgPrimary,
       ),
       datePickerTheme: DatePickerThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        shape: AppRadii.surface(AppRadii.sheet),
       ),
       splashFactory: NoSplash.splashFactory,
       highlightColor: Colors.transparent,

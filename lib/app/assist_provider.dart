@@ -68,7 +68,10 @@ final engineSyncProvider = Provider<EngineSync?>((ref) {
   final sync = EngineSync(
     db: db,
     peers: ref.watch(enginePeersProvider),
-    refresh: chat.refresh,
+    refresh: () async {
+      await workspace.refresh();
+      await chat.refresh();
+    },
     refreshPreferences: ref.watch(appPreferencesControllerProvider).refresh,
     busy: () => workspace.automaticWorkHeld,
     workChanges: workspace.events,

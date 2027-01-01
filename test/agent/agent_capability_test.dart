@@ -363,6 +363,7 @@ void main() {
       final after = (await workspace.load()).todos.single;
       expect(after.isDeleted, isFalse);
       expect(after.data['status'], 'cancelled');
+      expect(after.data['cancelled_at'], _now.toUtc().toIso8601String());
 
       final (rejected, gateway) = await run([
         _tools([

@@ -42,7 +42,9 @@ class AgentRun {
     this.estimatedInputTokens,
     this.memoryWriteEpoch,
     this.automaticRouting = false,
-  }) : history = List.unmodifiable(history.map(immutableJson)),
+    List<String>? recallKeys,
+  }) : recallKeys = recallKeys == null ? null : List.unmodifiable(recallKeys),
+       history = List.unmodifiable(history.map(immutableJson)),
        proposal = proposal == null ? null : immutableJson(proposal),
        usage = List.unmodifiable(usage.map(immutableJson)),
        approvalChoices = List.unmodifiable(approvalChoices.map(immutableJson)),
@@ -61,6 +63,9 @@ class AgentRun {
     }
   }
 
+  /// Local-only citation identities. An empty list denotes a completed
+  /// on-device lookup with no evidence. Never feed them to a model.
+  final List<String>? recallKeys;
   final String id;
   final String sessionId;
   final String inputId;
@@ -113,6 +118,7 @@ class AgentRun {
     AgentRunStatus status, {
     int? round,
     List<JsonObject>? history,
+    List<String>? recallKeys,
     JsonObject? proposal,
     bool clearProposal = false,
     List<JsonObject>? usage,
@@ -130,6 +136,7 @@ class AgentRun {
     round: round ?? this.round,
     status: status,
     history: history ?? this.history,
+    recallKeys: recallKeys ?? this.recallKeys,
     proposal: clearProposal ? null : proposal ?? this.proposal,
     usage: usage ?? this.usage,
     receipts: receipts ?? this.receipts,
@@ -192,6 +199,7 @@ class AgentRun {
       if (profile.baseUrl != null) 'base_url': profile.baseUrl,
     },
     'history': history,
+    if (recallKeys != null) 'recall_keys': recallKeys,
     'proposal': proposal,
     'usage': usage,
     'receipts': receipts,
@@ -229,6 +237,7 @@ class AgentRun {
         baseUrl: profile['base_url'] as String?,
       ),
       history: objects('history'),
+      recallKeys: (json['recall_keys'] as List?)?.cast<String>(),
       proposal: (json['proposal'] as Map?)?.cast<String, Object?>(),
       usage: objects('usage'),
       approvalChoices: json.containsKey('approval_choices')

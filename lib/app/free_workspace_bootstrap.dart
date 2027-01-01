@@ -16,6 +16,7 @@ import 'local_profile_provider.dart';
 import 'local_workspace_session.dart';
 import 'workspace_command_provider.dart';
 import 'local_chat_runtime.dart';
+import 'local_error_log_provider.dart';
 import 'model_settings_provider.dart';
 import 'chat_bootstrap_provider.dart';
 import 'recurrence_window_provider.dart';
@@ -62,7 +63,7 @@ class _FreeWorkspaceBootstrapState
       final store = await ref.read(localProfileStoreProvider.future);
       final profile = await store.loadOrCreateProfile();
       final commands = await ref.read(workspaceCommandStoreProvider.future);
-      final snapshot = await commands.load();
+      final snapshot = await LocalWorkspaceSession.current(commands);
       final preferencesStore = await ref.read(
         appPreferencesStoreProvider.future,
       );
@@ -78,14 +79,22 @@ class _FreeWorkspaceBootstrapState
       ref.read(activePreferencesStoreProvider.notifier).state =
           preferencesStore;
       ref.read(appPreferencesSnapshotProvider.notifier).state = preferences;
-      _workspace = LocalWorkspaceSession(commands, snapshot);
+      _workspace = LocalWorkspaceSession(commands, snapshot, activeOnly: true);
       _chat = chat;
       ref.read(localChatRuntimeProvider.notifier).state = _chat;
       ref.read(localWorkspaceSessionProvider.notifier).state = _workspace;
       ref.read(localProfileSnapshotProvider.notifier).state = profile;
       setState(() => _ready = true);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      try {
+        unawaited(
+          ref.read(localErrorLogStartupRecorderProvider)(error, stackTrace),
+        );
+      } on Object {
+        // Diagnostic recording must never interfere with startup recovery.
+      }
       if (!mounted) return;
+      ref.invalidate(workspaceConnectionProvider);
       ref.invalidate(localDatabaseProvider);
       ref.invalidate(localProfileStoreProvider);
       ref.invalidate(workspaceCommandStoreProvider);

@@ -2,6 +2,7 @@ import 'package:characters/characters.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/providers.dart';
+import '../../../app/todo/local_search.dart';
 import '../../../domain/models/models.dart';
 
 typedef SessionHit = ({ChatSession session, String? messageId, Match? excerpt});
@@ -31,7 +32,16 @@ final workspaceSearchResultsProvider = Provider.autoDispose
       }
       chats.sort((a, b) => b.session.updatedAt.compareTo(a.session.updatedAt));
       if (needle != null) {
-        for (final todo in ref.watch(todoListProvider)) {
+        final indexed =
+            ref.watch(indexedTodosProvider(query)).asData?.value ??
+            const <Todo>[];
+        final rank = {
+          for (var i = 0; i < indexed.length; i++) indexed[i].id: i,
+        };
+        for (final todo in [
+          ...indexed,
+          ...ref.watch(todoListProvider).where((t) => !rank.containsKey(t.id)),
+        ]) {
           if (needle.hasMatch(todo.title)) {
             todos.add((todo: todo, excerpt: null));
             continue;
@@ -44,6 +54,10 @@ final workspaceSearchResultsProvider = Provider.autoDispose
           }
         }
         todos.sort((a, b) {
+          final order = (rank[a.todo.id] ?? rank.length).compareTo(
+            rank[b.todo.id] ?? rank.length,
+          );
+          if (order != 0) return order;
           if (a.todo.isActive != b.todo.isActive) {
             return a.todo.isActive ? -1 : 1;
           }

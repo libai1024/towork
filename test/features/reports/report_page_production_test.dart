@@ -11,10 +11,15 @@ import 'package:go_router/go_router.dart';
 import 'package:towork/app/model_settings_provider.dart';
 import 'package:towork/app/local_database_provider.dart';
 import 'package:towork/app/local_workspace_session.dart';
+import 'package:towork/app/notification_coordinator.dart';
+import 'package:towork/app/notification_provider.dart';
 import 'package:towork/app/providers.dart'
     show categoryListProvider, todoListProvider;
 import 'package:towork/app/report_generation.dart';
+import 'package:towork/app/routes.dart';
 import 'package:towork/app/model_transmission.dart';
+import 'package:towork/data/jobs/local_job_store.dart';
+import 'package:towork/data/local/app_preferences_store.dart';
 import 'package:towork/core/ai/brand_logos.dart';
 import 'package:towork/core/widgets/app_button.dart';
 import 'package:towork/data/local/app_database.dart';
@@ -29,10 +34,12 @@ import 'package:towork/features/reports/report_detail_page.dart';
 import 'package:towork/features/reports/report_production.dart';
 import 'package:towork/features/reports/reports_page.dart';
 import 'package:towork/features/reports/widgets/production_reports_view.dart';
+import 'package:towork/features/reports/widgets/production_report_summary.dart';
 import 'package:towork/l10n/strings.dart';
 import 'package:towork/theme/app_theme.dart';
 
 import '../../support/free/fake_model_gateway.dart';
+import '../../support/free/fake_notifications.dart';
 
 /// 只在 summarize 时被调用的假网关：返回固定文本，可注入一次失败。
 class _ScriptedSummaryGateway implements ModelGateway {
@@ -149,6 +156,7 @@ Future<_Harness> _createHarness(
             mutation: WorkspaceMutationKind.create,
             patch: {
               'title': '周内完成',
+              'due_at': '2026-09-24T10:00:00Z',
               'category_id': 'catwork',
               'status': 'done',
               'completed_at': DateTime.utc(2026, 9, 23, 10).toIso8601String(),
@@ -160,7 +168,7 @@ Future<_Harness> _createHarness(
             kind: WorkspaceEntityKind.todo,
             entityId: 'open_new',
             mutation: WorkspaceMutationKind.create,
-            patch: const {'title': '周内未完成'},
+            patch: const {'title': '周内未完成', 'due_at': '2026-09-26T10:00:00Z'},
           ),
         ],
       ),
@@ -171,6 +179,7 @@ Future<_Harness> _createHarness(
     db,
     settings,
     gateway: gateway,
+    deviceTimezone: () async => 'Asia/Shanghai',
     clock: () => DateTime.utc(2026, 9, 25, 3),
   );
   return _Harness(
@@ -188,6 +197,7 @@ Future<ProviderContainer> _pump(
   _Harness harness, {
   String initialLocation = '/reports',
   Locale locale = const Locale('zh'),
+  bool dark = false,
   Future<List<ReportDocument>> Function(Ref ref)? listOverride,
   Future<ReportGenerationService?> Function(Ref ref)? serviceOverride,
   ModelAccountsSnapshot? accounts,
@@ -216,6 +226,7 @@ Future<ProviderContainer> _pump(
   final container = ProviderContainer(
     overrides: [
       localDatabaseProvider.overrideWith((ref) async => harness.db),
+      notificationServiceProvider.overrideWithValue(FakeNotifications()),
       modelSettingsServiceProvider.overrideWith(
         (ref) async => harness.settings,
       ),
@@ -239,7 +250,7 @@ Future<ProviderContainer> _pump(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp.router(
-        theme: AppTheme.light,
+        theme: dark ? AppTheme.dark : AppTheme.light,
         routerConfig: router,
         locale: locale,
         localizationsDelegates: appLocalizationDelegates,
@@ -278,7 +289,7 @@ Future<void> _scrollDetailTo(WidgetTester tester, Finder finder) async {
     await tester.drag(scrollable, const Offset(0, -320));
     await tester.pumpAndSettle();
   }
-  if (finder.evaluate().length > 1) {
+  if (finder.evaluate().isNotEmpty) {
     await tester.ensureVisible(finder.last);
     await tester.pumpAndSettle();
   }
@@ -293,7 +304,7 @@ Future<ProviderContainer> _openSummary(
 }) async {
   final doc = await harness.service.generate(
     kind: ReportPeriodKind.weekly,
-    timezone: kProductionReportTimezone,
+    timezone: 'Asia/Shanghai',
   );
   final container = await _pump(
     tester,
@@ -332,6 +343,132 @@ void _reportTest(
 }
 
 void main() {
+  _reportTest('B2 上周、上月和历史月份可直接选择，未来禁选', (tester, harness) async {
+    await _pump(tester, harness);
+    await tester.tap(find.byTooltip('生成报告'));
+    await tester.pumpAndSettle();
+    expect(find.text('上周'), findsOneWidget);
+    expect(find.text('上月'), findsOneWidget);
+    await tester.tap(find.text('选择月份'));
+    await tester.pumpAndSettle();
+    expect(find.text('2026年'), findsOneWidget);
+    final future = find.byKey(const ValueKey('report-month-2026-10'));
+    expect(tester.widget<AppButton>(future).enabled, isFalse);
+    await tester.tap(find.byKey(const ValueKey('report-previous-year')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('report-month-2025-5')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2025年5月'), findsWidgets);
+    expect(find.textContaining('已定稿'), findsWidgets);
+    expect(harness.gateway.calls, 0);
+  });
+
+  _reportTest('从历史版本切回定稿，旧版只读，未发起总结', (tester, harness) async {
+    final original = await harness.service.generate(
+      kind: ReportPeriodKind.monthly,
+      previous: true,
+    );
+    await _pump(tester, harness, initialLocation: '/reports/${original.id}');
+    await tester.pumpAndSettle();
+    final revise = find.text('生成新版本');
+    await tester.tap(revise);
+    await tester.pumpAndSettle();
+    expect(find.text('生成新版本？'), findsOneWidget);
+    await tester.tap(revise.last);
+    await tester.pumpAndSettle();
+    expect(
+      (await SqliteReportStore(harness.db).read(original.id))!.revision,
+      2,
+    );
+    for (final version in [1, 2]) {
+      await tester.tap(find.text('切换版本'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.textContaining('第 $version 版').last);
+      await tester.pumpAndSettle();
+      expect(revise, version == 1 ? findsNothing : findsOneWidget);
+    }
+    expect(harness.gateway.calls, 0);
+  });
+
+  _reportTest('直达草稿重新读取待办，取消放弃时原待办和修订不变', (tester, harness) async {
+    final original = await harness.service.generate(
+      kind: ReportPeriodKind.monthly,
+    );
+    await harness.session.execute(
+      WorkspaceCommand(
+        operationId: 'add_after_report',
+        actions: [
+          WorkspaceMutation(
+            actionId: 'new',
+            kind: WorkspaceEntityKind.todo,
+            entityId: 'due',
+            mutation: WorkspaceMutationKind.create,
+            patch: const {'title': '九月待办', 'due_at': '2026-09-23T06:00:00Z'},
+          ),
+        ],
+      ),
+    );
+    await _pump(tester, harness, initialLocation: '/reports/${original.id}');
+    await tester.pumpAndSettle();
+    final drop = find.text('放弃');
+    await _scrollDetailTo(tester, drop);
+    await tester.tap(drop);
+    await tester.pumpAndSettle();
+    expect(find.text('放弃这项待办？'), findsOneWidget);
+    await tester.tap(find.text('取消').last);
+    await tester.pumpAndSettle();
+    final saved = await SqliteReportStore(harness.db).read(original.id);
+    expect(saved!.metrics.overdueAtEnd, 1);
+    expect(saved.revision, original.revision);
+    expect(
+      (await harness.session.store.load()).todos.single.data['status'],
+      'pending',
+    );
+    expect(harness.gateway.calls, 0);
+  });
+
+  for (final language in ['zh', 'ja', 'en']) {
+    for (final dark in [false, true]) {
+      _reportTest('月报大字版和按周明细 $language dark=$dark', (tester, harness) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 640);
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        addTearDown(tester.view.reset);
+        addTearDown(() async {
+          await appLocalizationDelegates.first.load(const Locale('zh'));
+        });
+        final original = await harness.service.generate(
+          kind: ReportPeriodKind.monthly,
+          previous: true,
+        );
+        await harness.service.revise(original, 'revision_fixture');
+        await _pump(
+          tester,
+          harness,
+          initialLocation: '/reports/${original.id}',
+          locale: Locale(language),
+          dark: dark,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining(strings.reportRevisionNumber(2)),
+          findsWidgets,
+        );
+        for (final label in [
+          strings.reportMonthlyRoutines,
+          strings.reportWeekBreakdown,
+          strings.byCategory,
+          strings.copyMarkdown,
+        ]) {
+          await _scrollDetailTo(tester, find.text(label));
+          expect(tester.takeException(), isNull);
+        }
+        expect(harness.gateway.calls, 0);
+      });
+    }
+  }
+
   _reportTest('打开报告后离开，再收到总结时自动刷新列表', (tester, harness) async {
     final pending = harness.gateway.waitForReply = Completer<void>();
     final container = await _openSummary(tester, harness);
@@ -362,7 +499,7 @@ void main() {
         .getSemantics(find.bySemanticsLabel(RegExp('生成中')).first)
         .label;
     expect('生成中'.allMatches(spoken), hasLength(1));
-    expect(spoken, contains('逾期'));
+    expect(spoken, contains('期末结转'));
     await tester.tap(find.text('生成中'));
     await tester.pumpAndSettle();
     final stop = find.byKey(const ValueKey('report-summary-stop'));
@@ -470,7 +607,8 @@ void main() {
       tester.widget<BrandLogo>(_inDetail(find.byType(BrandLogo)).first).brand,
       AiBrand.claude,
     );
-    expect(_inDetail(find.textContaining('待办原文')), findsOneWidget);
+    expect(_inDetail(find.textContaining('不含待办和记录原文')), findsOneWidget);
+    expect(_inDetail(find.textContaining('可能消耗额度')), findsOneWidget);
     expect(harness.gateway.calls, 0);
     final pending = harness.gateway.waitForReply = Completer<void>();
     final button = find.text('生成总结').last;
@@ -528,6 +666,34 @@ void main() {
     await tester.pump(const Duration(seconds: 3));
   });
 
+  _reportTest('无法识别时区时保留空态，修正后可重试', (tester, harness) async {
+    var zone = 'unknown';
+    final service = ReportGenerationService(
+      harness.db,
+      harness.settings,
+      deviceTimezone: () async => zone,
+      clock: () => DateTime.utc(2026, 11, 30, 23, 30),
+    );
+    await _pump(tester, harness, serviceOverride: (_) async => service);
+    Future<void> generate() async {
+      await tester.tap(find.byTooltip('生成报告'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('本月'));
+      await tester.pumpAndSettle();
+    }
+
+    await generate();
+    expect(find.textContaining('无法识别设备时区'), findsOneWidget);
+    expect(find.text('还没有报告'), findsOneWidget);
+    expect(await SqliteReportStore(harness.db).list(), isEmpty);
+    await tester.pump(const Duration(seconds: 3));
+    zone = 'Atlantic/Reykjavik';
+    await generate();
+    expect(find.textContaining('2026年11月'), findsWidgets);
+    expect(find.textContaining('Atlantic/Reykjavik'), findsWidgets);
+    expect(find.text('—'), findsWidgets);
+  });
+
   _reportTest('生成本周周报：空态 → 卡片 → 详情；同周期重跑幂等', (tester, harness) async {
     final container = await _pump(tester, harness);
 
@@ -535,10 +701,10 @@ void main() {
     expect(find.text('还没有报告'), findsOneWidget);
     await tester.tap(find.byTooltip('生成报告'));
     await tester.pumpAndSettle();
-    expect(find.text('生成本周周报'), findsOneWidget);
-    expect(find.text('生成本月月报'), findsOneWidget);
+    expect(find.text('本周'), findsOneWidget);
+    expect(find.text('本月'), findsOneWidget);
 
-    await tester.tap(find.text('生成本周周报'));
+    await tester.tap(find.text('本周'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -556,10 +722,11 @@ void main() {
     final listFinder = find.byKey(const ValueKey('production-report-list'));
     expect(listFinder, findsOneWidget);
     expect(
-      find.descendant(
-        of: listFinder,
-        matching: find.text('9月第4周（09/21–09/27）'),
-      ),
+      find.descendant(of: listFinder, matching: find.text('9月第4周周报')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: listFinder, matching: find.text('09/21–09/27')),
       findsOneWidget,
     );
     expect(
@@ -575,7 +742,7 @@ void main() {
     // 同周期重跑幂等：仍是一份，且 id 不变。
     await tester.tap(find.byTooltip('生成报告'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('生成本周周报'));
+    await tester.tap(find.text('本周'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(
@@ -600,7 +767,7 @@ void main() {
       });
       final doc = await harness.service.generate(
         kind: ReportPeriodKind.weekly,
-        timezone: kProductionReportTimezone,
+        timezone: 'Asia/Shanghai',
       );
       await _pump(
         tester,
@@ -627,11 +794,15 @@ void main() {
       await tester.tap(find.bySemanticsLabel(strings.back).last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      final period = find.text(productionPeriodLabel(doc));
-      expect(
-        tester.renderObject<RenderParagraph>(period).didExceedMaxLines,
-        isFalse,
-      );
+      for (final label in [
+        productionNavTitle(doc),
+        productionRangeLabel(doc),
+      ]) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(label),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+      }
       final status = find.text(productionStatusChip(doc));
       expect(tester.getSize(status).height, greaterThan(22));
     }, seedTodos: true);
@@ -642,16 +813,16 @@ void main() {
 
     await tester.tap(find.byTooltip('生成报告'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('生成本周周报'));
+    await tester.tap(find.text('本周'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
     // 首屏：完成率值 + 分子分母 + 四张大数字（断言限定详情页；列表卡片在栈下保活）。
     expect(_inDetail(find.text('50%')), findsOneWidget);
-    expect(_inDetail(find.text('完成率 1/2')), findsOneWidget);
+    expect(_inDetail(find.text('到期完成率 1/2')), findsOneWidget);
     expect(_inDetail(find.text('2')), findsOneWidget, reason: '新增');
-    expect(_inDetail(find.text('1')), findsNWidgets(2), reason: '完成与期末未完成');
-    expect(_inDetail(find.text('0')), findsOneWidget, reason: '逾期');
+    expect(_inDetail(find.text('1')), findsNWidgets(3), reason: '完成、期末未完成与结转');
+    expect(_inDetail(find.text('期末结转')), findsOneWidget);
     // 下方段落需滚动到可见后再断言（懒加载）。
     await _scrollDetailTo(tester, find.text('未分类'));
     // 分类名在分类区必有；海报预览是否懒加载视滚动位置而定。
@@ -670,11 +841,10 @@ void main() {
 
     await tester.tap(find.byTooltip('生成报告'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('生成本周周报'));
+    await tester.tap(find.text('本周'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    // ignore: avoid_print
     await _scrollDetailTo(tester, find.text('生成总结'));
     expect(_inDetail(find.text('生成总结')), findsWidgets);
     await tester.tap(find.text('生成总结').last);
@@ -702,7 +872,7 @@ void main() {
 
     await tester.tap(find.byTooltip('生成报告'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('生成本周周报'));
+    await tester.tap(find.text('本周'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -714,7 +884,13 @@ void main() {
     // 失败提示 + 重试按钮（文档已标 failed）。
     expect(find.text('总结生成失败，可重试'), findsOneWidget);
     expect(_inDetail(find.text('重试总结')), findsOneWidget);
-    expect(_inDetail(find.textContaining('总结生成失败，快照已保留')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ProductionReportSummary),
+        matching: find.textContaining('总结生成失败，快照已保留'),
+      ),
+      findsOneWidget,
+    );
 
     await tester.pump(const Duration(seconds: 3));
     await tester.tap(find.text('重试总结'));
@@ -757,14 +933,14 @@ void main() {
     // 演示种子照常渲染，生产视图与生产入口不出现。
     expect(find.text('稳步前进的一周'), findsOneWidget);
     expect(find.byType(ProductionReportsView), findsNothing);
-    expect(find.text('生成本周周报'), findsNothing);
+    expect(find.text('本周'), findsNothing);
     expect(find.byKey(const ValueKey('production-report-list')), findsNothing);
   });
 
   _reportTest('列表读取失败：错误态带重试，重试成功后恢复列表', (tester, harness) async {
     final doc = await harness.service.generate(
       kind: ReportPeriodKind.weekly,
-      timezone: kProductionReportTimezone,
+      timezone: 'Asia/Shanghai',
     );
     var failNext = true;
     await _pump(
@@ -798,7 +974,7 @@ void main() {
   _reportTest('详情读取失败：区别于不存在，可重试到正文', (tester, harness) async {
     final doc = await harness.service.generate(
       kind: ReportPeriodKind.weekly,
-      timezone: kProductionReportTimezone,
+      timezone: 'Asia/Shanghai',
     );
     var failNext = true;
     await _pump(
@@ -839,5 +1015,102 @@ void main() {
     expect(find.text('找不到这份报告'), findsOneWidget);
     expect(find.text('报告读取失败'), findsNothing);
     expect(find.text('返回列表'), findsOneWidget);
+  });
+
+  _reportTest('跨月回顾路由：消费有效通知任务并打开原定月份归档，错代次或撤权不误生成且不阻塞手动进入', (
+    tester,
+    harness,
+  ) async {
+    var now = DateTime.utc(2026, 8, 28, 2);
+    final jobs = LocalJobStore(harness.db, clock: () => now, jitter: () => 0);
+    final native = FakeNotifications();
+    final prefsStore = SqliteAppPreferencesStore(harness.db);
+    final initPrefs = await prefsStore.loadOrCreate();
+    await prefsStore.update({
+      'notify_due': false,
+      'notify_morning': false,
+      'notify_report': true,
+    }, expectedVersion: initPrefs.version);
+    final coordinator = NotificationCoordinator(
+      jobs,
+      native,
+      onOpen: (_) {},
+      clock: () => now,
+      automatic: false,
+      deviceTimezone: () async => 'Asia/Shanghai',
+    );
+    addTearDown(coordinator.dispose);
+    await coordinator.refresh();
+
+    // Pre-scheduling for 2026-09-01 (target_month 2026-08) creates 0 reports.
+    expect(await SqliteReportStore(harness.db).list(), isEmpty);
+    final rawPayload = native.notices.values.single.payload;
+    final decoded = jsonDecode(rawPayload) as Map<String, Object?>;
+    final jobId = decoded['job_id']! as String;
+    final epoch = decoded['epoch']! as int;
+    expect(decoded['target_month'], '2026-08');
+
+    // Advance into October (delayed cross-month tap) and reconcile queue.
+    now = DateTime.utc(2026, 10, 12, 2);
+    await coordinator.refresh();
+    expect(await SqliteReportStore(harness.db).list(), isEmpty);
+
+    // 1. Wrong epoch on route is ignored: 0 reports generated, stays on list.
+    await _pump(
+      tester,
+      harness,
+      initialLocation: AppRoutes.monthlyReview(
+        targetMonth: '2026-08',
+        jobId: jobId,
+        epoch: epoch + 99,
+        timezone: 'Asia/Shanghai',
+        noticeToken: 'bad_epoch',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(await SqliteReportStore(harness.db).list(), isEmpty);
+    expect(
+      find.byKey(const ValueKey('production-report-detail')),
+      findsNothing,
+    );
+
+    // 2. Valid delayed cross-month route opens 2026-08 report once with 0 AI summary calls.
+    final container = await _pump(
+      tester,
+      harness,
+      initialLocation: AppRoutes.monthlyReview(
+        targetMonth: '2026-08',
+        jobId: jobId,
+        epoch: epoch,
+        timezone: 'Asia/Shanghai',
+        noticeToken: 'valid_aug',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('production-report-detail')),
+      findsOneWidget,
+    );
+    final savedReports = await SqliteReportStore(harness.db).list();
+    expect(savedReports, hasLength(1));
+    expect(
+      productionNavTitle(savedReports.single),
+      strings.monthlyReportProductionnavtitle(2026, 8),
+    );
+    expect(harness.gateway.calls, 0);
+
+    // 3. Even after turning off report notifications, manual entry still works.
+    final latestPrefs = await prefsStore.loadOrCreate();
+    await prefsStore.update({
+      'notify_report': false,
+    }, expectedVersion: latestPrefs.version);
+    final augAgain = await harness.service.generate(
+      kind: ReportPeriodKind.monthly,
+      date: DateTime.utc(2026, 8, 1),
+      timezone: 'Asia/Shanghai',
+    );
+    expect(augAgain.id, savedReports.single.id);
+    expect(container.read(productionReportListProvider).hasError, isFalse);
+    expect(harness.gateway.calls, 0);
   });
 }

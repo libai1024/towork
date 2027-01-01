@@ -29,5 +29,7 @@ ReminderWording reminderWording(String preference) {
           : '${titles.join(english ? ', ' : '、')}${english ? '. ' : '。'}';
       return '$summary${copy.scheduledSnapshotOpenForTheLatest(names)}';
     },
+    monthlyReviewTitle: copy.monthlyReviewNotificationTitle,
+    monthlyReviewBody: copy.monthlyReviewNotificationBody,
   );
 }

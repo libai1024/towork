@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/providers.dart';
+import '../../app/routines_provider.dart';
 import '../../app/routes.dart';
 import '../../app/workspace_clock.dart';
 import '../../core/widgets/app_pressable.dart';
@@ -143,7 +144,11 @@ class _VisualizationPageState extends ConsumerState<VisualizationPage> {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final now = ref.watch(workspaceClockProvider).now;
-    final todos = ref.watch(todoListProvider);
+    final visibility = ref.watch(routineVisibilityProvider);
+    final todos = ref
+        .watch(todoListProvider)
+        .where((todo) => !visibility.isPaused(todo))
+        .toList(growable: false);
     final categories = ref.watch(categoryListProvider);
     final roots =
         categories.where((c) => c.parentId == null && !c.archived).toList()

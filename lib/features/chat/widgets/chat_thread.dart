@@ -1,3 +1,5 @@
+import 'recall_card.dart';
+
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -390,6 +392,11 @@ class _ChatThreadState extends ConsumerState<ChatThread> {
       case ChatMessageType.question:
         return _question(msg);
       case ChatMessageType.agentRun:
+        final turn = ref
+            .read(localChatRuntimeProvider)
+            ?.projection
+            .turn(msg.runId!);
+        if (turn?.run.recallKeys != null) return RecallCard(runId: msg.runId!);
         return AgentRunCard(
           runId: msg.runId!,
           replyText: replyText,

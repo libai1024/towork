@@ -76,13 +76,15 @@ class _SettingsInputFieldState extends State<SettingsInputField> {
         onTap: widget.enabled ? _focus.requestFocus : null,
         excludeFromSemantics: true,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
             color: c.bgPrimary,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: _focus.hasFocus ? c.labelSecondary : c.separator,
+              color: _focus.hasFocus || MediaQuery.highContrastOf(context)
+                  ? c.labelPrimary
+                  : c.separator,
             ),
           ),
           child: LayoutBuilder(
@@ -94,20 +96,15 @@ class _SettingsInputFieldState extends State<SettingsInputField> {
                 ),
               );
               final compact =
-                  bounds.maxWidth < (widget.prefix == null ? 170 : 236) ||
-                  MediaQuery.textScalerOf(context).scale(14) >= 23;
+                  bounds.maxWidth < (widget.prefix == null ? 212 : 260) ||
+                  MediaQuery.textScalerOf(context).scale(14) >= 18;
               final editor = Semantics(
                 key: _editor,
                 label: widget.label,
                 child: TextField(
                   key: widget.fieldKey,
                   focusNode: _focus,
-                  textAlign:
-                      compact ||
-                          Theme.of(context).platform == TargetPlatform.iOS ||
-                          _focus.hasFocus
-                      ? TextAlign.start
-                      : TextAlign.end,
+                  textAlign: TextAlign.start,
                   controller: widget.controller,
                   enabled: widget.enabled,
                   keyboardType: widget.keyboardType,
@@ -150,6 +147,7 @@ class _SettingsInputFieldState extends State<SettingsInputField> {
                           widget.prefix!,
                         ],
                       ),
+                    const SizedBox(height: 3),
                     editor,
                   ],
                 );

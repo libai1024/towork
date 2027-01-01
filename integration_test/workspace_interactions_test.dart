@@ -112,21 +112,27 @@ void main() {
         await scope.read(workspaceUiCommandsProvider).run((_, categories) {
           final work = categories.createCategory(
             name: '工作',
-            color: Colors.blue,
+            colorValue: Colors.blue.toARGB32(),
             iconKey: 'briefcase',
           );
           categories.createCategory(
             name: '项目进度',
-            color: Colors.indigo,
+            colorValue: Colors.indigo.toARGB32(),
             parentId: work.id,
           );
           categories.createCategory(
             name: '会议记录',
-            color: Colors.orange,
+            colorValue: Colors.orange.toARGB32(),
             parentId: work.id,
           );
-          categories.createCategory(name: '学习', color: Colors.green);
-          categories.createCategory(name: '生活', color: Colors.pink);
+          categories.createCategory(
+            name: '学习',
+            colorValue: Colors.green.toARGB32(),
+          );
+          categories.createCategory(
+            name: '生活',
+            colorValue: Colors.pink.toARGB32(),
+          );
         });
         final ledger = await scope
             .read(businessUiCommandsProvider)

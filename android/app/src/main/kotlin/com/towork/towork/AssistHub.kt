@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger
 object AssistHub {
     private val engines = AtomicInteger(0)
     private var handoff: Map<String, String?>? = null
+    val voiceCaptures = VoiceCaptureLaunchLedger()
 
     fun attached() { engines.incrementAndGet() }
     fun detached() { engines.updateAndGet { if (it > 0) it - 1 else 0 } }

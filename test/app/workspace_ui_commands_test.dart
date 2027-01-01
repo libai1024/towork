@@ -3,14 +3,17 @@ import 'dart:ui';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/app/business_ui_commands.dart';
+import 'package:towork/app/local_database_provider.dart';
 import 'package:towork/app/local_workspace_session.dart';
+import 'package:towork/app/providers.dart';
 import 'package:towork/app/workspace_ui_commands.dart';
 import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/domain/models/models.dart';
 import 'package:towork/domain/use_cases/category_actions.dart';
-import 'package:towork/domain/repositories/todo_store.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
 import 'package:towork/app/todo/async_todo_commands.dart';
 
@@ -55,7 +58,7 @@ void main() {
   });
   test('manual create, batch completion, restart and durable undo use the same records', () async {
     final createdCategory = await commands.run(
-      (t, c) => c.createCategory(name: '工作', color: const Color(0xff112233)),
+      (t, c) => c.createCategory(name: '工作', colorValue: 0xff112233),
     );
     final a = await todos.create(
       title: '准备周会',
@@ -164,8 +167,7 @@ void main() {
 
   test('a batch retains a single durable undo, skips unchanged rows and rejects stale selections', () async {
     final category = (await commands.run(
-      (_, repo) =>
-          repo.createCategory(name: '出差', color: const Color(0xff567890)),
+      (_, repo) => repo.createCategory(name: '出差', colorValue: 0xff567890),
     )).value;
     final a = await todos.create(title: '机票', dueAt: DateTime(2026, 12, 8, 11));
     final b = await todos.create(
@@ -341,7 +343,7 @@ void main() {
     'category delete and undo update both projections in one commit',
     () async {
       final category = (await commands.run(
-        (t, c) => c.createCategory(name: '项目', color: const Color(0xff334455)),
+        (t, c) => c.createCategory(name: '项目', colorValue: 0xff334455),
       )).value;
       final task = await todos.create(title: '任务', categoryId: category.id);
       final undo = await commands.deleteCategory(
@@ -371,7 +373,7 @@ void main() {
     'category confirmation cannot silently include a newly attached task',
     () async {
       final category = (await commands.run(
-        (t, c) => c.createCategory(name: '待确认', color: const Color(0xff334455)),
+        (t, c) => c.createCategory(name: '待确认', colorValue: 0xff334455),
       )).value;
       await todos.create(title: '预览中的任务', categoryId: category.id);
       final preview = CategoryDeletePreview.capture(
@@ -398,4 +400,78 @@ void main() {
       expect(session.categories.snapshot, hasLength(1));
     },
   );
+
+  test('provider adapters maintain single subscriptions and refresh data tables across connections', () async {
+    final previousWarning = driftRuntimeOptions.dontWarnAboutMultipleDatabases;
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    addTearDown(
+      () =>
+          driftRuntimeOptions.dontWarnAboutMultipleDatabases = previousWarning,
+    );
+
+    final container = ProviderContainer(
+      overrides: [localDatabaseProvider.overrideWith((ref) async => db)],
+    );
+    await container.read(localDatabaseProvider.future);
+    container.read(localWorkspaceSessionProvider.notifier).state = session;
+
+    expect(container.read(todoListProvider), isEmpty);
+    expect(session.todos.activeListenerCount, 1);
+    expect(session.categories.activeListenerCount, 0);
+    expect(container.read(categoryListProvider), isEmpty);
+    expect(session.categories.activeListenerCount, 1);
+    final tableStore = container.read(dataTableProvider.notifier);
+    expect(tableStore.activeListenerCount, 1);
+
+    final business = container.read(businessUiCommandsProvider);
+    final table = await business.createTable(
+      name: '物资台账',
+      columns: [DataColumnDef(name: '名称', type: 'text', isRequired: true)],
+    );
+    final row = await business.addRow(table, {'名称': '初版'});
+    await container.pump();
+    await business.updateCell(
+      container.read(dataTableProvider).tables.single,
+      row,
+      '名称',
+      '修订版',
+    );
+    await container.pump();
+    final removed = await business.deleteRow(
+      container.read(dataTableProvider).rows.single,
+    );
+    await container.pump();
+    expect(container.read(dataTableProvider).rows, isEmpty);
+    await removed.undo();
+    await container.pump();
+    expect(container.read(dataTableProvider).rows.single.values['名称'], '修订版');
+
+    final peerDb = AppDatabase.background(File('${dir.path}/db.sqlite'));
+    final peerStore = SqliteWorkspaceCommandStore(peerDb);
+    final peer = LocalWorkspaceSession(peerStore, await peerStore.load());
+    try {
+      await BusinessUiCommands(tableStore, session: peer).updateCell(
+        container.read(dataTableProvider).tables.single,
+        container.read(dataTableProvider).rows.single,
+        '名称',
+        '跨窗提交',
+      );
+      session.accept(await SqliteWorkspaceCommandStore(db).load());
+      await container.pump();
+      expect(
+        container.read(dataTableProvider).rows.single.values['名称'],
+        '跨窗提交',
+      );
+    } finally {
+      await peer.dispose();
+      peer.todos.dispose();
+      peer.categories.dispose();
+      await peerDb.close();
+    }
+
+    container.dispose();
+    expect(session.todos.activeListenerCount, 0);
+    expect(session.categories.activeListenerCount, 0);
+    expect(tableStore.activeListenerCount, 0);
+  });
 }

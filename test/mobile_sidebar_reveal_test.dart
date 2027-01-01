@@ -145,12 +145,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      final grid = find.byKey(const ValueKey('sidebar-feature-grid'));
+      final destinations = find.byKey(const ValueKey('sidebar-destinations'));
       final search = find.byKey(const ValueKey('sidebar-search'));
-      final labels = tester.element(grid).strings;
+      final labels = tester.element(destinations).strings;
       expect(labels.localeName, language);
       final entries = find.descendant(
-        of: grid,
+        of: destinations,
         matching: find.byType(AppPressable),
       );
       expect(entries, findsNWidgets(6));
@@ -195,9 +195,12 @@ void main() {
     }
     await tester.tap(find.byKey(const ValueKey('chat-header-menu')));
     await tester.pumpAndSettle();
-    final grid = find.byKey(const ValueKey('sidebar-feature-grid'));
+    final destinations = find.byKey(const ValueKey('sidebar-destinations'));
     for (final (_, label, _) in workspaceEntries) {
-      final title = find.descendant(of: grid, matching: find.text(label));
+      final title = find.descendant(
+        of: destinations,
+        matching: find.text(label),
+      );
       expect(tester.getSemantics(title).label, label);
     }
   });
@@ -217,22 +220,28 @@ void main() {
     expect(container.read(currentSessionIdProvider), session.id);
   });
 
-  testWidgets('手机侧栏的六个入口与桌面排列一致', (tester) async {
+  testWidgets('手机侧栏单列排列，六个入口整行可点，顺序与桌面一致', (tester) async {
     await mount(tester);
     await tester.tap(find.byTooltip('打开菜单'));
     await tester.pumpAndSettle();
-    final grid = find.byKey(const ValueKey('sidebar-feature-grid'));
-    final points = [
-      for (final label in ['待办', '日程', '报告', '数据', '记忆', '设置'])
-        tester.getCenter(find.descendant(of: grid, matching: find.text(label))),
-    ];
-    expect(points[0].dy, points[1].dy);
-    expect(points[1].dy, points[2].dy);
-    expect(points[3].dy, greaterThan(points[0].dy));
-    expect(points[3].dy, points[4].dy);
-    expect(points[4].dy, points[5].dy);
-    for (var column = 0; column < 3; column++) {
-      expect(points[column].dx, points[column + 3].dx);
+    final destinations = find.byKey(const ValueKey('sidebar-destinations'));
+    final entries = find.descendant(
+      of: destinations,
+      matching: find.byType(AppPressable),
+    );
+    expect(entries, findsNWidgets(workspaceEntries.length));
+    Rect? previous;
+    for (final (i, (_, label, _)) in workspaceEntries.indexed) {
+      final row = entries.at(i);
+      final text = find.descendant(of: row, matching: find.text(label));
+      expect(text, findsOneWidget);
+      final rect = tester.getRect(row);
+      expect(rect.height, greaterThanOrEqualTo(48));
+      expect(rect.width, tester.getSize(destinations).width);
+      if (previous != null) {
+        expect(rect.top, greaterThanOrEqualTo(previous.bottom));
+      }
+      previous = rect;
     }
   });
 

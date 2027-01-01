@@ -24,6 +24,10 @@ abstract interface class NotificationService {
   Future<void> requestExactPermission();
   Future<void> openSettings();
   Future<List<PendingNotice>> pending();
+
+  /// Visible notifications with a payload, for retiring obsolete requests.
+  /// These are separate from pending requests and do not count as receipts.
+  Future<Map<int, String>> deliveredPayloads();
   Future<void> schedule({
     required int id,
     required DateTime at,

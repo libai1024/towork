@@ -22,9 +22,9 @@ schema 含稳定 table_id、schema_version、field_id、字段名称、类型、
 
 ## 记忆输入、授权与检索
 
-memory 包含 id/version/content/type、source_message_id/source_record_id、显式或自动来源、创建/更新时间。独立设置 `memory_paused, memory_epoch, auto_extract_enabled`；默认值在 F3 UI 中明确。暂停禁止所有新记忆（包括手动新增），允许查看/修改/删除存量；普通对话不停止。
+memory 包含 id/version/content/type、发生时间 `occurred_at`（缺失保持 `null` 未知，不虚构为创建时间）、审核状态 `status`（`pending` / `confirmed` / `discarded`）、关联实体 `memory_entities`、source_message_id/source_session_id/source_record_id/source_todo_id/source_capture_id、显式或自动来源、创建/更新时间。独立设置 `memory_paused, memory_epoch`；暂停禁止所有新记忆和待确认候选入库（包括手动新增与批量确认），允许查看、丢弃候选、删除单条或清空存量；普通对话不停止。
 
-提取任务持有启动 epoch；提交时重新检查暂停、epoch 和来源是否仍存在。删除/清空递增 epoch，并删除相关向量/索引项；迟到旧任务不得恢复被删内容。显式“记住”作为用户明确意图，但暂停时仍拒绝并解释。
+用户手动保存直接进入 `confirmed`；Agent 的 `memory_create` 与 `memory_update` 先写入 `pending` 收件箱。只有未删除、未过期、来源仍有效且 `status = 'confirmed'` 的记忆可进入普通检索、实体联查、`memory_search` 和对话上下文注入。提取任务持有启动 epoch；提交时重新检查暂停、epoch 和来源是否仍存在。删除、丢弃或清空递增 epoch，同步清理 `memory_entities` 与检索索引词项；迟到旧任务不得恢复被删内容。显式“记住”作为用户明确意图，但暂停时仍拒绝并解释。
 
 成功：`{"memory_id":"m1","version":1,"source_message_id":"msg1","epoch":4}`。
 
@@ -168,3 +168,20 @@ memory 包含 id/version/content/type、source_message_id/source_record_id、显
 - 排序：`sort_field_id` 按该单元格值排序（number/money 数值序、其余类型字节序），缺失值恒排最后，id 升序稳定断开平局；默认 id 升序不变。
 - 游标摘要绑定 条件 + 表版本 + 总数 + 版本和 + 最大 updated_at：数据变化后旧 token 返回 `cursor_stale`，与既有快照游词语义一致；不承诺捕获摘要碰撞外的极端竞态。
 - `data_row_get` 在同路径按 id 单行取回后复用原快照校验/分段逻辑；行预览结构（截断/省略字段标记）与快照路径完全一致，模型无感切换。FE 大数据量表页仍读全量投影，SQL 列表下沉属后续轮。
+
+## D4：记忆收件箱、实体关联与来源核验
+
+[审核表定义](../../../lib/data/local/memory_review_schema.dart)通过 `installMemoryReviewSchema(AppDatabase db)` 安装原始 SQL 表 `memory_reviews` 与 `memory_entities`，并与[持久化实现](../../../lib/data/local/memory_persistence.dart)、[Agent 记忆执行](../../../lib/data/local/agent_memory_execution.dart)及[记忆页面](../../../lib/features/memory/memory_page.dart)协同工作：
+
+- **表结构与旧库回填**：
+  - `memory_reviews(memory_id PRIMARY KEY, status CHECK(status IN ('pending','confirmed','discarded')), occurred_at, source_todo_id, source_capture_id, reviewed_at, updated_at)`：升级或首次安装时将既有 `local_memories` 中 `deleted_at IS NULL` 的存量幂等回填为 `'confirmed'`，已软删除行回填为 `'discarded'`；缺失的发生时间保持 `occurred_at = NULL`（界面显示“未知”，不回填创建或更新时间），原有 `expires_at`、`confidence` 和来源字段原样保留。
+  - `memory_entities(memory_id, entity_type, entity_id, entity_label, created_at, PRIMARY KEY(memory_id, entity_type, entity_id))`：按规范化类型（`person`、`project`、`topic`、`organization`、`todo`、`category`、`table`、`record`）与稳定键独立存储关联实体。
+- **来源与可见性隔离**：
+  - 普通用户手动新增默认 `status = 'confirmed'`；Agent 调用 `memory_create` 或 `memory_update` 写入 `status = 'pending'`（可选附带 `occurred_at` 与 `entities`），仅在收件箱可见。
+  - 关键词检索（`MemoryPersistence.search` 与 `LocalTextSearch` 接线）、实体联查（`MemoryPersistence.memoriesForEntity`）、Agent `memory_search` 及[对话上下文注入](../../../lib/data/local/chat_prompt_context.dart)统一复核 `deleted_at IS NULL`、`status = 'confirmed'`、`expires_at IS NULL OR expires_at > now` 以及所引用的会话/消息、待办、业务行或快记原话仍然存活。待确认、已过期、已丢弃或来源已删除的条目不会作为可用事实召回。
+- **事务化批量审批与冲突差异**：
+  - 收件箱批量确认或丢弃（`MemoryPersistence.reviewBatch`）在同一 SQLite 写事务内按选中项 `{id, expectedVersion}` 和 `expectedEpoch` 复核：确认操作额外复核 `!paused` 与来源有效性；丢弃在免记忆模式下仍允许执行清理。
+  - 任一条目已被并发修改、已被处理/删除、来源失效或纪元变化时，**整批不落盘**，立即刷新最新列表并向用户展示变更前后的冲突差异，需重新选择后仅作用于新选目标。
+  - 丢弃、单条删除或清空全部记忆在同一事务内标记 `deleted_at` 与 `status = 'discarded'`，清除 `memory_entities` 关联及 `search_index` 词项，并推进 `local_memory_state.epoch`，确保迟到的旧提取任务及索引重建均无法复活已清理的原文或实体关系。
+- **实时来源核验与导航**：
+  - [来源导航](../../../lib/features/memory/widgets/memory_source_navigation.dart)在打开前通过 `MemoryPersistence.resolveSource` 再次核验目标状态：原消息定位到对应会话与消息；原待办通过 `showTodoDetailSheet(context, id)` 打开（兼容历史归档待办按需加载）；原表格记录跳转对应业务表与行；快记原话打开只读原话弹层；源记录已删除或原话已清除时隐藏原文并提示不可用。

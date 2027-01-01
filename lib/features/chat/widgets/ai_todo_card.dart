@@ -2,6 +2,7 @@ import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../app/category_color.dart';
 import '../../../core/workspace_actions.dart';
 import '../../../core/todo/todo_checkbox.dart';
 import '../../../core/todo/todo_summary.dart';

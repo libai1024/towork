@@ -16,8 +16,7 @@ typedef ExportDestination = Future<bool> Function(File source);
 /// A system kill can skip the per-request finally block. Only the main app
 /// opens document pickers. Run this once when that engine starts, never when
 /// opening a quick panel alongside an ongoing export.
-Future<void> clearInterruptedMobileExports() async {
-  if (!Platform.isAndroid && !Platform.isIOS) return;
+Future<void> clearInterruptedDocumentCopies() async {
   final started = DateTime.now();
   try {
     final cache = await getApplicationCacheDirectory();

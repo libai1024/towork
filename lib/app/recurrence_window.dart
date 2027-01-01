@@ -139,9 +139,31 @@ class RecurrenceWindow extends StateNotifier<RecurrenceWindowState> {
 
   bool _isReady(WorkspaceEntity entity) {
     final ready = _ready[entity.id];
-    return ready != null &&
-        ready.version == entity.version &&
-        !ready.through.isBefore(_through!);
+    if (ready == null ||
+        ready.version != entity.version ||
+        ready.through.isBefore(_through!)) {
+      return false;
+    }
+    final routine = RoutineConfig.fromSeries(entity.data);
+    if (routine.catchUp == RoutineCatchUp.latest) {
+      final nowUtc = clock().toUtc();
+      var overduePending = 0;
+      for (final todo in session.snapshot.todos) {
+        if (todo.data['series_id'] != entity.id ||
+            todo.data['status'] != 'pending') {
+          continue;
+        }
+        final idx = todo.data['occurrence_index'] as int?;
+        if (idx != null && routine.isPausedIndex(idx)) continue;
+        final raw =
+            (todo.data['occurrence_at'] ?? todo.data['due_at']) as String?;
+        if (raw != null && DateTime.parse(raw).isBefore(nowUtc)) {
+          overduePending++;
+          if (overduePending > 1) return false;
+        }
+      }
+    }
+    return true;
   }
 
   bool _hasFailure(WorkspaceEntity entity) =>
@@ -184,7 +206,7 @@ class RecurrenceWindow extends StateNotifier<RecurrenceWindowState> {
     if (!_canContinue()) return;
     _publish(RecurrenceWindowPhase.working);
     try {
-      session.accept(await session.store.load());
+      await session.refresh();
       if (!_canContinue()) return;
       final ids =
           session.snapshot.series
@@ -214,9 +236,10 @@ class RecurrenceWindow extends StateNotifier<RecurrenceWindowState> {
         if (!_canContinue()) return;
         final id = queue.removeAt(0);
         _lastVisited = id;
-        session.accept(await session.store.load());
+        final full = await session.store.load();
+        session.accept(full);
         if (!_canContinue()) return;
-        final series = session.snapshot.find(WorkspaceEntityKind.series, id);
+        final series = full.find(WorkspaceEntityKind.series, id);
         if ((series == null || series.isDeleted) && !_pending.containsKey(id)) {
           continue;
         }
@@ -224,7 +247,7 @@ class RecurrenceWindow extends StateNotifier<RecurrenceWindowState> {
         try {
           final command =
               _pending[id] ??
-              RecurrencePlans(session.snapshot, now: clock()).materialize(
+              RecurrencePlans(full, now: clock()).materialize(
                 id,
                 through: _through!,
                 operationId: newWorkspaceId('window'),

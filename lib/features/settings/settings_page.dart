@@ -10,6 +10,7 @@ import '../../app/model_status_clock.dart';
 import '../../app/notification_provider.dart';
 import '../../app/routes.dart';
 import '../../app/update/update_provider.dart';
+import '../../app/workspace_backup_contract.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -37,7 +38,11 @@ import 'quick_assist_settings_page.dart';
 import 'widgets/data_export_sheet.dart';
 import 'widgets/settings_shared.dart';
 import 'widgets/apple_privacy_rows.dart';
+import 'widgets/capture_metrics_sheet.dart';
+import 'widgets/local_error_log_sheet.dart';
 import 'widgets/speech_diagnostics_sheet.dart';
+import 'widgets/workspace_backup_preview.dart';
+import 'widgets/workspace_backup_sheet.dart';
 import '../../core/notifications/notification_diagnostics_sheet.dart';
 
 part 'settings_morning_time.dart';
@@ -64,13 +69,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     super.dispose();
   }
 
-  void _back() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(AppRoutes.home);
-    }
-  }
+  void _back() => context.canPop() ? context.pop() : context.go(AppRoutes.home);
 
   Future<void> _export() async {
     if (_exportStage != null) return;
@@ -149,15 +148,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
   }
 
-  // -------------------------------------------------------------------------
-  // 构建
-  // -------------------------------------------------------------------------
-
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final user = ref.watch(userProfileProvider);
     final liveExport = ref.watch(workspaceExportWriterProvider) != null;
+    final hasBackup = ref.watch(workspaceBackupActionsProvider) != null;
     final writePermission = ref.watch(aiWritePermissionProvider);
     final memoryPause = ref.watch(memoryPausedViewProvider);
     final lastExportAt = ref.watch(
@@ -283,6 +279,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: const SpeechDiagnosticsSheet(),
             ),
           ),
+          captureMetricsSettingsRow(context),
           SettingsRow(
             compact: true,
             icon: LucideIcons.mic,
@@ -342,13 +339,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       SettingsSectionTitle(label: context.strings.appearance),
       _appearanceSettingsGroup(context, ref),
       SettingsSectionTitle(
-        label: liveExport
+        label: liveExport || hasBackup
             ? context.strings.workspaceDataFiles
             : context.strings.dataBackup,
       ),
       SettingsGroupCard(
         flat: true,
         children: [
+          if (hasBackup) workspaceBackupSettingsRow(context, ref),
           SettingsRow(
             compact: true,
             icon: LucideIcons.download,
@@ -406,6 +404,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               applicationVersion: version,
             ),
           ),
+          localErrorLogSettingsRow(context),
         ],
       ),
     ];
@@ -462,8 +461,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       final rows = group.children.where((child) {
         if (entireGroup) return true;
         final searchable = switch (child) {
-          SettingsRow(:final title, :final value, :final semanticLabel) =>
-            '$title ${value ?? ''} ${semanticLabel ?? ''}',
+          SettingsRow(
+            :final key,
+            :final title,
+            :final value,
+            :final semanticLabel,
+          ) =>
+            '$title ${value ?? ''} ${semanticLabel ?? ''}'
+                '${key == workspaceBackupEntryKey ? ' ${workspaceBackupSearchAliases(context)}' : ''}',
           SettingsSwitchRow(:final title) => title,
           _ => null,
         };
@@ -475,6 +480,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         SettingsGroupCard(
           flat: true,
           dividerIndent: group.dividerIndent,
+          footer: group.footer,
           children: rows,
         ),
       ]);
@@ -482,18 +488,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return matches;
   }
 
-  String _exportLabel(int millis) {
-    if (millis <= 0) return context.strings.neverExported;
-    final t = DateTime.fromMillisecondsSinceEpoch(millis);
-    final hm =
-        '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-    final now = DateTime.now();
-    final day = DateTime(t.year, t.month, t.day);
-    final today = DateTime(now.year, now.month, now.day);
-    if (day == today) return context.strings.todayRelativetimelabel(hm);
-    if (day == today.subtract(const Duration(days: 1))) {
-      return context.strings.yesterdayRelativetimelabel(hm);
-    }
-    return context.strings.formattedValueExportlabel(t.month, t.day, hm);
-  }
+  String _exportLabel(int millis) => formatWorkspaceTimestamp(
+    context,
+    millis <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(millis),
+    neverLabel: context.strings.neverExported,
+  );
 }

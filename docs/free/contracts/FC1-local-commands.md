@@ -18,6 +18,22 @@
 
 失败示例：`{"status":"rejected","code":"version_conflict","entity_id":"todo-example","expected_version":3,"actual_version":5}`；整个选中批次不落盘，UI 获取最新预览后再提交。
 
+## 快记入口与回执
+
+用同一句「明天下午三点交报告」核对 [入口分流](../../../lib/domain/capture/capture_models.dart) 和 [样例测试](../../../test/domain/capture/capture_parser_and_corpus_test.dart)。动作决定去向，句子内容不改变入口。
+
+| 用户动作 | 处理路径 | 写入时机 |
+| --- | --- | --- |
+| 快问面板点语音快记 | `quick_ask_voice` | 最终转写 |
+| 点语音快记磁贴 | `quick_tile` | 最终转写 |
+| 待办按住说话 | `todo_voice` | 松手并取得最终转写 |
+| 输入文字并明确点快记 | `text_capture` | 提交文字 |
+| iOS 系统操作、Android 录音组件 | `system_shortcut` | 前台授权并取得最终转写 |
+| 聊天语音、普通语音快问 | Agent 对话 | 沿用发送与取消流程，入口不创建待办 |
+| 分享、划词 | 仅预填 | 等待用户操作，零提交 |
+
+临时预览按采集 ID 和序号更新。取消、过期、重复回调不会新增记录。中断时有文字可编辑，无文字可重试。一次提交可以拆成多条待办，共用一个操作号和一张回执，用户可按回执撤销。本地统计只读耗时、重试、撤销与失败分类。精修另行确认，采纳前复查原操作号、版本和建议 ID。
+
 ## 状态与事务
 
 `draft → validating → committing → committed / rejected`。数据、修改历史、回执及对应运行事件同一事务；模型网络调用在事务外。由本地应用生成工具幂等身份，不能相信模型提供的新 ID 等同于旧动作。
@@ -120,3 +136,17 @@ SQLite schema 升至 v7，新增 `WorkspaceEntityKind.series` 与 `work_todo_ser
 `LocalWorkspaceSession.events` 发布已提交投影变化及自动工作暂停状态；重复接收同版本快照不产生更新风暴。`holdAutomaticWork()` 返回幂等释放回调，正式确认窗口持有；手动 execute/undo 在执行期间暂停，并在结束后以单调计时保留 15 秒自动生成间隔。`source=system` 的窗口生成不触发自己的暂停间隔。
 
 `RecurrenceWindow.refresh(through:, retryFailures:)` 只调用原 `materialize` 和 `session.execute`；持久化状态仍是系列游标、实例和回执，不新增 SQL schema。原命令未知结果重放，已知 CAS 冲突重新读库规划，每轮限制提交数与规划数；完整范围就绪以各系列空计划为证据。暂停与就绪缓存是进程内状态，后台 worker 的租约或 Agent 审批尚未由此实现。见前台补齐语义。
+
+## 第 016 轮月度固定事项与策略补充
+
+`work_todo_series` 保持现有表结构（schema 14），在 `seriesDefaults` 增加可选 `routine` 对象，未配置或显式置 `null` 时从持久化 payload 中省略，保证存量系列与历史回执字节兼容。`routine` 仅接受已声明字段：
+
+- `group`：可空分组名（去除首尾空白后 1–80 字符）。
+- `catch_up`：`all`（默认，逐期补出并标逾期）或 `latest`（仅保留最近一期逾期项，较早未完成期次写入 `excluded_indices` 并记 `reason=catch_up` 跳过，已完成历史原样保留）。
+- `lead_days`：默认列表提前可见自然日数（`0..90`，月度缺省为 `7`，每日固定为 `0`；日历与提醒继续读取 90 天窗口）。
+- `pauses`：按原始期次序号排列的不重叠半开区间 `{from_index, until_index}`（`until_index` 为 `null` 表示持续暂停至手动恢复，非空须满足 `until_index > from_index`）。暂停只更新系列记录、不改写已生成待办行；列表、提醒、晨报摘要、Agent 查询与未定稿报告共同排除暂停期，已定稿报告保持原快照不变。
+- `skips`：跳过记录 `{index, reason}`，`index` 必须同时存在于 `excluded_indices`，与墓碑一起保证跨连接重开及重复补齐均不复现。
+
+`RecurrenceRule` 与 `RecurrenceSchedule` 扩展月度子集：除 `BYMONTHDAY=1..31`（31 与 `-1` 共用短月月末截断）外，支持单星期序数（`BYDAY=1MO..4SU`、`-1FR` 或等价 `BYDAY=FR;BYSETPOS=-1`）以及最后工作日（`BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1`）。最后工作日优先查询本地离线法定节假日与调休补班表，进入未公布年份时回退至周一至周五并在预览标明。
+
+**旧宿主与热更回退边界**：本变更无原生插件或 SQL schema 改动；未写入 `routine` 与新月度 `BYDAY/BYSETPOS` 规则的数据可由旧代码原样读取。但旧版 Dart 校验会拒绝 `seriesDefaults` 之外的 `routine` 键及月度 `BYDAY/BYSETPOS`。一旦生产库写入新字段或新规则，热更不能回退到 M3 之前的旧 Dart 包，须向前发布修复补丁或升级至包含 M3 校验的新宿主基线。

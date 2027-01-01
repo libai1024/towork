@@ -96,7 +96,7 @@ void main() {
     final repo = container.read(categoryListProvider.notifier);
     final created = repo.createCategory(
       name: '空分类',
-      color: const Color(0xFF456789),
+      colorValue: 0xFF456789,
       iconKey: 'folder',
     );
     await tester.pumpAndSettle();
@@ -160,7 +160,7 @@ void main() {
     final container = await _categories(tester);
     final repo = container.read(categoryListProvider.notifier);
     const customColor = Color(0xFF456789);
-    repo.updateCategory('cat_family', color: customColor);
+    repo.updateCategory('cat_family', colorValue: customColor.toARGB32());
     await tester.pumpAndSettle();
     await tester.tap(find.text('家庭'));
     await tester.pumpAndSettle();

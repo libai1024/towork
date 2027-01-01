@@ -55,19 +55,39 @@ class _AccountCard extends StatelessWidget {
         ? context.strings.quotaNotCheckedYet
         : context.strings.checkProviderConsole;
     final model = account.modelLabel;
+    final stack = MediaQuery.textScalerOf(context).scale(16) > 21;
+    final name = ExcludeSemantics(
+      child: Row(
+        children: [
+          Flexible(
+            child: ModelIdentityLabel(
+              provider: providerName,
+              style: AppTextStyles.subhead.copyWith(
+                fontWeight: FontWeight.w600,
+                color: c.labelPrimary,
+              ),
+            ),
+          ),
+          BillingMark(descriptor: account.descriptor),
+        ],
+      ),
+    );
     return AppPressable(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(18),
       semanticLabel:
           '$providerName / $model'
           '${context.strings.priorityBuild(active ? context.strings.inUseBuild : '', priority, account.descriptor.accessLabel)}'
           '${account.autoRoute ? '' : context.strings.manualOnly}',
       child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 0, 3, 7),
+        padding: const EdgeInsets.fromLTRB(14, 4, 6, 12),
         decoration: BoxDecoration(
           color: c.bgPrimary,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: active ? c.accent : c.separator, width: 1),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: active ? c.labelSecondary : c.separator,
+            width: 1,
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,42 +95,9 @@ class _AccountCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                BrandLogo(brand: account.iconFor(), size: 18),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: ExcludeSemantics(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        runSpacing: 2,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: ModelIdentityLabel(
-                                  provider: providerName,
-                                  style: AppTextStyles.footnote.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: c.labelPrimary,
-                                  ),
-                                ),
-                              ),
-                              BillingMark(descriptor: account.descriptor),
-                            ],
-                          ),
-                          ModelIdentityLabel(
-                            model: model,
-                            style: AppTextStyles.caption.copyWith(
-                              color: c.labelSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+                BrandLogo(brand: account.iconFor(), size: 20),
+                const SizedBox(width: 8),
+                if (!stack) Expanded(child: name) else const Spacer(),
                 if (active)
                   Tooltip(
                     excludeFromSemantics: true,
@@ -137,6 +124,15 @@ class _AccountCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (stack) name,
+            // Reserve the full second line for the exact model identifier.
+            ExcludeSemantics(
+              child: ModelIdentityLabel(
+                model: model,
+                style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+              ),
+            ),
+            const SizedBox(height: 6),
             Padding(
               padding: const EdgeInsets.only(right: 7),
               child: !unavailable && windows.isNotEmpty

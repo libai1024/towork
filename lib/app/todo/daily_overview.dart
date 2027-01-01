@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers.dart';
+import '../routines_provider.dart';
 import '../../domain/models/models.dart';
 import 'todo_view_model.dart';
 
@@ -15,8 +16,11 @@ final dailyOverviewProvider = Provider.autoDispose
       final scope = categories.byId(query.categoryId) == null
           ? null
           : categories.subtreeIds(query.categoryId!);
+      final visibility = ref.watch(routineVisibilityProvider);
       return DailyOverview.from(
-        todos: ref.watch(todoListProvider),
+        todos: ref
+            .watch(todoListProvider)
+            .where((t) => !visibility.isPaused(t)),
         // Counts and the selected day must agree even if a repository event
         // lands between midnight and the clock's next invalidation.
         day: query.day ?? base.now,

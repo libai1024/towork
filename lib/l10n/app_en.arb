@@ -175,7 +175,7 @@
   "couldntCompleteTheActionYourDataIs": "Couldn’t complete the action. Your data is safe. Try again.",
   "checkYourModelCredentialsAndAccessIn": "Check your model credentials and access in Model connections.",
   "modelRateLimitReachedTryAgainLater": "Model rate limit reached. Try again later.",
-  "thisAccountIsOutOfQuotaSelect": "This account is out of quota. Select another model and retry.",
+  "thisAccountIsOutOfQuotaSelect": "This account is out of quota. Switch models and try again.",
   "theSourceImageIsUnavailableSelectIt": "The source image is unavailable. Select it again in Screenshot import.",
   "couldntReadTheSourceImageTryAgain": "Couldn’t read the source image. Try again later.",
   "modelSettingsChangedDuringTheRequestRetry": "Model settings changed during the request. Retry with the current model.",
@@ -649,7 +649,7 @@
   "backgroundRegistrationFailedRemindersCanStillBe": "Background registration failed. Reminders can still be scheduled while the app is open.",
   "foregroundMaintenanceOnlyDigestGenerationPausesWhen": "Foreground maintenance only. Digest generation pauses when the app closes.",
   "retryBackgroundMaintenance": "Retry background maintenance",
-  "scheduledPending": "Scheduled: {v0}. Pending: {v1}.",
+  "scheduledPending": "Scheduled: {v0}. Pending: {v1}. The system controls delivery.",
   "@scheduledPending": {
     "placeholders": {
       "v0": {
@@ -782,7 +782,7 @@
   "undone": "Undone",
   "dateIsOutsideAvailableTimeZoneData": "Date is outside available time zone data. Choose an earlier end date.",
   "updatesRecurrenceForTheSelectedRangeEarlier": "Updates recurrence for the selected range. Earlier records and other completed tasks are retained.",
-  "changesOnlyThisOccurrenceOtherDatesAnd": "Changes only this occurrence. Other dates and the recurrence schedule are retained.",
+  "changesOnlyThisOccurrenceOtherDatesAnd": "Other dates and the repeat rule stay the same.",
   "changesAddedEditedDeleted": "Changes: {v0} added, {v1} edited, {v2} deleted",
   "@changesAddedEditedDeleted": {
     "placeholders": {
@@ -2075,7 +2075,7 @@
   },
   "accountRemovedGoBackAndChooseAnother": "Account removed. Go back and choose another.",
   "deepThinking": "Deep thinking",
-  "voiceInputFailedYourTranscriptIsSaved": "Voice input failed. Your transcript is saved.",
+  "voiceInputFailedYourTranscriptIsSaved": "Voice input failed. Your text is still in the draft.",
   "taskUndone": "Task undone",
   "theTaskChangedAndCannotBeRestored": "The task changed and cannot be restored",
   "completedToggledone": "Completed {v0}",
@@ -2848,6 +2848,17 @@
   "monthlyBuild2": "Monthly",
   "toworkMembership": "ToWork membership",
   "closeMembership": "Close membership",
+  "membershipMoreCredits": "{amount} more credits per month than {name}",
+  "@membershipMoreCredits": {"placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}}},
+  "membershipFewerCredits": "{amount} fewer credits per month than {name}",
+  "@membershipFewerCredits": {"placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}}},
+  "membershipSessionNotice": "Applies only to this session. No charges.",
+  "categoryPendingCount": "{count} pending",
+  "@categoryPendingCount": {"placeholders": {"count": {"type": "int"}}},
+  "categoryWithChildren": "Including subcategories",
+  "membershipChoosePlan": "Choose a plan",
+  "membershipAnnualSaving": "Save ¥{amount} a year",
+  "@membershipAnnualSaving": {"placeholders": {"amount": {"type": "int"}}},
   "currentPlan": "Current plan",
   "switchTo": "Switch to {v0}",
   "@switchTo": {
@@ -3050,7 +3061,7 @@
   "moreFilters": "More filters",
   "memoryRules": "Memory rules",
   "clearAllMemories": "Clear all memories",
-  "theAiRemembersInformationYouMentionThat": "The AI remembers information you mention that is likely to matter later.",
+  "theAiRemembersInformationYouMentionThat": "AI suggestions go to your inbox. Confirm them to use them in search and chats.",
   "longTermPreferences": "Long-term preferences",
   "leadWithTheConclusion": "Lead with the conclusion",
   "recurringWorkflows": "Recurring workflows",
@@ -3070,17 +3081,17 @@
   "pauseMemory": "Pause memory",
   "newChatsWontAddMemoriesExistingMemories": "New chats won’t add memories. Existing memories are retained.",
   "clearAllMemoriesShowclearallconfirm": "Clear all memories?",
-  "deletesAllMemoriesIncludingAiExtractedAnd": "Deletes all {v0} memories, including AI-extracted and manually added entries. This cannot be undone.",
+  "deletesAllMemoriesIncludingAiExtractedAnd": "{v0, plural, =1{This deletes 1 memory.} other{This deletes all {v0} memories.}} This includes AI-extracted and manually added entries. This cannot be undone.",
   "@deletesAllMemoriesIncludingAiExtractedAnd": {
     "placeholders": {
       "v0": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
   "holdForOneSecondToConfirmClearing": "Hold for one second to confirm clearing all memories",
   "keepHolding": "Keep holding…",
-  "holdForSecondToClear": "Hold for 1 second to clear",
+  "holdForSecondToClear": "Hold 1 sec to clear",
   "closeQuickAsk": "Close Quick Ask",
   "quickAsk": "Quick Ask",
   "collapseQuickAsk": "Collapse Quick Ask",
@@ -3108,7 +3119,6 @@
   "countingCompletedTasks": "Counting completed tasks",
   "summarizingCategories": "Summarizing categories",
   "aggregatingData": "Aggregating data",
-  "openingSavedReport": "Opened the saved report with its original data.",
   "generateSummary": "Generate summary",
   "generatingSummary": "Generating summary",
   "theReportWillContinueInTheBackground": "The report will continue in the background. You’ll be notified when it’s ready.",
@@ -3428,7 +3438,7 @@
   },
   "aiSummary": "AI summary",
   "summaryFailedSnapshotRetained": "Summary failed. Snapshot retained.",
-  "reportSummaryDisclosure": "Generating a summary sends totals for both periods and relevant category names to the current model. Task text stays on this device.",
+  "reportSummaryDisclosure": "The current model receives statistics for this and the previous period and relevant category names. Task and record text is excluded. This may use account credits.",
   "retrySummary": "Retry summary",
   "reportServiceUnavailable": "Report service unavailable",
   "generatingReport": "Generating report",
@@ -3778,7 +3788,7 @@
   "workspaceDataExport": "Export workspace data",
   "workspaceDataFiles": "Data export",
   "chooseExportData": "Choose what to export",
-  "plainJsonExportNotice": "The JSON file is unencrypted and intended for reading. It excludes model settings, message bodies and attachments. It cannot restore the app.",
+  "plainJsonExportNotice": "Unencrypted JSON. Cannot be used to restore the app. Excludes model settings, chat messages and attachments.",
   "exportTasksAndCategories": "Tasks, steps and categories",
   "exportTablesAndRows": "Tables and all rows",
   "exportReportArchives": "Report statistics and summaries",
@@ -4353,7 +4363,7 @@
       }
     }
   },
-  "trendCompletion": "Completion {v0}% ({v1}/{v2})",
+  "trendCompletion": "Due task completion rate {v0}% ({v1}/{v2})",
   "@trendCompletion": {
     "placeholders": {
       "v0": {
@@ -4367,8 +4377,8 @@
       }
     }
   },
-  "trendCompletionBasis": "Completed ÷ (completed + open at period end)",
-  "trendNoRate": "No eligible tasks this period",
+  "trendCompletionBasis": "Share of tasks due this period that were completed by period end. Excludes tasks canceled before then.",
+  "trendNoRate": "Due task completion rate — No eligible tasks due.",
   "trendNoPrevious": "No comparable tasks last period",
   "trendIncrease": "Up {v0, plural, =1{1 percentage point} other{{v0} percentage points}} from last period",
   "@trendIncrease": {
@@ -4605,6 +4615,1012 @@
     "placeholders": {
       "model": {
         "type": "String"
+      }
+    }
+  },
+  "localErrorLog": "Local error log",
+  "localErrorLogScopeNotice": "Logs stay on this device, outside workspace backups. No automatic uploads. Only the time, version, entry point, error type and sanitized stack frames are recorded. Keys, messages, paths, audio, transcripts, tasks and memories are excluded.",
+  "localErrorLogSummary": "{count, plural, =1{1 record} other{{count} records}}, {usedKb} / {limitKb} KB",
+  "@localErrorLogSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "usedKb": {
+        "type": "String"
+      },
+      "limitKb": {
+        "type": "String"
+      }
+    }
+  },
+  "localErrorLogEmpty": "No local error records.",
+  "localErrorLogLoadFailed": "Couldn’t read local error logs. Try again.",
+  "localErrorLogDegradedNotice": "Logging paused after a storage error. You can still view or export saved logs.",
+  "localErrorLogExport": "Export logs",
+  "localErrorLogClear": "Clear logs",
+  "localErrorLogClearTitle": "Clear local error logs?",
+  "localErrorLogClearMessage": "All error records saved on this device will be removed and cannot be recovered.",
+  "localErrorLogCleared": "Local error logs cleared.",
+  "localErrorLogClearFailed": "Couldn’t clear local error logs. Try again.",
+  "localErrorLogEntryMain": "Main app",
+  "localErrorLogEntryQuickAssist": "Quick Ask",
+  "localErrorLogSourceFramework": "Framework",
+  "localErrorLogSourceAsync": "Async",
+  "localErrorLogSourceStartup": "Startup",
+  "localErrorLogRetry": "Retry",
+  "reportDeviceTimezone": "New reports use the device time zone.",
+  "reportTimezoneUnavailable": "Check the device time zone in Settings and try again.",
+  "reportDueRate": "Due task completion rate",
+  "reportCarried": "Carried forward",
+  "reportLegacyBasis": "Legacy v1",
+  "reportMissingHistory": "{count, plural, =1{1 task has no cancellation date and is treated as cancelled.} other{{count} tasks have no cancellation date and are treated as cancelled.}}",
+  "@reportMissingHistory": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reportDifferentBasis": "Different calculation methods. No comparison available.",
+  "reportRateChange": "{change} percentage points (previously {previous}%)",
+  "@reportRateChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "previous": {
+        "type": "int"
+      }
+    }
+  },
+  "reportCountChange": "{change} (previously {previous})",
+  "@reportCountChange": {
+    "placeholders": {
+      "change": {
+        "type": "String"
+      },
+      "previous": {
+        "type": "int"
+      }
+    }
+  },
+  "reportRateLine": "- {name} {value} ({fraction})",
+  "@reportRateLine": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      },
+      "fraction": {
+        "type": "String"
+      }
+    }
+  },
+  "reportEndCounts": "- Open at period end {open}, including {carried} carried forward",
+  "@reportEndCounts": {
+    "placeholders": {
+      "open": {
+        "type": "int"
+      },
+      "carried": {
+        "type": "int"
+      }
+    }
+  },
+  "reportNewTaskBasis": "Recurring tasks count on their due dates.",
+  "reportCarryBasis": "Due and still open at period end",
+  "reportOverview": "{title}, {range}, {status}, {rate}, completed {done}, added {created}, {carry} {count}",
+  "@reportOverview": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      },
+      "status": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      },
+      "done": {
+        "type": "int"
+      },
+      "created": {
+        "type": "int"
+      },
+      "carry": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceInputFailedRetry": "Voice input failed. Try again.",
+  "reportNoRate": "No comparable rate",
+  "voiceInterruptedDraft": "Recording interrupted. Your text is still in the draft.",
+  "reportChooseMonth": "Choose month",
+  "reportChooseYear": "{year}",
+  "@reportChooseYear": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "reportPreviousYear": "Previous year",
+  "reportNextYear": "Next year",
+  "reportFinalized": "Finalized",
+  "reportDraftState": "In progress",
+  "reportRevisionNumber": "Version {revision}",
+  "@reportRevisionNumber": {
+    "placeholders": {
+      "revision": {
+        "type": "int"
+      }
+    }
+  },
+  "reportRevise": "Create revision",
+  "reportReviseQuestion": "Create a new version?",
+  "reportRevisionNotice": "Recalculate using current data. Earlier versions stay available. AI summaries are generated separately.",
+  "reportVersionHistory": "Switch version",
+  "reportSummaryStale": "Summary out of date",
+  "reportSummaryStaleBody": "This summary uses earlier figures. Generate a new one to reflect the latest data.",
+  "reportCurrentVersion": "Current version",
+  "reportOldVersion": "Earlier version",
+  "reportWeekBreakdown": "Weekly breakdown",
+  "reportWeekFigures": "Added {created}, completed {done}",
+  "@reportWeekFigures": {
+    "placeholders": {
+      "created": {
+        "type": "int"
+      },
+      "done": {
+        "type": "int"
+      }
+    }
+  },
+  "reportMonthlyRoutines": "Monthly routines",
+  "reportNoRoutines": "No monthly routines were due.",
+  "reportCarryList": "Carried-over tasks",
+  "reportCarryNotice": "Only the selected task changes. Finalized figures stay the same.",
+  "reportMoveDue": "Reschedule",
+  "reportDropTask": "Cancel task",
+  "reportDropQuestion": "Cancel this task?",
+  "reportDropNotice": "“{name}” will stay in your list as canceled.",
+  "@reportDropNotice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportCarryChanged": "This task changed. Refresh before trying again.",
+  "reportNotPending": "No further action needed",
+  "reportCarriedUpdated": "Task updated",
+  "reportRevisionConflict": "The report changed. Refresh and try again.",
+  "reportOutput": "Export report",
+  "reportArchiveReadOnly": "Earlier archive for this period",
+  "workspaceBackupTitle": "Backup & restore",
+  "workspaceBackupLoadFailed": "Couldn’t read local backup status. Try again.",
+  "workspaceBackupLastBackup": "Last backup",
+  "workspaceBackupNever": "Never backed up",
+  "workspaceBackupReminderSwitch": "Backup reminders",
+  "workspaceBackupReminderHint": "Show a reminder here after 14 days without a backup. No automatic uploads.",
+  "workspaceBackupReminderDueNever": "Save a full backup before switching devices or reinstalling.",
+  "workspaceBackupReminderDueDays": "{days, plural, =1{It’s been at least a day since your last backup.} other{It’s been at least {days} days since your last backup.}} Save a new copy.",
+  "@workspaceBackupReminderDueDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupReminderSaveFailed": "Couldn’t update the backup reminder setting. Try again.",
+  "workspaceBackupCreateHeading": "Create full backup",
+  "workspaceBackupBaseScopeNotice": "Includes tasks, categories, recurring series, tables, reports and their attachments.",
+  "workspaceBackupIncludeChats": "Include full chats and chat attachments",
+  "workspaceBackupIncludeMemories": "Include saved memories",
+  "workspaceBackupExclusionNotice": "Backups are unencrypted. Keep them safe. Model keys, error logs, notification IDs and pending AI actions are excluded.",
+  "workspaceBackupSystemBoundaryNotice": "Use a full backup to move devices. JSON exports cannot restore a workspace. System backups may be incomplete.",
+  "workspaceBackupCreateAction": "Create backup",
+  "workspaceBackupSaved": "Backup saved",
+  "workspaceBackupRestoreHeading": "Restore from backup",
+  "workspaceBackupRestoreIntro": "Check and preview a backup before confirming the restore.",
+  "workspaceBackupSelectAction": "Choose backup file",
+  "workspaceBackupRecoveryPointHeading": "Latest automatic recovery point",
+  "workspaceBackupRecoveryPointHint": "Saved on this device before the last replacement. Preview before restoring.",
+  "workspaceBackupRecoveryPointAction": "Preview recovery point",
+  "workspaceBackupStagePreparingExport": "Reading data and attachments…",
+  "workspaceBackupStageVerifyingExport": "Checking backup…",
+  "workspaceBackupStageSavingExport": "Waiting for save destination…",
+  "workspaceBackupStageSelected": "Backup selected",
+  "workspaceBackupStageValidating": "Checking files and records…",
+  "workspaceBackupStageStaging": "Verifying restored data…",
+  "workspaceBackupStageCommitting": "Switching workspaces…",
+  "workspaceBackupPreviewHeading": "Review backup",
+  "workspaceBackupSourceFileLabel": "Backup file",
+  "workspaceBackupSourceRecoveryPointLabel": "Local automatic recovery point",
+  "workspaceBackupUnencryptedBadge": "Unencrypted",
+  "workspaceBackupEncryptedBadge": "Encrypted backup",
+  "workspaceBackupMetaVersion": "App {appVersion} (schema {schemaVersion})",
+  "@workspaceBackupMetaVersion": {
+    "placeholders": {
+      "appVersion": {
+        "type": "String"
+      },
+      "schemaVersion": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupSourceIdentityLabel": "Backup user",
+  "workspaceBackupTargetIdentityLabel": "Current user",
+  "workspaceBackupIdentityValue": "{nickname} ({userId})",
+  "@workspaceBackupIdentityValue": {
+    "placeholders": {
+      "nickname": {
+        "type": "String"
+      },
+      "userId": {
+        "type": "String"
+      }
+    }
+  },
+  "workspaceBackupDifferentIdentityNotice": "Restoring switches to the backup user.",
+  "workspaceBackupScopeBothIncluded": "Includes workspace data, chats, memories and related attachments",
+  "workspaceBackupScopeChatsOnly": "Includes workspace data, chats and related attachments. Excludes memories.",
+  "workspaceBackupScopeMemoriesOnly": "Includes workspace data, memories and related attachments. Excludes chats.",
+  "workspaceBackupScopeCoreOnly": "Includes only workspace data and related attachments. Excludes chats and memories.",
+  "workspaceBackupCountTodos": "{count, plural, =1{1 task} other{{count} tasks}}",
+  "@workspaceBackupCountTodos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupCountCategories": "{count, plural, =1{1 category} other{{count} categories}}",
+  "@workspaceBackupCountCategories": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupCountSeries": "{count, plural, =1{1 series} other{{count} series}}",
+  "@workspaceBackupCountSeries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupCountTables": "{count, plural, =1{1 table} other{{count} tables}}",
+  "@workspaceBackupCountTables": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupCountRows": "{count, plural, =1{1 row} other{{count} rows}}",
+  "@workspaceBackupCountRows": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupCountReports": "{count, plural, =1{1 report} other{{count} reports}}",
+  "@workspaceBackupCountReports": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupCountChats": "{count, plural, =1{1 chat} other{{count} chats}}",
+  "@workspaceBackupCountChats": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupCountMemories": "{count, plural, =1{1 memory} other{{count} memories}}",
+  "@workspaceBackupCountMemories": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupCountAttachments": "{count, plural, =1{1 attachment} other{{count} attachments}}",
+  "@workspaceBackupCountAttachments": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupEmptyTargetNotice": "This workspace is empty. You can import directly.",
+  "workspaceBackupReplaceWarning": "{count, plural, =1{This replaces 1 record in the current workspace.} other{This replaces all {count} records in the current workspace.}} Data won’t be merged. A recovery point will be saved and verified on this device first.",
+  "@workspaceBackupReplaceWarning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupReplaceAcknowledge": "I agree to replace the entire workspace",
+  "workspaceBackupPostRestoreBoundary": "Set up your model key again after restoring. Unfinished chats and proposals won’t run automatically. Reminders use this device’s permissions. Delivery depends on the system.",
+  "workspaceBackupConfirmImportAction": "Import into workspace",
+  "workspaceBackupConfirmReplaceAction": "Replace and restore",
+  "workspaceBackupRevalidateAction": "Preview again",
+  "workspaceBackupCompletedHeading": "Workspace restored",
+  "workspaceBackupCompletedSummary": "{count, plural, =1{Restored 1 item.} other{Restored {count} items.}} Set up your key in Models & Usage before using AI.",
+  "@workspaceBackupCompletedSummary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "workspaceBackupCompletedRecoverySaved": "A local recovery point preserves your previous workspace.",
+  "workspaceBackupDoneAction": "Done",
+  "workspaceBackupErrUnsupportedVersion": "Unsupported backup version. Update ToWork and try again.",
+  "workspaceBackupErrSizeLimit": "This backup is too large or contains too many files. Choose another.",
+  "workspaceBackupErrInvalidPath": "Invalid path or link. Choose an original backup.",
+  "workspaceBackupErrChecksum": "Verification failed. Choose an intact backup.",
+  "workspaceBackupErrMissingAttachment": "Missing attachments. Choose a complete backup.",
+  "workspaceBackupErrInvalidReference": "Invalid records or links. Choose another backup.",
+  "workspaceBackupErrInvalidFormat": "Backup not recognized. Choose a full backup ZIP file.",
+  "workspaceBackupErrBusy": "Workspace in use. Close Quick Assist or wait for tasks to finish, then retry.",
+  "workspaceBackupErrStorage": "Couldn’t read or write files. Check free space and permissions.",
+  "workspaceBackupErrChanged": "The workspace or backup changed. Preview it again.",
+  "workspaceBackupErrUnknown": "Backup operation failed. Your workspace is unchanged. Try again.",
+  "exportPdf": "Export PDF",
+  "exportPdfSaved": "PDF saved",
+  "pdfExportFailedTryAgain": "Couldn’t export PDF. Try again.",
+  "reportSummaryOutdatedNote": "This summary uses earlier figures.",
+  "reportSummaryEmpty": "No summary yet",
+  "reportRoutineCompletedColumn": "Completed",
+  "reportMetricsDigest": "Metrics digest",
+  "reportCarryFailed": "Couldn’t update the task. Try again.",
+  "workspaceBackupAlreadyRestored": "This backup has already been imported. Your workspace is unchanged.",
+  "workspaceBackupPointUnavailable": "Couldn’t verify the recovery point. You can still create a backup or choose another file.",
+  "workspaceBackupDueLabel": "Backup due",
+  "workspaceBackupSettingsReplaceWarning": "This replaces the current workspace and its settings. Data won’t be merged. A recovery point will be saved and verified on this device first.",
+  "todoHistoryTitle": "Task history",
+  "todoHistoryEmpty": "No completed or canceled tasks",
+  "todoHistoryUpdated": "Task history changed. Refresh to continue.",
+  "todoHistoryLoadFailed": "Couldn’t load task history",
+  "todoHistoryAllTime": "All dates",
+  "workspaceBackupIncludeCaptures": "Include saved Quick Capture transcripts",
+  "workspaceBackupContainsCaptures": "Includes transcripts. Recordings and drafts are excluded.",
+  "workspaceBackupNoCaptures": "Excludes Quick Capture transcripts",
+  "recallExpired": "Source changed or unavailable",
+  "recallReadFailed": "Couldn’t load. Tap to retry.",
+  "recallClarify": "Look up past records, set a reminder, or save a memory?",
+  "recallDoneOn": "Completed on {date}",
+  "@recallDoneOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "recallConfirmed": "Confirmed memory",
+  "recallPeriod": "{month}, {count} completed",
+  "@recallPeriod": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recallLocal": "Local keyword search",
+  "recallEmpty": "No matching records",
+  "routineOrdinalFirst": "1st",
+  "routineOrdinalSecond": "2nd",
+  "routineOrdinalThird": "3rd",
+  "routineOrdinalFourth": "4th",
+  "routineOrdinalLast": "Last",
+  "routineSummaryMonthEnd": " on the last day",
+  "routineSummaryLastWorkday": " on the last workday",
+  "routineSummaryNthWeekday": " on the {ordinal} {weekday}",
+  "@routineSummaryNthWeekday": {
+    "placeholders": {
+      "ordinal": {
+        "type": "String"
+      },
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "quickCaptureAction": "Quick capture",
+  "quickCaptureVoiceAction": "Hold to capture",
+  "quickCaptureSheetTitle": "Offline quick capture",
+  "quickCaptureOfflineDisclosure": "Saves on this device. No model quota used.",
+  "quickCaptureListeningHint": "Release to save",
+  "quickCaptureTapToSpeak": "Tap to dictate a task",
+  "quickCaptureTextHint": "Meeting tomorrow at 3 PM",
+  "quickCaptureSaveAction": "Save task",
+  "quickCaptureStopAndSave": "Finish & save",
+  "quickCaptureEditDraft": "Edit as draft",
+  "quickCaptureUseTextInstead": "Type instead",
+  "quickCapturePreviewHeading": "Transcribing, not yet saved",
+  "quickCaptureDraftPreviewHeading": "Unsaved draft",
+  "quickCaptureInterruptedDraftNotice": "Recording interrupted. Kept as a draft.",
+  "quickCaptureSaveFailedDraftRetained": "Couldn’t save. Your draft is safe. Try again.",
+  "quickCaptureSavedSingle": "Saved",
+  "quickCaptureSavedCount": "{count, plural, =1{Saved 1 task} other{Saved {count} tasks}}",
+  "@quickCaptureSavedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "quickCaptureUndoneNotice": "Quick capture undone",
+  "quickCaptureNeedsReview": "Needs review",
+  "quickCaptureRecurringBadge": "Recurring",
+  "quickCaptureReminderBadge": "Reminder set",
+  "quickCaptureClarifyPrompt": "Confirm time for “{title}”",
+  "@quickCaptureClarifyPrompt": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "quickCaptureClarifyMorning": "{time} AM",
+  "@quickCaptureClarifyMorning": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "quickCaptureClarifyAfternoon": "{time} PM",
+  "@quickCaptureClarifyAfternoon": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "quickCaptureClarifyEvening": "{time} PM",
+  "@quickCaptureClarifyEvening": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "quickCaptureClarifyKeepReview": "Decide later",
+  "quickCaptureEditTask": "Edit",
+  "quickCaptureNewAnother": "Capture another",
+  "quickCaptureRefineOptional": "Refine with a model (may use quota)",
+  "quickCaptureSourceHeading": "From offline quick capture",
+  "quickCaptureSourceQuickAsk": "Quick Ask voice capture",
+  "quickCaptureSourceTile": "Quick capture tile",
+  "quickCaptureSourceTodoVoice": "Tasks hold-to-speak",
+  "quickCaptureSourceText": "Text quick capture",
+  "quickCaptureSourceSystemShortcut": "System voice shortcut",
+  "quickCaptureMarkReviewed": "Mark reviewed",
+  "quickCaptureRawTranscriptLabel": "Original text",
+  "quickCaptureClearTranscriptAction": "Clear transcript",
+  "quickCaptureClearTranscriptTitle": "Clear the original text?",
+  "quickCaptureClearTranscriptMessage": "This permanently clears the original text. Tasks stay intact.",
+  "quickCaptureTranscriptCleared": "Original transcript cleared",
+  "quickCaptureMetricsTitle": "Quick Capture stats",
+  "quickCaptureMetricsScopeNotice": "Stats stay on this device and exclude transcripts.",
+  "quickCaptureMetricsDenominatorNote": "Retries count once. Undo rate is based on saved captures.",
+  "quickCaptureMetricsOverall": "All quick capture entries",
+  "quickCaptureMetricsFirstPass": "First-pass {succeeded}/{total}",
+  "@quickCaptureMetricsFirstPass": {
+    "placeholders": {
+      "succeeded": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "quickCaptureMetricsUndoRate": "Undo rate {undone}/{committed}",
+  "@quickCaptureMetricsUndoRate": {
+    "placeholders": {
+      "undone": {
+        "type": "int"
+      },
+      "committed": {
+        "type": "int"
+      }
+    }
+  },
+  "quickCaptureMetricsLatency": "Median save time {median} ms, average {avg} ms",
+  "@quickCaptureMetricsLatency": {
+    "placeholders": {
+      "median": {
+        "type": "int"
+      },
+      "avg": {
+        "type": "int"
+      }
+    }
+  },
+  "quickCaptureMetricsLatencyEmpty": "No save times yet",
+  "quickCaptureMetricsCancelledAndInterrupted": "Cancelled {cancelled}, interrupted {interrupted}",
+  "@quickCaptureMetricsCancelledAndInterrupted": {
+    "placeholders": {
+      "cancelled": {
+        "type": "int"
+      },
+      "interrupted": {
+        "type": "int"
+      }
+    }
+  },
+  "quickCaptureMetricsEmpty": "No quick capture metrics yet.",
+  "quickCaptureFailureNoResult": "No speech recognized",
+  "quickCaptureFailurePermission": "Permission denied",
+  "quickCaptureFailureRecognizer": "Recognizer unavailable",
+  "quickCaptureFailureTimeout": "Recognition timed out",
+  "quickCaptureFailureTooLong": "Transcript too long",
+  "quickCaptureFailureStorage": "Local storage write failed",
+  "quickCaptureFailureConflict": "Task changed",
+  "quickCaptureFailureCountItem": "{reason}: {count}",
+  "@quickCaptureFailureCountItem": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routineModeSpecificDay": "Day of month",
+  "routineModeMonthEnd": "Month-end",
+  "routineModeLastWorkday": "Last working day",
+  "routineModeNthWeekday": "Weekday by position",
+  "routineWorkdayFallbackNotice": "Years without holiday data use Monday to Friday.",
+  "routineNextThreeDates": "Next 3 occurrences",
+  "routineEntryCount": "{count, plural, =1{1 monthly routine} other{{count} monthly routines}}",
+  "@routineEntryCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routineManageAction": "Manage monthly routines",
+  "routineNewAction": "New routine",
+  "routineEmptyTitle": "No monthly routines yet",
+  "routineEmptyBody": "Monthly tasks appear here. Pause a series or skip a month.",
+  "routineUngrouped": "Ungrouped",
+  "routineGroupLabel": "Group",
+  "routineGroupHint": "Leave blank for no group",
+  "routineNextDue": "Next: {date}",
+  "@routineNextDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "routinePausedBadge": "Paused",
+  "routinePausedUntilDate": "Resumes {date}",
+  "@routinePausedUntilDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "routineRecentSixLabel": "Recent 6 periods",
+  "routinePeriodDone": "Done",
+  "routinePeriodPaused": "Paused",
+  "routinePeriodSkipped": "Skipped",
+  "routinePeriodSkippedCatchUp": "Auto-skipped",
+  "routinePeriodOverdue": "Overdue",
+  "routinePeriodUpcoming": "Scheduled",
+  "routineCatchUpLabel": "Missed months",
+  "routineCatchUpAll": "Keep all as overdue",
+  "routineCatchUpLatest": "Keep the latest and skip the rest",
+  "routineCatchUpShortAll": "Keep all missed",
+  "routineCatchUpShortLatest": "Latest only",
+  "routineLeadDaysLabel": "Show in list ahead of due date",
+  "routineLeadDaysValue": "{days, plural, =0{On due day} =1{1 day early} other{{days} days early}}",
+  "@routineLeadDaysValue": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "routinePauseAction": "Pause",
+  "routineResumeAction": "Resume",
+  "routineSkipAction": "Skip period",
+  "routinePolicyAction": "Group & policy",
+  "routinePauseSheetTitle": "Pause routine",
+  "routinePauseDisclosure": "Paused months are hidden, send no reminders and don’t affect completion rates. Past records stay.",
+  "routinePausePeriodsOption": "{count, plural, =1{Pause 1 period} other{Pause {count} periods}}",
+  "@routinePausePeriodsOption": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "routinePauseIndefiniteOption": "Until I resume",
+  "routinePausedToast": "Routine paused",
+  "routineResumedToast": "Routine resumed",
+  "routineSkippedToast": "Skipped {date}",
+  "@routineSkippedToast": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "routinePolicySavedToast": "Routine settings updated",
+  "routineEditCurrentAction": "Edit current period",
+  "routineEditFutureAction": "Edit this and following months",
+  "todoRefineTitle": "AI refine",
+  "todoRefineEntryValue": "Category, steps, split",
+  "todoRefineKindSplit": "Split",
+  "todoRefineDisclosure": "Sends task titles, IDs, versions and due dates to the selected model, plus categories or existing steps as needed. Transcripts stay local. May use quota.",
+  "todoRefineGenerateAction": "Get suggestions",
+  "todoRefineAdoptAction": "Apply",
+  "todoRefineAdoptSelected": "{count, plural, =1{Apply 1 item} other{Apply {count} items}}",
+  "@todoRefineAdoptSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoRefineSuggestionHeading": "{count, plural, =1{1 suggestion ready to review} other{{count} suggestions ready to review}}",
+  "@todoRefineSuggestionHeading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "todoRefineAppliedToast": "Refinement applied",
+  "todoRefineRejectedNotice": "Suggestions discarded. Tasks unchanged.",
+  "todoRefineNoActiveCategories": "Create a category first.",
+  "todoRefineConsentDenied": "Nothing sent. Tasks unchanged.",
+  "todoRefineAccountRestricted": "Model unavailable. Check your account settings.",
+  "todoRefineStaleConflict": "Task changed. Generate new suggestions.",
+  "todoRefineSourceUndone": "The task was undone or deleted. Suggestions expired.",
+  "todoRefineDuplicateIgnored": "This suggestion was already handled.",
+  "todoRefineInvalidSuggestion": "Invalid suggestion. Tasks unchanged. Try again.",
+  "todoRefineTargetCount": "{count, plural, =1{1 task} other{{count} tasks}}",
+  "@todoRefineTargetCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceShortcutTitle": "Voice capture",
+  "voiceShortcutAndroidWidgetEntryTitle": "Voice widget",
+  "voiceShortcutAndroidWidgetEntryDetail": "Add the voice widget and tap to record. Today still opens your task list.",
+  "voiceShortcutIosEntryTitle": "Shortcuts & Control Center",
+  "voiceShortcutIosEntryDetail": "Add Voice Capture to Shortcuts, the Action button or Control Center where supported. Unlock to record in the app.",
+  "voiceShortcutPermissionPausedNotice": "After granting access, tap to record or type instead.",
+  "voiceShortcutUnsupportedFallbackNotice": "Recording unavailable. Type to save offline.",
+  "memoryInboxTab": "Inbox",
+  "memoryInboxPendingBanner": "{count} memories to review",
+  "@memoryInboxPendingBanner": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryInboxOpenAction": "Review",
+  "memoryInboxEmpty": "No memories pending review",
+  "memoryInboxHint": "Only confirmed memories appear in search and chat.",
+  "memoryInboxPausedNotice": "Memory is paused. You can discard items or resume memory to confirm them.",
+  "memoryReviewSelectAll": "Select all",
+  "memoryReviewClearSelection": "Deselect all",
+  "memoryReviewSelectedCount": "{count, plural, =1{1 selected} other{{count} selected}}",
+  "@memoryReviewSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryReviewConfirmCount": "Confirm ({count})",
+  "@memoryReviewConfirmCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryReviewDiscardTitle": "{count, plural, =1{Discard 1 pending memory?} other{Discard {count} pending memories?}}",
+  "@memoryReviewDiscardTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryReviewDiscardWarning": "This cannot be undone. The original records will be kept.",
+  "memoryReviewDiscardCount": "Discard ({count})",
+  "@memoryReviewDiscardCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryReviewConfirmedToast": "{count, plural, =1{Confirmed 1 memory} other{Confirmed {count} memories}}",
+  "@memoryReviewConfirmedToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryReviewDiscardedToast": "Discarded {count}",
+  "@memoryReviewDiscardedToast": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "memoryReviewSelectItemSemantics": "Select memory “{content}”",
+  "@memoryReviewSelectItemSemantics": {
+    "placeholders": {
+      "content": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryOccurredAtLabel": "Occurred",
+  "memoryOccurredUnknown": "Unknown",
+  "memoryOccurredWithValue": "Occurred {date}",
+  "@memoryOccurredWithValue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryEntitiesLabel": "Related items",
+  "memoryEntityPerson": "Person",
+  "memoryEntityProject": "Project",
+  "memoryEntityTopic": "Topic",
+  "memoryEntityOrganization": "Organization",
+  "memoryEntityTodo": "Task",
+  "memoryEntityCategory": "Category",
+  "memoryEntityTable": "Table",
+  "memoryEntityRecord": "Record",
+  "memorySourceViewMessage": "View original message",
+  "memorySourceViewTodo": "View original task",
+  "memorySourceViewRecord": "View original record",
+  "memorySourceViewUtterance": "View original words",
+  "memorySourceFromTodo": "From task \"{title}\"",
+  "@memorySourceFromTodo": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "memorySourceUtteranceTitle": "Original words",
+  "memorySourceUnavailable": "Original source is no longer available",
+  "memoryReviewConflictHeading": "Some memories changed. Nothing was applied. Select again.",
+  "memoryReviewConflictEpoch": "Memory changed. Nothing was applied. Select again.",
+  "memoryReviewConflictModified": "Was \"{before}\", now \"{after}\"",
+  "@memoryReviewConflictModified": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      },
+      "after": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryReviewConflictRemoved": "\"{before}\" was already reviewed or deleted",
+  "@memoryReviewConflictRemoved": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      }
+    }
+  },
+  "memoryReviewConflictSourceLost": "Source for \"{before}\" was deleted and cannot be confirmed",
+  "@memoryReviewConflictSourceLost": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      }
+    }
+  },
+  "monthlyReviewNotificationTitle": "Last month in review",
+  "monthlyReviewNotificationBody": "Review your progress for {year}-{month}.",
+  "@monthlyReviewNotificationBody": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "monthlyReviewCardTitle": "{year}-{month} in review",
+  "@monthlyReviewCardTitle": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "monthlyReviewCardSummary": "{completed} completed last month, {routines} routines this month",
+  "@monthlyReviewCardSummary": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "routines": {
+        "type": "int"
+      }
+    }
+  },
+  "monthlyReviewDismissSemantics": "Dismiss for this month",
+  "monthlyReviewOpenAction": "View report",
+  "monthlyReviewChatSummary": "{completed} completed, {created} created, {carried} carried over",
+  "@monthlyReviewChatSummary": {
+    "placeholders": {
+      "completed": {
+        "type": "int"
+      },
+      "created": {
+        "type": "int"
+      },
+      "carried": {
+        "type": "int"
+      }
+    }
+  },
+  "monthlyReviewOpenReportSemantics": "View the report for {year}-{month}",
+  "@monthlyReviewOpenReportSemantics": {
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      }
+    }
+  },
+  "activityTimelineTitle": "Activity Timeline",
+  "activityTimelineUnitDay": "Day",
+  "activityTimelineUnitWeek": "Week",
+  "activityTimelineUnitMonth": "Month",
+  "activityTimelinePreviousPeriod": "Previous period",
+  "activityTimelineNextPeriod": "Next period",
+  "activityTimelineBackToCurrent": "Today",
+  "activityTimelineChooseDate": "Choose date",
+  "activityTimelinePeriodCounts": "Added {created}  Completed {completed}",
+  "@activityTimelinePeriodCounts": {
+    "placeholders": {
+      "created": {
+        "type": "int"
+      },
+      "completed": {
+        "type": "int"
+      }
+    }
+  },
+  "activityTimelineKindCreated": "Added",
+  "activityTimelineKindCompleted": "Completed",
+  "activityTimelineKindRescheduled": "Rescheduled",
+  "activityTimelineKindCancelled": "Canceled",
+  "activityTimelineUndoneBadge": "Undone",
+  "activityTimelineAllCategories": "All categories",
+  "activityTimelineSearchHint": "Search tasks, notes, or transcripts",
+  "activityTimelineEmptyPeriod": "No activity in this period",
+  "activityTimelineEmptyFiltered": "No matching activity",
+  "activityTimelineUpdatedNotice": "Activity updated. Refresh to reload.",
+  "activityTimelineLoadFailed": "Couldn't load activity. Try again.",
+  "activityTimelineDueLabel": "Due {due}",
+  "@activityTimelineDueLabel": {
+    "placeholders": {
+      "due": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTimelineDueCleared": "Due date cleared",
+  "activityTimelineViewTranscript": "Transcript",
+  "activityTimelineNoTranscript": "No transcript",
+  "activityTimelineTranscriptCleared": "Transcript cleared",
+  "activityTimelineChatSource": "From chat",
+  "activityTimelineSourceSheetTitle": "Activity Source",
+  "activityTimelineNoTranscriptDetail": "No transcript is available for this task.",
+  "activityTimelineTranscriptClearedDetail": "The transcript was cleared. The task itself is kept.",
+  "activityTimelineSourceDeletedNotice": "The original task was deleted.",
+  "activityTimelineOpenTask": "View task details",
+  "activityTimelineOpenChat": "Open source chat",
+  "activityTimelineClearTranscriptAction": "Clear transcript",
+  "activityTimelineClearTranscriptConfirm": "The transcript will be permanently deleted. The task will be kept.",
+  "activityTimelineCaptureSourceVoice": "Voice capture transcript",
+  "activityTimelineCaptureSourceText": "Quick capture text",
+  "activityTimelineOnThisDayTitle": "On This Day",
+  "activityTimelineLastMonthToday": "Last month today",
+  "activityTimelineLastYearToday": "One year ago today",
+  "activityTimelineDismissForever": "Don't show again",
+  "activityTimelineExportMonthlyAction": "Export monthly log",
+  "activityTimelineExportSheetTitle": "Export Monthly Markdown",
+  "activityTimelineExportNotice": "This plain-text log excludes deleted and undone activity and quick capture transcripts.",
+  "activityTimelineExportConfirmMonth": "Export {month}",
+  "@activityTimelineExportConfirmMonth": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTimelineMarkdownHeading": "Monthly Activity Log {month}",
+  "@activityTimelineMarkdownHeading": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTimelineMarkdownRange": "Period: {range}",
+  "@activityTimelineMarkdownRange": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "activityTimelineMarkdownSummary": "Active events: {total} (Added {created} / Completed {completed} / Rescheduled {rescheduled} / Canceled {cancelled})",
+  "@activityTimelineMarkdownSummary": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "created": {
+        "type": "int"
+      },
+      "completed": {
+        "type": "int"
+      },
+      "rescheduled": {
+        "type": "int"
+      },
+      "cancelled": {
+        "type": "int"
       }
     }
   }

@@ -174,13 +174,23 @@ mixin _ChatInputVoice
               }
             });
           }
+          final problem =
+              snapshot.problem ??
+              (capture.interrupted
+                  ? context.strings.recordingInterrupted
+                  : null);
           if (snapshot.permissionDenied) {
             _showPermissionHint();
-          } else if (snapshot.problem != null && !submissionExplained) {
+          } else if (problem != null && !submissionExplained) {
             // 上屏前经白名单映射：未知 problem 不透传。
             AppToast.show(
               context,
-              message: speechProblemMessage(snapshot.problem),
+              message: speechProblemMessage(
+                problem,
+                hasDraft:
+                    snapshot.text.trim().isNotEmpty &&
+                    widget.controller.text == snapshot.text,
+              ),
             );
           }
         }

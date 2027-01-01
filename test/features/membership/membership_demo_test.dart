@@ -40,6 +40,43 @@ Finder tab(String label) => find.byWidgetPredicate(
 );
 
 void main() {
+  testWidgets(
+    '320 dp keeps all levels visible and billing separate from applying',
+    (tester) async {
+      final state = await mount(tester, width: 320, height: 711);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      state.read(appRouterProvider).go(AppRoutes.membership);
+      await tester.pumpAndSettle();
+      for (final level in membershipLevels) {
+        final tile = find.byKey(ValueKey('membership-level-$level'));
+        final rect = tester.getRect(tile);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(320));
+        expect(rect.height, greaterThanOrEqualTo(44));
+        expect(tile.hitTestable(), findsOneWidget);
+      }
+      await tester.tap(tab('Symphony'));
+      await tester.pumpAndSettle();
+      final annual = find.byKey(const ValueKey('membership-yearly'));
+      final monthly = find.byKey(const ValueKey('membership-monthly'));
+      expect(tester.getRect(annual).top, tester.getRect(monthly).top);
+      expect(annual.hitTestable(), findsOneWidget);
+      expect(monthly.hitTestable(), findsOneWidget);
+      expect(find.text('比 Note 每月多 9,900 点'), findsOneWidget);
+      await tester.tap(annual);
+      await tester.pumpAndSettle();
+      expect(find.text('¥980'), findsOneWidget);
+      expect(find.text('年省 ¥196'), findsOneWidget);
+      expect(find.text('当前方案  Note'), findsOneWidget);
+      expect(state.read(membershipSelectionProvider), isNull);
+      await tester.tap(find.byTooltip('关闭会员'));
+      await tester.pumpAndSettle();
+      expect(state.read(membershipSelectionProvider), isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   for (final beta in [false, true]) {
     testWidgets('iOS membership is fixed by distribution ($beta)', (
       tester,
@@ -162,7 +199,11 @@ void main() {
       );
       await tester.tap(tab('Sonata'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('年付  ¥380'));
+      expect(find.text('¥38'), findsOneWidget);
+      expect(find.text('¥380'), findsOneWidget);
+      expect(find.text('年省 ¥76'), findsOneWidget);
+      expect(find.text('比 Prelude 每月多 2,500 点'), findsOneWidget);
+      await tester.tap(find.text('年付'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('切换为 Sonata'));
       await tester.pumpAndSettle();

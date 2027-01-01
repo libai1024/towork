@@ -81,9 +81,9 @@ void main() {
           .map((schema) => (schema['function']! as Map)['name']! as String)
           .toSet();
       final mentioned = RegExp(
-        r'\b(?:todo|memory|calendar|data|category|show)_[a-z_]+\b|\bcalculate\b',
+        r'\b(?:todo|memory|calendar|data|category|show|report)_[a-z_]+\b|\bcalculate\b',
       ).allMatches(policy).map((m) => m.group(0)!).toSet();
-      expect(mentioned, isNotEmpty);
+      expect(mentioned, contains('report_monthly'));
       expect(mentioned.difference(names), isEmpty);
     });
 
@@ -92,7 +92,11 @@ void main() {
     });
 
     test('专业用户文风与分隔符规则随系统提示词生效', () {
-      expect(AgentPrompt.version, 12);
+      expect(AgentPrompt.version, 15);
+      expect(policy, contains('用户确认后才生效'));
+      expect(policy, contains('查询不新建待办或记忆'));
+      expect(policy, contains('report_monthly'));
+      expect(policy, contains('不编造未生成的 AI 总结'));
       expect(AgentPrompt.policy(), contains('问题只写在卡片标题'));
       expect(policy, contains(AgentPrompt.responseStyle));
       expect(policy, contains('默认用户是专业人士'));

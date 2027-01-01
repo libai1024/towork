@@ -211,4 +211,17 @@ extension _TodoListActions on _TodoListPageState {
     );
     await _applyChoice(tasks, choice, batch: batch);
   }
+
+  Widget _buildBatchBar(List<Todo> visible) {
+    final tasks = _selected(visible);
+    return TodoBatchBar(
+      count: tasks.length,
+      onComplete: tasks.any((todo) => todo.isActive)
+          ? () => _batchDone(tasks)
+          : null,
+      onCategory: () => _batchSetCategory(tasks),
+      onDeadline: () => _batchSetDue(tasks),
+      onDelete: () => _batchDelete(tasks),
+    );
+  }
 }

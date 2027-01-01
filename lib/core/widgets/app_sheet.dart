@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/workspace_layout.dart';
 import '../../theme/app_colors.dart';
+import '../../theme/app_radii.dart';
 import '../../theme/app_text_styles.dart';
 import 'app_pressable.dart';
 import 'glass_surface.dart';
@@ -28,6 +29,52 @@ class AppSheet {
     } else {
       navigator.removeRoute(route, result);
     }
+  }
+
+  /// Keeps the original pointer down while a press-and-hold action is live.
+  /// Pushing a popup route would cancel the gesture before pointer up.
+  static Future<void> showDuringGesture(
+    BuildContext context, {
+    required String title,
+    required Widget child,
+  }) async {
+    final colors = AppColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final sheet = Scaffold.of(context).showBottomSheet(
+      (sheetContext) => BlockSemantics(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ModalBarrier(
+              color: colors.scrim.withValues(alpha: dark ? .36 : .18),
+              semanticsLabel: MaterialLocalizations.of(sheetContext)
+                  .modalBarrierDismissLabel,
+              onDismiss: () => Navigator.of(sheetContext).maybePop(),
+            ),
+            SafeArea(
+              minimum: const EdgeInsets.all(8),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: _SheetSurface(
+                    title: title,
+                    mobile: true,
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      constraints: const BoxConstraints(minWidth: double.infinity),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      enableDrag: false,
+      showDragHandle: false,
+    );
+    await sheet.closed;
   }
 
   static Future<T?> show<T>(
@@ -217,20 +264,20 @@ class _SheetSurface extends StatelessWidget {
           widthFactor: 1,
           heightFactor: 1,
           child: Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(color: c.fill2, shape: BoxShape.circle),
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(color: c.fill1, shape: BoxShape.circle),
             child: Icon(
               ios ? CupertinoIcons.xmark : LucideIcons.x,
               size: 17,
-              color: ios ? c.labelPrimary : c.labelSecondary,
+              color: mobile ? c.labelPrimary : c.labelSecondary,
             ),
           ),
         ),
       ),
     );
     return GlassSurface(
-      radius: 24,
+      radius: AppRadii.sheet,
       blur: 8,
       opacity: .97,
       child: compact && title == null
@@ -280,7 +327,7 @@ class _SheetSurface extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (ios && title != null)
+                if (mobile && title != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
                     child: Row(
@@ -304,7 +351,8 @@ class _SheetSurface extends StatelessWidget {
                                         textAlign: TextAlign.center,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: AppTextStyles.title3.copyWith(
+                                        style: AppTextStyles.subhead.copyWith(
+                                          fontWeight: FontWeight.w600,
                                           color: c.labelPrimary,
                                         ),
                                       ),
@@ -319,7 +367,7 @@ class _SheetSurface extends StatelessWidget {
                   )
                 else if (title != null)
                   Padding(
-                    padding: EdgeInsets.fromLTRB(16, mobile ? 0 : 8, 8, 4),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 8, 6),
                     child: Row(
                       children: [
                         if (titleLeading != null) ...[

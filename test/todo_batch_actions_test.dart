@@ -40,7 +40,8 @@ Future<TodoRepository> _open(
         dueAt: _one,
         categoryId: 'a',
         seriesId: recurring ? 'series' : null,
-        repeatRule: recurring ? 'FREQ=DAILY' : null,
+        // Weekly occurrences three days ahead are visible in the task list.
+        repeatRule: recurring ? 'FREQ=WEEKLY' : null,
         remindRules: [
           const RemindRule(id: 'early', offsetMinutes: 15),
           RemindRule(id: 'fixed', absoluteAt: _fixed),
@@ -63,12 +64,12 @@ Future<TodoRepository> _open(
         todoListProvider.overrideWith((ref) => todos),
         categoryListProvider.overrideWith(
           (ref) => CategoryRepository(
-            initial: [
-              Category(id: 'a', name: '个人', color: const Color(0xff345678)),
+            initial: const [
+              Category(id: 'a', name: '个人', colorValue: 0xff345678),
               Category(
                 id: 'b',
                 name: '工作',
-                color: const Color(0xff876543),
+                colorValue: 0xff876543,
                 sortOrder: 1,
               ),
             ],

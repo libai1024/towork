@@ -7,6 +7,7 @@ import 'package:towork/data/local/app_database.dart';
 import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/data/local/workspace_model_codec.dart';
 import 'package:towork/domain/recurrence/recurrence_plans.dart';
+import 'package:towork/domain/recurrence/routine_policy.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
 import 'package:towork/domain/workspace/workspace_validation.dart';
 
@@ -919,7 +920,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        13,
+        db.schemaVersion,
       );
     },
   );
@@ -951,4 +952,279 @@ void main() {
       expect((await store.load()).series, isEmpty);
     },
   );
+
+  test('routine series policy validates intervals, preserves legacy payload compatibility and supports undo', () async {
+    await seed(due: '2026-09-10T01:00:00Z');
+    await start(rule: 'FREQ=MONTHLY;BYMONTHDAY=10');
+    final legacy = (await store.load()).series.single;
+    expect(legacy.data.containsKey('routine'), isFalse);
+    expect(RoutineConfig.fromSeries(legacy.data).isDefault, isTrue);
+
+    for (final badRoutine in <Object?>[
+      'not-a-map',
+      {'unexpected': 1},
+      {'catch_up': 'weekly'},
+      {'lead_days': -1},
+      {'lead_days': 91},
+      {'group': ''},
+      {'group': 'a' * 81},
+      {
+        'pauses': [
+          {'from_index': 2, 'until_index': 2},
+        ],
+      },
+      {
+        'pauses': [
+          {'from_index': 0, 'until_index': 3},
+          {'from_index': 2, 'until_index': 4},
+        ],
+      },
+      {
+        'pauses': [
+          {'from_index': 1, 'until_index': null},
+          {'from_index': 4, 'until_index': null},
+        ],
+      },
+      {
+        'skips': [
+          {'index': 1, 'reason': 'manual'},
+        ],
+      },
+    ]) {
+      await expectLater(
+        store.execute(
+          WorkspaceCommand(
+            operationId: newWorkspaceId('bad-routine'),
+            actions: [
+              WorkspaceMutation(
+                actionId: 'bad',
+                kind: WorkspaceEntityKind.series,
+                entityId: legacy.id,
+                mutation: WorkspaceMutationKind.update,
+                expectedVersion: legacy.version,
+                patch: {'routine': badRoutine},
+              ),
+            ],
+          ),
+        ),
+        throwsA(
+          isA<WorkspaceFailure>().having(
+            (e) => e.code,
+            'code',
+            WorkspaceFailureCode.validation,
+          ),
+        ),
+      );
+    }
+
+    final setReceipt = await store.execute(
+      (await plans()).updateRoutine(
+        legacy.id,
+        group: '账单',
+        catchUp: RoutineCatchUp.latest,
+        leadDays: 5,
+        operationId: 'set-routine',
+      ),
+    );
+    await reopen();
+    final configured = (await store.load()).series.single;
+    final config = RoutineConfig.fromSeries(configured.data);
+    expect(config.group, '账单');
+    expect(config.catchUp, RoutineCatchUp.latest);
+    expect(config.leadDays, 5);
+
+    await store.undo(setReceipt.changesetId, operationId: 'undo-set-routine');
+    final restored = (await store.load()).series.single;
+    expect(restored.data.containsKey('routine'), isFalse);
+  });
+
+  test('pause retains materialized occurrences without deleting rows and resume preserves historical pause interval', () async {
+    await seed(due: '2026-09-10T01:00:00Z');
+    final windowEnd = DateTime.utc(2026, 11, 20);
+    await store.execute(
+      (await plans()).start(
+        'task',
+        rule: 'FREQ=MONTHLY;BYMONTHDAY=10',
+        timezone: 'Asia/Shanghai',
+        operationId: 'start',
+        through: windowEnd,
+      ),
+    );
+    final beforePause = await store.load();
+    expect(beforePause.todos, hasLength(3));
+
+    // Pause the first two periods [0, 2); existing todo rows stay intact in DB.
+    final pauseReceipt = await store.execute(
+      (await plans()).pause(
+        series(),
+        fromIndex: 0,
+        untilIndex: 2,
+        operationId: 'pause-two',
+      ),
+    );
+    final pausedSnap = await store.load();
+    expect(pausedSnap.todos, hasLength(3));
+    final byIdx = {
+      for (final t in pausedSnap.todos) t.data['occurrence_index']! as int: t,
+    };
+    expect(isPausedTodoEntity(pausedSnap, byIdx[0]!), isTrue);
+    expect(isPausedTodoEntity(pausedSnap, byIdx[1]!), isTrue);
+    expect(isPausedTodoEntity(pausedSnap, byIdx[2]!), isFalse);
+
+    // Undo restores unpaused visibility immediately.
+    await store.undo(pauseReceipt.changesetId, operationId: 'undo-pause');
+    final afterUndo = await store.load();
+    expect(
+      afterUndo.todos.any((t) => isPausedTodoEntity(afterUndo, t)),
+      isFalse,
+    );
+
+    // Pause indefinitely from index 0, then resume from index 2 (period 3).
+    await store.execute(
+      (await plans()).pause(
+        series(),
+        fromIndex: 0,
+        untilIndex: null,
+        operationId: 'pause-open',
+      ),
+    );
+    await store.execute(
+      (await plans()).resume(
+        series(),
+        fromIndex: 2,
+        through: DateTime.utc(2026, 12, 20),
+        operationId: 'resume-at-2',
+      ),
+    );
+    final resumedSnap = await store.load();
+    final resumedSeries = resumedSnap.series.single;
+    final resumedConfig = RoutineConfig.fromSeries(resumedSeries.data);
+    expect(resumedConfig.pauses, [
+      const RoutinePauseInterval(fromIndex: 0, untilIndex: 2),
+    ]);
+    // 4 periods total (Sep, Oct, Nov, Dec), zero duplicate indices.
+    expect(resumedSnap.todos, hasLength(4));
+    expect(resumedSnap.todos.map((t) => t.data['occurrence_index']).toSet(), {
+      0,
+      1,
+      2,
+      3,
+    });
+    expect(
+      isPausedTodoEntity(
+        resumedSnap,
+        resumedSnap.todos.singleWhere((t) => t.data['occurrence_index'] == 2),
+      ),
+      isFalse,
+    );
+  });
+
+  test('skip current period and future rule edit preserve past facts, routine metadata and monthly counts', () async {
+    final windowEnd = DateTime.utc(2026, 12, 20);
+    await store.execute(
+      (await plans()).create(
+        {'title': '交房租 3000', 'due_at': '2026-09-10T01:00:00Z'},
+        todoId: 'rent-0',
+        rule: 'FREQ=MONTHLY;BYMONTHDAY=10',
+        timezone: 'Asia/Shanghai',
+        routine: RoutineConfig(
+          group: '账单',
+          catchUp: RoutineCatchUp.all,
+          leadDays: 7,
+        ),
+        operationId: 'create-rent',
+        through: windowEnd,
+      ),
+    );
+    final originId = series('create-rent');
+    final octBefore = await occurrence(1, 'create-rent');
+
+    // Complete Sep (index 0), skip Oct (index 1).
+    await store.execute(
+      WorkspaceCommand(
+        operationId: 'done-sep',
+        actions: [
+          WorkspaceMutation(
+            actionId: 'done',
+            kind: WorkspaceEntityKind.todo,
+            entityId: 'rent-0',
+            mutation: WorkspaceMutationKind.update,
+            expectedVersion: (await occurrence(0, 'create-rent')).version,
+            patch: {'status': 'done'},
+          ),
+        ],
+      ),
+    );
+    await store.execute(
+      (await plans()).skip(
+        originId,
+        occurrenceIndex: 1,
+        through: windowEnd,
+        operationId: 'skip-oct',
+      ),
+    );
+    // Repeated materialize calls never revive skipped Oct occurrence.
+    expect(
+      (await plans()).materialize(
+        originId,
+        through: windowEnd,
+        operationId: 'rematerialize',
+      ),
+      isNull,
+    );
+    final afterSkip = await store.load();
+    expect(
+      afterSkip.find(WorkspaceEntityKind.todo, octBefore.id)!.isDeleted,
+      isTrue,
+    );
+
+    // Edit Nov (index 2) and future to the 15th with new amount; Sep stays intact.
+    await store.execute(
+      (await plans()).editSeriesFrom(
+        originId,
+        fromIndex: 2,
+        patch: {
+          'title': '交房租 3200',
+          'repeat_rule': 'FREQ=MONTHLY;BYMONTHDAY=15',
+          'due_at': '2026-11-15T01:00:00Z',
+        },
+        operationId: 'split-nov',
+        through: windowEnd,
+      ),
+    );
+    final afterSplit = await store.load();
+    final sepAfter = afterSplit.find(WorkspaceEntityKind.todo, 'rent-0')!;
+    expect(sepAfter.data['title'], '交房租 3000');
+    expect(sepAfter.data['status'], 'done');
+    final childSeries = afterSplit.find(
+      WorkspaceEntityKind.series,
+      series('split-nov'),
+    )!;
+    expect(RoutineConfig.fromSeries(childSeries.data).group, '账单');
+
+    // Reusable M4 monthly routine summary query reflects completed, skipped and split months.
+    final sepSummary = countMonthlyRoutinesForMonth(
+      afterSplit,
+      year: 2026,
+      month: 9,
+    );
+    expect(sepSummary.activeSeriesCount, 1);
+    expect(sepSummary.dueInMonthCount, 1);
+    expect(sepSummary.completedInMonthCount, 1);
+
+    final octSummary = countMonthlyRoutinesForMonth(
+      afterSplit,
+      year: 2026,
+      month: 10,
+    );
+    expect(octSummary.dueInMonthCount, 0);
+
+    final novSummary = countMonthlyRoutinesForMonth(
+      afterSplit,
+      year: 2026,
+      month: 11,
+    );
+    expect(novSummary.dueInMonthCount, 1);
+    expect(novSummary.completedInMonthCount, 0);
+  });
 }

@@ -145,7 +145,7 @@ class _UpdatePageState extends ConsumerState<UpdatePage>
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 640),
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                     children: [
                       Row(
                         children: [
@@ -157,7 +157,7 @@ class _UpdatePageState extends ConsumerState<UpdatePage>
                               children: [
                                 Text(
                                   'ToWork',
-                                  style: AppTextStyles.title3.copyWith(
+                                  style: AppTextStyles.title1.copyWith(
                                     color: c.labelPrimary,
                                   ),
                                 ),

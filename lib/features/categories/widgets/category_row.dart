@@ -12,13 +12,13 @@ import '../../../theme/app_text_styles.dart';
 import '../../../core/categories/category_catalog.dart';
 
 /// Keep the arrow's full touch target while indenting child labels by 12 points.
-const double kCategoryRowLeft = 12;
-const double kRootSeparatorIndent = 96;
-const double kChildRowIndent = 72;
-const double kChildSeparatorIndent = 108;
+const double kCategoryRowLeft = 4;
+const double kRootSeparatorIndent = 92;
+const double kChildRowIndent = 64;
+const double kChildSeparatorIndent = 104;
 
 /// 分类行（04 §3.2）：父子分类用缩进区分/ 归档行灰化。
-/// 行内：展开箭头 + 色块图标 + 名称 + 「N 项 P%」统计 + 更多/拖拽手柄。
+/// 分类名下显示未完成数和完成率，排序时只保留拖拽所需的控件。
 class CategoryRow extends StatelessWidget {
   const CategoryRow({
     super.key,
@@ -66,19 +66,21 @@ class CategoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final minHeight = isChild ? 44.0 : 48.0;
+    final minHeight = isChild ? 52.0 : 60.0;
     final iconColor = archived ? c.labelTertiary : c.categoryForeground;
     final blockColor = archived ? c.fill2 : c.categorySurface(category.color);
     final nameColor = archived ? c.labelTertiary : c.labelPrimary;
 
     final stacked =
         !sortMode &&
-        (MediaQuery.sizeOf(context).width < 355 ||
+        (MediaQuery.sizeOf(context).width < 600 ||
             MediaQuery.textScalerOf(context).scale(16) > 20 ||
             stats.open > 999);
     final name = Text(
       category.name,
-      style: AppTextStyles.body.copyWith(color: nameColor),
+      style: (isChild ? AppTextStyles.callout : AppTextStyles.subhead).copyWith(
+        color: nameColor,
+      ),
       maxLines: stacked || sortMode ? 2 : 1,
       overflow: TextOverflow.ellipsis,
     );
@@ -112,14 +114,15 @@ class CategoryRow extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [name, _stats(c)],
+                        children: [name, const SizedBox(height: 2), _stats(c)],
                       ),
                     )
                   : name,
             ),
           ),
           const SizedBox(width: 8),
-          if (!sortMode && !stacked) ExcludeSemantics(child: _stats(c)),
+          if (!sortMode && !stacked)
+            Flexible(child: ExcludeSemantics(child: _stats(c))),
           if (!archived) ...[
             const SizedBox(width: 4),
             sortMode ? _dragHandle() : _moreButton(c),
@@ -194,41 +197,32 @@ class CategoryRow extends StatelessWidget {
   }
 
   Widget _colorBlock(AppColors c, Color iconColor, Color blockColor) {
-    final size = isChild ? 24.0 : 28.0;
+    final size = isChild ? 28.0 : 32.0;
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: blockColor, borderRadius: AppRadii.brSm),
+      decoration: BoxDecoration(color: blockColor, borderRadius: AppRadii.brLg),
       child: Icon(
         categoryIconFor(category.iconKey),
-        size: 16,
+        size: isChild ? 16 : 18,
         color: iconColor,
       ),
     );
   }
 
-  /// 「{未完成数} 项 {完成率}%」；完成率保持中性辅助文案；
-  /// 无待办「0 项 —」；归档行停止统计完成率「N 项 —」（04 §3.2）。
   Widget _stats(AppColors c) {
-    final base = AppTextStyles.footnote.copyWith(color: c.labelTertiary);
-    if (archived) {
-      return Text(strings.itemsStats(stats.open), style: base);
-    }
+    final base = AppTextStyles.caption.copyWith(color: c.labelSecondary);
     final rate = stats.completionRate;
-    if (rate == null) {
+    if (archived || rate == null) {
       return Text(strings.itemsStats(stats.open), style: base);
     }
-    return Text.rich(
-      TextSpan(
-        style: base,
-        children: [
-          TextSpan(text: strings.itemsStats2(stats.open)),
-          TextSpan(
-            text: '$rate%',
-            style: TextStyle(color: c.labelTertiary),
-          ),
-        ],
-      ),
+    return Wrap(
+      spacing: 10,
+      runSpacing: 2,
+      children: [
+        Text(strings.categoryPendingCount(stats.open), style: base),
+        Text(strings.completeSemanticslabel(rate), style: base),
+      ],
     );
   }
 

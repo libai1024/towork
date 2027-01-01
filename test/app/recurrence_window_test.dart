@@ -465,4 +465,111 @@ void main() {
     expect(session.automaticWorkDelay, Duration.zero);
     expect(instances('task'), hasLength(11));
   });
+
+  test('monthly catch_up all vs latest converge idempotently across multiple refreshes and connections', () async {
+    // Initial time: 2026-06-15; June occurrence (index 0) was completed.
+    now = DateTime.utc(2026, 6, 15);
+    final juneAnchor = DateTime.utc(2026, 6, 10, 1);
+    await store.execute(
+      RecurrencePlans(await store.load(), now: now).create(
+        {
+          'title': '交水电费',
+          'due_at': juneAnchor.toIso8601String(),
+          'status': 'done',
+        },
+        todoId: 'bill-0',
+        rule: 'FREQ=MONTHLY;BYMONTHDAY=10',
+        timezone: 'Asia/Shanghai',
+        routine: RoutineConfig(group: '生活', catchUp: RoutineCatchUp.all),
+        operationId: 'start-bill',
+        through: juneAnchor,
+      ),
+    );
+    await store.execute(
+      RecurrencePlans(await store.load(), now: now).create(
+        {
+          'title': '月度体检打卡',
+          'due_at': juneAnchor.toIso8601String(),
+          'status': 'done',
+        },
+        todoId: 'habit-0',
+        rule: 'FREQ=MONTHLY;BYMONTHDAY=10',
+        timezone: 'Asia/Shanghai',
+        routine: RoutineConfig(group: '生活', catchUp: RoutineCatchUp.latest),
+        operationId: 'start-habit',
+        through: juneAnchor,
+      ),
+    );
+    session.accept(await store.load());
+
+    // Fast-forward past Jul 10, Aug 10 and Sep 10 (3 missed overdue periods).
+    now = DateTime.utc(2026, 9, 24);
+    final secondDb = AppDatabase.background(File('${dir.path}/db.sqlite'));
+    final secondStore = SqliteWorkspaceCommandStore(secondDb, clock: () => now);
+    final secondSession = LocalWorkspaceSession(
+      secondStore,
+      await secondStore.load(),
+      elapsed: () => now.difference(DateTime.utc(2020)),
+    );
+    final secondWorker = RecurrenceWindow(
+      secondSession,
+      clock: () => now,
+      autoSchedule: false,
+    );
+    try {
+      await Future.wait([worker.refresh(), secondWorker.refresh()]);
+      await drain();
+      await secondWorker.refresh();
+
+      final snap = await store.load();
+      bool isOverduePending(WorkspaceEntity t) =>
+          t.data['status'] == 'pending' &&
+          DateTime.parse(t.data['due_at']! as String).isBefore(now);
+
+      final billTodos = snap.todos
+          .where((e) => e.data['series_id'] == owner('bill'))
+          .toList();
+      final habitTodos = snap.todos
+          .where((e) => e.data['series_id'] == owner('habit'))
+          .toList();
+
+      // Bill (catch_up: all) keeps all 3 missed overdue occurrences (Jul, Aug, Sep).
+      expect(billTodos.where(isOverduePending), hasLength(3));
+      expect(
+        billTodos.singleWhere((e) => e.id == 'bill-0').data['status'],
+        'done',
+      );
+
+      // Habit (catch_up: latest) keeps June completed + only the latest overdue (Sep, index 3),
+      // marking Jul (index 1) and Aug (index 2) as catch_up skips.
+      final habitOverdue = habitTodos.where(isOverduePending).toList();
+      expect(habitOverdue, hasLength(1));
+      expect(habitOverdue.single.data['occurrence_index'], 3);
+      expect(
+        habitTodos.singleWhere((e) => e.id == 'habit-0').data['status'],
+        'done',
+      );
+      final habitSeries = snap.find(
+        WorkspaceEntityKind.series,
+        owner('habit'),
+      )!;
+      final habitConfig = RoutineConfig.fromSeries(habitSeries.data);
+      expect(habitConfig.skipReasonFor(1), 'catch_up');
+      expect(habitConfig.skipReasonFor(2), 'catch_up');
+
+      // Repeated foreground/background refreshes write zero additional commands.
+      final beforeCommands = fault.submitted.length;
+      worker.setActive(false);
+      worker.setActive(true);
+      await worker.refresh();
+      await secondWorker.refresh();
+      expect(fault.submitted.length, beforeCommands);
+    } finally {
+      secondWorker.dispose();
+      await secondSession.dispose();
+      secondSession.todos.dispose();
+      secondSession.categories.dispose();
+      await secondDb.close();
+    }
+  });
 }

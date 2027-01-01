@@ -180,7 +180,7 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
                 Container(
                   decoration: BoxDecoration(
                     color: c.bgPrimary,
-                    borderRadius: AppRadii.brLg,
+                    borderRadius: AppRadii.brXl,
                     border: Border.all(color: c.separator, width: 0.5),
                   ),
                   child: Column(
@@ -206,7 +206,7 @@ class _NewTableSheetState extends ConsumerState<_NewTableSheet> {
                       ),
                       AppPressable(
                         onTap: _addField,
-                        borderRadius: AppRadii.brLg,
+                        borderRadius: AppRadii.brXl,
                         semanticLabel: context.strings.addFieldBuildfieldlist,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(

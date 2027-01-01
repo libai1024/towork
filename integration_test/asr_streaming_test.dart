@@ -7,10 +7,20 @@ import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:towork/app/capture/quick_capture_service.dart';
+import 'package:towork/app/capture/quick_capture_session_controller.dart';
 import 'package:towork/app/speech_provider.dart';
+import 'package:towork/app/workspace_ui_commands.dart';
+import 'package:towork/data/local/app_database.dart';
+import 'package:towork/data/local/capture_schema.dart';
+import 'package:towork/data/local/capture_store.dart';
+import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/data/platform/offline_asr_decoder.dart';
 import 'package:towork/data/platform/offline_asr_model_store.dart';
 import 'package:towork/data/platform/sherpa_speech_input.dart';
+import 'package:towork/data/repositories/category_repository.dart';
+import 'package:towork/data/repositories/todo_repository.dart';
+import 'package:towork/domain/capture/capture_models.dart';
 import 'package:towork/domain/speech/speech_input.dart';
 
 import 'fixtures/paced_audio.dart';
@@ -146,6 +156,163 @@ void main() {
     final second = await _capture(input, 'b');
     expect(second, first, reason: '同一输入、同一音频，结果应一致');
   });
+
+  testWidgets(
+    'V2 1.2 streaming candidate preview writes zero SQLite rows during partials, commits without VAD, and drops cancelled late speech',
+    (tester) async {
+      final scratch = await Directory.systemTemp.createTemp(
+        'v2-stream-preview',
+      );
+      addTearDown(() => scratch.delete(recursive: true));
+      final db = AppDatabase.background(File('${scratch.path}/preview.sqlite'));
+      addTearDown(db.close);
+      await installCaptureSchema(db);
+      final now = DateTime.utc(2026, 11, 2, 1, 30);
+      final cmdStore = SqliteWorkspaceCommandStore(db, clock: () => now);
+      final capStore = SqliteCaptureStore(
+        db,
+        commandStore: cmdStore,
+        clock: () => now,
+      );
+      final todos = TodoRepository();
+      final categories = CategoryRepository();
+      addTearDown(todos.dispose);
+      addTearDown(categories.dispose);
+      final service = QuickCaptureService(
+        store: capStore,
+        session: null,
+        uiCommands: WorkspaceUiCommands(todos, categories),
+        todoReader: todos,
+        clock: () => now,
+        readTimeZone: () async => 'Asia/Shanghai',
+        bumpRevision: () {},
+      );
+
+      Future<Set<String>> savedIds() async => {
+        for (final todo in (await cmdStore.load()).todos) todo.id,
+      };
+      Future<int> receiptCount() async =>
+          (await db.select(db.workspaceOperations).get()).length;
+      late Set<String> firstIds;
+      // 1. Streaming with VAD: partials update preview candidates with 0 DB writes.
+      // Permission preparation probes and disposes a recorder. The recording
+      // must own a fresh stream, just as it does on the production host.
+      late PacedRecorder paced;
+      final streamingInput = SherpaSpeechInput(
+        loadEngine: () async =>
+            SherpaSpeechInput.engineOf(senseVoice, vadPath: vad.modelPath),
+        recorderFactory: () async =>
+            paced = PacedRecorder(pcm16FromWav(zhSampleWavBytes())),
+      );
+      await streamingInput.warmUp();
+      final ctrl = QuickCaptureSessionController(
+        input: streamingInput,
+        service: service,
+        source: CaptureSource.todoVoice,
+      );
+      try {
+        var sawPartialCandidates = false;
+        final committed = Completer<void>();
+        ctrl.addListener((s) {
+          if (s.partialSequence > 0 && s.previewCandidates.isNotEmpty) {
+            sawPartialCandidates = true;
+          }
+          if (s.phase == QuickCapturePhase.draft && !committed.isCompleted) {
+            committed.completeError(
+              StateError(s.problem ?? 'unexpected draft'),
+            );
+          }
+          if (s.phase == QuickCapturePhase.committed &&
+              !committed.isCompleted) {
+            committed.complete();
+          }
+        });
+        await ctrl.startVoice();
+        await Future<void>.delayed(const Duration(seconds: 2));
+        expect((await cmdStore.load()).todos, isEmpty, reason: '部分结果零落库');
+        expect(ctrl.snapshot.phase, QuickCapturePhase.recording);
+        await paced.drained.timeout(const Duration(seconds: 20));
+        await ctrl.stopVoice();
+        await committed.future.timeout(const Duration(seconds: 60));
+        expect(sawPartialCandidates, isTrue);
+        // The fixture contains two sentences. Both belong to one receipt.
+        firstIds = ctrl.snapshot.committed!.todos.map((t) => t.id).toSet();
+        expect(firstIds, hasLength(2));
+        expect(await savedIds(), firstIds);
+        expect(await receiptCount(), 1);
+
+        // 2. Cancelled capture drops late audio/transcript without persisting.
+        final cancelInput = SherpaSpeechInput(
+          loadEngine: () async =>
+              SherpaSpeechInput.engineOf(senseVoice, vadPath: vad.modelPath),
+          recorderFactory: () async =>
+              PacedRecorder(pcm16FromWav(zhSampleWavBytes())),
+        );
+        final cancelCtrl = QuickCaptureSessionController(
+          input: cancelInput,
+          service: service,
+          source: CaptureSource.todoVoice,
+        );
+        try {
+          await cancelCtrl.startVoice();
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          cancelCtrl.cancel();
+          await Future<void>.delayed(const Duration(seconds: 2));
+          expect(cancelCtrl.snapshot.transcript, isEmpty);
+          expect(await savedIds(), firstIds);
+          expect(await receiptCount(), 1);
+        } finally {
+          cancelCtrl.dispose();
+          await cancelInput.dispose();
+        }
+      } finally {
+        ctrl.dispose();
+        await streamingInput.dispose();
+      }
+
+      // 3. Without VAD (no partial preview model): final decode still commits.
+      late PacedRecorder noVadRecorder;
+      final noVadInput = SherpaSpeechInput(
+        loadEngine: () async => SherpaSpeechInput.engineOf(senseVoice),
+        recorderFactory: () async =>
+            noVadRecorder = PacedRecorder(pcm16FromWav(zhSampleWavBytes())),
+      );
+      final noVadCtrl = QuickCaptureSessionController(
+        input: noVadInput,
+        service: service,
+        source: CaptureSource.quickAskVoice,
+      );
+      try {
+        final committed = Completer<void>();
+        noVadCtrl.addListener((s) {
+          if (s.phase == QuickCapturePhase.draft && !committed.isCompleted) {
+            committed.completeError(
+              StateError(s.problem ?? 'unexpected draft'),
+            );
+          }
+          if (s.phase == QuickCapturePhase.committed &&
+              !committed.isCompleted) {
+            committed.complete();
+          }
+        });
+        await noVadCtrl.startVoice();
+        expect(noVadCtrl.snapshot.phase, QuickCapturePhase.recording);
+        await noVadRecorder.drained.timeout(const Duration(seconds: 20));
+        await noVadCtrl.stopVoice();
+        await committed.future.timeout(const Duration(seconds: 60));
+        final secondIds = noVadCtrl.snapshot.committed!.todos
+            .map((t) => t.id)
+            .toSet();
+        expect(secondIds, hasLength(firstIds.length));
+        expect(secondIds.intersection(firstIds), isEmpty);
+        expect(await savedIds(), {...firstIds, ...secondIds});
+        expect(await receiptCount(), 2);
+      } finally {
+        noVadCtrl.dispose();
+        await noVadInput.dispose();
+      }
+    },
+  );
 }
 
 class _Run {

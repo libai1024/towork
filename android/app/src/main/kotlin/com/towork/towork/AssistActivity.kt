@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.icu.text.BreakIterator
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
@@ -24,7 +25,10 @@ class AssistActivity : FlutterActivity(), AssistBridge.Panel {
     companion object {
         const val ACTION_QUICK_ASK = "com.towork.towork.action.QUICK_ASK"
         const val ACTION_QUICK_ASK_VOICE = "com.towork.towork.action.QUICK_ASK_VOICE"
+        const val ACTION_QUICK_CAPTURE_VOICE = "com.towork.towork.action.QUICK_CAPTURE_VOICE"
         const val EXTRA_SOURCE = "com.towork.towork.extra.SOURCE"
+        const val EXTRA_WIDGET_ID = "com.towork.towork.extra.WIDGET_ID"
+        private const val STATE_VOICE_CAPTURE_REQUEST_ID = "towork.voice_capture_request_id"
 
         /** Matches AssistLaunch.maxText on the Dart side. */
         private const val MAX_TEXT = 4000
@@ -34,12 +38,24 @@ class AssistActivity : FlutterActivity(), AssistBridge.Panel {
                 .setAction(ACTION_QUICK_ASK)
                 .putExtra(EXTRA_SOURCE, source)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+
+        // Only immutable, app-issued pending intents can target this private alias.
+        private const val CAPTURE_ENTRY = "com.towork.towork.VoiceCaptureEntry"
+
+        fun voiceCaptureIntent(context: Context, source: String): Intent =
+            intent(context, source)
+                .setClassName(context, CAPTURE_ENTRY)
+                .setAction(ACTION_QUICK_CAPTURE_VOICE)
+
+        fun voiceCaptureWidgetIntent(context: Context, widgetId: Int): Intent =
+            voiceCaptureIntent(context, "captureWidget").putExtra(EXTRA_WIDGET_ID, widgetId)
     }
 
     private var speech: SpeechBridge? = null
     private var assetBridge: AssetBridge? = null
     private var assist: AssistBridge? = null
     private var codeUpdates: CodeUpdateBridge? = null
+    private var currentVoiceTicket: VoiceCaptureLaunchLedger.Ticket? = null
 
     override fun getDartEntrypointFunctionName(): String = "assistMain"
     override fun getBackgroundMode(): BackgroundMode = BackgroundMode.transparent
@@ -54,6 +70,10 @@ class AssistActivity : FlutterActivity(), AssistBridge.Panel {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        resolveVoiceTicket(
+            intent,
+            savedInstanceState?.getString(STATE_VOICE_CAPTURE_REQUEST_ID),
+        )
         super.onCreate(savedInstanceState)
         noTransition(opening = true)
         QuickAskShortcuts.refreshPinned(this)
@@ -84,10 +104,18 @@ class AssistActivity : FlutterActivity(), AssistBridge.Panel {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        currentVoiceTicket?.requestId?.let {
+            outState.putString(STATE_VOICE_CAPTURE_REQUEST_ID, it)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         noTransition(opening = true)
         setIntent(intent)
+        resolveVoiceTicket(intent, restoredRequestId = null)
         assist?.relaunch(payload(intent))
     }
 
@@ -109,6 +137,7 @@ class AssistActivity : FlutterActivity(), AssistBridge.Panel {
     override fun launch(): Map<String, Any?> = payload(intent)
 
     override fun close() {
+        AssistHub.voiceCaptures.releaseInflight()
         finishAndRemoveTask()
         noTransition(opening = false)
     }
@@ -146,6 +175,20 @@ class AssistActivity : FlutterActivity(), AssistBridge.Panel {
         }
     }
 
+    private fun resolveVoiceTicket(target: Intent?, restoredRequestId: String?) {
+        if (target?.action != ACTION_QUICK_CAPTURE_VOICE || target.component?.className != CAPTURE_ENTRY) {
+            currentVoiceTicket = null
+            return
+        }
+        val fromHistory = (target.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        currentVoiceTicket = AssistHub.voiceCaptures.issueOrReuse(
+            restoredRequestId,
+            fromHistory,
+            SystemClock.elapsedRealtime(),
+            null,
+        )
+    }
+
     /**
      * What the Dart side needs to know about how the panel was invoked. Text
      * from other apps is only ever prefilled, never sent on the user's behalf.
@@ -154,6 +197,9 @@ class AssistActivity : FlutterActivity(), AssistBridge.Panel {
         var source = "app"
         var text: String? = null
         var voice = false
+        var quickCapture = false
+        var requestId: String? = null
+        var consumed = false
         try {
             when (intent?.action) {
                 Intent.ACTION_ASSIST -> source = "assistant"
@@ -171,11 +217,26 @@ class AssistActivity : FlutterActivity(), AssistBridge.Panel {
                     source = intent.getStringExtra(EXTRA_SOURCE) ?: "shortcut"
                     voice = true
                 }
+                ACTION_QUICK_CAPTURE_VOICE -> {
+                    val ticket = currentVoiceTicket ?: return emptyMap()
+                    source = if (intent.getStringExtra(EXTRA_SOURCE) == "tile") "tile" else "captureWidget"
+                    quickCapture = true
+                    requestId = ticket.requestId
+                    consumed = ticket.consumed || AssistHub.voiceCaptures.isConsumed(ticket.requestId)
+                    voice = !consumed
+                }
             }
         } catch (_: RuntimeException) {
             // Extras from another app that cannot be unparcelled: open empty.
         }
-        return mapOf("source" to source, "text" to text?.let(::sharedText), "voice" to voice)
+        return mapOf(
+            "source" to source,
+            "text" to text?.let(::sharedText),
+            "voice" to voice,
+            "quickCapture" to quickCapture,
+            "requestId" to requestId,
+            "consumed" to consumed,
+        )
     }
 
     private fun sharedText(raw: String): String {

@@ -31,10 +31,10 @@ class VizCard extends StatelessWidget {
       container: true,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: c.bgPrimary,
-          borderRadius: AppRadii.brXl,
+          borderRadius: AppRadii.brPanel,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -62,7 +62,7 @@ class VizCard extends StatelessWidget {
                 style: AppTextStyles.footnote.copyWith(color: c.labelTertiary),
               ),
             ],
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             child,
           ],
         ),
@@ -96,7 +96,7 @@ class VizMiniSegmented<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final style = AppTextStyles.caption.copyWith(
+    final style = AppTextStyles.footnote.copyWith(
       fontWeight: FontWeight.w500,
       height: 1.1,
     );
@@ -131,7 +131,7 @@ class VizMiniSegmented<T> extends StatelessWidget {
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               color: c.fill1,
-              borderRadius: AppRadii.brFull,
+              borderRadius: AppRadii.brXl,
             ),
             child: Row(
               children: [
@@ -156,7 +156,7 @@ class VizMiniSegmented<T> extends StatelessWidget {
                               color: option == selected
                                   ? (dark ? c.fill3 : c.bgPrimary)
                                   : null,
-                              borderRadius: AppRadii.brFull,
+                              borderRadius: AppRadii.brXl,
                               border: option == selected
                                   ? Border.all(color: c.separator, width: 0.5)
                                   : null,

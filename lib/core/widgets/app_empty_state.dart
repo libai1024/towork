@@ -25,37 +25,46 @@ class AppEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return Center(
-      child: SingleChildScrollView(
-        primary: false,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 28, color: c.labelTertiary),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: AppTextStyles.subhead.copyWith(color: c.labelSecondary),
-              textAlign: TextAlign.center,
-            ),
-            if (message != null) ...[
-              const SizedBox(height: 4),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: SingleChildScrollView(
+          primary: false,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ExcludeSemantics(
+                child: Icon(icon, size: 30, color: c.labelSecondary),
+              ),
+              const SizedBox(height: 14),
               Text(
-                message!,
-                style: AppTextStyles.body.copyWith(color: c.labelTertiary),
+                title,
+                style: AppTextStyles.displaySmall.copyWith(
+                  color: c.labelPrimary,
+                ),
                 textAlign: TextAlign.center,
               ),
+              if (message != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  message!,
+                  style: AppTextStyles.callout.copyWith(
+                    color: c.labelSecondary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              if (actionLabel != null && onAction != null) ...[
+                const SizedBox(height: 14),
+                AppButton(
+                  label: actionLabel!,
+                  maxLabelLines: null,
+                  type: AppButtonType.secondary,
+                  onPressed: onAction,
+                ),
+              ],
             ],
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 8),
-              AppButton(
-                label: actionLabel!,
-                maxLabelLines: null,
-                type: AppButtonType.ghost,
-                onPressed: onAction,
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );

@@ -7,6 +7,9 @@ import '../../app/app_preferences_provider.dart';
 import '../../app/providers.dart';
 import '../../app/routes.dart';
 import '../../core/widgets/app_toast.dart';
+import '../../core/widgets/workspace_nav_bar.dart';
+import '../../theme/app_spacing.dart';
+import '../../theme/app_text_styles.dart';
 import '../../theme/app_colors.dart';
 import 'widgets/appearance_skin_picker.dart';
 import 'widgets/settings_shared.dart';
@@ -22,13 +25,13 @@ class AppearancePage extends ConsumerWidget {
     final selectedLanguage = ref.watch(
       appPreferencesSnapshotProvider.select((p) => p.language),
     );
+    const scales = [.9, 1.0, 1.15];
     final language = <Widget>[
       SettingsSectionTitle(
         label: context.strings.languageLabel,
         topGap: ios ? 14 : 4,
       ),
-      SettingsGroupCard(
-        dividerIndent: 12,
+      _OptionGrid(
         children: [
           for (final (code, name) in [
             ('system', context.strings.systemDefault),
@@ -103,23 +106,25 @@ class AppearancePage extends ConsumerWidget {
                         ],
                       ),
                       SettingsSectionTitle(label: context.strings.textSize),
-                      SettingsGroupCard(
-                        dividerIndent: 12,
-                        children: [
-                          for (final (value, label) in [
-                            (0.9, context.strings.small),
-                            (1.0, context.strings.standard),
-                            (1.15, context.strings.large),
-                          ])
-                            SheetOptionRow(
-                              singleChoice: true,
-                              title: label,
-                              selected: fontScale == value,
-                              onTap: () => savePreferences(context, ref, {
-                                'font_scale': value,
-                              }),
-                            ),
-                        ],
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.pageHorizontal,
+                        ),
+                        child: WorkspaceSegmentedControl(
+                          labels: [
+                            context.strings.small,
+                            context.strings.standard,
+                            context.strings.large,
+                          ],
+                          selectedIndex: fontScale <= scales.first
+                              ? 0
+                              : fontScale >= scales.last
+                              ? 2
+                              : 1,
+                          onChanged: (index) => savePreferences(context, ref, {
+                            'font_scale': scales[index],
+                          }),
+                        ),
                       ),
                       const AppearanceSkinPicker(),
                       if (ios) ...language,
@@ -155,4 +160,61 @@ class AppearancePage extends ConsumerWidget {
     final (emoji, name, line) = phases[index];
     return strings.tonight(emoji, name, line);
   }
+}
+
+/// Keep language names in the original script. The widest translation decides
+/// whether two columns fit, including a checkmark and the row insets.
+class _OptionGrid extends StatelessWidget {
+  const _OptionGrid({required this.children});
+  final List<SheetOptionRow> children;
+
+  bool _fitsTwoColumns(BuildContext context, double width) {
+    // Both columns must have room for selection without relaying out the row.
+    const insetsAndCheck = 12 * 2 + 8 + 20;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: 1,
+    );
+    final style = DefaultTextStyle.of(context).style
+        .merge(AppTextStyles.rowTitle.copyWith(fontWeight: FontWeight.w500));
+    try {
+      return children.every((row) {
+        painter.text = TextSpan(text: row.title, style: style);
+        painter.layout();
+        return painter.width.ceil() + insetsAndCheck <= width;
+      });
+    } finally {
+      painter.dispose();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final available = box.maxWidth - 2 * AppSpacing.pageHorizontal;
+      final pair =
+          Theme.of(context).platform != TargetPlatform.iOS &&
+          _fitsTwoColumns(context, available / 2);
+      return SettingsGroupCard(
+        dividerIndent: 12,
+        children: !pair
+            ? children
+            : [
+                for (var i = 0; i < children.length; i += 2)
+                  Row(
+                    children: [
+                      Expanded(child: children[i]),
+                      Expanded(
+                        child: i + 1 < children.length
+                            ? children[i + 1]
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ),
+              ],
+      );
+    },
+  );
 }

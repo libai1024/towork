@@ -12,6 +12,6 @@ Models are organized by business area. New application and repository code impor
 
 There is no domain-model JSON boundary in this mock application. No hypothetical API DTOs or serialization protocol have been added. Persisted input preference remains a primitive string in the local settings service.
 
-`Color` remains on Category and ReportCategoryRef for compatibility with current constructors and presentation. These two files import only `dart:ui` for that value type; the other existing model files use Dart core types. A future API/storage schema can map a color identifier at that boundary without coupling the domain to an invented backend format.
+`Category` and `ReportCategoryRef` store persisted 32-bit ARGB integers (`colorValue`) using only pure Dart core types, keeping `lib/domain/models/` independent of `dart:ui`. Presentation maps `colorValue` to `Color` through `lib/app/category_color.dart` (re-exported by `lib/app/providers.dart`), preserving legacy database values and historical report snapshots.
 
-Regression coverage: `test/domain_models_test.dart` uses pure unit tests (no widgets) for nullable copies, input/output collection aliasing, nested snapshots, cross-year and leap-year ISO weeks, expiry boundaries and type validation. The Flutter test runner supplies `dart:ui` for the two existing Color-based models.
+Regression coverage: `test/domain_models_test.dart` uses pure unit tests (no widgets) for nullable copies, input/output collection aliasing, nested snapshots, cross-year and leap-year ISO weeks, expiry boundaries and type validation.

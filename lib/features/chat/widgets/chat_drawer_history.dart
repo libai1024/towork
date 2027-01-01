@@ -58,7 +58,7 @@ extension _ChatDrawerHistory on _ChatDrawerState {
         SliverToBoxAdapter(
           child: Padding(
             key: ValueKey('sidebar-group-${sessions[start].id}'),
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+            padding: const EdgeInsets.fromLTRB(8, 12, 8, 4),
             child: Text(
               label,
               style: AppTextStyles.caption.copyWith(color: c.labelTertiary),

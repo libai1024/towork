@@ -10736,6 +10736,76 @@ class $LocalReportsTable extends LocalReports
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _periodStateMeta = const VerificationMeta(
+    'periodState',
+  );
+  @override
+  late final GeneratedColumn<String> periodState = GeneratedColumn<String>(
+    'period_state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('finalized'),
+  );
+  static const VerificationMeta _revisionMeta = const VerificationMeta(
+    'revision',
+  );
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _metricsHashMeta = const VerificationMeta(
+    'metricsHash',
+  );
+  @override
+  late final GeneratedColumn<String> metricsHash = GeneratedColumn<String>(
+    'metrics_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _metricsVersionMeta = const VerificationMeta(
+    'metricsVersion',
+  );
+  @override
+  late final GeneratedColumn<int> metricsVersion = GeneratedColumn<int>(
+    'metrics_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _summaryHashMeta = const VerificationMeta(
+    'summaryHash',
+  );
+  @override
+  late final GeneratedColumn<String> summaryHash = GeneratedColumn<String>(
+    'summary_hash',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _summaryRevisionMeta = const VerificationMeta(
+    'summaryRevision',
+  );
+  @override
+  late final GeneratedColumn<int> summaryRevision = GeneratedColumn<int>(
+    'summary_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -10749,6 +10819,12 @@ class $LocalReportsTable extends LocalReports
     templateId,
     createdAt,
     updatedAt,
+    periodState,
+    revision,
+    metricsHash,
+    metricsVersion,
+    summaryHash,
+    summaryRevision,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -10843,6 +10919,57 @@ class $LocalReportsTable extends LocalReports
     } else if (isInserting) {
       context.missing(_updatedAtMeta);
     }
+    if (data.containsKey('period_state')) {
+      context.handle(
+        _periodStateMeta,
+        periodState.isAcceptableOrUnknown(
+          data['period_state']!,
+          _periodStateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('revision')) {
+      context.handle(
+        _revisionMeta,
+        revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
+      );
+    }
+    if (data.containsKey('metrics_hash')) {
+      context.handle(
+        _metricsHashMeta,
+        metricsHash.isAcceptableOrUnknown(
+          data['metrics_hash']!,
+          _metricsHashMeta,
+        ),
+      );
+    }
+    if (data.containsKey('metrics_version')) {
+      context.handle(
+        _metricsVersionMeta,
+        metricsVersion.isAcceptableOrUnknown(
+          data['metrics_version']!,
+          _metricsVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('summary_hash')) {
+      context.handle(
+        _summaryHashMeta,
+        summaryHash.isAcceptableOrUnknown(
+          data['summary_hash']!,
+          _summaryHashMeta,
+        ),
+      );
+    }
+    if (data.containsKey('summary_revision')) {
+      context.handle(
+        _summaryRevisionMeta,
+        summaryRevision.isAcceptableOrUnknown(
+          data['summary_revision']!,
+          _summaryRevisionMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -10896,6 +11023,30 @@ class $LocalReportsTable extends LocalReports
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
       )!,
+      periodState: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}period_state'],
+      )!,
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revision'],
+      )!,
+      metricsHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}metrics_hash'],
+      )!,
+      metricsVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}metrics_version'],
+      )!,
+      summaryHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}summary_hash'],
+      ),
+      summaryRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}summary_revision'],
+      ),
     );
   }
 
@@ -10917,6 +11068,12 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
   final String? templateId;
   final int createdAt;
   final int updatedAt;
+  final String periodState;
+  final int revision;
+  final String metricsHash;
+  final int metricsVersion;
+  final String? summaryHash;
+  final int? summaryRevision;
   const LocalReport({
     required this.id,
     required this.kind,
@@ -10929,6 +11086,12 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
     this.templateId,
     required this.createdAt,
     required this.updatedAt,
+    required this.periodState,
+    required this.revision,
+    required this.metricsHash,
+    required this.metricsVersion,
+    this.summaryHash,
+    this.summaryRevision,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -10948,6 +11111,16 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
     }
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
+    map['period_state'] = Variable<String>(periodState);
+    map['revision'] = Variable<int>(revision);
+    map['metrics_hash'] = Variable<String>(metricsHash);
+    map['metrics_version'] = Variable<int>(metricsVersion);
+    if (!nullToAbsent || summaryHash != null) {
+      map['summary_hash'] = Variable<String>(summaryHash);
+    }
+    if (!nullToAbsent || summaryRevision != null) {
+      map['summary_revision'] = Variable<int>(summaryRevision);
+    }
     return map;
   }
 
@@ -10968,6 +11141,16 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
           : Value(templateId),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
+      periodState: Value(periodState),
+      revision: Value(revision),
+      metricsHash: Value(metricsHash),
+      metricsVersion: Value(metricsVersion),
+      summaryHash: summaryHash == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summaryHash),
+      summaryRevision: summaryRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(summaryRevision),
     );
   }
 
@@ -10988,6 +11171,12 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
       templateId: serializer.fromJson<String?>(json['templateId']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      periodState: serializer.fromJson<String>(json['periodState']),
+      revision: serializer.fromJson<int>(json['revision']),
+      metricsHash: serializer.fromJson<String>(json['metricsHash']),
+      metricsVersion: serializer.fromJson<int>(json['metricsVersion']),
+      summaryHash: serializer.fromJson<String?>(json['summaryHash']),
+      summaryRevision: serializer.fromJson<int?>(json['summaryRevision']),
     );
   }
   @override
@@ -11005,6 +11194,12 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
       'templateId': serializer.toJson<String?>(templateId),
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
+      'periodState': serializer.toJson<String>(periodState),
+      'revision': serializer.toJson<int>(revision),
+      'metricsHash': serializer.toJson<String>(metricsHash),
+      'metricsVersion': serializer.toJson<int>(metricsVersion),
+      'summaryHash': serializer.toJson<String?>(summaryHash),
+      'summaryRevision': serializer.toJson<int?>(summaryRevision),
     };
   }
 
@@ -11020,6 +11215,12 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
     Value<String?> templateId = const Value.absent(),
     int? createdAt,
     int? updatedAt,
+    String? periodState,
+    int? revision,
+    String? metricsHash,
+    int? metricsVersion,
+    Value<String?> summaryHash = const Value.absent(),
+    Value<int?> summaryRevision = const Value.absent(),
   }) => LocalReport(
     id: id ?? this.id,
     kind: kind ?? this.kind,
@@ -11032,6 +11233,14 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
     templateId: templateId.present ? templateId.value : this.templateId,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    periodState: periodState ?? this.periodState,
+    revision: revision ?? this.revision,
+    metricsHash: metricsHash ?? this.metricsHash,
+    metricsVersion: metricsVersion ?? this.metricsVersion,
+    summaryHash: summaryHash.present ? summaryHash.value : this.summaryHash,
+    summaryRevision: summaryRevision.present
+        ? summaryRevision.value
+        : this.summaryRevision,
   );
   LocalReport copyWithCompanion(LocalReportsCompanion data) {
     return LocalReport(
@@ -11048,6 +11257,22 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
           : this.templateId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      periodState: data.periodState.present
+          ? data.periodState.value
+          : this.periodState,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      metricsHash: data.metricsHash.present
+          ? data.metricsHash.value
+          : this.metricsHash,
+      metricsVersion: data.metricsVersion.present
+          ? data.metricsVersion.value
+          : this.metricsVersion,
+      summaryHash: data.summaryHash.present
+          ? data.summaryHash.value
+          : this.summaryHash,
+      summaryRevision: data.summaryRevision.present
+          ? data.summaryRevision.value
+          : this.summaryRevision,
     );
   }
 
@@ -11064,7 +11289,13 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
           ..write('summary: $summary, ')
           ..write('templateId: $templateId, ')
           ..write('createdAt: $createdAt, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('periodState: $periodState, ')
+          ..write('revision: $revision, ')
+          ..write('metricsHash: $metricsHash, ')
+          ..write('metricsVersion: $metricsVersion, ')
+          ..write('summaryHash: $summaryHash, ')
+          ..write('summaryRevision: $summaryRevision')
           ..write(')'))
         .toString();
   }
@@ -11082,6 +11313,12 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
     templateId,
     createdAt,
     updatedAt,
+    periodState,
+    revision,
+    metricsHash,
+    metricsVersion,
+    summaryHash,
+    summaryRevision,
   );
   @override
   bool operator ==(Object other) =>
@@ -11097,7 +11334,13 @@ class LocalReport extends DataClass implements Insertable<LocalReport> {
           other.summary == this.summary &&
           other.templateId == this.templateId &&
           other.createdAt == this.createdAt &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.periodState == this.periodState &&
+          other.revision == this.revision &&
+          other.metricsHash == this.metricsHash &&
+          other.metricsVersion == this.metricsVersion &&
+          other.summaryHash == this.summaryHash &&
+          other.summaryRevision == this.summaryRevision);
 }
 
 class LocalReportsCompanion extends UpdateCompanion<LocalReport> {
@@ -11112,6 +11355,12 @@ class LocalReportsCompanion extends UpdateCompanion<LocalReport> {
   final Value<String?> templateId;
   final Value<int> createdAt;
   final Value<int> updatedAt;
+  final Value<String> periodState;
+  final Value<int> revision;
+  final Value<String> metricsHash;
+  final Value<int> metricsVersion;
+  final Value<String?> summaryHash;
+  final Value<int?> summaryRevision;
   final Value<int> rowid;
   const LocalReportsCompanion({
     this.id = const Value.absent(),
@@ -11125,6 +11374,12 @@ class LocalReportsCompanion extends UpdateCompanion<LocalReport> {
     this.templateId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.periodState = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.metricsHash = const Value.absent(),
+    this.metricsVersion = const Value.absent(),
+    this.summaryHash = const Value.absent(),
+    this.summaryRevision = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   LocalReportsCompanion.insert({
@@ -11139,6 +11394,12 @@ class LocalReportsCompanion extends UpdateCompanion<LocalReport> {
     this.templateId = const Value.absent(),
     required int createdAt,
     required int updatedAt,
+    this.periodState = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.metricsHash = const Value.absent(),
+    this.metricsVersion = const Value.absent(),
+    this.summaryHash = const Value.absent(),
+    this.summaryRevision = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        kind = Value(kind),
@@ -11161,6 +11422,12 @@ class LocalReportsCompanion extends UpdateCompanion<LocalReport> {
     Expression<String>? templateId,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
+    Expression<String>? periodState,
+    Expression<int>? revision,
+    Expression<String>? metricsHash,
+    Expression<int>? metricsVersion,
+    Expression<String>? summaryHash,
+    Expression<int>? summaryRevision,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -11175,6 +11442,12 @@ class LocalReportsCompanion extends UpdateCompanion<LocalReport> {
       if (templateId != null) 'template_id': templateId,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (periodState != null) 'period_state': periodState,
+      if (revision != null) 'revision': revision,
+      if (metricsHash != null) 'metrics_hash': metricsHash,
+      if (metricsVersion != null) 'metrics_version': metricsVersion,
+      if (summaryHash != null) 'summary_hash': summaryHash,
+      if (summaryRevision != null) 'summary_revision': summaryRevision,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -11191,6 +11464,12 @@ class LocalReportsCompanion extends UpdateCompanion<LocalReport> {
     Value<String?>? templateId,
     Value<int>? createdAt,
     Value<int>? updatedAt,
+    Value<String>? periodState,
+    Value<int>? revision,
+    Value<String>? metricsHash,
+    Value<int>? metricsVersion,
+    Value<String?>? summaryHash,
+    Value<int?>? summaryRevision,
     Value<int>? rowid,
   }) {
     return LocalReportsCompanion(
@@ -11205,6 +11484,12 @@ class LocalReportsCompanion extends UpdateCompanion<LocalReport> {
       templateId: templateId ?? this.templateId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      periodState: periodState ?? this.periodState,
+      revision: revision ?? this.revision,
+      metricsHash: metricsHash ?? this.metricsHash,
+      metricsVersion: metricsVersion ?? this.metricsVersion,
+      summaryHash: summaryHash ?? this.summaryHash,
+      summaryRevision: summaryRevision ?? this.summaryRevision,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -11245,6 +11530,24 @@ class LocalReportsCompanion extends UpdateCompanion<LocalReport> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
+    if (periodState.present) {
+      map['period_state'] = Variable<String>(periodState.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (metricsHash.present) {
+      map['metrics_hash'] = Variable<String>(metricsHash.value);
+    }
+    if (metricsVersion.present) {
+      map['metrics_version'] = Variable<int>(metricsVersion.value);
+    }
+    if (summaryHash.present) {
+      map['summary_hash'] = Variable<String>(summaryHash.value);
+    }
+    if (summaryRevision.present) {
+      map['summary_revision'] = Variable<int>(summaryRevision.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -11265,6 +11568,556 @@ class LocalReportsCompanion extends UpdateCompanion<LocalReport> {
           ..write('templateId: $templateId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('periodState: $periodState, ')
+          ..write('revision: $revision, ')
+          ..write('metricsHash: $metricsHash, ')
+          ..write('metricsVersion: $metricsVersion, ')
+          ..write('summaryHash: $summaryHash, ')
+          ..write('summaryRevision: $summaryRevision, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ReportPeriodsTable extends ReportPeriods
+    with TableInfo<$ReportPeriodsTable, ReportPeriod> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReportPeriodsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _periodKeyMeta = const VerificationMeta(
+    'periodKey',
+  );
+  @override
+  late final GeneratedColumn<String> periodKey = GeneratedColumn<String>(
+    'period_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reportIdMeta = const VerificationMeta(
+    'reportId',
+  );
+  @override
+  late final GeneratedColumn<String> reportId = GeneratedColumn<String>(
+    'report_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [periodKey, reportId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'report_periods';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReportPeriod> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('period_key')) {
+      context.handle(
+        _periodKeyMeta,
+        periodKey.isAcceptableOrUnknown(data['period_key']!, _periodKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_periodKeyMeta);
+    }
+    if (data.containsKey('report_id')) {
+      context.handle(
+        _reportIdMeta,
+        reportId.isAcceptableOrUnknown(data['report_id']!, _reportIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reportIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {periodKey};
+  @override
+  ReportPeriod map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReportPeriod(
+      periodKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}period_key'],
+      )!,
+      reportId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}report_id'],
+      )!,
+    );
+  }
+
+  @override
+  $ReportPeriodsTable createAlias(String alias) {
+    return $ReportPeriodsTable(attachedDatabase, alias);
+  }
+}
+
+class ReportPeriod extends DataClass implements Insertable<ReportPeriod> {
+  final String periodKey;
+  final String reportId;
+  const ReportPeriod({required this.periodKey, required this.reportId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['period_key'] = Variable<String>(periodKey);
+    map['report_id'] = Variable<String>(reportId);
+    return map;
+  }
+
+  ReportPeriodsCompanion toCompanion(bool nullToAbsent) {
+    return ReportPeriodsCompanion(
+      periodKey: Value(periodKey),
+      reportId: Value(reportId),
+    );
+  }
+
+  factory ReportPeriod.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReportPeriod(
+      periodKey: serializer.fromJson<String>(json['periodKey']),
+      reportId: serializer.fromJson<String>(json['reportId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'periodKey': serializer.toJson<String>(periodKey),
+      'reportId': serializer.toJson<String>(reportId),
+    };
+  }
+
+  ReportPeriod copyWith({String? periodKey, String? reportId}) => ReportPeriod(
+    periodKey: periodKey ?? this.periodKey,
+    reportId: reportId ?? this.reportId,
+  );
+  ReportPeriod copyWithCompanion(ReportPeriodsCompanion data) {
+    return ReportPeriod(
+      periodKey: data.periodKey.present ? data.periodKey.value : this.periodKey,
+      reportId: data.reportId.present ? data.reportId.value : this.reportId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReportPeriod(')
+          ..write('periodKey: $periodKey, ')
+          ..write('reportId: $reportId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(periodKey, reportId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReportPeriod &&
+          other.periodKey == this.periodKey &&
+          other.reportId == this.reportId);
+}
+
+class ReportPeriodsCompanion extends UpdateCompanion<ReportPeriod> {
+  final Value<String> periodKey;
+  final Value<String> reportId;
+  final Value<int> rowid;
+  const ReportPeriodsCompanion({
+    this.periodKey = const Value.absent(),
+    this.reportId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReportPeriodsCompanion.insert({
+    required String periodKey,
+    required String reportId,
+    this.rowid = const Value.absent(),
+  }) : periodKey = Value(periodKey),
+       reportId = Value(reportId);
+  static Insertable<ReportPeriod> custom({
+    Expression<String>? periodKey,
+    Expression<String>? reportId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (periodKey != null) 'period_key': periodKey,
+      if (reportId != null) 'report_id': reportId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReportPeriodsCompanion copyWith({
+    Value<String>? periodKey,
+    Value<String>? reportId,
+    Value<int>? rowid,
+  }) {
+    return ReportPeriodsCompanion(
+      periodKey: periodKey ?? this.periodKey,
+      reportId: reportId ?? this.reportId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (periodKey.present) {
+      map['period_key'] = Variable<String>(periodKey.value);
+    }
+    if (reportId.present) {
+      map['report_id'] = Variable<String>(reportId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReportPeriodsCompanion(')
+          ..write('periodKey: $periodKey, ')
+          ..write('reportId: $reportId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ReportRevisionsTable extends ReportRevisions
+    with TableInfo<$ReportRevisionsTable, ReportRevision> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReportRevisionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _reportIdMeta = const VerificationMeta(
+    'reportId',
+  );
+  @override
+  late final GeneratedColumn<String> reportId = GeneratedColumn<String>(
+    'report_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _revisionMeta = const VerificationMeta(
+    'revision',
+  );
+  @override
+  late final GeneratedColumn<int> revision = GeneratedColumn<int>(
+    'revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _documentMeta = const VerificationMeta(
+    'document',
+  );
+  @override
+  late final GeneratedColumn<String> document = GeneratedColumn<String>(
+    'document',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _operationIdMeta = const VerificationMeta(
+    'operationId',
+  );
+  @override
+  late final GeneratedColumn<String> operationId = GeneratedColumn<String>(
+    'operation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    reportId,
+    revision,
+    document,
+    operationId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'report_revisions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ReportRevision> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('report_id')) {
+      context.handle(
+        _reportIdMeta,
+        reportId.isAcceptableOrUnknown(data['report_id']!, _reportIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reportIdMeta);
+    }
+    if (data.containsKey('revision')) {
+      context.handle(
+        _revisionMeta,
+        revision.isAcceptableOrUnknown(data['revision']!, _revisionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_revisionMeta);
+    }
+    if (data.containsKey('document')) {
+      context.handle(
+        _documentMeta,
+        document.isAcceptableOrUnknown(data['document']!, _documentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_documentMeta);
+    }
+    if (data.containsKey('operation_id')) {
+      context.handle(
+        _operationIdMeta,
+        operationId.isAcceptableOrUnknown(
+          data['operation_id']!,
+          _operationIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_operationIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {reportId, revision};
+  @override
+  ReportRevision map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReportRevision(
+      reportId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}report_id'],
+      )!,
+      revision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}revision'],
+      )!,
+      document: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}document'],
+      )!,
+      operationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}operation_id'],
+      )!,
+    );
+  }
+
+  @override
+  $ReportRevisionsTable createAlias(String alias) {
+    return $ReportRevisionsTable(attachedDatabase, alias);
+  }
+}
+
+class ReportRevision extends DataClass implements Insertable<ReportRevision> {
+  final String reportId;
+  final int revision;
+  final String document;
+  final String operationId;
+  const ReportRevision({
+    required this.reportId,
+    required this.revision,
+    required this.document,
+    required this.operationId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['report_id'] = Variable<String>(reportId);
+    map['revision'] = Variable<int>(revision);
+    map['document'] = Variable<String>(document);
+    map['operation_id'] = Variable<String>(operationId);
+    return map;
+  }
+
+  ReportRevisionsCompanion toCompanion(bool nullToAbsent) {
+    return ReportRevisionsCompanion(
+      reportId: Value(reportId),
+      revision: Value(revision),
+      document: Value(document),
+      operationId: Value(operationId),
+    );
+  }
+
+  factory ReportRevision.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReportRevision(
+      reportId: serializer.fromJson<String>(json['reportId']),
+      revision: serializer.fromJson<int>(json['revision']),
+      document: serializer.fromJson<String>(json['document']),
+      operationId: serializer.fromJson<String>(json['operationId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'reportId': serializer.toJson<String>(reportId),
+      'revision': serializer.toJson<int>(revision),
+      'document': serializer.toJson<String>(document),
+      'operationId': serializer.toJson<String>(operationId),
+    };
+  }
+
+  ReportRevision copyWith({
+    String? reportId,
+    int? revision,
+    String? document,
+    String? operationId,
+  }) => ReportRevision(
+    reportId: reportId ?? this.reportId,
+    revision: revision ?? this.revision,
+    document: document ?? this.document,
+    operationId: operationId ?? this.operationId,
+  );
+  ReportRevision copyWithCompanion(ReportRevisionsCompanion data) {
+    return ReportRevision(
+      reportId: data.reportId.present ? data.reportId.value : this.reportId,
+      revision: data.revision.present ? data.revision.value : this.revision,
+      document: data.document.present ? data.document.value : this.document,
+      operationId: data.operationId.present
+          ? data.operationId.value
+          : this.operationId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReportRevision(')
+          ..write('reportId: $reportId, ')
+          ..write('revision: $revision, ')
+          ..write('document: $document, ')
+          ..write('operationId: $operationId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(reportId, revision, document, operationId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReportRevision &&
+          other.reportId == this.reportId &&
+          other.revision == this.revision &&
+          other.document == this.document &&
+          other.operationId == this.operationId);
+}
+
+class ReportRevisionsCompanion extends UpdateCompanion<ReportRevision> {
+  final Value<String> reportId;
+  final Value<int> revision;
+  final Value<String> document;
+  final Value<String> operationId;
+  final Value<int> rowid;
+  const ReportRevisionsCompanion({
+    this.reportId = const Value.absent(),
+    this.revision = const Value.absent(),
+    this.document = const Value.absent(),
+    this.operationId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReportRevisionsCompanion.insert({
+    required String reportId,
+    required int revision,
+    required String document,
+    required String operationId,
+    this.rowid = const Value.absent(),
+  }) : reportId = Value(reportId),
+       revision = Value(revision),
+       document = Value(document),
+       operationId = Value(operationId);
+  static Insertable<ReportRevision> custom({
+    Expression<String>? reportId,
+    Expression<int>? revision,
+    Expression<String>? document,
+    Expression<String>? operationId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (reportId != null) 'report_id': reportId,
+      if (revision != null) 'revision': revision,
+      if (document != null) 'document': document,
+      if (operationId != null) 'operation_id': operationId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReportRevisionsCompanion copyWith({
+    Value<String>? reportId,
+    Value<int>? revision,
+    Value<String>? document,
+    Value<String>? operationId,
+    Value<int>? rowid,
+  }) {
+    return ReportRevisionsCompanion(
+      reportId: reportId ?? this.reportId,
+      revision: revision ?? this.revision,
+      document: document ?? this.document,
+      operationId: operationId ?? this.operationId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (reportId.present) {
+      map['report_id'] = Variable<String>(reportId.value);
+    }
+    if (revision.present) {
+      map['revision'] = Variable<int>(revision.value);
+    }
+    if (document.present) {
+      map['document'] = Variable<String>(document.value);
+    }
+    if (operationId.present) {
+      map['operation_id'] = Variable<String>(operationId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReportRevisionsCompanion(')
+          ..write('reportId: $reportId, ')
+          ..write('revision: $revision, ')
+          ..write('document: $document, ')
+          ..write('operationId: $operationId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11308,6 +12161,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $LocalReportsTable localReports = $LocalReportsTable(this);
+  late final $ReportPeriodsTable reportPeriods = $ReportPeriodsTable(this);
+  late final $ReportRevisionsTable reportRevisions = $ReportRevisionsTable(
+    this,
+  );
   late final Index workTodosOccurrenceKey = Index(
     'work_todos_occurrence_key',
     'CREATE UNIQUE INDEX work_todos_occurrence_key ON work_todos (series_id, occurrence_key)',
@@ -11363,6 +12220,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     localMemories,
     localMemoryState,
     localReports,
+    reportPeriods,
+    reportRevisions,
     workTodosOccurrenceKey,
     workTodosOccurrenceIndex,
     workTodosCategory,
@@ -17034,6 +17893,12 @@ typedef $$LocalReportsTableCreateCompanionBuilder =
       Value<String?> templateId,
       required int createdAt,
       required int updatedAt,
+      Value<String> periodState,
+      Value<int> revision,
+      Value<String> metricsHash,
+      Value<int> metricsVersion,
+      Value<String?> summaryHash,
+      Value<int?> summaryRevision,
       Value<int> rowid,
     });
 typedef $$LocalReportsTableUpdateCompanionBuilder =
@@ -17049,6 +17914,12 @@ typedef $$LocalReportsTableUpdateCompanionBuilder =
       Value<String?> templateId,
       Value<int> createdAt,
       Value<int> updatedAt,
+      Value<String> periodState,
+      Value<int> revision,
+      Value<String> metricsHash,
+      Value<int> metricsVersion,
+      Value<String?> summaryHash,
+      Value<int?> summaryRevision,
       Value<int> rowid,
     });
 
@@ -17113,6 +17984,36 @@ class $$LocalReportsTableFilterComposer
 
   ColumnFilters<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get periodState => $composableBuilder(
+    column: $table.periodState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metricsHash => $composableBuilder(
+    column: $table.metricsHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get metricsVersion => $composableBuilder(
+    column: $table.metricsVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get summaryHash => $composableBuilder(
+    column: $table.summaryHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get summaryRevision => $composableBuilder(
+    column: $table.summaryRevision,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -17180,6 +18081,36 @@ class $$LocalReportsTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get periodState => $composableBuilder(
+    column: $table.periodState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metricsHash => $composableBuilder(
+    column: $table.metricsHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get metricsVersion => $composableBuilder(
+    column: $table.metricsVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get summaryHash => $composableBuilder(
+    column: $table.summaryHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get summaryRevision => $composableBuilder(
+    column: $table.summaryRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$LocalReportsTableAnnotationComposer
@@ -17225,6 +18156,34 @@ class $$LocalReportsTableAnnotationComposer
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get periodState => $composableBuilder(
+    column: $table.periodState,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<String> get metricsHash => $composableBuilder(
+    column: $table.metricsHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get metricsVersion => $composableBuilder(
+    column: $table.metricsVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get summaryHash => $composableBuilder(
+    column: $table.summaryHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get summaryRevision => $composableBuilder(
+    column: $table.summaryRevision,
+    builder: (column) => column,
+  );
 }
 
 class $$LocalReportsTableTableManager
@@ -17269,6 +18228,12 @@ class $$LocalReportsTableTableManager
                 Value<String?> templateId = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
+                Value<String> periodState = const Value.absent(),
+                Value<int> revision = const Value.absent(),
+                Value<String> metricsHash = const Value.absent(),
+                Value<int> metricsVersion = const Value.absent(),
+                Value<String?> summaryHash = const Value.absent(),
+                Value<int?> summaryRevision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalReportsCompanion(
                 id: id,
@@ -17282,6 +18247,12 @@ class $$LocalReportsTableTableManager
                 templateId: templateId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                periodState: periodState,
+                revision: revision,
+                metricsHash: metricsHash,
+                metricsVersion: metricsVersion,
+                summaryHash: summaryHash,
+                summaryRevision: summaryRevision,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17297,6 +18268,12 @@ class $$LocalReportsTableTableManager
                 Value<String?> templateId = const Value.absent(),
                 required int createdAt,
                 required int updatedAt,
+                Value<String> periodState = const Value.absent(),
+                Value<int> revision = const Value.absent(),
+                Value<String> metricsHash = const Value.absent(),
+                Value<int> metricsVersion = const Value.absent(),
+                Value<String?> summaryHash = const Value.absent(),
+                Value<int?> summaryRevision = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => LocalReportsCompanion.insert(
                 id: id,
@@ -17310,6 +18287,12 @@ class $$LocalReportsTableTableManager
                 templateId: templateId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
+                periodState: periodState,
+                revision: revision,
+                metricsHash: metricsHash,
+                metricsVersion: metricsVersion,
+                summaryHash: summaryHash,
+                summaryRevision: summaryRevision,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -17344,6 +18327,356 @@ typedef $$LocalReportsTableProcessedTableManager =
         BaseReferences<_$AppDatabase, $LocalReportsTable, LocalReport>,
       ),
       LocalReport,
+      PrefetchHooks Function()
+    >;
+typedef $$ReportPeriodsTableCreateCompanionBuilder =
+    ReportPeriodsCompanion Function({
+      required String periodKey,
+      required String reportId,
+      Value<int> rowid,
+    });
+typedef $$ReportPeriodsTableUpdateCompanionBuilder =
+    ReportPeriodsCompanion Function({
+      Value<String> periodKey,
+      Value<String> reportId,
+      Value<int> rowid,
+    });
+
+class $$ReportPeriodsTableFilterComposer
+    extends Composer<_$AppDatabase, $ReportPeriodsTable> {
+  $$ReportPeriodsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get periodKey => $composableBuilder(
+    column: $table.periodKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reportId => $composableBuilder(
+    column: $table.reportId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ReportPeriodsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReportPeriodsTable> {
+  $$ReportPeriodsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get periodKey => $composableBuilder(
+    column: $table.periodKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reportId => $composableBuilder(
+    column: $table.reportId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ReportPeriodsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReportPeriodsTable> {
+  $$ReportPeriodsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get periodKey =>
+      $composableBuilder(column: $table.periodKey, builder: (column) => column);
+
+  GeneratedColumn<String> get reportId =>
+      $composableBuilder(column: $table.reportId, builder: (column) => column);
+}
+
+class $$ReportPeriodsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ReportPeriodsTable,
+          ReportPeriod,
+          $$ReportPeriodsTableFilterComposer,
+          $$ReportPeriodsTableOrderingComposer,
+          $$ReportPeriodsTableAnnotationComposer,
+          $$ReportPeriodsTableCreateCompanionBuilder,
+          $$ReportPeriodsTableUpdateCompanionBuilder,
+          (
+            ReportPeriod,
+            BaseReferences<_$AppDatabase, $ReportPeriodsTable, ReportPeriod>,
+          ),
+          ReportPeriod,
+          PrefetchHooks Function()
+        > {
+  $$ReportPeriodsTableTableManager(_$AppDatabase db, $ReportPeriodsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReportPeriodsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReportPeriodsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReportPeriodsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> periodKey = const Value.absent(),
+                Value<String> reportId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReportPeriodsCompanion(
+                periodKey: periodKey,
+                reportId: reportId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String periodKey,
+                required String reportId,
+                Value<int> rowid = const Value.absent(),
+              }) => ReportPeriodsCompanion.insert(
+                periodKey: periodKey,
+                reportId: reportId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ReportPeriodsTable, ReportPeriod>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ReportPeriodsTable,
+                    ReportPeriod
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReportPeriodsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ReportPeriodsTable,
+      ReportPeriod,
+      $$ReportPeriodsTableFilterComposer,
+      $$ReportPeriodsTableOrderingComposer,
+      $$ReportPeriodsTableAnnotationComposer,
+      $$ReportPeriodsTableCreateCompanionBuilder,
+      $$ReportPeriodsTableUpdateCompanionBuilder,
+      (
+        ReportPeriod,
+        BaseReferences<_$AppDatabase, $ReportPeriodsTable, ReportPeriod>,
+      ),
+      ReportPeriod,
+      PrefetchHooks Function()
+    >;
+typedef $$ReportRevisionsTableCreateCompanionBuilder =
+    ReportRevisionsCompanion Function({
+      required String reportId,
+      required int revision,
+      required String document,
+      required String operationId,
+      Value<int> rowid,
+    });
+typedef $$ReportRevisionsTableUpdateCompanionBuilder =
+    ReportRevisionsCompanion Function({
+      Value<String> reportId,
+      Value<int> revision,
+      Value<String> document,
+      Value<String> operationId,
+      Value<int> rowid,
+    });
+
+class $$ReportRevisionsTableFilterComposer
+    extends Composer<_$AppDatabase, $ReportRevisionsTable> {
+  $$ReportRevisionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get reportId => $composableBuilder(
+    column: $table.reportId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get document => $composableBuilder(
+    column: $table.document,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get operationId => $composableBuilder(
+    column: $table.operationId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ReportRevisionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReportRevisionsTable> {
+  $$ReportRevisionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get reportId => $composableBuilder(
+    column: $table.reportId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get revision => $composableBuilder(
+    column: $table.revision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get document => $composableBuilder(
+    column: $table.document,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get operationId => $composableBuilder(
+    column: $table.operationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ReportRevisionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReportRevisionsTable> {
+  $$ReportRevisionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get reportId =>
+      $composableBuilder(column: $table.reportId, builder: (column) => column);
+
+  GeneratedColumn<int> get revision =>
+      $composableBuilder(column: $table.revision, builder: (column) => column);
+
+  GeneratedColumn<String> get document =>
+      $composableBuilder(column: $table.document, builder: (column) => column);
+
+  GeneratedColumn<String> get operationId => $composableBuilder(
+    column: $table.operationId,
+    builder: (column) => column,
+  );
+}
+
+class $$ReportRevisionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ReportRevisionsTable,
+          ReportRevision,
+          $$ReportRevisionsTableFilterComposer,
+          $$ReportRevisionsTableOrderingComposer,
+          $$ReportRevisionsTableAnnotationComposer,
+          $$ReportRevisionsTableCreateCompanionBuilder,
+          $$ReportRevisionsTableUpdateCompanionBuilder,
+          (
+            ReportRevision,
+            BaseReferences<
+              _$AppDatabase,
+              $ReportRevisionsTable,
+              ReportRevision
+            >,
+          ),
+          ReportRevision,
+          PrefetchHooks Function()
+        > {
+  $$ReportRevisionsTableTableManager(
+    _$AppDatabase db,
+    $ReportRevisionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReportRevisionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReportRevisionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReportRevisionsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> reportId = const Value.absent(),
+                Value<int> revision = const Value.absent(),
+                Value<String> document = const Value.absent(),
+                Value<String> operationId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ReportRevisionsCompanion(
+                reportId: reportId,
+                revision: revision,
+                document: document,
+                operationId: operationId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String reportId,
+                required int revision,
+                required String document,
+                required String operationId,
+                Value<int> rowid = const Value.absent(),
+              }) => ReportRevisionsCompanion.insert(
+                reportId: reportId,
+                revision: revision,
+                document: document,
+                operationId: operationId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ReportRevisionsTable, ReportRevision>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ReportRevisionsTable,
+                    ReportRevision
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ReportRevisionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ReportRevisionsTable,
+      ReportRevision,
+      $$ReportRevisionsTableFilterComposer,
+      $$ReportRevisionsTableOrderingComposer,
+      $$ReportRevisionsTableAnnotationComposer,
+      $$ReportRevisionsTableCreateCompanionBuilder,
+      $$ReportRevisionsTableUpdateCompanionBuilder,
+      (
+        ReportRevision,
+        BaseReferences<_$AppDatabase, $ReportRevisionsTable, ReportRevision>,
+      ),
+      ReportRevision,
       PrefetchHooks Function()
     >;
 
@@ -17397,4 +18730,8 @@ class $AppDatabaseManager {
       $$LocalMemoryStateTableTableManager(_db, _db.localMemoryState);
   $$LocalReportsTableTableManager get localReports =>
       $$LocalReportsTableTableManager(_db, _db.localReports);
+  $$ReportPeriodsTableTableManager get reportPeriods =>
+      $$ReportPeriodsTableTableManager(_db, _db.reportPeriods);
+  $$ReportRevisionsTableTableManager get reportRevisions =>
+      $$ReportRevisionsTableTableManager(_db, _db.reportRevisions);
 }

@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/category_color.dart';
 import '../../../app/todo/todo_view_model.dart';
 import '../../../app/workspace_clock.dart';
 import '../../../core/todo/todo_mutation_feedback.dart';

@@ -70,7 +70,7 @@ class ScheduleAgenda extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(8, 12, 8, 3),
         child: Text(
           '$value $count',
-          style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
+          style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
         ),
       );
     }
@@ -88,7 +88,14 @@ class ScheduleAgenda extends ConsumerWidget {
     );
     final calendar = Padding(
       key: const ValueKey('schedule-calendar-pane'),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      // Keep all seven 44 dp day targets visible on a 320 dp phone.
+      padding: EdgeInsets.symmetric(
+        horizontal: ((MediaQuery.sizeOf(context).width - 7 * 44) / 2).clamp(
+          0,
+          16,
+        ),
+        vertical: 8,
+      ),
       child: Column(
         children: [
           if (stacked) segment,
@@ -101,14 +108,14 @@ class ScheduleAgenda extends ConsumerWidget {
             onPageChanged: onSelected,
             headerTrailing: stacked
                 ? null
-                : SizedBox(width: 94, child: segment),
+                : SizedBox(width: 104, child: segment),
           ),
         ],
       ),
     );
     final heading = Padding(
       key: const ValueKey('schedule-agenda-heading'),
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 2),
+      padding: const EdgeInsets.fromLTRB(8, 14, 8, 6),
       child: Row(
         children: [
           Expanded(
@@ -118,13 +125,13 @@ class ScheduleAgenda extends ConsumerWidget {
                 data.day.day,
                 context.strings.mtwtfss[data.day.weekday - 1],
               ),
-              style: AppTextStyles.subhead.copyWith(color: c.labelPrimary),
+              style: AppTextStyles.title3.copyWith(color: c.labelPrimary),
             ),
           ),
           Text(
             context.strings.itemsBuild(data.total),
             key: const ValueKey('schedule-count'),
-            style: AppTextStyles.caption.copyWith(color: c.labelSecondary),
+            style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
           ),
         ],
       ),

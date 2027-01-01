@@ -13,11 +13,11 @@ import 'package:towork/core/todo/todo_utils.dart';
 import 'package:towork/app/todo/todo_view_model.dart';
 
 final _now = DateTime(2026, 9, 23, 12);
-const _blue = Color(0xFF007AFF);
+const _blue = 0xFF007AFF;
 const _categories = [
-  Category(id: 'work', name: '工作', color: _blue, sortOrder: 1),
-  Category(id: 'home', name: '生活', color: _blue, sortOrder: 0),
-  Category(id: 'project', name: '项目', color: _blue, parentId: 'work'),
+  Category(id: 'work', name: '工作', colorValue: _blue, sortOrder: 1),
+  Category(id: 'home', name: '生活', colorValue: _blue, sortOrder: 0),
+  Category(id: 'project', name: '项目', colorValue: _blue, parentId: 'work'),
 ];
 
 Todo _todo(
@@ -116,7 +116,10 @@ void main() {
       final overview = model.overview(const TodoQuery());
       expect(overview.groups.map((g) => g.key), ['home', 'work', '_none']);
       expect(overview.groups[1].todos.map((t) => t.id), ['root', 'child']);
-      expect(model.categoryDisplay(overview.visible.first), ('工作/项目', _blue));
+      expect(model.categoryDisplay(overview.visible.first), (
+        '工作/项目',
+        const Color(_blue),
+      ));
       expect(() => overview.visible.clear(), throwsUnsupportedError);
       expect(() => overview.groups[1].todos.clear(), throwsUnsupportedError);
     },

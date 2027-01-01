@@ -24,11 +24,11 @@ abstract final class WhiteLightSurfaces {
   static const cancelBorder = Color(0xFFE2C3BE);
 
   static const railShadows = [
-    BoxShadow(color: Color(0x1B29251C), blurRadius: 26, offset: Offset(0, 7)),
+    BoxShadow(color: Color(0x1129251C), blurRadius: 16, offset: Offset(0, 4)),
     BoxShadow(color: Color(0x0329251C), blurRadius: 4, offset: Offset(0, 1.5)),
   ];
   static const composerShadows = [
-    BoxShadow(color: Color(0x1429251C), blurRadius: 18, offset: Offset(0, 4)),
+    BoxShadow(color: Color(0x1229251C), blurRadius: 20, offset: Offset(0, 3)),
     BoxShadow(color: Color(0x0B29251C), blurRadius: 4, offset: Offset(0, 1.5)),
   ];
   static const transcriptShadows = [

@@ -57,7 +57,7 @@ class AgentToolChanges {
         'patch': deleting
             ? <String, Object?>{}
             : {
-                ...after,
+                ...workspaceWriteFields(after),
                 if ((call['intent_patch']! as JsonObject).containsKey('steps'))
                   'steps': (call['intent_patch']! as JsonObject)['steps'],
               },
@@ -66,7 +66,9 @@ class AgentToolChanges {
   }
 
   static bool isWrite(JsonObject call) =>
-      call['mutation'] != null || call['mutations'] != null;
+      call['mutation'] != null ||
+      call['mutations'] != null ||
+      call['report_intent'] != null;
 
   static List<WorkspaceMutation> mutations(JsonObject call) {
     final single = call['mutation'];

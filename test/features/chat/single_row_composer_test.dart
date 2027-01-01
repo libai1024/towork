@@ -131,6 +131,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('长草稿独占一行，换模型、缩小窗口和清空时保留编辑器', (tester) async {
+    await mount(tester);
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    final editable = find.descendant(
+      of: field,
+      matching: find.byType(EditableText),
+    );
+    final state = tester.state<EditableTextState>(editable);
+    await tester.tapAt(tester.getCenter(field));
+    await tester.pumpAndSettle();
+    final controller = tester.widget<TextField>(field).controller!;
+    const value = TextEditingValue(
+      text: '整理下周会议纪要\n发给产品组',
+      selection: TextSelection(baseOffset: 2, extentOffset: 5),
+    );
+    controller.value = value;
+    await tester.pumpAndSettle();
+    final model = find.byType(ChatModelButton);
+    expect(model.hitTestable(), findsOneWidget);
+    expect(
+      tester.getRect(field).bottom,
+      lessThanOrEqualTo(tester.getRect(add).top),
+    );
+    expect(tester.getSize(field).width, greaterThan(300));
+    expect(tester.state<EditableTextState>(editable), same(state));
+    await tester.tap(model);
+    await tester.pumpAndSettle();
+    expect(picker, findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(controller.value, value);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 690);
+    await tester.pumpAndSettle();
+    expect(model, findsNothing);
+    expect(find.byTooltip('发送消息').hitTestable(), findsOneWidget);
+    expect(tester.state<EditableTextState>(editable), same(state));
+    expect(controller.value, value);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    controller.text = '在手机上输入一段不会手动换行的文字' * 4;
+    await tester.pumpAndSettle();
+    expect(model.hitTestable(), findsOneWidget);
+    controller.clear();
+    await tester.pumpAndSettle();
+    expect(model, findsNothing);
+    expect(tester.getSize(composer).height, closeTo(56, .5));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('加号菜单与长按入口指向同一模型，换会话后旧菜单不会唤起选择器', (tester) async {
     await mount(tester);
     final scope = ProviderScope.containerOf(

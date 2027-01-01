@@ -57,7 +57,7 @@ enum HeatMetric {
 
   DateTime? todoTime(Todo todo) => switch (this) {
     completed => todo.status == TodoStatus.done ? todo.completedAt : null,
-    created => todo.createdAt,
+    created => TodoEvents.fromTodo(todo).newAt,
     dataRows => null,
   };
 }
@@ -224,7 +224,12 @@ List<CategorySlice> distributionSlices(
   final cutoff = dayOnly(now, offset: 1 - days);
   final byRoot = <String?, _Agg>{};
   for (final t in todos) {
-    if (t.createdAt.isBefore(cutoff) || t.createdAt.isAfter(now)) continue;
+    final date = TodoEvents.fromTodo(t).newAt;
+    if (t.createdAt.isAfter(now) ||
+        date.isBefore(cutoff) ||
+        date.isAfter(now)) {
+      continue;
+    }
     final agg = byRoot.putIfAbsent(
       rootIdOf(t.categoryId, categories),
       _Agg.new,
@@ -282,6 +287,7 @@ class WeeklyTrend {
     required this.rate,
     required this.previousRate,
     required this.spanDays,
+    required this.unknownCancellations,
   });
 
   final List<WeekPoint> points;
@@ -289,10 +295,8 @@ class WeeklyTrend {
   final ReportRate rate, previousRate;
   final int spanDays;
 
-  int? get changePoints {
-    final value = rate.value, prior = previousRate.value;
-    return value == null || prior == null ? null : (value - prior).round();
-  }
+  final int unknownCancellations;
+  int? get changePoints => rate.changeFrom(previousRate);
 
   factory WeeklyTrend.from(
     Iterable<Todo> tasks,
@@ -315,18 +319,11 @@ class WeeklyTrend {
     int index(DateTime time) => calendarDaysBetween(start, time) ~/ 7;
     for (final todo in tasks) {
       if (todo.createdAt.isAfter(now)) continue;
-      if (todo.createdAt.isBefore(first)) first = todo.createdAt;
-      final item = current.add(
-        createdAt: todo.createdAt,
-        status: todo.status,
-        completedAt: todo.completedAt,
-      );
-      previous.add(
-        createdAt: todo.createdAt,
-        status: todo.status,
-        completedAt: todo.completedAt,
-      );
-      if (item.created) created[index(todo.createdAt)]++;
+      final events = TodoEvents.fromTodo(todo);
+      if (events.newAt.isBefore(first)) first = events.newAt;
+      final item = current.add(events);
+      previous.add(events);
+      if (item.created) created[index(events.newAt)]++;
       if (item.completed) done[index(todo.completedAt!)]++;
     }
     return WeeklyTrend._(
@@ -348,6 +345,7 @@ class WeeklyTrend {
         created: previous.created,
         completed: previous.completed,
       ),
+      unknownCancellations: current.unknownCancellations,
       rate: current.rate,
       previousRate: previous.rate,
       spanDays: calendarDaysBetween(first, now),

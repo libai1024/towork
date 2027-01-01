@@ -44,6 +44,7 @@ class Todo {
     required this.createdAt,
     this.updatedAt,
     this.completedAt,
+    this.cancelledAt,
   }) : steps = List.unmodifiable(steps),
        remindRules = List<RemindRule>.unmodifiable(remindRules),
        tags = List<String>.unmodifiable(tags);
@@ -86,6 +87,7 @@ class Todo {
   final DateTime createdAt;
   final DateTime? updatedAt;
   final DateTime? completedAt;
+  final DateTime? cancelledAt;
 
   bool get isActive =>
       status == TodoStatus.pending || status == TodoStatus.inProgress;
@@ -123,6 +125,7 @@ class Todo {
     int? sortOrder,
     Object? updatedAt = _keep,
     Object? completedAt = _keep,
+    Object? cancelledAt = _keep,
   }) {
     return Todo(
       id: id,
@@ -162,6 +165,11 @@ class Todo {
       updatedAt: identical(updatedAt, _keep)
           ? this.updatedAt
           : updatedAt as DateTime?,
+      cancelledAt: (status ?? this.status) != TodoStatus.cancelled
+          ? null
+          : identical(cancelledAt, _keep)
+          ? this.cancelledAt
+          : cancelledAt as DateTime?,
       completedAt: identical(completedAt, _keep)
           ? this.completedAt
           : completedAt as DateTime?,

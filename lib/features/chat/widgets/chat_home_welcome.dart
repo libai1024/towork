@@ -48,7 +48,11 @@ class ChatHomeWelcome extends ConsumerWidget {
       };
     }
     final style = AppTextStyles.homeGreeting.copyWith(
-      fontSize: desktop ? 30 : null,
+      fontSize: desktop
+          ? 30
+          : MediaQuery.sizeOf(context).width >= 360
+          ? 28
+          : null,
       color: AppColors.of(context).labelPrimary,
     );
     final scaler = MediaQuery.textScalerOf(context);
@@ -82,7 +86,7 @@ class ChatHomeWelcome extends ConsumerWidget {
             textWidthBasis: TextWidthBasis.longestLine,
             style: style,
           );
-          if (wraps) {
+          if (!desktop || wraps) {
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [mark, const SizedBox(height: 10), text],
@@ -91,7 +95,7 @@ class ChatHomeWelcome extends ConsumerWidget {
           return Wrap(
             alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: desktop ? 14 : 12,
+            spacing: 14,
             runSpacing: 10,
             children: [mark, text],
           );

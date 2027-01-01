@@ -7,8 +7,12 @@ import '../domain/workspace/workspace_commands.dart';
 import 'navigation_requests.dart';
 import 'routes.dart';
 
+final todayWidgetHostProvider = Provider<TodayWidgetEntry>(
+  (ref) => TodayWidgetEntry(),
+);
+
 final todayWidgetEntryProvider = Provider<void>((ref) {
-  final bridge = TodayWidgetEntry();
+  final bridge = ref.watch(todayWidgetHostProvider);
   final navigation = ref.read(appNavigationRequestsProvider);
   ref.onDispose(bridge.dispose);
   unawaited(

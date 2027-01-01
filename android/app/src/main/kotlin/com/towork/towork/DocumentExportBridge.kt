@@ -105,6 +105,8 @@ class DocumentExportBridge(
             "json" to "application/json",
             "md" to "text/markdown",
             "png" to "image/png",
+            "pdf" to "application/pdf",
+            "zip" to "application/zip",
         )
     }
 }

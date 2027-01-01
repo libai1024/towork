@@ -4,6 +4,12 @@
 
 **继续维护一个 Flutter 应用，一项业务只实现一次。** 把平台独有的权限、生命周期和分发行为放在独立适配层。每个跨端需求先合并行为契约和测试样例，再让共享界面、Android、iOS 分别开发。交付单位是同一源码提交在各平台的验收记录，各端可以按自己的渠道上线。
 
+**本地快记和月初回顾（2027-01-01）**　[本轮验收](design/VERSION-ACCEPTANCE.md)列出双端离线解析、通知、报告并发、固定事项和桌面语音入口的实测范围。当前工作区升级至 schema 19，系统快记与桌面组件要求新宿主。真机录音、锁屏递送、备份范围、解锁与动作数分项跟踪。
+
+**历史报告与工作区恢复（2026-12-29）**　[双端往返测试](../integration_test/report_backup_roundtrip_test.dart)已在 iPhone 17 Pro（iOS 26.5）与 Pixel 7（Android 16）模拟器通过。使用隔离目录和原生 SQLite，核对报告旧版、离线 PDF、其他连接占用、替换、同包重试和恢复点回退。文件选择与偏好设置使用测试替身。系统文件选择器、iPhone 实际备份范围和锁屏提醒不在本项证据内。[文案记录](design/INTERFACE-COPY-REVIEW.md)补充三语替换确认、预览失效和报告状态。
+
+**统计、提醒与本机诊断（2026-12-29）**　[首轮实施清单](../openspec/README.md)和[文案审阅](design/INTERFACE-COPY-REVIEW.md)已同步。周月报告按设备时区计算，旧快照保留原口径。主应用与快问共用有容量上限的脱敏日志，需用户主动导出。[原生提醒回归](../integration_test/free_notifications_test.dart)已在 iPhone 17 Pro（iOS 26.5）与 Pixel 7（Android 16）模拟器分别验证未授权 0 条、授权后 2 条、丢失补排和会话重启。点击使用系统队列负载注入回调。iPhone 真机锁屏递送、实际点击和撤权恢复仍待验收。macOS 调试版构建通过。
+
 **交互复查（2026-12-29）**　[工作区场景](../integration_test/workspace_interactions_test.dart)已在 iPhone 16（iOS 26.5）和 Pixel 7（Android 16）模拟器运行。两端都按浅色、深色复查分类展开与移动、日期时间选择、单选补值、报告详情与列表的生成状态。分类页和侧栏支持点按手柄、键盘与读屏操作。报告总结可以跨页停止，拒绝授权或切换账户时保留快照。模型使用测试网关，未发出付费请求。另以 SQLite 验证必填列补值和撤销，真机 VoiceOver、蓝牙和触觉反馈留给设备验收。
 
 **iOS 逐页设计审议（2026-12-29）**　[审议记录与复查步骤](design/IOS-PAGE-REVIEW.md)覆盖 20 个命名路由，区分 18 个可见页面与 2 个平台重定向。已在 iPhone 模拟器复核明暗两种配色、横排皮肤预览与录音反馈。本轮同时补齐归档表恢复、日期快捷选择、助手偏好保存及记忆清空的读屏确认。后续界面改动由主审和 Gemini 分别复核，再对照 Apple 指南、实际取景与交互测试处理分歧。
@@ -73,7 +79,7 @@
 | --- | --- | --- |
 | 共享业务与 UI | `domain/` 定义命令、回执和能力；`app/` 装配并提供投影；`features/`、`core/`、`theme/` 实现交互；`data/local/`、`agent/` 维护持久化和工具协议。 | 同一业务操作走已有工作区命令。AI 提案保留二次确认、版本检查、业务写入和工具记录的原子性。 |
 | Android | `android/` 的 Activity、引擎、插件、权限和重启；平台专用 Dart 适配与端测。 | 维护主引擎与快问并存、旧宿主能力、补丁兼容。界面层只消费能力契约。 |
-| iOS | `ios/Runner/`、Swift 适配、权限文案、隐私清单、iPhone/iPad 端测与归档。 | 当前本地通知适配显式覆盖 Android、macOS；iOS 的不支持状态要如实呈现。后续补齐机能另按产品需求排期。[通知实现](../lib/data/notifications/native_notification_service.dart) |
+| iOS | `ios/Runner/`、Swift 适配、权限文案、隐私清单、iPhone/iPad 端测与归档。 | iOS 已接入原生排期与点击回调。系统登记、模拟回调和真机锁屏送达分开验收。[通知实现](../lib/data/notifications/native_notification_service.dart) |
 | 集成与发行 | `.github/workflows/`、`tool/`、测试夹具、构建环境和版本台账。可由上述人员轮值。 | 路由注册、`pubspec.yaml`、锁文件、schema 版本、发行清单由各变更指定一位合并负责人。只有实际改到同一个入口的任务需要排队。 |
 
 共享界面从 Riverpod 取得能力。系统通道名、原生回调、平台异常翻译留在适配器，装配点沿用 `app/`。现有 `SpeechInput`、`AssistEntries` 和 `CodeUpdateGateway` 继续作为各自领域接口。新增守卫先约束试点范围，已有历史依赖随所在模块改造。[语音契约](../lib/domain/speech/speech_input.dart) / [快问契约](../lib/domain/assist/quick_assist.dart) / [代码更新契约](../lib/domain/update/code_update.dart)

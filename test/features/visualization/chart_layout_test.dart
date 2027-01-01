@@ -14,7 +14,11 @@ import 'package:towork/theme/app_theme.dart';
 final _now = DateTime(2027, 2, 12, 13, 30);
 final _categories = [
   for (var i = 1; i <= 6; i++)
-    Category(id: 'group$i', name: '研究课题与试验设计 $i', color: Colors.primaries[i]),
+    Category(
+      id: 'group$i',
+      name: '研究课题与试验设计 $i',
+      colorValue: Colors.primaries[i].toARGB32(),
+    ),
 ];
 final _todos = [
   for (var i = 1; i <= 65; i++)
@@ -23,6 +27,7 @@ final _todos = [
       title: '任务 $i',
       categoryId: _categories[i % _categories.length].id,
       createdAt: dayOnly(_now, offset: -i),
+      dueAt: dayOnly(_now, offset: -i + 1),
       status: i.isEven ? TodoStatus.done : TodoStatus.pending,
       completedAt: i.isEven ? dayOnly(_now, offset: -i + 1) : null,
     ),
@@ -106,6 +111,22 @@ void main() {
       }
     });
 
+    testWidgets('undated tasks show a dash without a delta in $lang', (
+      tester,
+    ) async {
+      final context = await _mount(
+        tester,
+        lang,
+        TrendCard(
+          todos: [for (final todo in _todos) todo.copyWith(dueAt: null)],
+          now: _now,
+        ),
+      );
+      expect(find.text(context.strings.trendNoRate), findsOneWidget);
+      expect(context.strings.trendNoRate, contains('—'));
+      expect(find.text(context.strings.trendUnchanged), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
     testWidgets('category distribution fits a narrow $lang chart at 2x', (
       tester,
     ) async {

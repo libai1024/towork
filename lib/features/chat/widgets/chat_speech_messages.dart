@@ -10,7 +10,6 @@ Set<String> get _stableSpeechProblems => <String>{
   strings.couldntHearThatTryAgain,
   strings.transcriptIsTooLongSplitItInto,
   strings.recognitionTimedOutTryAgain,
-  strings.couldntSendYourTextIsSaved,
   strings.allowMicrophoneAccessInSystemSettings,
   strings.selectedLanguageIsUnavailable,
   strings.thisRecognizerDoesNotSupportOnDevice,
@@ -21,7 +20,17 @@ Set<String> get _stableSpeechProblems => <String>{
   strings.storageIsFullOrUnavailableFreeUp,
 };
 
-String speechProblemMessage(String? problem) =>
-    problem != null && _stableSpeechProblems.contains(problem)
-    ? problem
-    : strings.voiceInputFailedYourTranscriptIsSaved;
+String speechProblemMessage(String? problem, {bool hasDraft = false}) {
+  if (hasDraft &&
+      (problem == strings.voiceInputInterrupted ||
+          problem == strings.recordingInterrupted)) {
+    return strings.voiceInterruptedDraft;
+  }
+  if (problem != null && _stableSpeechProblems.contains(problem)) {
+    return problem;
+  }
+  if (!hasDraft) return strings.voiceInputFailedRetry;
+  return problem == strings.couldntSendYourTextIsSaved
+      ? strings.couldntSendYourTextIsSaved
+      : strings.voiceInputFailedYourTranscriptIsSaved;
+}

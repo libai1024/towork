@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:towork/app/category_color.dart';
 import 'package:towork/core/widgets/app_pressable.dart';
 import 'package:towork/domain/models/models.dart';
 import 'package:towork/features/chat/widgets/chat_messages.dart';
@@ -20,7 +21,7 @@ final _todo = Todo(
   dueAt: DateTime(2026, 9, 24, 17),
   source: TodoSource.ai,
 );
-const _category = Category(id: 'work', name: '工作', color: Color(0xFF32ADE6));
+const _category = Category(id: 'work', name: '工作', colorValue: 0xFF32ADE6);
 
 Widget _host(
   Widget child, {

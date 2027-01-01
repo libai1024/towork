@@ -8,19 +8,26 @@ import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../domain/models/memory.dart';
 import '../../../theme/app_colors.dart';
+import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import 'memory_dates.dart';
+import 'memory_source_navigation.dart';
 
-enum MemoryDetailAction { edit, copy, delete, source }
+enum MemoryDetailAction { edit, copy, delete, source, confirm, discard }
 
 Future<MemoryDetailAction?> showMemoryDetailSheet(
   BuildContext context, {
   required MemoryEntry entry,
   required String typeLabel,
+  bool paused = false,
 }) {
   final c = AppColors.of(context);
   final l = context.strings;
   final large = MediaQuery.textScalerOf(context).scale(14) >= 21;
+  final sourceTarget = effectiveMemorySource(entry);
+  final sourceLabel = memorySourceDetailLabel(l, entry);
+  final quote = sourceTarget.available ? sourceTarget.utterance?.trim() : null;
+
   Widget detail(String label, String value) {
     final caption = Text(
       label,
@@ -69,6 +76,20 @@ Future<MemoryDetailAction?> showMemoryDetailSheet(
                   : context.strings.extractedByAi,
             ),
             detail(
+              l.memoryOccurredAtLabel,
+              entry.occurredAt == null
+                  ? l.memoryOccurredUnknown
+                  : memoryDate(l, entry.occurredAt!),
+            ),
+            if (entry.entities.isNotEmpty)
+              detail(
+                l.memoryEntitiesLabel,
+                [
+                  for (final entity in entry.entities)
+                    memoryEntityDisplayLabel(l, entity),
+                ].join('  '),
+              ),
+            detail(
               context.strings.confidenceShowmemorydetailsheet,
               '${localizedBuiltin(entry.confidenceLabel)} ${(entry.confidence * 100).round()}%',
             ),
@@ -87,58 +108,102 @@ Future<MemoryDetailAction?> showMemoryDetailSheet(
               detail(l.retention, l.noExpiration),
             detail(l.create, memoryDate(l, entry.createdAt)),
             detail(l.update, memoryDate(l, entry.updatedAt)),
-            if (entry.sourceSessionId != null ||
-                entry.sourceSessionTitle != null)
-              AppPressable(
-                semanticLabel: context.strings.openSourceChat(
-                  entry.sourceSessionTitle ?? '',
+            if (quote != null && quote.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
                 ),
+                decoration: BoxDecoration(
+                  color: c.fill1,
+                  borderRadius: AppRadii.brSm,
+                ),
+                child: Text(
+                  quote,
+                  style: AppTextStyles.caption.copyWith(
+                    color: c.labelSecondary,
+                  ),
+                ),
+              ),
+            ],
+            if (sourceTarget.hasSource && sourceLabel.isNotEmpty)
+              AppPressable(
+                key: const ValueKey('memory-detail-source-link'),
+                semanticLabel: sourceLabel,
                 onTap: () =>
                     Navigator.pop(sheetContext, MemoryDetailAction.source),
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.messageCircle,
-                      size: 17,
-                      color: c.labelSecondary,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        context.strings.fromChatShowmemorydetailsheet(
-                          entry.sourceSessionTitle ??
-                              context.strings.viewOriginalChat,
-                        ),
-                        style: AppTextStyles.footnote.copyWith(
-                          color: c.labelPrimary,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    children: [
+                      Icon(
+                        memorySourceIcon(sourceTarget.kind),
+                        size: 17,
+                        color: sourceTarget.available
+                            ? c.labelSecondary
+                            : c.labelTertiary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          sourceLabel,
+                          style: AppTextStyles.footnote.copyWith(
+                            color: sourceTarget.available
+                                ? c.labelPrimary
+                                : c.labelTertiary,
+                          ),
                         ),
                       ),
-                    ),
-                    Icon(
-                      LucideIcons.chevronRight,
-                      size: 16,
-                      color: c.labelSecondary,
-                    ),
-                  ],
+                      if (sourceTarget.available)
+                        Icon(
+                          LucideIcons.chevronRight,
+                          size: 16,
+                          color: c.labelSecondary,
+                        ),
+                    ],
+                  ),
                 ),
               ),
             const SizedBox(height: 10),
             LayoutBuilder(
               builder: (context, box) {
+                final items = entry.isPendingReview
+                    ? [
+                        if (!paused)
+                          (
+                            MemoryDetailAction.confirm,
+                            l.confirm,
+                            LucideIcons.check,
+                          ),
+                        (MemoryDetailAction.edit, l.edit, LucideIcons.pencil),
+                        (
+                          MemoryDetailAction.copy,
+                          l.copyShowmemorydetailsheet,
+                          LucideIcons.copy,
+                        ),
+                        (
+                          MemoryDetailAction.discard,
+                          l.discard,
+                          LucideIcons.trash2,
+                        ),
+                      ]
+                    : [
+                        (MemoryDetailAction.edit, l.edit, LucideIcons.pencil),
+                        (
+                          MemoryDetailAction.copy,
+                          l.copyShowmemorydetailsheet,
+                          LucideIcons.copy,
+                        ),
+                        (
+                          MemoryDetailAction.delete,
+                          l.deleteLabel,
+                          LucideIcons.trash2,
+                        ),
+                      ];
                 final actions = [
-                  for (final (action, label, icon) in [
-                    (MemoryDetailAction.edit, l.edit, LucideIcons.pencil),
-                    (
-                      MemoryDetailAction.copy,
-                      l.copyShowmemorydetailsheet,
-                      LucideIcons.copy,
-                    ),
-                    (
-                      MemoryDetailAction.delete,
-                      l.deleteLabel,
-                      LucideIcons.trash2,
-                    ),
-                  ])
+                  for (final (action, label, icon) in items)
                     AppPressable(
                       semanticLabel: label,
                       onTap: () => Navigator.pop(sheetContext, action),

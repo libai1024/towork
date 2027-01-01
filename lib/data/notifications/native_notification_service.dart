@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart'
+    show MissingPluginException, PlatformException;
 
 import '../../l10n/generated/app_localizations.dart';
 
@@ -17,17 +19,34 @@ class NativeNotificationService implements NotificationService {
   }) : plugin = plugin ?? FlutterLocalNotificationsPlugin();
   final FlutterLocalNotificationsPlugin plugin;
   final bool background;
+  bool _launchChecked = false;
   static void Function(String?)? _foregroundOpen;
+  static const _darwinInit = DarwinInitializationSettings(
+    requestAlertPermission: false,
+    requestBadgePermission: false,
+    requestSoundPermission: false,
+  );
+  static const _darwinDetails = DarwinNotificationDetails(
+    presentAlert: true,
+    presentSound: true,
+    presentBanner: true,
+    presentList: true,
+  );
   @override
   bool get supported =>
       !kIsWeb &&
       {
         TargetPlatform.android,
+        TargetPlatform.iOS,
         TargetPlatform.macOS,
       }.contains(defaultTargetPlatform);
   AndroidFlutterLocalNotificationsPlugin? get _android => plugin
       .resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin
+      >();
+  IOSFlutterLocalNotificationsPlugin? get _ios => plugin
+      .resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin
       >();
   MacOSFlutterLocalNotificationsPlugin? get _mac => plugin
       .resolvePlatformSpecificImplementation<
@@ -40,16 +59,14 @@ class NativeNotificationService implements NotificationService {
     await plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('ic_stat_towork'),
-        macOS: DarwinInitializationSettings(
-          requestAlertPermission: false,
-          requestBadgePermission: false,
-          requestSoundPermission: false,
-        ),
+        iOS: _darwinInit,
+        macOS: _darwinInit,
       ),
       onDidReceiveNotificationResponse: (event) =>
           _foregroundOpen?.call(event.payload),
     );
-    if (background) return;
+    if (background || _launchChecked) return;
+    _launchChecked = true;
     final launch = await plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) {
       onOpen(launch?.notificationResponse?.payload);
@@ -71,6 +88,12 @@ class NativeNotificationService implements NotificationService {
         exact: await android.canScheduleExactNotifications() ?? false,
       );
     }
+    if (_ios case final ios?) {
+      return NotificationAccess(
+        enabled: (await ios.checkPermissions())?.isEnabled ?? false,
+        exact: true,
+      );
+    }
     return NotificationAccess(
       enabled: (await _mac?.checkPermissions())?.isEnabled ?? false,
       exact: true,
@@ -79,8 +102,11 @@ class NativeNotificationService implements NotificationService {
 
   @override
   Future<void> requestPermission() async {
+    if (!supported) return;
     if (_android case final android?) {
       await android.requestNotificationsPermission();
+    } else if (_ios case final ios?) {
+      await ios.requestPermissions(alert: true, sound: true);
     } else {
       await _mac?.requestPermissions(alert: true, sound: true);
     }
@@ -88,21 +114,50 @@ class NativeNotificationService implements NotificationService {
 
   @override
   Future<void> requestExactPermission() async {
+    if (!supported || defaultTargetPlatform != TargetPlatform.android) return;
     await _android?.requestExactAlarmsPermission();
   }
 
   @override
   Future<void> openSettings() async {
+    if (!supported) return;
     await plugin.openAppNotificationSettings();
   }
 
   @override
-  Future<List<PendingNotice>> pending() async => [
-    for (final p in await plugin.pendingNotificationRequests())
-      PendingNotice(p.id, p.payload),
-  ];
+  Future<List<PendingNotice>> pending() async {
+    if (!supported) return const [];
+    return [
+      for (final p in await plugin.pendingNotificationRequests())
+        PendingNotice(p.id, p.payload),
+    ];
+  }
+
   @override
-  Future<void> cancel(int id) => plugin.cancel(id: id);
+  Future<Map<int, String>> deliveredPayloads() async {
+    if (!supported || defaultTargetPlatform != TargetPlatform.iOS) {
+      return const {};
+    }
+    try {
+      return {
+        for (final notice in await plugin.getActiveNotifications())
+          if (notice.id != null && notice.payload != null)
+            notice.id!: notice.payload!,
+      };
+    } on MissingPluginException {
+      return const {};
+    } on PlatformException {
+      // A notification center read failure must not block future reminders.
+      return const {};
+    }
+  }
+
+  @override
+  Future<void> cancel(int id) async {
+    if (!supported) return;
+    await plugin.cancel(id: id);
+  }
+
   @override
   Future<void> schedule({
     required int id,
@@ -111,7 +166,8 @@ class NativeNotificationService implements NotificationService {
     required String body,
     required String payload,
     required bool exact,
-  }) {
+  }) async {
+    if (!supported) return;
     final language = (jsonDecode(payload) as Map)['language'];
     final locale = Locale(
       language is String && language.isNotEmpty ? language : 'zh',
@@ -121,7 +177,7 @@ class NativeNotificationService implements NotificationService {
           ? locale
           : const Locale('zh'),
     );
-    return plugin.zonedSchedule(
+    await plugin.zonedSchedule(
       id: id,
       title: title,
       body: body,
@@ -139,12 +195,8 @@ class NativeNotificationService implements NotificationService {
           priority: Priority.high,
           visibility: NotificationVisibility.private,
         ),
-        macOS: const DarwinNotificationDetails(
-          presentAlert: true,
-          presentSound: true,
-          presentBanner: true,
-          presentList: true,
-        ),
+        iOS: _darwinDetails,
+        macOS: _darwinDetails,
       ),
     );
   }

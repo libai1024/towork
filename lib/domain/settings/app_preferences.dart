@@ -1,4 +1,5 @@
 import '../ai/permission_policy.dart';
+import '../reports/monthly_review_target.dart';
 
 enum PreferenceFailureCode { invalid, conflict, storage }
 
@@ -28,6 +29,7 @@ class AppPreferences {
     this.autoRoute = false,
     this.customInstructions = '',
     this.speechVocabulary = const [],
+    this.dismissedMonthlyReview,
   });
   final int version;
   final String theme;
@@ -57,6 +59,9 @@ class AppPreferences {
   /// 语音识别常错的专有名词，识别后按读音纠正。
   final List<String> speechVocabulary;
 
+  /// 已在本工作区忽略的月初回顾目标月份（`YYYY-MM`），仅对该轮有效。
+  final String? dismissedMonthlyReview;
+
   static const maxInstructionLength = 2000;
   static const maxVocabulary = 200;
   static const maxVocabularyLength = 24;
@@ -77,6 +82,8 @@ class AppPreferences {
     'auto_route': autoRoute,
     'custom_instructions': customInstructions,
     'speech_vocabulary': speechVocabulary,
+    if (dismissedMonthlyReview != null)
+      'dismissed_monthly_review': dismissedMonthlyReview,
   };
 
   factory AppPreferences.fromJson(
@@ -103,12 +110,14 @@ class AppPreferences {
       'auto_route',
       'custom_instructions',
       'speech_vocabulary',
+      'dismissed_monthly_review',
     };
     final fontScale = data['font_scale'];
     final lastExportAt = data['last_export_at'];
     final autoRoute = data['auto_route'];
     final instructions = data['custom_instructions'];
     final vocabulary = data['speech_vocabulary'];
+    final dismissedReview = data['dismissed_monthly_review'];
     if (data.keys.any((key) => !knownFields.contains(key)) ||
         requiredFields.any((key) => !data.containsKey(key)) ||
         version < 0 ||
@@ -144,7 +153,9 @@ class AppPreferences {
                       word is! String ||
                       word.trim().isEmpty ||
                       word.length > maxVocabularyLength,
-                )))) {
+                ))) ||
+        (dismissedReview != null &&
+            MonthlyReviewPeriod.tryParse(dismissedReview) == null)) {
       throw const PreferenceFailure(PreferenceFailureCode.invalid);
     }
     return AppPreferences(
@@ -168,6 +179,7 @@ class AppPreferences {
       speechVocabulary: vocabulary == null
           ? const []
           : List.unmodifiable((vocabulary as List).cast<String>()),
+      dismissedMonthlyReview: dismissedReview as String?,
     );
   }
 

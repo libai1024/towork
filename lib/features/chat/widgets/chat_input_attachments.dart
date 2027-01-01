@@ -141,6 +141,7 @@ mixin _ChatInputAttachments on ConsumerState<ChatInputBar> {
       compactForKeyboard: true,
       child: _AttachmentSources(
         includeModel: models,
+        draft: models ? widget.controller.text.trim() : '',
         hasCamera: ref.read(mobileImagePickerProvider) != null,
       ),
     );
@@ -220,9 +221,11 @@ class _AttachmentSources extends StatelessWidget {
   const _AttachmentSources({
     required this.hasCamera,
     required this.includeModel,
+    required this.draft,
   });
 
   final bool hasCamera, includeModel;
+  final String draft;
 
   @override
   Widget build(BuildContext context) {
@@ -288,6 +291,31 @@ class _AttachmentSources extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: gap,
             children: [
+              if (draft.isNotEmpty &&
+                  MediaQuery.viewInsetsOf(context).bottom == 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6, left: 4, right: 4),
+                  child: Row(
+                    children: [
+                      Icon(
+                        LucideIcons.pencil,
+                        size: 15,
+                        color: c.labelSecondary,
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          '${strings.chatDraft}  $draft',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.footnote.copyWith(
+                            color: c.labelSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               if (includeModel)
                 ChatModelButton(
                   mobile: true,

@@ -460,6 +460,7 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                   attachment: _hasAttachment ? _attachmentChip(c) : null,
                   actionSize: targetSize,
                   singleRow: _modelsInMenu,
+                  draft: widget.controller.text,
                   entry: entry,
                   leading: KeyedSubtree(
                     key: _modelsInMenu ? _modelAnchor : null,
@@ -473,12 +474,14 @@ class _ChatInputBarState extends ConsumerState<ChatInputBar>
                       key: const ValueKey('add-attachment'),
                     ),
                   ),
-                  modelBuilder: widget.showModelSelector && !widget.mobile
+                  modelBuilder: widget.showModelSelector
                       ? (iconOnly) => ChatModelButton(
                           iconOnly: iconOnly,
-                          enabled: !active && !widget.inBackground,
+                          enabled: !active && !_busy && !widget.inBackground,
                           mobile: widget.mobile,
-                          anchorKey: widget.modelAnchorKey,
+                          anchorKey: widget.mobile
+                              ? null
+                              : widget.modelAnchorKey,
                         )
                       : null,
                   trailing: trailing,

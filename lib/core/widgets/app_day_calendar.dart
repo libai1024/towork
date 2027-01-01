@@ -109,7 +109,7 @@ class AppDayCalendarState extends State<AppDayCalendar> {
     // On narrow phones the editor has less than 7 × 44 px available. Keep a
     // complete seven-column calendar scrollable instead of shrinking hit areas.
     final metrics = TextPainter(
-      text: TextSpan(text: '88', style: AppTextStyles.footnote),
+      text: TextSpan(text: '88', style: AppTextStyles.callout),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
@@ -117,6 +117,9 @@ class AppDayCalendarState extends State<AppDayCalendar> {
       44.0,
       math.max(metrics.width, metrics.height) + 12,
     );
+    // The 8 dp halo around the selection belongs to the row height.
+    // Don't force a horizontal scroll when both digits still fit the hit area.
+    final minimumWidth = math.max(44.0, cellExtent - 8);
     metrics.dispose();
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -166,7 +169,7 @@ class AppDayCalendarState extends State<AppDayCalendar> {
         const SizedBox(height: 8),
         LayoutBuilder(
           builder: (context, constraints) {
-            final width = math.max(constraints.maxWidth, cellExtent * 7);
+            final width = math.max(constraints.maxWidth, minimumWidth * 7);
             return Scrollbar(
               controller: _horizontalScroll,
               thumbVisibility: width > constraints.maxWidth,
@@ -259,7 +262,7 @@ class _CalendarCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final diameter = extent - 4;
+    final diameter = extent - 8;
     return Semantics(
       selected: selected,
       child: AppPressable(
@@ -284,8 +287,15 @@ class _CalendarCell extends StatelessWidget {
               children: [
                 Text(
                   '${day.day}',
-                  style: AppTextStyles.footnote.copyWith(
-                    color: selected ? c.onBrand : c.labelPrimary,
+                  style: AppTextStyles.callout.copyWith(
+                    fontWeight: selected || isToday
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                    color: selected
+                        ? c.onBrand
+                        : isToday
+                        ? c.accentText
+                        : c.labelPrimary,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -294,7 +304,11 @@ class _CalendarCell extends StatelessWidget {
                     width: 4,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: selected ? c.onBrand : c.labelSecondary,
+                      color: selected
+                          ? c.onBrand
+                          : isToday
+                          ? c.accentText
+                          : c.labelSecondary,
                       shape: BoxShape.circle,
                     ),
                   ),

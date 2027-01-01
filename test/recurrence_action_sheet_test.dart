@@ -266,8 +266,19 @@ void main() {
     (tester) async {
       await _withHarness(tester, (h) async {
         expect(find.textContaining('备注：无 → 需要核对附件'), findsOneWidget);
+        void selected(String label) {
+          final option = find.bySemanticsLabel(label);
+          expect(
+            tester.getSemantics(option),
+            isSemantics(isButton: true, isSelected: true, hasTapAction: true),
+          );
+          expect(tester.widget<Text>(find.text(label)).maxLines, isNull);
+        }
+
+        selected('仅本次');
         await _tap(tester, '本次及以后');
         await tester.pumpAndSettle();
+        selected('本次及以后');
         expect(find.textContaining('新增 3 修改 1 删除 3'), findsOneWidget);
         await _tap(tester, '查看全部 7 条记录');
         await _tap(tester, '取消');

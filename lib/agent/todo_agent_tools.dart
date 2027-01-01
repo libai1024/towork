@@ -20,6 +20,7 @@ import 'business_agent_tools.dart';
 import 'agent_tool_changes.dart';
 import 'recurrence_agent_tools.dart';
 import 'record_tool_scope.dart';
+import 'report_agent_tools.dart';
 
 /// The model can only propose these schemas. IDs, provenance and permissions are
 /// supplied by trusted application code, never by arbitrary model patches.
@@ -188,6 +189,37 @@ class TodoAgentTools {
         });
         continue;
       }
+      if (name == ReportAgentTools.name) {
+        ReportAgentTools.validateArgs(args);
+        final prepared = precomputed[raw['id']];
+        if (prepared is Map<String, Object?>) {
+          if (prepared['report_intent']
+              case final Map<String, Object?> intent) {
+            if (!targets.add('report:${intent['target_month']}')) {
+              throw const AgentFailure(AgentFailureCode.invalid);
+            }
+            calls.add(prepared);
+          } else {
+            calls.add({
+              'tool_call_id': raw['id'],
+              'name': name,
+              'operation': 'query',
+              'result': prepared['result'],
+            });
+          }
+        } else {
+          if (!targets.add('report:${args['month']}')) {
+            throw const AgentFailure(AgentFailureCode.invalid);
+          }
+          calls.add({
+            'tool_call_id': raw['id'],
+            'name': name,
+            'operation': 'query',
+            'result': const <String, Object?>{},
+          });
+        }
+        continue;
+      }
       if (RecurrenceAgentTools.names.contains(name)) {
         final call = RecurrenceAgentTools.prepare(
           requireReview: record != null,
@@ -334,7 +366,7 @@ class TodoAgentTools {
           patch: deleting
               ? {}
               : {
-                  ...afterData,
+                  ...workspaceWriteFields(afterData),
                   if (patch.containsKey('steps')) 'steps': patch['steps'],
                 },
         ).toJson(),

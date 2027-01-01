@@ -11,10 +11,11 @@
 | NotificationService | 稳定 notification_id、时区、提醒时间、业务引用 | scheduled/cancelled/permission_denied/unsupported |
 | PlatformWakeup | 唯一 job key、最早唤醒时间 | accepted/unsupported；accepted 不等于准时运行 |
 | ArtifactRenderer | ReportDocument、模板/字体版本 | 私有产物 ID、尺寸、hash 或 render_failed |
+| VoiceShortcutEntry | 平台唤醒与 `takeVoiceCapture` / `acknowledgeVoiceCapture` | `{requestId, source, issuedAtMs, consumed}`；仅 `resumed` 可交互前台消费一次，拒权/取消立即作废，不后台录音 |
 
 生产接口在 `lib/domain/speech/speech_input.dart`，通过 `towork/speech` MethodChannel 接 Android SpeechRecognizer 与 macOS Speech/AVAudioEngine。`inspect` 只读，不请求权限、录音或联网模型；`prepare` 才请求系统权限。语言清单为空表示平台未提供清单，不能解释为全部支持。设备端模式必须严格满足平台能力，不能失败后静默转联网识别。
 
-状态为 `idle → requesting → starting → recording → finalizing → pending → submitting → sent`；失败保留 `draft`，取消为 `cancelled`。收到真正 final 才进入 pending，并提供 2 秒取消/改文字窗口；最多录音 60 秒，启动等待 8 秒、结束等待 final 5 秒。超时保留 partial，绝不升级为 final。原生另有 65 秒资源截止，stop 后仍保留至任务结束，以覆盖 Flutter 卡顿。以上时长是当前实现默认值，不是新增用户确认。
+聊天语音的状态为 `idle → requesting → starting → recording → finalizing → pending → submitting → sent`。失败保留 `draft`，取消为 `cancelled`。收到真正 final 才进入 pending，并提供 2 秒取消/改文字窗口；最多录音 60 秒，启动等待 8 秒、结束等待 final 5 秒。超时保留 partial，绝不升级为 final。原生另有 65 秒资源截止，stop 后仍保留至任务结束，以覆盖 Flutter 卡顿。以上时长是当前实现默认值，不是新增用户确认。
 
 长按在输入栏内启动采集，松开后停止并把同一个控制器交给既有风格的面板；不能在手指按住时推新路由，否则 Flutter 会取消原触摸。长按期间提前得到 final 或触达录音上限也要等待松开再开启发送窗口。点击入口直接展示面板，支持显式结束；退后台或关闭面板停止自动发送。
 
@@ -47,7 +48,7 @@ Key 替换先成功写入新凭据再切换 profile revision；删除后清理�
 - 普通和重复实例共用规则：绝对时间或相对截止偏移，同一待办同一时刻去重；完成、删除、关闭全局提醒、改期或规则变化使旧排期失效。旧 `remind_at` 映射为可见的绝对规则，编辑规则时清理旧字段。没有规则的截止待办不自动获得提醒。
 - 前台启动、恢复、业务变更和每分钟检查，登记未来 30 天内最近 60 项；更远任务保留业务数据并显示等待排期，已过时的提醒不集中补发。每日摘要预排最多 7 个本地日历日，目前是进入今日待办的提示，尚未实现动态摘要内容。
 - `NotificationService` 实际方法为 `initialize/inspect/requestPermission/requestExactPermission/openSettings/pending/schedule/cancel`。初始化不弹权限；设置页和提醒编辑提示提供手动授权。普通 Android 提醒允许系统延迟，精确权限另行请求且仅用于截止提醒。权限失败保留待办与提醒规则。
-- 通知 payload 使用 `towork/job_id/epoch/todo_id/kind`，点击只可跳固定待办路由；不存在的目标显示已不存在，非法 payload 忽略。排期成功只记 `registered`，不记录为已经递送。
+- 通知 payload 使用 `towork/job_id/epoch/todo_id/kind`，待办、今日摘要和上月回顾分别进入对应详情、今天筛选和指定月份。目标已删除时给出提示，非法负载忽略。排期成功只记 `registered`，不记录为已经递送。M4 扩展 `kind: "monthly_review"`，附带 `target_month`（`YYYY-MM`）与可选 IANA `timezone`（`todo_id` 必须为空），同时兼容省略 `kind` 的旧待办负载。
 - 当前未接入 WorkManager、macOS 后台唤醒或报告处理器；隐藏/暂停期间不运行新的 Dart 对账循环，已经登记的 OS 通知由系统负责。租约上限约束提交资格，不等同于强制终止平台调用。全库对账和旧任务清理还需性能验证。
 
 Android 区分退后台、普通进程回收、force-stop；macOS 区分隐藏窗口、仍运行、完全退出。已登记系统通知与运行模型/渲染海报是不同能力。启动与恢复时补跑，错过计划时间展示实际生成时间。海报渲染需要 Flutter engine 时单独排队等待可用前台/渲染环境。
@@ -62,4 +63,42 @@ Android 区分退后台、普通进程回收、force-stop；macOS 区分隐藏�
 - 每日摘要按目标本地日历日统计 pending/inProgress 待办，排除已删/完成/取消、无日期；含当日到期数、此前未完成数和最多三个标题，按优先级及截止排序。未来日期明确标注“预排快照”，数据变化/后台机会/前台恢复时更新；点击进入当前“今天”筛选。没有模型生成，数字不依赖模型推测。
 - 后台通知初始化不抢占同 isolate 已有前台点击回调，不处理启动导航，也不弹权限。macOS 当前继续使用前台维护；虽 workmanager 的依赖包含 Apple 实现，本轮没有开启其后台调度，更没有退出后执行保证。
 
+### iOS 提醒能力与授权状态
+
+- `NativeNotificationService.supported` 覆盖 Android、iOS 与 macOS。iOS 通过 `flutter_local_notifications` 的 `IOSFlutterLocalNotificationsPlugin` 对接 `UNUserNotificationCenter`，并在 `ios/Runner/AppDelegate.swift` 的 `application(_:didFinishLaunchingWithOptions:)` 中绑定 `UNUserNotificationCenter.current().delegate`，确保前台展示以及冷启动/运行中点击回调均能送达插件。
+- iOS 沿用共享滚动窗口：未来 30 天内最多登记最近 60 条（低于 iOS 64 条系统队列上限，预留余量），截止提醒与每日摘要共用同一排序队列 `(at, key)`；超出 60 条或 30 天外的规则继续保留在本地数据库，并在前台启动、返回前台、数据变更和定时对账时滚动补排。已过时提醒不集中补发。
+- iOS 不请求也不复制 Android 精确闹钟权限（`NotificationAccess.exact` 恒为 `true`，`requestExactPermission()` 为无操作）；后台维护保持 `MaintenanceRegistration.foregroundOnly`，不依赖后台周期唤醒承诺准点投递。
+- 区分本机登记与实际递送：排期成功仅表示写入系统待排队列并记录 `registered`，不等同于锁屏实际弹出；锁屏到点、专注/勿扰模式与系统退后台策略以真机观察为准。点击回调（冷启动启动参数与运行中响应）共用 `job_id`、`epoch`、已分配尝试记录与目标待办校验，同一 `(job_id, epoch)` 仅消费一次；已改期或已完成目标忽略，已删除的合法目标走受控提示且不建任务，非法或伪造负载忽略。
+
+| iOS 场景 / 原生状态 | 触发时机 | `inspect()` 返回的 `NotificationAccess` | 对账与界面行为 |
+|---|---|---|---|
+| 首次初始化（`notDetermined`） | 启动 / `initialize()`（所有 `request*Permission` 为 `false`） | `supported: true, enabled: false, exact: true` | 零权限弹窗；保留本地规则，任务置为 `waitingPermission`，不显示已登记 |
+| 用户主动授权并允许（`authorized`） | 设置页或提醒编辑页点击「开启系统通知」 | `supported: true, enabled: true, exact: true` | 唤醒 `waitingPermission` 并登记窗口内最近 60 条；不展示 Android 精确提醒入口 |
+| 用户主动授权但拒绝（`denied`） | 系统授权框点「不允许」 | `supported: true, enabled: false, exact: true` | 保留待办与提醒规则，不重复弹窗，不显示已登记；展示「系统通知设置」与「检查并重试」 |
+| 系统设置中撤回权限（`denied`） | 之前已授权，用户在 iOS 设置关闭通知后返回前台 | `supported: true, enabled: false, exact: true` | 请求取消已有登记，保留本地规则，仍在窗口内的任务转回 `waitingPermission`。此时系统可能隐藏登记 |
+| 系统设置中恢复权限（`authorized`） | 曾拒绝或撤回，用户在 iOS 设置开启通知后返回前台 | `supported: true, enabled: true, exact: true` | 复查待排队列和通知中心。系统编号、`job_id`、`epoch` 均匹配本机已取消记录时清理旧通知，再补排有效的未来规则。回到应用前，系统可能已经展示旧提醒 |
+| 插件查询返回空或异常 | 原生通道不可用或返回 `null` | `supported: true, enabled: false, exact: true`（异常由协调器标记 `error`） | 保留业务规则，不误报已登记，界面提供「检查并重试」 |
+
+### 每月 1 日回顾提醒（M4）
+
+- 用户开启 `notify_report` 后，`reminderPlans` 仅按月预排下一个本地每月 1 日 09:00 的 `monthly_review:<YYYY-MM>` 提醒（目标为上一自然月 `target_month`），与截止提醒、每日摘要共享未来 30 天与最多 60 条滚动队列，不申请 Android 精确闹钟权限（`exact: false`），不另设无限队列。
+- 预排与后台维护阶段零报告生成、零模型请求，不在未生成的报告 ID 上构造通知。已到点投递的回顾任务在 `notify_report` 开启期间保留在 `local_job_rows`，跨月延迟点击仍解析原 `target_month` 与 `timezone`。
+- 点击回调由 `NotificationOpenHandler` 校验 `towork == 1`、`job_id`、`epoch`、未取消的 `notification_attempts`、通知权限与 `target_month` 格式（拒绝错代次、非法年月、未来月份及撤权状态），同一 `(job_id, epoch)` 冷启动与运行中仅消费一次，经 `AppNavigationRequests` 跳转 `/reports?reviewMonth=<YYYY-MM>&jobId=<id>&epoch=<n>` 后再调用同一报告归档服务打开或首次定稿。
+
 UI/原生集成者负责权限、entitlements、系统备份排除、快捷键与菜单栏；核心负责状态与幂等。测试必须覆盖双端 release 的实际启动和重启，不把编译成功算运行通过；用户最终人工验收语音，自动测试仍覆盖取消/重复回调/无权限。
+
+## 系统语音快记
+
+| 入口 | 可用条件 | 来源及限制 |
+| --- | --- | --- |
+| iOS「语音记一条」 | iOS 16 起支持 App Intent，17 起注册 App Shortcuts | `ios_app_intent`，操作按钮需支持该按钮的机型并由用户绑定快捷指令 |
+| iOS 控制中心、锁屏控制 | iOS 18 起，用户添加控件 | `ios_control_center`，要求解锁并打开应用，不通过外部 URL 请求录音 |
+| Android 桌面语音组件 | 桌面支持 AppWidget | `android_widget`，独立放置。原今日组件只打开今日待办 |
+| Android 快记磁贴 | API 24 起，需用户添加 | `android_quick_tile`，保留原快问磁贴的对话行为 |
+| Android 快问语音快记 | 用户明确选择快记 | `android_quick_ask_voice`，分享与划词只预填 |
+
+iOS 在 `towork/ios-voice-shortcut-entry` 上取出并确认请求。Android 通过快问入口交付 `quickCapture`、`voice`、来源、请求号和消费标志。两端按同一请求号去重。请求号限 1–128 个 ASCII 字母、数字或 `._:-`，时间为毫秒。宿主已消费的请求、无效来源和重复 ID 均不再开麦。
+
+只有应用处于可交互前台才可领取请求。锁屏或后台等待前台。拒权、取消和不支持时结束此次请求，事后授权需用户重新触发。旧宿主缺失通道时继续支持手动入口。录音反馈、取消、预览与回执复用 [FC1](FC1-local-commands.md) 的本地快记路径。入口支持与实体机操作步数分开验收。
+
+快记单独管理录音时限。准备授权最多 1 分钟，开始录音最多等 8 秒，录音上限 60 秒，停止后最多等 15 秒取得最终转写。按住时在当前页面展示反馈，收到松手事件才允许提交。点按入口使用「完成并记下」。准备和识别中均可取消，过期结果不得写入。

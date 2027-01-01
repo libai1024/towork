@@ -349,7 +349,7 @@ Future<bool> showClearAllConfirm(BuildContext context, int total) async {
   final c = AppColors.of(context);
   final result = await AppSheet.show<bool>(
     context,
-    child: Padding(
+    child: SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -367,23 +367,33 @@ Future<bool> showClearAllConfirm(BuildContext context, int total) async {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: AppButton(
-                  label: context.strings.cancel,
-                  type: AppButtonType.secondary,
-                  onPressed: () => Navigator.pop(context, false),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: HoldToConfirmButton(
-                  total: total,
-                  onConfirmed: () => Navigator.pop(context, true),
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cancel = AppButton(
+                label: context.strings.cancel,
+                type: AppButtonType.secondary,
+                onPressed: () => Navigator.pop(context, false),
+              );
+              final clear = HoldToConfirmButton(
+                total: total,
+                onConfirmed: () => Navigator.pop(context, true),
+              );
+              final bodySize = MediaQuery.textScalerOf(context)
+                  .scale(AppTextStyles.body.fontSize!);
+              if (constraints.maxWidth < 20 * bodySize) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [cancel, const SizedBox(height: 12), clear],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: cancel),
+                  const SizedBox(width: 12),
+                  Expanded(child: clear),
+                ],
+              );
+            },
           ),
         ],
       ),

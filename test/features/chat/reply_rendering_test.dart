@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/core/todo/todo_checkbox.dart';
 import 'package:towork/core/widgets/ai_code_block.dart';
@@ -12,21 +12,25 @@ import 'package:towork/domain/models/models.dart';
 import 'package:towork/features/chat/widgets/chat_messages.dart';
 import 'package:towork/theme/app_theme.dart';
 
-Widget host(Widget child, {bool reduceMotion = true, double scale = 1}) =>
-    MaterialApp(
-      theme: AppTheme.light,
-      home: MediaQuery(
-        data: MediaQueryData(
-          disableAnimations: reduceMotion,
-          textScaler: TextScaler.linear(scale),
-        ),
-        child: Scaffold(
-          body: SingleChildScrollView(
-            child: SizedBox(width: 320, child: child),
-          ),
-        ),
+Widget host(
+  Widget child, {
+  bool reduceMotion = true,
+  double scale = 1,
+  double width = 320,
+}) => MaterialApp(
+  theme: AppTheme.light,
+  home: MediaQuery(
+    data: MediaQueryData(
+      disableAnimations: reduceMotion,
+      textScaler: TextScaler.linear(scale),
+    ),
+    child: Scaffold(
+      body: SingleChildScrollView(
+        child: SizedBox(width: width, child: child),
       ),
-    );
+    ),
+  ),
+);
 
 void main() {
   const markdown =
@@ -86,6 +90,31 @@ void main() {
     },
   );
 
+  testWidgets('链接保留可见名称，长中文在手机和桌面完整换行', (tester) async {
+    final paragraph = List.filled(22, '月末请核对每月固定事项和报告。').join();
+    for (final width in [320.0, 1100.0]) {
+      await tester.binding.setSurfaceSize(Size(width, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        host(
+          AiMarkdown(text: '[查阅说明](https://example.org/manual)\n\n$paragraph'),
+          width: width,
+          scale: width == 320 ? 2 : 1,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('查阅说明', findRichText: true), findsWidgets);
+      expect(
+        find.textContaining('https://example.org', findRichText: true),
+        findsNothing,
+      );
+      final body = find.text(paragraph, findRichText: true);
+      expect(body, findsWidgets);
+      expect(tester.getSize(body.first).height, greaterThan(40));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('partial fences and large text remain usable at phone width', (
     tester,
   ) async {
@@ -96,16 +125,17 @@ void main() {
     }
   });
 
-  testWidgets('reply blocks retain small type and compact paragraph spacing', (
+  testWidgets('reply blocks use the reading face and separate paragraphs', (
     tester,
   ) async {
     await tester.pumpWidget(host(const AiMarkdown(text: '第一段。\n\n第二段。')));
     final markdown = tester.widget<MarkdownBody>(find.byType(MarkdownBody));
-    expect(markdown.styleSheet!.p!.fontSize, 15);
-    expect(markdown.styleSheet!.blockSpacing, 8);
+    expect(markdown.styleSheet!.p!.fontFamily, 'serif');
+    expect(markdown.styleSheet!.p!.fontSize, 17);
+    expect(markdown.styleSheet!.blockSpacing, 12);
     expect(
       tester.getSize(find.byType(AiMarkdown)).height,
-      lessThanOrEqualTo(56),
+      inInclusiveRange(62, 66),
     );
   });
 

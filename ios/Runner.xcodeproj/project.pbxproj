@@ -25,6 +25,10 @@
 		C00720261202000100000004 /* ToWorkTodayWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00720261202000100000005 /* ToWorkTodayWidget.swift */; };
 		C00720261202000100000006 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C00720261202000100000007 /* Localizable.strings */; };
 		C00720261202000100000008 /* ToWorkTodayWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = C00720261202000100000009 /* ToWorkTodayWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C00720261229000300000001 /* VoiceCaptureEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00720261229000300000002 /* VoiceCaptureEntry.swift */; };
+		C00720261229000300000003 /* VoiceCaptureEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00720261229000300000002 /* VoiceCaptureEntry.swift */; };
+		C00720261229000300000004 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = C00720261229000300000005 /* AppShortcuts.strings */; };
+		C00720261229000300000009 /* VoiceCaptureShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0072026122900030000000A /* VoiceCaptureShortcuts.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -99,6 +103,11 @@
 		C0072026120200010000000E /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		C0072026120200010000000F /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		C00720261202000100000010 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
+		C00720261229000300000002 /* VoiceCaptureEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCaptureEntry.swift; sourceTree = "<group>"; };
+		C00720261229000300000006 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en"; path = "en.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
+		C00720261229000300000007 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
+		C00720261229000300000008 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "ja"; path = "ja.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
+		C0072026122900030000000A /* VoiceCaptureShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCaptureShortcuts.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -162,6 +171,7 @@
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
 				97C147021CF9000F007C117D /* Info.plist */,
 				A50125645FDCD3DC545CBCFB /* Localizable.strings */,
+				C00720261229000300000005 /* AppShortcuts.strings */,
 				4F830DA438587FFC587E3451 /* InfoPlist.strings */,
 				DD39B20B2F90188700C0010B /* PrivacyInfo.xcprivacy */,
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
@@ -170,6 +180,8 @@
 				D07EE1E22B58F126F0D7BA91 /* DocumentExportBridge.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				C00720261202000100000002 /* WidgetOpenTodayEntry.swift */,
+				C00720261229000300000002 /* VoiceCaptureEntry.swift */,
+				C0072026122900030000000A /* VoiceCaptureShortcuts.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -299,6 +311,7 @@
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				6974FFDBD1F0004ACACAD404 /* Localizable.strings in Resources */,
+				C00720261229000300000004 /* AppShortcuts.strings in Resources */,
 				337BDE8C8BC601E2146BAF64 /* InfoPlist.strings in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 			);
@@ -364,13 +377,15 @@
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				C00720261202000100000001 /* WidgetOpenTodayEntry.swift in Sources */,
+				C00720261229000300000001 /* VoiceCaptureEntry.swift in Sources */,
+				C00720261229000300000009 /* VoiceCaptureShortcuts.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		C00720261202000100000013 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (C00720261202000100000003 /* WidgetOpenTodayEntry.swift in Sources */, C00720261202000100000004 /* ToWorkTodayWidget.swift in Sources */, );
+			files = (C00720261202000100000003 /* WidgetOpenTodayEntry.swift in Sources */, C00720261229000300000003 /* VoiceCaptureEntry.swift in Sources */, C00720261202000100000004 /* ToWorkTodayWidget.swift in Sources */, );
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
@@ -408,6 +423,7 @@
 		4F830DA438587FFC587E3451 /* InfoPlist.strings */ = {isa = PBXVariantGroup; children = (FA79C7D0CED5B669191F19EA /* en */, AEBCA77EA58A9774E95ED8FB /* zh-Hans */, 11D8D1C4D777579E72BCB961 /* ja */,); name = InfoPlist.strings; sourceTree = "<group>"; };
 		A50125645FDCD3DC545CBCFB /* Localizable.strings */ = {isa = PBXVariantGroup; children = (0EEF4E142C26376D6B887177 /* en */, B49113CEAB311345EE7F6BEB /* zh-Hans */, 0A09882AA44D8C3B80C9C13B /* ja */,); name = Localizable.strings; sourceTree = "<group>"; };
 		C00720261202000100000007 /* Localizable.strings */ = {isa = PBXVariantGroup; children = (C0072026120200010000000E /* en */, C0072026120200010000000F /* zh-Hans */, C00720261202000100000010 /* ja */, ); name = Localizable.strings; sourceTree = "<group>"; };
+		C00720261229000300000005 /* AppShortcuts.strings */ = {isa = PBXVariantGroup; children = (C00720261229000300000006 /* en */, C00720261229000300000007 /* zh-Hans */, C00720261229000300000008 /* ja */, ); name = AppShortcuts.strings; sourceTree = "<group>"; };
 /* End PBXVariantGroup section */
 
 /* Begin XCBuildConfiguration section */
@@ -443,6 +459,7 @@
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 6SFGHFY924;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -477,7 +494,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				DEVELOPMENT_TEAM = 6SFGHFY924;
 				PRODUCT_BUNDLE_IDENTIFIER = com.towork.towork;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -565,6 +581,7 @@
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 6SFGHFY924;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -623,6 +640,7 @@
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Developer";
 				COPY_PHASE_STRIP = NO;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 6SFGHFY924;
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
@@ -659,7 +677,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				DEVELOPMENT_TEAM = 6SFGHFY924;
 				PRODUCT_BUNDLE_IDENTIFIER = com.towork.towork;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";
@@ -682,7 +699,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				DEVELOPMENT_TEAM = 6SFGHFY924;
 				PRODUCT_BUNDLE_IDENTIFIER = com.towork.towork;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_OBJC_BRIDGING_HEADER = "Runner/Runner-Bridging-Header.h";

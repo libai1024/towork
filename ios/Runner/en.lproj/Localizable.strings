@@ -2,3 +2,8 @@
 "consentBody" = "ToWork will send this conversation, selected attachments, and any tasks, tables, memories or reports needed for this request to %@. You can revoke access in Settings → Privacy and permissions.";
 "deny" = "Not now";
 "allow" = "Allow";
+"shortcut.voiceCapture.title" = "Voice Quick Capture";
+"shortcut.voiceCapture.shortTitle" = "Voice Capture";
+"shortcut.voiceCapture.description" = "Open ToWork and record a task offline by voice.";
+"control.voiceCapture.title" = "Voice Capture";
+"control.voiceCapture.description" = "Unlock and open ToWork to record a task by voice.";

@@ -25,7 +25,7 @@ final class DocumentExportBridge: NSObject, UIDocumentPickerDelegate, UIAdaptive
           batch.range(of: #"^item_[A-Za-z0-9_-]{1,64}\z"#, options: .regularExpression) != nil,
           !name.hasPrefix("."), !name.contains("/"), !name.contains("\\"),
           name.rangeOfCharacter(from: .controlCharacters) == nil,
-          ["json", "csv", "md", "png"].contains((name as NSString).pathExtension),
+          ["json", "csv", "md", "png", "pdf", "zip"].contains((name as NSString).pathExtension),
           let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
     else {
       result(FlutterError(code: "export_invalid", message: nil, details: nil))

@@ -7,6 +7,8 @@ import 'package:towork/app/providers.dart';
 import 'package:towork/app/memory_type_providers.dart';
 import 'package:towork/features/memory/memory_page.dart';
 import 'package:towork/features/memory/widgets/memory_list_row.dart';
+import 'package:towork/features/memory/widgets/memory_sheets.dart';
+import 'package:towork/l10n/strings.dart';
 import 'package:towork/theme/app_theme.dart';
 
 Widget _app({ProviderContainer? container, ThemeData? theme}) {
@@ -30,6 +32,49 @@ Future<void> _load(
 }
 
 void main() {
+  for (final language in ['zh', 'en', 'ja']) {
+    testWidgets('clear memory warnings and controls fit at 2x in $language', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(language),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: AppTheme.light,
+          home: const Scaffold(),
+        ),
+      );
+      final context = tester.element(find.byType(Scaffold));
+      final copy = context.strings;
+      final result = showClearAllConfirm(context, 12345);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(copy.deletesAllMemoriesIncludingAiExtractedAnd(12345)),
+        findsOneWidget,
+      );
+      final clear = find.bySemanticsLabel(copy.clearAllMemories);
+      final cancel = find.text(copy.cancel);
+      await tester.ensureVisible(find.text(copy.holdForSecondToClear));
+      await tester.pumpAndSettle();
+      expect(clear.hitTestable(), findsOneWidget);
+      expect(
+        tester.getTopLeft(clear).dy,
+        greaterThan(tester.getBottomLeft(cancel).dy),
+      );
+      await tester.ensureVisible(cancel);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(await result, isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('记忆库更多菜单列出自主写入的场景', (tester) async {
     await _load(tester);
     await tester.tap(find.bySemanticsLabel('更多操作').first);
@@ -75,6 +120,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('事件 1'), findsOneWidget);
     expect(find.byType(MemoryListRow), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '不存在的记忆内容');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('暂无相关记忆'), findsOneWidget);
+    expect(find.text('还没有记忆'), findsNothing);
   });
 
   testWidgets('custom type can receive an entry and survives page remount', (

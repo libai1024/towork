@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,8 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:record/record.dart' as record;
 import 'package:towork/app/speech_provider.dart';
+import 'package:towork/data/local/app_database.dart';
+import 'package:towork/data/local/capture_schema.dart';
+import 'package:towork/data/local/capture_store.dart';
+import 'package:towork/data/local/workspace_command_store.dart';
 import 'package:towork/data/platform/sherpa_speech_input.dart';
 import 'package:towork/data/platform/speech_input_selector.dart';
+import 'package:towork/domain/capture/capture_command_planner.dart';
+import 'package:towork/domain/capture/capture_eval_corpus.dart';
+import 'package:towork/domain/capture/capture_models.dart';
+import 'package:towork/domain/capture/capture_utterance_parser.dart';
 import 'package:towork/features/chat/view_models/speech_capture_controller.dart';
 
 import '../test/support/free/fake_speech.dart';
@@ -182,6 +191,86 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'Offline parser fixture without model credentials: 20 single-task captures persist, replay idempotently, and retain raw transcripts across SQLite reopen',
+    (tester) async {
+      final scratch = await Directory.systemTemp.createTemp('v1-offline-20');
+      addTearDown(() => scratch.delete(recursive: true));
+      final dbFile = File('${scratch.path}/offline.sqlite');
+      const parser = CaptureUtteranceParser();
+
+      // Phase 1: Unconfigured workspace (zero model accounts / keys), commit 20 items.
+      final db1 = AppDatabase.background(dbFile);
+      await installCaptureSchema(db1);
+      expect((await db1.readConfiguration()).credentialRef, isNull);
+      final store1 = SqliteCaptureStore(
+        db1,
+        clock: () => captureCorpusReferenceNow,
+      );
+      final primaryTodoIds = <String>[];
+
+      for (final sample in offlineTwentySingleTaskCorpus) {
+        final parsed = parser.parse(
+          sample.utterance,
+          now: captureCorpusReferenceNow,
+          timeZoneName: captureCorpusReferenceZone,
+          captureId: sample.id,
+        );
+        final batch = planCaptureBatch(
+          captureId: sample.id,
+          parsed: parsed,
+          now: captureCorpusReferenceNow,
+        );
+        final committed = await store1.commitCapture(
+          source: CaptureSource.todoVoice,
+          parsed: parsed,
+          batch: batch,
+          latencyMs: 15,
+        );
+        // Replay duplicate callback for every sample to assert zero duplicate tasks.
+        final replayed = await store1.commitCapture(
+          source: CaptureSource.todoVoice,
+          parsed: parsed,
+          batch: batch,
+          latencyMs: 19,
+        );
+        expect(replayed.operationId, committed.operationId);
+        primaryTodoIds.add(committed.primaryTodos.single.id);
+      }
+      await db1.close();
+
+      // Phase 2: Reopen SQLite database from disk and verify 20/20 tasks & raw transcripts.
+      final db2 = AppDatabase.background(dbFile);
+      try {
+        final store2 = SqliteCaptureStore(
+          db2,
+          clock: () => captureCorpusReferenceNow,
+        );
+        final cmd2 = SqliteWorkspaceCommandStore(
+          db2,
+          clock: () => captureCorpusReferenceNow,
+        );
+        final snapshot = await cmd2.load();
+        expect(primaryTodoIds.toSet(), hasLength(20));
+
+        for (var i = 0; i < offlineTwentySingleTaskCorpus.length; i++) {
+          final sample = offlineTwentySingleTaskCorpus[i];
+          final todoId = primaryTodoIds[i];
+          final entity = snapshot.todos.firstWhere((e) => e.id == todoId);
+          expect(entity.data['title'], sample.expectedItems.single.title);
+          final trace = await store2.traceForTodo(todoId);
+          expect(trace, isNotNull, reason: sample.id);
+          expect(trace!.rawText, sample.utterance, reason: sample.id);
+        }
+        final metrics = await store2.loadMetrics();
+        expect(metrics.overall.validCaptures, 20);
+        expect(metrics.overall.firstPassSucceeded, 20);
+      } finally {
+        await db2.close();
+      }
+    },
+  );
 }
 
 /// 校验 RIFF/WAVE（PCM16 mono 16k）样本并抽出 PCM 字节。样本字节来自

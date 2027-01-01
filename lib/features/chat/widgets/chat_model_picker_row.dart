@@ -33,14 +33,13 @@ class ChatModelPickerRow extends StatelessWidget {
       selected: selected,
       value: semanticValue,
       child: AppPressable(
-        minSize: 36,
-        compact: true,
+        minSize: 48,
         onTap: onTap,
         semanticLabel: semanticLabel ?? label,
         borderRadius: BorderRadius.circular(10),
         child: ExcludeSemantics(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               children: [
                 if (leading != null) ...[leading!, const SizedBox(width: 6)],
@@ -51,18 +50,18 @@ class ChatModelPickerRow extends StatelessWidget {
                     overflow: showFullLabel
                         ? TextOverflow.clip
                         : TextOverflow.ellipsis,
-                    style: AppTextStyles.modelLabel.copyWith(color: color),
+                    style: AppTextStyles.menuLabel.copyWith(color: color),
                   ),
                 ),
                 if (selected) ...[
                   const SizedBox(width: 6),
-                  Icon(LucideIcons.check, size: 14, color: color),
+                  Icon(LucideIcons.check, size: 16, color: c.accentText),
                 ],
                 if (next) ...[
                   const SizedBox(width: 6),
                   Icon(
                     LucideIcons.chevronRight,
-                    size: 14,
+                    size: 16,
                     color: c.labelSecondary,
                   ),
                 ],

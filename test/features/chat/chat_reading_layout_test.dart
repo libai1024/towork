@@ -90,7 +90,7 @@ void main() {
     );
     final text = find.textContaining('这是一段');
     expect(tester.getSize(text).width, lessThanOrEqualTo(300 * .78 - 28));
-    expect(tester.widget<Text>(text).style!.height, 23 / 15);
+    expect(tester.widget<Text>(text).style!.height, 24 / 16);
     expect(tester.takeException(), isNull);
   });
 }

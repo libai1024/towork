@@ -1,5 +1,3 @@
-import 'package:flutter/material.dart' show Color;
-
 import '../models/models.dart';
 import 'list_store.dart';
 
@@ -14,11 +12,16 @@ abstract class CategoryStore extends ListStore<Category> {
   void add(Category category);
   Category createCategory({
     required String name,
-    required Color color,
+    required int colorValue,
     String iconKey = 'folder',
     String? parentId,
   });
-  void updateCategory(String id, {String? name, Color? color, String? iconKey});
+  void updateCategory(
+    String id, {
+    String? name,
+    int? colorValue,
+    String? iconKey,
+  });
   bool moveCategory(String id, String? newParentId, int newIndex);
   bool moveWithinSiblings(String id, int delta);
   void setArchived(String id, bool archived);

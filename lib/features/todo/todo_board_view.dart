@@ -17,25 +17,30 @@ extension _TodoBoardView on _TodoListPageState {
         padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Column(
           children: [
-            SizedBox(
-              height: 44,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
               child: Row(
                 children: [
-                  Text(
-                    name,
-                    style: AppTextStyles.subhead.copyWith(
-                      color: c.labelPrimary,
+                  Expanded(
+                    child: Text(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.subhead.copyWith(
+                        color: c.labelPrimary,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
                   Text(
                     '${cards.length}',
-                    style: AppTextStyles.caption.copyWith(
+                    style: AppTextStyles.footnote.copyWith(
                       color: c.labelTertiary,
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 6),
                   AppPressable(
+                    minSize: 48,
                     onTap: () => _openCreateTodo(statuses[index]),
                     behavior: HitTestBehavior.translucent,
                     semanticLabel: context.strings.newTaskIn(name),
@@ -50,24 +55,32 @@ extension _TodoBoardView on _TodoListPageState {
             ),
             Expanded(
               child: cards.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            LucideIcons.inbox,
-                            size: 32,
-                            color: c.labelQuaternary,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            context.strings.noItems,
-                            style: AppTextStyles.footnote.copyWith(
-                              color: c.labelTertiary,
+                  ? LayoutBuilder(
+                      builder: (context, box) {
+                        final line = MediaQuery.textScalerOf(context).scale(20);
+                        return Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (box.maxHeight > line * 2 + 40) ...[
+                              Icon(
+                                LucideIcons.inbox,
+                                size: 32,
+                                color: c.labelQuaternary,
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                            Flexible(
+                              child: Text(
+                                context.strings.noItems,
+                                textAlign: TextAlign.center,
+                                style: AppTextStyles.footnote.copyWith(
+                                  color: c.labelSecondary,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        );
+                      },
                     )
                   : ListView.builder(
                       padding: EdgeInsets.only(bottom: bottomClearance),

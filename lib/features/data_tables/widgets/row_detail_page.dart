@@ -62,19 +62,13 @@ class RowDetailPage extends ConsumerWidget {
       );
     }
 
-    final firstField = table.columns.isEmpty ? null : table.columns.first.name;
-    final firstValue = row.values[firstField] ?? '';
-    final title = firstValue.isEmpty
-        ? context.strings.recordDetails
-        : shortenLabel(firstValue, 96);
-
     return Scaffold(
       backgroundColor: c.bgGround,
       body: SafeArea(
         child: Column(
           children: [
             WorkspaceNavBar(
-              title: title,
+              title: context.strings.recordDetails,
               onBack: () => context.popOrGo(AppRoutes.dataTable(tableId)),
               actions: [
                 WorkspaceToolbarGroup(
@@ -96,13 +90,14 @@ class RowDetailPage extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                     sliver: DecoratedSliver(
                       decoration: BoxDecoration(
-                        color: c.bgPrimary,
-                        borderRadius: AppRadii.brLg,
+                        color: c.fill1,
+                        borderRadius: AppRadii.brPanel,
                       ),
                       sliver: SliverList.separated(
                         itemCount: table.columns.length,
                         separatorBuilder: (_, _) => Divider(
                           indent: 16,
+                          endIndent: 16,
                           height: .5,
                           thickness: .5,
                           color: c.separator,
@@ -233,14 +228,15 @@ class _FieldRow extends ConsumerWidget {
         (column.fieldType == DataFieldType.text ||
             column.fieldType == DataFieldType.selection) &&
         (display.length > 48 || display.contains('\n'));
+    final primary = column == table.columns.first;
     final stacked =
+        primary ||
         longText ||
         column.name.length > 8 ||
         display.length > 16 ||
         MediaQuery.textScalerOf(context).scale(16) >= 22;
-    final style = AppTextStyles.body.copyWith(
-      color: display.isEmpty ? c.labelTertiary : c.labelPrimary,
-    );
+    final style = (primary ? AppTextStyles.display : AppTextStyles.body)
+        .copyWith(color: display.isEmpty ? c.labelTertiary : c.labelPrimary);
     final value = Text(
       display.isEmpty ? context.strings.notSet : shortenLabel(display, 200),
       style: isNumericColumn(column) ? tabularStyle(style) : style,
@@ -258,10 +254,10 @@ class _FieldRow extends ConsumerWidget {
       onLongPress: raw.isEmpty
           ? null
           : () => copyTextWithFeedback(context, raw),
-      borderRadius: AppRadii.brLg,
+      borderRadius: AppRadii.brPanel,
       semanticLabel: context.strings.editCategorylist(column.name),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 12, 16, longText ? 0 : 12),
+        padding: EdgeInsets.fromLTRB(16, 16, 16, longText ? 0 : 16),
         child: stacked
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

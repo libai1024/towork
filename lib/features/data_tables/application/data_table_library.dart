@@ -19,8 +19,9 @@ class DataTableLibraryFilter {
   final String query;
 }
 
-class DataTableLibraryController extends StateNotifier<DataTableLibraryFilter> {
-  DataTableLibraryController() : super(const DataTableLibraryFilter());
+class DataTableLibraryController extends Notifier<DataTableLibraryFilter> {
+  @override
+  DataTableLibraryFilter build() => const DataTableLibraryFilter();
 
   void selectType(String id) =>
       state = DataTableLibraryFilter(typeId: id, query: state.query);
@@ -161,8 +162,8 @@ class DataTableLibrarySnapshot {
 }
 
 final dataTableLibraryFilterProvider =
-    StateNotifierProvider<DataTableLibraryController, DataTableLibraryFilter>(
-      (ref) => DataTableLibraryController(),
+    NotifierProvider<DataTableLibraryController, DataTableLibraryFilter>(
+      DataTableLibraryController.new,
     );
 
 final dataTableLibraryProvider = Provider<DataTableLibrarySnapshot>((ref) {

@@ -13,6 +13,7 @@ import '../data/local/agent_tool_executor.dart';
 import '../data/local/app_database.dart';
 import '../data/local/chat_persistence.dart';
 import '../data/local/model_account_store.dart';
+import '../data/platform/device_time_zone.dart';
 import '../domain/ai/agent_run.dart';
 import '../domain/ai/context_window.dart';
 import '../domain/ai/model_gateway.dart';
@@ -234,6 +235,7 @@ class LocalChatRuntime {
   }) {
     final executor = SqliteAgentToolExecutor(
       db,
+      deviceTimezone: readDeviceTimeZone,
       requireCurrentConfiguration: true,
       automaticRouting: automatic,
     );

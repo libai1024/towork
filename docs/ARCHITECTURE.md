@@ -19,11 +19,15 @@
 
 机器守卫检查 import、export、part 与条件导入。domain/data 的向外依赖、app 到 features/shell、跨 feature 引用、feature 到 data/shell、core 到 features/shell/data，以及新代码对 `mock/` 的引用都会失败。共享 UI 通过注入的 app/domain 契约访问数据。`lib/mock` 为历史兼容导出。检查位于 `test/architecture/layer_dependencies_test.dart`。
 
-架构测试检查 domain 和 Agent 的外部导入。现有六个文件保留具体的 StateNotifier、Flutter 和 Color 导入，新增业务规则依赖 Dart 与已使用的纯 Dart 库。Agent 的决定逻辑只依赖领域契约。页面持有 TextEditingController、FocusNode、动画与滚动控制器，退出时释放。跨业务异步过程归 app 的 ViewModel 或 use case。
+架构测试检查 domain 和 Agent 的外部导入。原六个领域文件的框架导入豁免已清零。状态订阅与平台展示类型留在应用层和界面层，领域规则依赖 Dart 与纯 Dart 库。Agent 的决定逻辑只依赖领域契约。页面持有 TextEditingController、FocusNode、动画与滚动控制器，退出时释放。跨业务异步过程归 app 的 ViewModel 或 use case。
 
 ## 数据与操作
 
-生产工作区由 `FreeWorkspaceBootstrap` 读入本地身份、偏好、工作区和会话，再挂载页面。加载失败显示可重试状态。默认库为应用支持目录中的 `towork-free.sqlite`，schema 13。测试通过 ProviderScope 和独立 SQLite 文件注入替身。
+生产工作区由 `FreeWorkspaceBootstrap` 读入本地身份、偏好、工作区和会话，再挂载页面。加载失败显示可重试状态。工作区使用 [schema 19](../lib/data/local/workspace_evolution.dart)。以报告版本库 v14 为起点，v15–19 依次引入待办历史、本地搜索、快记、记忆审核和活动时间线。拿到 SQLite 写锁后重读版本，在同一事务内安装并提交。未恢复过的工作区沿用应用支持目录中的 `towork-free.sqlite` 和 `attachments/`。恢复后由 [WorkspaceLease](../lib/data/backup/workspace_generations.dart) 选择同一目录下的数据库与附件。测试通过 ProviderScope 和独立 SQLite 文件注入替身。
+
+固定事项的月度规则、仅本次例外、暂停区间与补记策略由主应用和快问共用。旧宿主缺少新规则的执行能力和系统入口，当前版本需安装新宿主。升级前保留可恢复副本。回退须使用旧版兼容的升级前副本，禁止让旧版热更代码写入已迁移工作区。
+
+[周月报告](free/contracts/FC5-reports.md)按本地周一或年月索引。进行中重开会重算，周期结束后首次打开定稿。用户主动生成新版本时，事务内保存上一版并校验预期修订。旧链接和历史原文保留。AI 总结绑定统计摘要与修订号，数据改变时标为过期。查看、修订与本地三种导出都不自动请求模型。
 
 仓库拥有已提交业务数据，页面和 ViewModel 保存过滤、选择、生成等过程状态。集合构造时复制并冻结，业务更新经过统一 workspace commands。批量 Agent 操作先准备和校验，用户授权后事务提交。撤销按操作回执和版本检查恢复受影响记录。
 
@@ -40,6 +44,8 @@
 ## 双引擎与并发
 
 Android 主 Activity 与透明 AssistActivity 各自创建 Flutter engine，快问使用 `assistMain` 入口。两引擎共用数据库文件，各自持有 `AppDatabase.background` 连接。
+
+主窗口、快问和后台维护各自持有 `workspace-selector.sqlite` 的读事务。该文件使用回滚日志。工作区数据文件仍使用 WAL。[完整备份](free/contracts/FC6-backup-edition.md)从同一次读事务获取业务数据，在附件锁内逐张核验并打包。恢复先隔离暂存、重开对账，再卸载原工作区。如果其他连接仍在使用，拒绝切换。拿到独占锁后重新核对目标，非空时先保存并校验本机恢复点。活动目录、导入标识、摘要与恢复点一起提交。进程中断后按已提交的目录重开。
 
 两个窗口按同一份本地设置发送消息。引擎首次同步和检测到外部提交时刷新偏好，发送、重试和自动换用前再确认路由选择。账户列表、当前连接、图标和名称在同一读取事务中取得。保存时按打开编辑页时的账户内容检查冲突，后台额度刷新不影响编辑。
 

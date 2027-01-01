@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/domain/recurrence/recurrence_rule.dart';
 import 'package:towork/domain/recurrence/recurrence_schedule.dart';
+import 'package:towork/domain/recurrence/workday_calendar.dart';
 
 RecurrenceSchedule schedule(
   String rule,
@@ -80,6 +81,17 @@ void main() {
       'FREQ=DAILY;UNTIL=20260924T240000',
       'FREQ=DAILY;UNTIL=20260924junk',
       'FREQ=DAILY;UNTIL=00000924',
+      'FREQ=MONTHLY;BYDAY=MO',
+      'FREQ=MONTHLY;BYDAY=0MO',
+      'FREQ=MONTHLY;BYDAY=5MO',
+      'FREQ=MONTHLY;BYDAY=-5FR',
+      'FREQ=MONTHLY;BYDAY=1MO;BYSETPOS=1',
+      'FREQ=MONTHLY;BYMONTHDAY=10;BYDAY=1MO',
+      'FREQ=MONTHLY;BYMONTHDAY=-2',
+      'FREQ=MONTHLY;BYSETPOS=-1',
+      'FREQ=MONTHLY;BYDAY=MO,WE;BYSETPOS=-1',
+      'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=2',
+      'FREQ=WEEKLY;BYDAY=MO;BYSETPOS=1',
     ]) {
       expect(RecurrenceRule.tryParse(raw), isNull, reason: raw);
     }
@@ -312,5 +324,146 @@ void main() {
       ),
       isEmpty,
     );
+  });
+  test(
+    'BYMONTHDAY=-1 resolves month end across 28, 29, 30 and 31 day months',
+    () {
+      expect(
+        due(
+          schedule(
+            'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=4',
+            '2026-01-31T01:00:00Z',
+          ),
+        ),
+        [
+          '2026-01-31T01:00:00.000Z',
+          '2026-02-28T01:00:00.000Z',
+          '2026-03-31T01:00:00.000Z',
+          '2026-04-30T01:00:00.000Z',
+        ],
+      );
+      expect(
+        due(
+          schedule(
+            'FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=3',
+            '2028-01-31T01:00:00Z',
+          ),
+        ),
+        [
+          '2028-01-31T01:00:00.000Z',
+          '2028-02-29T01:00:00.000Z',
+          '2028-03-31T01:00:00.000Z',
+        ],
+      );
+    },
+  );
+  test(
+    'monthly Nth and last weekday support inline prefix and BYSETPOS forms',
+    () {
+      expect(
+        due(schedule('FREQ=MONTHLY;BYDAY=1MO;COUNT=3', '2026-01-05T01:00:00Z')),
+        [
+          '2026-01-05T01:00:00.000Z',
+          '2026-02-02T01:00:00.000Z',
+          '2026-03-02T01:00:00.000Z',
+        ],
+      );
+      final expectedLastFridays = [
+        '2026-01-30T01:00:00.000Z',
+        '2026-02-27T01:00:00.000Z',
+        '2026-03-27T01:00:00.000Z',
+      ];
+      expect(
+        due(
+          schedule('FREQ=MONTHLY;BYDAY=-1FR;COUNT=3', '2026-01-30T01:00:00Z'),
+        ),
+        expectedLastFridays,
+      );
+      expect(
+        due(
+          schedule(
+            'FREQ=MONTHLY;BYDAY=FR;BYSETPOS=-1;COUNT=3',
+            '2026-01-30T01:00:00Z',
+          ),
+        ),
+        expectedLastFridays,
+      );
+      expect(
+        due(
+          schedule(
+            'FREQ=MONTHLY;BYDAY=WE;BYSETPOS=3;COUNT=2',
+            '2026-01-21T01:00:00Z',
+          ),
+        ),
+        ['2026-01-21T01:00:00.000Z', '2026-02-18T01:00:00.000Z'],
+      );
+    },
+  );
+  test('monthly last workday honors statutory holidays, weekend make-up workdays and fallback years', () {
+    const lastWorkdayRule = 'FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1';
+    expect(WorkdayCalendar.lastWorkdayOfMonth(2020, 1), (
+      day: 23,
+      usedFallback: false,
+    ));
+    expect(WorkdayCalendar.lastWorkdayOfMonth(2023, 9), (
+      day: 28,
+      usedFallback: false,
+    ));
+    // 2026-02-28 is a Saturday statutory make-up workday after Spring Festival.
+    expect(WorkdayCalendar.lastWorkdayOfMonth(2026, 2), (
+      day: 28,
+      usedFallback: false,
+    ));
+    final s2026 = schedule('$lastWorkdayRule;COUNT=3', '2026-01-30T01:00:00Z');
+    final occ2026 = s2026.occurrences();
+    expect(s2026.usesWorkdayFallback(occ2026), isFalse);
+    expect(occ2026.map((e) => e.dueAt.toIso8601String()).toList(), [
+      '2026-01-30T01:00:00.000Z',
+      '2026-02-28T01:00:00.000Z',
+      '2026-03-31T01:00:00.000Z',
+    ]);
+    // 2028 has no published statutory holiday table yet; falls back to Mon-Fri.
+    final s2028 = schedule('$lastWorkdayRule;COUNT=2', '2028-03-31T01:00:00Z');
+    final occ2028 = s2028.occurrences();
+    expect(s2028.usesWorkdayFallback(occ2028), isTrue);
+    expect(occ2028.map((e) => e.dueAt.toIso8601String()).toList(), [
+      '2028-03-31T01:00:00.000Z',
+      '2028-04-28T01:00:00.000Z',
+    ]);
+  });
+  test('monthly stableId and alignAnchor remain deterministic across timezones', () {
+    // 09:00 civil wall clock on 2026-01-10 in each fixed series timezone yields
+    // the exact same nominal timestamps and therefore identical stableIds.
+    final shanghai = schedule(
+      'FREQ=MONTHLY;BYMONTHDAY=10;COUNT=3',
+      '2026-01-10T01:00:00Z',
+      'Asia/Shanghai',
+    ).occurrences();
+    final reykjavik = schedule(
+      'FREQ=MONTHLY;BYMONTHDAY=10;COUNT=3',
+      '2026-01-10T09:00:00Z',
+      'Atlantic/Reykjavik',
+    ).occurrences();
+    final newYork = schedule(
+      'FREQ=MONTHLY;BYMONTHDAY=10;COUNT=3',
+      '2026-01-10T14:00:00Z',
+      'America/New_York',
+    ).occurrences();
+    expect(
+      shanghai.map((e) => e.stableId('rent')).toList(),
+      reykjavik.map((e) => e.stableId('rent')).toList(),
+    );
+    expect(
+      shanghai.map((e) => e.stableId('rent')).toList(),
+      newYork.map((e) => e.stableId('rent')).toList(),
+    );
+
+    final aligned = RecurrenceSchedule.alignAnchor(
+      rule: RecurrenceRule.parse('FREQ=MONTHLY;BYMONTHDAY=10'),
+      reference: DateTime.parse('2026-09-24T10:00:00Z'), // 18:00 Shanghai
+      now: DateTime.parse('2026-09-24T04:00:00Z'),
+      timezone: 'Asia/Shanghai',
+    );
+    expect(aligned.toIso8601String(), '2026-10-10T10:00:00.000Z');
   });
 }

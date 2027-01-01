@@ -3,25 +3,28 @@ import 'package:towork/l10n/strings.dart';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timezone/timezone.dart' as tz;
 
 import '../agent/agent_prompt.dart';
 import '../data/local/app_database.dart';
-import '../data/local/report_snapshot_builder.dart';
 import '../data/local/report_store.dart';
-import '../data/local/workspace_command_store.dart';
+import '../data/platform/device_time_zone.dart';
 import '../domain/ai/model_gateway.dart';
 import '../domain/ai/model_transmission.dart';
 import '../domain/settings/model_settings.dart';
-import '../domain/recurrence/recurrence_schedule.dart';
 import '../domain/reports/report_documents.dart';
 import '../domain/settings/model_settings_service.dart';
 import '../domain/workspace/workspace_commands.dart';
 import 'model_settings_provider.dart';
+import 'period_reports.dart';
 import 'local_database_provider.dart';
 import 'local_workspace_session.dart';
+import 'workspace_clock.dart';
+
+export 'period_reports.dart' show ReportTimezoneUnavailable;
 
 class _SummaryRequest {
+  _SummaryRequest(this.target);
+  final ReportDocument target;
   final cancel = ModelCancellation();
   late final Future<ReportDocument> result;
   bool committing = false;
@@ -36,121 +39,39 @@ class ReportGenerationService {
     ModelSettingsService settings, {
     ModelGateway? gateway,
     DateTime Function()? clock,
+    this._deviceTimezone = readDeviceTimeZone,
   }) : _settings = settings,
        _gateway = gateway ?? settings.gateway,
        _clock = clock ?? DateTime.now;
+  final Future<String> Function() _deviceTimezone;
   final AppDatabase _db;
   final ModelSettingsService _settings;
   final ModelGateway _gateway;
   final DateTime Function() _clock;
   final _summaries = <String, _SummaryRequest>{};
 
-  ({int startAt, int endAt, int previousStartAt}) _bounds(
-    ReportPeriodKind kind,
-    String timezone,
-  ) {
-    final location = RecurrenceTimeZones.location(timezone);
-    final now = tz.TZDateTime.from(_clock().toUtc(), location);
-    tz.TZDateTime start;
-    tz.TZDateTime end;
-    tz.TZDateTime previous;
-    switch (kind) {
-      case ReportPeriodKind.weekly:
-        // Build each Monday in local calendar days. A DST week can be 167
-        // or 169 hours, so adding an elapsed duration drifts into another day.
-        final monday = now.day - (now.weekday - DateTime.monday);
-        tz.TZDateTime midnight(int offset) =>
-            tz.TZDateTime(location, now.year, now.month, monday + offset);
-        start = midnight(0);
-        end = midnight(7);
-        previous = midnight(-7);
-      case ReportPeriodKind.monthly:
-        start = tz.TZDateTime(location, now.year, now.month);
-        final firstNext = start.month == 12
-            ? tz.TZDateTime(location, now.year + 1, 1)
-            : tz.TZDateTime(location, now.year, now.month + 1);
-        end = firstNext;
-        previous = start.month == 1
-            ? tz.TZDateTime(location, now.year - 1, 12)
-            : tz.TZDateTime(location, now.year, start.month - 1);
-      case ReportPeriodKind.custom:
-        throw const FormatException(
-          'custom period bounds come from the caller',
-        );
-    }
-    return (
-      startAt: start.toUtc().microsecondsSinceEpoch,
-      endAt: end.toUtc().microsecondsSinceEpoch,
-      previousStartAt: previous.toUtc().microsecondsSinceEpoch,
-    );
-  }
+  late final _periods = PeriodReports(_db, _clock, _deviceTimezone);
+  Future<DateTime> today() => _periods.today();
 
-  String _documentId(ReportPeriodKind kind, int startAt) =>
-      'report_${kind.name}_$startAt';
-
-  /// Idempotent per period: regenerating the same period returns the stored
-  /// document untouched instead of re-snapshotting.
   Future<ReportDocument> generate({
     required ReportPeriodKind kind,
-    required String timezone,
+    String? timezone,
     Set<String>? categoryIds,
-  }) async {
-    final bounds = _bounds(kind, timezone);
-    final store = SqliteReportStore(_db);
-    final id = _documentId(kind, bounds.startAt);
-    final existing = await store.read(id);
-    if (existing != null) return existing;
+    DateTime? date,
+    bool previous = false,
+  }) => _periods.open(
+    kind,
+    timezone: timezone,
+    categoryIds: categoryIds,
+    date: date,
+    previous: previous,
+  );
 
-    final snapshot = await SqliteWorkspaceCommandStore(_db).load();
-    final profile = await _db.loadOrCreateProfile();
-    final dataRows = snapshot.dataRows.toList();
-    final categories =
-        categoryIds ?? snapshot.categories.map((c) => c.id).toSet();
-    var rowsCreated = 0;
-    for (final row in dataRows) {
-      final created = row.createdAt.toUtc().microsecondsSinceEpoch;
-      if (created >= bounds.startAt && created < bounds.endAt) rowsCreated++;
-    }
-    final metrics = ReportSnapshotBuilder.build(
-      snapshot: snapshot,
-      nickname: profile.nickname,
-      startAt: bounds.startAt,
-      endAt: bounds.endAt,
-      previousStartAt: bounds.previousStartAt,
-      categoryIds: categories,
-      dataRowsTotal: dataRows.length,
-      dataRowsCreated: rowsCreated,
-    );
-    final snapshotJson = {
-      'schema_version': 1,
-      'period': {
-        'start': DateTime.fromMicrosecondsSinceEpoch(
-          bounds.startAt,
-          isUtc: true,
-        ).toIso8601String(),
-        'end_exclusive': DateTime.fromMicrosecondsSinceEpoch(
-          bounds.endAt,
-          isUtc: true,
-        ).toIso8601String(),
-        'timezone': timezone,
-      },
-      'metrics': metrics.toJson(),
-    };
-    return store.create(
-      ReportDocument(
-        id: id,
-        kind: kind,
-        startAt: bounds.startAt,
-        endAt: bounds.endAt,
-        timezone: timezone,
-        metrics: metrics,
-        status: ReportDocumentStatus.snapshotReady,
-        snapshotId: reportSnapshotId(snapshotJson),
-        createdAt: 0,
-        updatedAt: 0,
-      ),
-    );
-  }
+  Future<ReportDocument> reopen(String id) => _periods.reopen(id);
+  Future<ReportDocument> revise(ReportDocument document, String operationId) =>
+      _periods.revise(document, operationId);
+  Future<List<ReportDocument>> revisions(String id) =>
+      _periods.store.revisions(id);
 
   /// User-initiated summary. The model writes prose only; every number it may
   /// quote rides in the prompt from the frozen snapshot. A successful summary
@@ -161,8 +82,12 @@ class ReportGenerationService {
   }) {
     final id = document.id;
     final active = _summaries[id];
-    if (active != null && !active.cancel.isCancelled) return active.result;
-    final request = _SummaryRequest();
+    if (active != null &&
+        !active.cancel.isCancelled &&
+        active.target.matches(document)) {
+      return active.result;
+    }
+    final request = _SummaryRequest(document);
     _summaries[id] = request;
     return request.result = _summarize(id, expectedVersion, request)
         .whenComplete(() {
@@ -203,7 +128,11 @@ class ReportGenerationService {
     if (document == null) {
       throw const WorkspaceFailure(WorkspaceFailureCode.notFound);
     }
-    if (document.status == ReportDocumentStatus.summaryReady &&
+    if (!document.matches(request.target)) {
+      throw const WorkspaceFailure(WorkspaceFailureCode.versionConflict);
+    }
+    if (!document.summaryStale &&
+        document.status == ReportDocumentStatus.summaryReady &&
         document.summary?.trim().isNotEmpty == true) {
       return document;
     }
@@ -213,6 +142,12 @@ class ReportGenerationService {
     );
     // Consent can outlive the selected connection in another window.
     Future<void> validate() async {
+      final latest = await store.read(id);
+      if (latest == null ||
+          !latest.matches(document) ||
+          latest.updatedAt != document.updatedAt) {
+        throw const WorkspaceFailure(WorkspaceFailureCode.versionConflict);
+      }
       final current = await _settings.runtimeCredential(
         expectedVersion: credential.configuration.version,
       );
@@ -243,11 +178,14 @@ class ReportGenerationService {
       maxTokens: 1024,
     );
     final String completion;
+    await prepareModelTransmission(cancel, validate);
     try {
       completion = await prepareModelTransmission(
         cancel,
         () => _collect(payload, credential.secret, cancel, validate),
       );
+    } on WorkspaceFailure {
+      rethrow;
     } on SettingsFailure {
       rethrow;
     } on Object catch (error) {
@@ -256,17 +194,27 @@ class ReportGenerationService {
         rethrow;
       }
       request.committing = true;
-      await store.markFailed(document.id);
+      await store.markFailed(document.id, expected: document);
       rethrow;
     }
     cancel.checkCancelled();
     request.committing = true;
-    return store.saveSummary(document.id, summary: completion);
+    await validate();
+    return store.saveSummary(
+      document.id,
+      summary: completion,
+      expected: document,
+    );
   }
 
   // Keep the frozen local snapshot intact. The model gets only the statistics
   // required for the prose, with no profile, color, record or category IDs.
   Map<String, Object?> _summaryInput(ReportMetrics metrics) => {
+    if (metrics.metricsVersion >= 2) ...{
+      'metrics_version': metrics.metricsVersion,
+      'unknown_cancellations': metrics.unknownCancellations,
+      'previous_unknown_cancellations': metrics.previousUnknownCancellations,
+    },
     'created': metrics.created,
     'completed': metrics.completed,
     'cancelled_in_window': metrics.cancelledInWindow,
@@ -280,7 +228,7 @@ class ReportGenerationService {
     ],
     if (metrics.previousCompleted != null)
       'previous_completed': metrics.previousCompleted,
-    if (metrics.previousCompletion != null)
+    if (metrics.sameBasis && metrics.previousCompletion != null)
       'previous_completion': metrics.previousCompletion!.toJson(),
     'data_rows_total': metrics.dataRowsTotal,
     'data_rows_created': metrics.dataRowsCreated,
@@ -327,12 +275,19 @@ final reportGenerationProvider = FutureProvider<ReportGenerationService?>((
     disposed = true;
     service?._dispose();
   });
+  final clock = ref.watch(workspaceNowProvider);
+  final deviceTimezone = ref.watch(workspaceTimeZoneProvider);
   final (db, settings) = await (
     ref.watch(localDatabaseProvider.future),
     ref.watch(modelSettingsServiceProvider.future),
   ).wait;
   if (disposed) return null;
-  return service = ReportGenerationService(db, settings);
+  return service = ReportGenerationService(
+    db,
+    settings,
+    clock: clock,
+    deviceTimezone: deviceTimezone,
+  );
 });
 
 final productionReportListProvider =

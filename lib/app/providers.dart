@@ -9,6 +9,7 @@ import 'local_workspace_session.dart';
 import 'local_business_projection.dart';
 import 'local_database_provider.dart';
 import 'local_chat_runtime.dart';
+import 'store_providers.dart';
 
 import '../domain/models/models.dart';
 import '../data/repositories/category_repository.dart';
@@ -28,6 +29,8 @@ import '../domain/repositories/quota_store.dart';
 
 import '../data/seeds/data_table_seed.dart' show dataTableTemplates;
 
+export 'category_color.dart';
+export 'store_providers.dart';
 export '../domain/repositories/category_store.dart';
 export '../domain/repositories/todo_store.dart';
 export '../domain/repositories/chat_store.dart';
@@ -47,14 +50,13 @@ final userProfileProvider = Provider<UserProfile>((ref) {
         );
 });
 
-final categoryListProvider =
-    StateNotifierProvider<CategoryStore, List<Category>>(
-      (ref) =>
-          ref.watch(localWorkspaceSessionProvider)?.categories ??
-          CategoryRepository(),
-    );
+final categoryListProvider = StoreProvider<CategoryStore, List<Category>>(
+  (ref) =>
+      ref.watch(localWorkspaceSessionProvider)?.categories ??
+      CategoryRepository(),
+);
 
-final todoListProvider = StateNotifierProvider<TodoReadStore, List<Todo>>(
+final todoListProvider = StoreProvider<TodoReadStore, List<Todo>>(
   (ref) => ref.watch(localWorkspaceSessionProvider)?.todos ?? TodoRepository(),
 );
 
@@ -108,14 +110,13 @@ final categoryStatsProvider = Provider.family<CategoryStats, String>((
   return CategoryStats(open: open, done: done);
 });
 
-final sessionListProvider = StateNotifierProvider<ChatStore, List<ChatSession>>(
+final sessionListProvider = StoreProvider<ChatStore, List<ChatSession>>(
   (ref) => ref.watch(localChatRuntimeProvider)?.projection ?? ChatRepository(),
 );
 
-final memoryListProvider =
-    StateNotifierProvider<MemoryStore, List<MemoryEntry>>(
-      (ref) => MemoryRepository(),
-    );
+final memoryListProvider = StoreProvider<MemoryStore, List<MemoryEntry>>(
+  (ref) => MemoryRepository(),
+);
 
 /// 免记忆模式全局开关（08-memory.md §8.3）：开启后新对话不写入记忆库，
 /// 存量记忆照常可管理，手动新增禁用。
@@ -124,7 +125,7 @@ final memoryPausedProvider = StateProvider<bool>(
       ref.watch(appPreferencesSnapshotProvider.select((p) => p.memoryPaused)),
 );
 
-final reportListProvider = StateNotifierProvider<ReportStore, List<Report>>(
+final reportListProvider = StoreProvider<ReportStore, List<Report>>(
   (ref) => ReportRepository(),
 );
 
@@ -138,13 +139,12 @@ final reportDefaultCategoryIdsProvider = StateProvider<Set<String>>(
   (ref) => const {},
 );
 
-final dataTableProvider =
-    StateNotifierProvider<DataTableStore, DataTableBundle>((ref) {
-      final session = ref.watch(localWorkspaceSessionProvider);
-      if (session == null) return DataTableRepository();
-      final db = ref.read(localDatabaseProvider).requireValue;
-      return LocalBusinessProjection(session, db);
-    });
+final dataTableProvider = StoreProvider<DataTableStore, DataTableBundle>((ref) {
+  final session = ref.watch(localWorkspaceSessionProvider);
+  if (session == null) return DataTableRepository();
+  final db = ref.read(localDatabaseProvider).requireValue;
+  return LocalBusinessProjection(session, db);
+});
 
 // ---------------------------------------------------------------------------
 // 额度
@@ -247,7 +247,7 @@ final scenarioModelMapProvider = StateProvider<Map<ModelScenario, String>>(
   },
 );
 
-final quotaDetailProvider = StateNotifierProvider<QuotaStore, QuotaState>(
+final quotaDetailProvider = StoreProvider<QuotaStore, QuotaState>(
   (ref) => QuotaRepository(),
 );
 

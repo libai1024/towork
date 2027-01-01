@@ -58,6 +58,7 @@ class ProductionReportSummary extends ConsumerWidget {
     final strings = context.strings;
     final failed = report.status == ReportDocumentStatus.failed;
     final ready =
+        !report.summaryStale &&
         report.status == ReportDocumentStatus.summaryReady &&
         report.summary?.trim().isNotEmpty == true;
     final models = ready || pending != null
@@ -89,20 +90,36 @@ class ProductionReportSummary extends ConsumerWidget {
         const SizedBox(height: AppSpacing.xs),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.sm),
+          padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             color: c.bgPrimary,
-            borderRadius: AppRadii.brLg,
+            borderRadius: AppRadii.brPanel,
           ),
           child: ready
               ? Text(
                   report.summary!,
                   key: const ValueKey('report-summary'),
-                  style: AppTextStyles.body.copyWith(color: c.labelPrimary),
+                  style: AppTextStyles.response.copyWith(color: c.labelPrimary),
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (report.summaryStale) ...[
+                      Text(
+                        strings.reportSummaryStaleBody,
+                        style: AppTextStyles.footnote.copyWith(
+                          color: c.labelPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        report.summary!,
+                        style: AppTextStyles.body.copyWith(
+                          color: c.labelSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                    ],
                     if (failed && pending == null) ...[
                       Row(
                         children: [

@@ -5,6 +5,7 @@ import 'package:towork/l10n/strings.dart';
 
 import '../../core/ai/model_account_labels.dart';
 import '../../domain/ai/agent_run.dart';
+import '../../data/local/recall_turn.dart';
 import '../../domain/ai/context_window.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/ai/model_router.dart';
@@ -16,6 +17,7 @@ import '../../domain/workspace/workspace_commands.dart';
 import '../local_chat_runtime.dart';
 import '../local_workspace_session.dart';
 import 'chat_credentials.dart';
+import 'local_session_actions.dart';
 import 'chat_view_model.dart';
 
 part 'live_chat_routing.dart';
@@ -89,6 +91,29 @@ class LiveChatViewModel extends ChatViewModel {
     );
     var accepted = false;
     try {
+      if (attachmentId == null &&
+          recordTarget == null &&
+          replyToInputId == null &&
+          replacePendingRevision == null &&
+          !separateSession) {
+        final id = await tryLocalRecall(
+          runtime.persistence,
+          text,
+          inputId: inputId,
+          sessionId: originalSession,
+          voice: fromVoice,
+          signal: signal,
+        );
+        if (id != null) {
+          accepted = true;
+          _signal = null;
+          _pendingInput = null;
+          await runtime.refresh();
+          if (mounted && _current() == originalSession) _select(id);
+          if (mounted) state = ChatGenerationState(sessionId: id);
+          return true;
+        }
+      }
       final choice = await _acquire(
         signal,
         sessionId: originalSession,
@@ -413,18 +438,8 @@ class LiveChatViewModel extends ChatViewModel {
   }
 
   @override
-  Future<void> renameSessionPersisted(String id, String title) async {
-    final conversation = runtime.projection.conversation(id);
-    if (conversation == null) {
-      throw const AgentFailure(AgentFailureCode.conflict);
-    }
-    await runtime.persistence.rename(
-      id,
-      title,
-      expectedRevision: conversation.revision,
-    );
-    await runtime.refresh();
-  }
+  Future<void> renameSessionPersisted(String id, String title) =>
+      renameLocalSession(runtime, id, title);
 
   @override
   Future<void> deleteSessionPersisted(String id) async {
@@ -432,21 +447,7 @@ class LiveChatViewModel extends ChatViewModel {
       cancel();
       await _operation;
     }
-    await runtime.refresh();
-    for (final turn in runtime.projection.data.turns.where(
-      (t) => t.sessionId == id && !t.run.isTerminal,
-    )) {
-      await runtime.runner(true).cancelWaiting(turn.run.id);
-    }
-    final conversation = runtime.projection.conversation(id);
-    if (conversation == null) {
-      throw const AgentFailure(AgentFailureCode.conflict);
-    }
-    await runtime.persistence.delete(
-      id,
-      expectedRevision: conversation.revision,
-    );
-    await runtime.refresh();
+    await deleteLocalSession(runtime, id);
     if (mounted && _current() == id) _select(null);
   }
 

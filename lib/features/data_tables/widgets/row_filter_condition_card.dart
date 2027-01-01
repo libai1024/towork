@@ -104,10 +104,10 @@ class _ConditionCardState extends State<_ConditionCard> {
     final type = column.fieldType;
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
       decoration: BoxDecoration(
         color: c.bgPrimary,
-        borderRadius: AppRadii.brMd,
+        borderRadius: AppRadii.brPanel,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

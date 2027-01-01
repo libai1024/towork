@@ -1,3 +1,5 @@
 "widget.today" = "今日待办";
 "widget.open" = "打开 ToWork";
 "widget.description" = "打开 ToWork，查看今天的待办。";
+"control.voiceCapture.title" = "语音记一条";
+"control.voiceCapture.description" = "解锁并打开 ToWork 开始语音快记。";

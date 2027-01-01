@@ -14,8 +14,10 @@ import '../../domain/attachments/image_tool_scope.dart';
 import '../../domain/chat/record_target.dart';
 import '../../domain/data_tables/business_queries.dart';
 import '../../domain/repositories/memory_persistence.dart';
+import '../../domain/reports/monthly_review_target.dart';
 import '../../domain/settings/app_preferences.dart';
 import '../../domain/workspace/workspace_commands.dart';
+import 'agent_report_execution.dart';
 import 'agent_run_store.dart';
 import 'app_database.dart';
 import 'app_preferences_store.dart';
@@ -35,6 +37,8 @@ class SqliteAgentToolExecutor
     this.db, {
     DateTime Function()? clock,
     this.beforeJournal,
+    this.beforeReportOpen,
+    this.deviceTimezone,
     this.requireCurrentConfiguration = false,
     this.automaticRouting,
   }) : _clock = clock ?? DateTime.now;
@@ -43,6 +47,8 @@ class SqliteAgentToolExecutor
 
   /// Synchronous fault injection for the business-write / journal crash window.
   final void Function()? beforeJournal;
+  final Future<void> Function()? beforeReportOpen;
+  final Future<String> Function()? deviceTimezone;
   final bool requireCurrentConfiguration;
   final bool? automaticRouting;
   @override
@@ -91,6 +97,8 @@ class SqliteAgentToolExecutor
       rethrow;
     } on PreferenceFailure {
       rethrow;
+    } on ReportArchiveFailure {
+      rethrow;
     } on FormatException {
       throw const AgentFailure(AgentFailureCode.invalid);
     } catch (_) {
@@ -131,6 +139,15 @@ class SqliteAgentToolExecutor
           snapshot,
           rawCalls,
         );
+        final clockSample = _clock();
+        await precomputeReportCalls(
+          db: db,
+          persisted: persisted,
+          rawCalls: rawCalls,
+          clockSample: clockSample,
+          precomputed: precomputed,
+          deviceTimezone: deviceTimezone,
+        );
         // Memory tools execute inline at propose time: the user's own
         // instruction is the intent, so pause/epoch/version gate them, never
         // the write tiers. Failures become readable tool results, not thrown
@@ -162,10 +179,10 @@ class SqliteAgentToolExecutor
           persisted,
           completion,
           snapshot,
-          _clock().toUtc(),
+          clockSample.toUtc(),
           precomputed: precomputed,
           reviewTodoWrites: image,
-          localOffset: _clock().timeZoneOffset,
+          localOffset: clockSample.timeZoneOffset,
         );
         if (utf8.encode(jsonEncode(proposal)).length > 2 * 1024 * 1024) {
           throw const AgentFailure(AgentFailureCode.budget);
@@ -355,9 +372,18 @@ class SqliteAgentToolExecutor
       checkCancelled();
       final results = <JsonObject>[];
       for (final call in executing) {
+        final reportIntent = call['report_intent'] as JsonObject?;
         final effects = AgentToolChanges.mutations(call);
         final write = effects.isNotEmpty;
-        final result = approval?.reject == true && write
+        final result = reportIntent != null
+            ? await executeReportIntent(
+                db: db,
+                intent: reportIntent,
+                now: _clock(),
+                rejected: approval?.reject == true,
+                beforeReportOpen: beforeReportOpen,
+              )
+            : approval?.reject == true && write
             ? {'status': 'not_executed', 'reason': 'user_rejected'}
             : !write
             ? call['result']

@@ -182,4 +182,4 @@ todo_get 必须提供 id；可选 expected_version、note_offset 和 note_limit�
 
 ## 第 032 轮显式记住工具
 
-白名单增加 `memory_create`（第 19 项，仅正式聊天；截图 scope 不暴露）。参数 `content`（1–2000）与可选 `kind`（fact/preference/event/profile，默认 fact）。执行语义：用户消息中的明确"记住"指令即意图，工具在提案期内联执行（模型当轮拿到 `{memory_id, version, epoch}` 结果），不走三档写入门禁；暂停返回 `{error:'memory_paused'}`、迟到 epoch 返回 `memory_epoch_changed`、内容/来源无效返回 `invalid_content`，均为可读结果不抛错。写入以当前聊天轮 input_id 为来源（chat_turns 存在性校验），source=ai。混合批次中待办等业务写入仍走三档审批，被拒绝不回滚已记住内容——"记住"只响应明确的用户指令，模型不得自行推断调用。完整记忆契约见 [FC4](FC4-data-memory.md)。
+正式聊天可用 `memory_create` 和 `memory_update` 提交待确认的记忆。暂停、来源无效或记忆代次过期时拒绝写入。候选保留来源会话和消息引用，确认前不参与检索或模型上下文。更正候选不会直接覆盖原事实。用户在记忆页手动保存的内容直接生效。详见 [FC4](FC4-data-memory.md)。

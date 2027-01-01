@@ -1,3 +1,5 @@
 "widget.today" = "Today";
 "widget.open" = "Open ToWork";
 "widget.description" = "Open today’s to-do view in ToWork.";
+"control.voiceCapture.title" = "Voice Capture";
+"control.voiceCapture.description" = "Unlock and open ToWork to record a task by voice.";

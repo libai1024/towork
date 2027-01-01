@@ -1,6 +1,7 @@
 import '../data/jobs/local_job_store.dart';
 import '../data/local/app_database.dart';
 import '../data/local/workspace_command_store.dart';
+import '../data/platform/device_time_zone.dart';
 import '../domain/jobs/local_job.dart';
 import '../domain/notifications/notification_service.dart';
 import '../domain/workspace/workspace_commands.dart';
@@ -82,6 +83,7 @@ Future<bool> runLocalMaintenance(
       clock: now,
       automatic: false,
       canRun: allowed,
+      deviceTimezone: readDeviceTimeZone,
     );
     await notifications.refresh();
     if (!allowed() ||

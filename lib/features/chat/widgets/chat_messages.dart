@@ -81,7 +81,7 @@ class UserBubble extends StatelessWidget {
                   : winter
                   ? 17
                   : 14,
-              vertical: wide ? 8 : 7,
+              vertical: winter ? 8 : 11,
             ),
             decoration: BoxDecoration(
               color: winter && dark
@@ -132,7 +132,7 @@ class UserBubble extends StatelessWidget {
                             ),
                           ]
                   : null,
-              borderRadius: BorderRadius.circular(winter ? 999 : 20),
+              borderRadius: BorderRadius.circular(winter ? 26 : 20),
             ),
             child: Text(
               message.content,
@@ -336,13 +336,7 @@ class _StreamingTextState extends State<_StreamingText>
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final wide =
-        PlushEdgeScope.referenceHomeOf(context) &&
-        usesDesktopWorkspace(MediaQuery.sizeOf(context));
-    final style = AppTextStyles.chatBody.copyWith(
-      color: c.labelPrimary,
-      fontSize: wide ? 16.5 : null,
-    );
+    final style = AppTextStyles.response.copyWith(color: c.labelPrimary);
     final content = AiMarkdown(text: widget.text, baseStyle: style);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

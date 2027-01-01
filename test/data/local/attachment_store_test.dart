@@ -336,7 +336,7 @@ void main() {
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      13,
+      db.schemaVersion,
     );
   });
   test('one un-recoverable row does not block the rest of recover()', () async {

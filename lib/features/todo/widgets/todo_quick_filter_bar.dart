@@ -82,7 +82,9 @@ class _TodoQuickFilterBarState extends State<TodoQuickFilterBar> {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final opaque = media.highContrast || media.accessibleNavigation;
     final direction = Directionality.of(context);
-    final labelStyle = AppTextStyles.body.copyWith(fontWeight: FontWeight.w600);
+    final labelStyle = AppTextStyles.callout.copyWith(
+      fontWeight: FontWeight.w600,
+    );
     final countStyle = AppTextStyles.caption.copyWith(
       fontWeight: FontWeight.w500,
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -100,7 +102,7 @@ class _TodoQuickFilterBarState extends State<TodoQuickFilterBar> {
       return size;
     }
 
-    var targetHeight = 44.0;
+    var targetHeight = 48.0;
     _widths = [
       for (final filter in TodoQuickFilter.values)
         (() {
@@ -111,22 +113,29 @@ class _TodoQuickFilterBarState extends State<TodoQuickFilterBar> {
             label.height + count.height + 8,
           );
           return math.max(
-            44.0,
-            math.max(label.width, count.width).ceilToDouble() + 22,
+            48.0,
+            math.max(label.width, count.width).ceilToDouble() + 20,
           );
         })(),
     ];
-    final contentWidth = _widths.fold(0.0, (sum, width) => sum + width);
-    final selectionStart = _widths
-        .take(widget.selected.index)
-        .fold(0.0, (sum, width) => sum + width);
+    final measured = List<double>.of(_widths);
+    final naturalWidth = measured.fold(0.0, (sum, width) => sum + width);
     final duration = media.disableAnimations
         ? Duration.zero
         : AppMotion.tabSwitch;
-    const corners = BorderRadius.all(Radius.circular(999));
+    const corners = BorderRadius.all(Radius.circular(16));
+    const highlight = BorderRadius.all(Radius.circular(14));
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Share spare phone width without stretching the strip on desktop.
+        final available = constraints.maxWidth - _inset * 2;
+        final contentWidth = math.max(naturalWidth, math.min(480.0, available));
+        final extra = (contentWidth - naturalWidth) / measured.length;
+        _widths = [for (final width in measured) width + extra];
+        final selectionStart = _widths
+            .take(widget.selected.index)
+            .fold(0.0, (sum, width) => sum + width);
         _revealSelection();
         final width = math.min(constraints.maxWidth, contentWidth + _inset * 2);
         final track = DecoratedBox(
@@ -168,7 +177,7 @@ class _TodoQuickFilterBarState extends State<TodoQuickFilterBar> {
                       child: IgnorePointer(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            borderRadius: corners,
+                            borderRadius: highlight,
                             color: opaque
                                 ? (dark ? c.bgTertiary : c.bgPrimary)
                                 : (dark ? c.fill3 : c.bgPrimary),
@@ -234,7 +243,7 @@ class _TodoQuickFilterBarState extends State<TodoQuickFilterBar> {
           count,
           selected ? context.strings.selectedSegment : '',
         ),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(14),
         onTap: () {
           if (!selected) widget.onChanged(filter);
         },

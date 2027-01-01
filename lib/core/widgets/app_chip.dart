@@ -33,9 +33,9 @@ class AppChip extends StatelessWidget {
         : color != null
         ? c.categorySurface(color!)
         : c.fill1;
-    final fg = selected ? c.onBrand : c.labelSecondary;
+    final fg = selected ? c.onBrand : c.labelPrimary;
     final corners = BorderRadius.circular(999);
-    final visualHeight = math.max(32.0, height);
+    final visualHeight = math.max(34.0, height);
     return Semantics(
       selected: selected,
       child: AppPressable(
@@ -49,7 +49,7 @@ class AppChip extends StatelessWidget {
           widthFactor: 1,
           child: Container(
             constraints: BoxConstraints(minHeight: visualHeight),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
             decoration: ShapeDecoration(
               color: bg,
               shape: RoundedSuperellipseBorder(borderRadius: corners),

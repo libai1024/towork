@@ -78,10 +78,16 @@ void main() {
 
   test('speechProblemMessage passes only allow-listed local copy', () {
     // 已知稳定文案原样放行（Toast 提示语义不变）。
-    expect(speechProblemMessage('发送失败，文字已保留'), '发送失败，文字已保留');
+    expect(speechProblemMessage('发送失败，文字已保留', hasDraft: true), '发送失败，文字已保留');
     expect(speechProblemMessage('没有听清，请再说一次'), '没有听清，请再说一次');
+    for (final problem in ['语音输入已中断', '录音已中断']) {
+      expect(speechProblemMessage(problem), problem);
+      expect(speechProblemMessage(problem, hasDraft: true), '录音中断，文字已保留在输入框。');
+    }
     // 未知/原始异常一律退回通用文案。
-    const fallback = '语音输入遇到问题，已保留识别文字';
+    const fallback = '语音输入失败，请重试。';
+    expect(speechProblemMessage('发送失败，文字已保留'), fallback);
+    expect(speechProblemMessage(leaked, hasDraft: true), '语音输入失败，文字已保留。');
     expect(speechProblemMessage(null), fallback);
     for (final message in [
       speechProblemMessage(leaked),

@@ -1,9 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/local/workspace_model_codec.dart';
 import '../workspace_clock.dart';
 import '../workspace_ui_commands.dart';
 import '../../domain/models/models.dart';
+import '../../domain/recurrence/recurrence_plans.dart';
+import '../../domain/workspace/append_todo.dart';
 import '../../domain/workspace/workspace_commands.dart';
+import '../../domain/workspace/workspace_validation.dart';
 import 'todo_view_model.dart';
 
 final asyncTodoCommandsProvider = Provider<AsyncTodoCommands>(
@@ -105,9 +109,75 @@ class AsyncTodoCommands {
     List<RemindRule> remindRules = const [],
     String? categoryId,
     DateTime? dueAt,
+    String? repeatRule,
+    String? repeatTimezone,
+    RoutineConfig? routine,
     TodoStatus status = TodoStatus.pending,
     String? operationId,
   }) async {
+    if (repeatRule != null) {
+      final id = operationId ?? newWorkspaceId('create');
+      final now = clock();
+      final effectiveDue = dueAt ?? defaultTodoDeadline(now);
+      final zone = repeatTimezone ?? 'Asia/Shanghai';
+      final local = commands.session;
+      final base = AppendTodo(
+        operationId: id,
+        title: title,
+        note: note,
+        priority: priority,
+        status: status,
+        steps: steps,
+        remindRules: remindRules,
+        categoryId: categoryId,
+        dueAt: effectiveDue,
+      );
+      if (local != null) {
+        final snapshot = local.activeOnly
+            ? await local.store.load()
+            : local.snapshot;
+        final anchorUtc = effectiveDue.toUtc();
+        final nowUtc = now.toUtc();
+        final through = (anchorUtc.isAfter(nowUtc) ? anchorUtc : nowUtc).add(
+          const Duration(days: 90),
+        );
+        final cmd = RecurrencePlans(snapshot, now: nowUtc).create(
+          {...base.patch, 'sort_order': snapshot.todos.length},
+          todoId: base.entityId,
+          rule: repeatRule,
+          timezone: zone,
+          operationId: id,
+          through: through,
+          routine: routine,
+        );
+        final receipt = await local.execute(cmd);
+        final created = receipt.affected.firstWhere(
+          (e) => e.kind == WorkspaceEntityKind.todo && e.id == base.entityId,
+        );
+        return workspaceTodo(created);
+      }
+      final change = await commands.run((t, _) {
+        final data = applyWorkspacePatch(base.kind, null, {
+          ...base.patch,
+          'repeat_rule': repeatRule,
+          'repeat_timezone': zone,
+          'sort_order': t.snapshot.length,
+        }, now);
+        final todo = workspaceTodo(
+          WorkspaceEntity(
+            kind: base.kind,
+            id: base.entityId,
+            version: 0,
+            data: data,
+            createdAt: now,
+            updatedAt: now,
+          ),
+        );
+        t.insertRaw(todo);
+        return todo;
+      }, operationId: id);
+      return change.value;
+    }
     final result = await commands.appendTodo(
       title: title,
       note: note,

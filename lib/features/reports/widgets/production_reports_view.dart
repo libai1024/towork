@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../app/monthly_review_provider.dart';
 import '../../../app/report_generation.dart';
 import '../../../app/routes.dart';
-import '../../../core/widgets/workspace_action_menu.dart';
+import '../../../domain/reports/monthly_review_target.dart';
+import 'report_period_menu.dart';
 import '../../../core/widgets/app_empty_state.dart';
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/app_toast.dart';
@@ -20,7 +24,7 @@ import '../report_production.dart';
 import '../report_summary_activity.dart';
 import 'report_layout.dart';
 
-/// 报告页的生产分支：SQLite 归档列表 + 本周/本月生成入口。
+/// 生产工作区的归档与自然周期入口。
 /// 演示模式（无本地工作区）不会构建本视图。
 class ProductionReportsView extends ConsumerStatefulWidget {
   const ProductionReportsView({super.key});
@@ -32,28 +36,108 @@ class ProductionReportsView extends ConsumerStatefulWidget {
 
 class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
   ReportPeriodKind? _generating;
+  String? _handledReviewKey;
 
   bool get _busy => _generating != null;
 
-  Future<void> _generate(ReportPeriodKind kind) async {
+  Uri? _routeUri(BuildContext context) {
+    try {
+      return GoRouterState.of(context).uri;
+    } on Object {
+      return null;
+    }
+  }
+
+  void _maybeHandleReviewRequest(
+    BuildContext context,
+    ReportGenerationService? service,
+  ) {
+    if (service == null || _busy) return;
+    final uri = _routeUri(context);
+    if (uri == null || !uri.queryParameters.containsKey('reviewMonth')) return;
+    final request = MonthlyReviewRouteRequest.tryParseUri(uri);
+    if (request == null) return;
+    if (_handledReviewKey == request.dedupeKey) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    _handledReviewKey = request.dedupeKey;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_openRequestedReview(request, service));
+    });
+  }
+
+  Future<void> _openRequestedReview(
+    MonthlyReviewRouteRequest request,
+    ReportGenerationService service,
+  ) async {
+    if (_busy) return;
+    setState(() => _generating = ReportPeriodKind.monthly);
+    try {
+      if (request.jobId != null && request.epoch != null) {
+        final valid = await verifyMonthlyReviewRoute(ref, request);
+        if (!mounted || !valid) return;
+      }
+      final report = await service.generate(
+        kind: ReportPeriodKind.monthly,
+        date: request.period.firstDay,
+        timezone: request.timezone,
+      );
+      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+      context.push(AppRoutes.report(report.id));
+    } on ReportTimezoneUnavailable {
+      if (mounted) {
+        AppToast.show(
+          context,
+          message: context.strings.reportTimezoneUnavailable,
+        );
+      }
+    } on Object {
+      if (mounted) {
+        AppToast.show(
+          context,
+          message: context.strings.reportGenerationFailedTryAgain,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _generating = null);
+    }
+  }
+
+  Future<void> _generate(ReportChoice choice) async {
+    final kind =
+        choice == ReportChoice.week || choice == ReportChoice.previousWeek
+        ? ReportPeriodKind.weekly
+        : ReportPeriodKind.monthly;
     if (_busy) return;
     final service = ref.read(reportGenerationProvider).valueOrNull;
     if (service == null) {
       AppToast.show(context, message: context.strings.reportServiceUnavailable);
       return;
     }
-    final saved = ref.read(productionReportListProvider).valueOrNull;
     setState(() => _generating = kind);
     try {
+      DateTime? date;
+      if (choice == ReportChoice.choose) {
+        final today = await service.today();
+        if (!mounted) return;
+        date = await selectReportMonth(context, today);
+        if (!mounted || date == null) return;
+      }
       final report = await service.generate(
         kind: kind,
-        timezone: kProductionReportTimezone,
+        date: date,
+        previous:
+            choice == ReportChoice.previousWeek ||
+            choice == ReportChoice.previousMonth,
       );
       if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
-      if (saved?.any((entry) => entry.id == report.id) == true) {
-        AppToast.show(context, message: context.strings.openingSavedReport);
-      }
       context.push(AppRoutes.report(report.id));
+    } on ReportTimezoneUnavailable {
+      if (mounted) {
+        AppToast.show(
+          context,
+          message: context.strings.reportTimezoneUnavailable,
+        );
+      }
     } on Object {
       if (mounted) {
         AppToast.show(
@@ -81,6 +165,7 @@ class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
     // 生成服务就绪前不渲染操作区（session 非空时它必然解析为服务）。
     // 服务 provider 失败时给出明确错误态，避免停留成无限加载。
     final generation = ref.watch(reportGenerationProvider);
+    _maybeHandleReviewRequest(context, generation.valueOrNull);
     if (generation.isLoading || generation.valueOrNull == null) {
       return Scaffold(
         backgroundColor: c.bgGround,
@@ -109,7 +194,11 @@ class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
         ),
       );
     }
-    final reportsAsync = ref.watch(productionReportListProvider);
+    final reportsAsync = ref
+        .watch(productionReportListProvider)
+        .whenData(
+          (rows) => rows.where((r) => r.isCurrent).toList(growable: false),
+        );
     return Scaffold(
       backgroundColor: c.bgGround,
       body: SafeArea(
@@ -135,28 +224,7 @@ class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
                         onTap: _busy
                             ? null
                             : () async {
-                                final kind =
-                                    await showWorkspaceActionMenu<
-                                      ReportPeriodKind
-                                    >(
-                                      anchor,
-                                      items: [
-                                        (
-                                          value: ReportPeriodKind.weekly,
-                                          label: context
-                                              .strings
-                                              .generateThisWeeksReport,
-                                          icon: LucideIcons.calendarDays,
-                                        ),
-                                        (
-                                          value: ReportPeriodKind.monthly,
-                                          label: context
-                                              .strings
-                                              .generateThisMonthsReport,
-                                          icon: LucideIcons.calendarRange,
-                                        ),
-                                      ],
-                                    );
+                                final kind = await showReportMenu(anchor);
                                 if (mounted && kind != null) {
                                   await _generate(kind);
                                 }
@@ -206,11 +274,9 @@ class _ProductionReportsViewState extends ConsumerState<ProductionReportsView> {
                                 ),
                                 child: Center(
                                   child: Text(
-                                    context.strings.periodUsesTheTimeZone(
-                                      kProductionReportTimezone,
-                                    ),
+                                    context.strings.reportDeviceTimezone,
                                     style: AppTextStyles.caption.copyWith(
-                                      color: c.labelQuaternary,
+                                      color: c.labelSecondary,
                                     ),
                                   ),
                                 ),
@@ -250,6 +316,7 @@ class _ProductionReportCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = AppColors.of(context);
     final m = report.metrics;
+    final weekly = report.kind == ReportPeriodKind.weekly;
     final running = ref.watch(
       reportSummaryActivities.select((runs) => runs.containsKey(report.id)),
     );
@@ -259,28 +326,33 @@ class _ProductionReportCard extends ConsumerWidget {
     return AppPressable(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      semanticLabel:
-          '${productionNavTitle(report)}，${productionRangeLabel(report)}，'
-          '$status，'
-          '${context.strings.completionRateBuild(productionCompletionLabel(report))}'
-          '${context.strings.complete} ${m.completed}，'
-          '${context.strings.add} ${m.created}，'
-          '${context.strings.overdueBuild} ${m.overdueAtEnd}',
-      borderRadius: AppRadii.brLg,
+      semanticLabel: context.strings.reportOverview(
+        productionNavTitle(report),
+        productionRangeLabel(report),
+        '${periodStateLabel(report)} $status',
+        '${productionRateHeading(report)} ${productionCompletionLabel(report)}',
+        m.completed,
+        m.created,
+        productionCarryTitle(m),
+        m.overdueAtEnd,
+      ),
+      borderRadius: AppRadii.brPanel,
       child: ExcludeSemantics(
         child: Container(
-          padding: const EdgeInsets.all(AppSpacing.sm),
+          padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
             color: c.bgPrimary,
-            borderRadius: AppRadii.brLg,
+            borderRadius: AppRadii.brPanel,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ReportPair(
                 label: Text(
-                  productionPeriodLabel(report),
-                  style: AppTextStyles.body.copyWith(
+                  weekly
+                      ? productionNavTitle(report)
+                      : productionPeriodLabel(report),
+                  style: AppTextStyles.displaySmall.copyWith(
                     color: c.labelPrimary,
                     fontWeight: FontWeight.w500,
                   ),
@@ -292,23 +364,42 @@ class _ProductionReportCard extends ConsumerWidget {
                       : report.status,
                 ),
               ),
-              const SizedBox(height: AppSpacing.xs),
+              Wrap(
+                spacing: 10,
+                runSpacing: 2,
+                children: [
+                  if (weekly)
+                    Text(
+                      productionRangeLabel(report),
+                      style: AppTextStyles.footnote.copyWith(
+                        color: c.labelSecondary,
+                      ),
+                    ),
+                  Text(
+                    periodStateLabel(report),
+                    style: AppTextStyles.footnote.copyWith(
+                      color: c.labelSecondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Divider(color: c.separator, thickness: .7, height: 1),
+              const SizedBox(height: AppSpacing.sm),
               ReportMetricsLayout(
                 wideFirst: true,
                 children: [
                   _metric(
                     context,
                     productionCompletionLabel(report),
-                    context.strings.completionRateCompletioncard(
-                      productionCompletionFraction(report),
-                    ),
+                    productionRateHeading(report),
                   ),
                   _metric(context, '${m.completed}', context.strings.complete),
                   _metric(context, '${m.created}', context.strings.add),
                   _metric(
                     context,
                     '${m.overdueAtEnd}',
-                    context.strings.overdueBuild,
+                    productionCarryTitle(m),
                   ),
                 ],
               ),
@@ -326,7 +417,7 @@ class _ProductionReportCard extends ConsumerWidget {
       children: [
         Text(
           value,
-          style: AppTextStyles.title3.copyWith(
+          style: AppTextStyles.title2.copyWith(
             color: c.labelPrimary,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
@@ -364,7 +455,7 @@ class _StatusChip extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 22),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: bg, borderRadius: AppRadii.brXs),
+      decoration: BoxDecoration(color: bg, borderRadius: AppRadii.brMd),
       child: Text(
         label,
         style: AppTextStyles.caption.copyWith(

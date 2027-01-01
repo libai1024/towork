@@ -1,5 +1,3 @@
-import 'dart:ui' show Color;
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/domain/models/models.dart';
 
@@ -95,7 +93,7 @@ void main() {
       const original = Category(
         id: 'child',
         name: '子分类',
-        color: Color(0xFF1783FF),
+        colorValue: 0xFF1783FF,
         parentId: 'parent',
       );
       expect(original.copyWith(name: '新名').parentId, 'parent');
@@ -200,11 +198,7 @@ void main() {
 
     test('historical Report snapshots cannot be changed by callers', () {
       final categories = [
-        const ReportCategoryRef(
-          id: 'work',
-          name: '工作',
-          color: Color(0xFF1783FF),
-        ),
+        const ReportCategoryRef(id: 'work', name: '工作', colorValue: 0xFF1783FF),
       ];
       final incomplete = ['工作'];
       final original = report(categories: categories, incomplete: incomplete);

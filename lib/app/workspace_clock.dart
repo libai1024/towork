@@ -3,9 +3,16 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/platform/device_time_zone.dart';
+
 /// Injectable wall time shared by time-dependent workspace projections.
 final workspaceNowProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
+);
+
+/// Injectable IANA timezone lookup shared by reports, cards, and notifications.
+final workspaceTimeZoneProvider = Provider<Future<String> Function()>(
+  (ref) => readDeviceTimeZone,
 );
 
 final workspaceClockProvider =

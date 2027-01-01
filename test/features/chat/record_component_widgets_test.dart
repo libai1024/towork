@@ -126,8 +126,12 @@ void main() {
   ) async {
     final categories = CategoryRepository(
       initial: [
-        const Category(id: 'property', name: '物业', color: Colors.blue),
-        const Category(id: 'office', name: '行政', color: Colors.green),
+        Category(
+          id: 'property',
+          name: '物业',
+          colorValue: Colors.blue.toARGB32(),
+        ),
+        Category(id: 'office', name: '行政', colorValue: Colors.green.toARGB32()),
       ],
     );
     await mount(

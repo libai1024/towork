@@ -31,7 +31,12 @@ class AttachmentStore {
   final void Function(AttachmentCheckpoint)? checkpoint;
   static final _queues = <String, Future<void>>{};
 
-  Future<T> _exclusive<T>(Future<T> Function() action) async {
+  /// Serializes external snapshot readers (such as portable workspace backups)
+  /// with imports, recovery and draft removal on [root].
+  static Future<T> withExportLock<T>(
+    Directory root,
+    Future<T> Function() action,
+  ) async {
     final key = root.absolute.path;
     final previous = _queues[key] ?? Future<void>.value();
     final done = Completer<void>();
@@ -51,20 +56,44 @@ class AttachmentStore {
       }
       lock = await lockFile.open(mode: FileMode.append);
       await lock.lock(FileLock.blockingExclusive);
-      return await action();
     } on AttachmentFailure {
-      rethrow;
-    } on WorkspaceFailure {
-      rethrow;
-    } catch (_) {
-      throw const AttachmentFailure(AttachmentFailureCode.storage);
-    } finally {
       try {
         await lock?.close();
       } finally {
         done.complete();
         if (identical(_queues[key], done.future)) _queues.remove(key);
       }
+      rethrow;
+    } catch (_) {
+      try {
+        await lock?.close();
+      } finally {
+        done.complete();
+        if (identical(_queues[key], done.future)) _queues.remove(key);
+      }
+      throw const AttachmentFailure(AttachmentFailureCode.storage);
+    }
+    try {
+      return await action();
+    } finally {
+      try {
+        await lock.close();
+      } finally {
+        done.complete();
+        if (identical(_queues[key], done.future)) _queues.remove(key);
+      }
+    }
+  }
+
+  Future<T> _exclusive<T>(Future<T> Function() action) async {
+    try {
+      return await withExportLock(root, action);
+    } on AttachmentFailure {
+      rethrow;
+    } on WorkspaceFailure {
+      rethrow;
+    } catch (_) {
+      throw const AttachmentFailure(AttachmentFailureCode.storage);
     }
   }
 

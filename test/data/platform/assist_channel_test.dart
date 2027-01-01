@@ -67,6 +67,72 @@ void main() {
     expect(launch.source, AssistSource.voice);
     expect(launch.text, isEmpty);
     expect(launch.voice, isTrue);
+    expect(launch.quickCapture, isFalse);
+
+    replies['launch'] = {
+      'source': 'captureWidget',
+      'text': null,
+      'voice': true,
+      'quickCapture': true,
+      'requestId': '  and_vc_101  ',
+      'consumed': false,
+    };
+    launch = await assist.launch();
+    expect(launch.source, AssistSource.captureWidget);
+    expect(launch.voice, isTrue);
+    expect(launch.quickCapture, isTrue);
+    expect(launch.requestId, 'and_vc_101');
+    expect(launch.alreadyConsumed, isFalse);
+
+    replies['launch'] = {
+      'source': 'captureWidget',
+      'voice': false,
+      'quickCapture': true,
+      'requestId': 'and_vc_101',
+      'consumed': true,
+    };
+    launch = await assist.launch();
+    expect(launch.alreadyConsumed, isTrue);
+    expect(launch.voice, isFalse);
+
+    await assist.acknowledgeLaunch('  and_vc_101  ');
+    await assist.acknowledgeLaunch('   ');
+    expect(
+      calls
+          .where((c) => c.method == 'acknowledgeLaunch')
+          .map((c) => c.arguments),
+      [
+        {'requestId': 'and_vc_101'},
+      ],
+    );
+  });
+
+  test('快记磁贴须有有效请求号，分享和划词永远只预填', () async {
+    final assist = AssistChannel(supported: true);
+    addTearDown(assist.dispose);
+    for (final source in ['share', 'selection', 'tile', 'captureWidget']) {
+      replies['launch'] = {
+        'source': source,
+        'voice': true,
+        'quickCapture': true,
+        if (source == 'share' || source == 'selection') ...{
+          'text': '周五开会',
+          'requestId': 'untrusted',
+        },
+      };
+      final launch = await assist.launch();
+      expect(launch.quickCapture, isFalse);
+      expect(launch.voice, isFalse);
+    }
+    replies['launch'] = {
+      'source': 'tile',
+      'requestId': 'tile_1',
+      'quickCapture': true,
+      'voice': true,
+    };
+    final launch = await assist.launch();
+    expect(launch.source, AssistSource.tile);
+    expect(launch.quickCapture && launch.voice, isTrue);
   });
 
   test('未知来源按应用自身处理，超长文字截断', () async {

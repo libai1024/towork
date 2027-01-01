@@ -8,9 +8,14 @@ import '../../app/todo/async_todo_commands.dart';
 import '../../app/workspace_clock.dart';
 import '../workspace_actions.dart';
 import '../../domain/models/todo.dart';
+import '../../domain/recurrence/recurrence_rule.dart';
+import '../../domain/recurrence/recurrence_schedule.dart';
+import '../../domain/recurrence/routine_policy.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import '../widgets/app_day_calendar.dart';
 import '../widgets/app_sheet.dart';
+import 'create_todo_repeat_sheet.dart';
+import 'recurrence_preview.dart';
 import 'todo_time_picker.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/sheet_composer.dart';
@@ -28,12 +33,18 @@ Future<void> showCreateTodoSheet(
   BuildContext context, {
   String? categoryId,
   DateTime? dueAt,
+  String? initialRepeatRule,
   TodoStatus status = TodoStatus.pending,
 }) => AppSheet.show<void>(
   context,
   guarded: true,
   compactForKeyboard: true,
-  child: CreateTodoSheet(categoryId: categoryId, dueAt: dueAt, status: status),
+  child: CreateTodoSheet(
+    categoryId: categoryId,
+    dueAt: dueAt,
+    initialRepeatRule: initialRepeatRule,
+    status: status,
+  ),
 );
 
 class CreateTodoSheet extends ConsumerStatefulWidget {
@@ -41,11 +52,13 @@ class CreateTodoSheet extends ConsumerStatefulWidget {
     super.key,
     this.categoryId,
     this.dueAt,
+    this.initialRepeatRule,
     this.status = TodoStatus.pending,
   });
 
   final String? categoryId;
   final DateTime? dueAt;
+  final String? initialRepeatRule;
   final TodoStatus status;
 
   @override
@@ -66,6 +79,12 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
   bool _saving = false;
   late String? _category = widget.categoryId;
   late DateTime? _dueAt = widget.dueAt?.toLocal();
+  late String? _repeatRule = widget.initialRepeatRule;
+  late String _repeatTimezone = resolveRepeatTimezone(
+    DateTime.now().timeZoneName,
+    DateTime.now().timeZoneOffset,
+  );
+  bool _alignedInitialRepeat = false;
 
   @override
   void dispose() {
@@ -84,6 +103,7 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
       _status != widget.status ||
       _category != widget.categoryId ||
       _dueAt != widget.dueAt?.toLocal() ||
+      _repeatRule != widget.initialRepeatRule ||
       _remindMinutes != null;
 
   Future<void> _save() async {
@@ -103,6 +123,8 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
             title: title,
             categoryId: _category,
             dueAt: _dueAt,
+            repeatRule: _repeatRule,
+            repeatTimezone: _repeatRule == null ? null : _repeatTimezone,
             status: _status,
             priority: _priority,
             steps: _steps,
@@ -126,6 +148,20 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
   @override
   Widget build(BuildContext context) {
     final now = ref.watch(workspaceClockProvider).now;
+    if (!_alignedInitialRepeat) {
+      _alignedInitialRepeat = true;
+      if (_repeatRule != null && _dueAt == null) {
+        final parsed = RecurrenceRule.tryParse(_repeatRule!);
+        if (parsed != null) {
+          _dueAt = RecurrenceSchedule.alignAnchor(
+            rule: parsed,
+            reference: defaultTodoDeadline(now),
+            now: now,
+            timezone: _repeatTimezone,
+          ).toLocal();
+        }
+      }
+    }
     ref.watch(categoryListProvider);
     final categories = ref.read(categoryListProvider.notifier);
     final category = categories.byId(_category);
@@ -294,7 +330,10 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
               } else {
                 setState(() {
                   _dueAt = presets[choice]?.date;
-                  if (_dueAt == null) _remindMinutes = null;
+                  if (_dueAt == null) {
+                    _remindMinutes = null;
+                    _repeatRule = null;
+                  }
                 });
               }
             },
@@ -373,6 +412,42 @@ class _CreateTodoSheetState extends ConsumerState<CreateTodoSheet> {
               if (mounted && s != null) setState(() => _status = s);
             },
           ),
+          property(
+            icon: LucideIcons.repeat,
+            label: context.strings.repeat,
+            value: repeatLabelOf(_repeatRule),
+            onOpen: (_) async {
+              final picked = await showCreateTodoRepeatSheet(
+                context,
+                initialRule: _repeatRule,
+                initialTimezone: _repeatTimezone,
+                currentDueAt: _dueAt,
+                now: now,
+              );
+              if (!mounted || picked == null) return;
+              setState(() {
+                _repeatRule = picked.rule;
+                _repeatTimezone = picked.timezone;
+                if (picked.rule != null && picked.dueAt != null) {
+                  _dueAt = picked.dueAt;
+                }
+              });
+            },
+          ),
+          if (_repeatRule != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 8),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: RecurrencePreview(
+                  key: const ValueKey('todo-create-repeat-preview'),
+                  rule: _repeatRule!,
+                  anchor: _dueAt,
+                  timezone: _repeatTimezone,
+                  includeAnchor: true,
+                ),
+              ),
+            ),
           if (current != null)
             property(
               icon: LucideIcons.bell,

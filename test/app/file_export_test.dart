@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/app/exports.dart';
+import 'package:towork/data/platform/backup_picker.dart';
 import 'package:towork/data/platform/mobile_document_export.dart';
 
 void main() {
@@ -146,6 +147,24 @@ void main() {
     expect(receipt!.picked, isFalse);
     expect(File(receipt.desktopPath!).readAsStringSync(), 'sample');
     expect(receipt.name, '周报 #%.md');
+  });
+
+  test('中断后只清理已选备份的私有副本，保留原件和本次临时目录', () async {
+    final original = File('${cache.path}/user.zip')
+      ..writeAsStringSync('content');
+    final batch = await createBackupPickerBatch(cache);
+    final copy = await original.copy('${batch.path}/source.zip');
+    await MobileDocumentExport.clearInterrupted(cache, DateTime(2000));
+    expect(copy.existsSync(), isTrue);
+    await MobileDocumentExport.clearInterrupted(cache, DateTime(3000));
+    expect(batch.existsSync(), isFalse);
+    expect(original.readAsStringSync(), 'content');
+    root.deleteSync();
+    Link(root.path).createSync(cache.path);
+    await expectLater(
+      createBackupPickerBatch(cache),
+      throwsA(isA<FileSystemException>()),
+    );
   });
 
   test('a cold start removes abandoned batches only and skips links', () async {

@@ -46,8 +46,8 @@ class MemoryListRow extends StatelessWidget {
       onLongPress: onLongPress,
       semanticLabel: context.strings.memoryBuild(entry.content, meta),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        constraints: const BoxConstraints(minHeight: 68),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: c.separator)),
         ),
@@ -61,17 +61,17 @@ class MemoryListRow extends StatelessWidget {
                     _content(c),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.footnote.copyWith(
+                    style: AppTextStyles.body.copyWith(
                       color: c.labelPrimary,
                       height: 1.4,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 5),
                   Text(
                     meta,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.caption.copyWith(
+                    style: AppTextStyles.footnote.copyWith(
                       color: c.labelSecondary,
                     ),
                   ),
@@ -79,7 +79,7 @@ class MemoryListRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 6),
-            Icon(LucideIcons.chevronRight, size: 14, color: c.labelTertiary),
+            Icon(LucideIcons.chevronRight, size: 16, color: c.labelTertiary),
           ],
         ),
       ),

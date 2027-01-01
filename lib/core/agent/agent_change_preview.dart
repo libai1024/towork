@@ -7,6 +7,7 @@ import '../../app/providers.dart';
 import '../../domain/ai/model_gateway.dart';
 import '../../domain/workspace/workspace_commands.dart';
 import '../../theme/app_text_styles.dart';
+import '../todo/recurrence_preview.dart';
 import '../todo/todo_utils.dart';
 import 'agent_table_preview.dart';
 import 'agent_row_preview.dart';
@@ -155,6 +156,18 @@ class AgentChangePreview extends ConsumerWidget {
         ),
         if (change['effects'] is List) ...[
           const SizedBox(height: 4),
+          if (after['repeat_rule'] is String &&
+              after['due_at'] is String &&
+              after['repeat_timezone'] is String)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: RecurrencePreview(
+                rule: after['repeat_rule']! as String,
+                anchor: DateTime.tryParse(after['due_at']! as String),
+                timezone: after['repeat_timezone']! as String,
+                includeAnchor: true,
+              ),
+            ),
           Text(
             '${change['scope'] == 'current' ? context.strings.thisOccurrence : context.strings.thisAndFutureOccurrences} '
             '${context.strings.taskChanges((change['effects']! as List).where((e) => (e as Map)['kind'] == 'todo').length)}',

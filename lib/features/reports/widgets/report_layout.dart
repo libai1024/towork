@@ -44,7 +44,7 @@ class ReportPair extends StatelessWidget {
   );
 }
 
-/// Four values at normal scale, two per row on compact displays, and a
+/// Three or four values at normal scale, two per row on compact displays, and a
 /// single column if even a pair would squeeze the values into individual digits.
 class ReportMetricsLayout extends StatelessWidget {
   const ReportMetricsLayout({
@@ -52,7 +52,7 @@ class ReportMetricsLayout extends StatelessWidget {
     required this.children,
     this.cards = false,
     this.wideFirst = false,
-  }) : assert(children.length == 4);
+  }) : assert(children.length == 4 || children.length == 3);
 
   final List<Widget> children;
   final bool cards;
@@ -63,7 +63,9 @@ class ReportMetricsLayout extends StatelessWidget {
     builder: (context, constraints) {
       final em = MediaQuery.textScalerOf(context).scale(12);
       final width = constraints.maxWidth / em;
-      final columns = !cards && width >= (wideFirst ? 24 : 20)
+      final columns = children.length == 3
+          ? (width >= 22 ? 3 : 1)
+          : !cards && width >= (wideFirst ? 24 : 20)
           ? 4
           : width >= (cards ? 17 : 10)
           ? 2
@@ -73,21 +75,30 @@ class ReportMetricsLayout extends StatelessWidget {
         children: [
           for (int row = 0; row < children.length; row += columns) ...[
             if (row > 0) const SizedBox(height: AppSpacing.xs),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (int i = 0; i < columns; i++) ...[
-                  if (i > 0) const SizedBox(width: AppSpacing.xs),
-                  Expanded(
-                    flex: wideFirst && columns == 4 && i == 0 ? 2 : 1,
-                    child: children[row + i],
-                  ),
-                ],
-              ],
-            ),
+            if (columns == 1)
+              SizedBox(width: double.infinity, child: children[row])
+            else if (cards)
+              IntrinsicHeight(child: _row(row, columns))
+            else
+              _row(row, columns),
           ],
         ],
       );
     },
+  );
+
+  Widget _row(int row, int columns) => Row(
+    crossAxisAlignment: cards
+        ? CrossAxisAlignment.stretch
+        : CrossAxisAlignment.start,
+    children: [
+      for (int i = 0; i < columns; i++) ...[
+        if (i > 0) const SizedBox(width: AppSpacing.xs),
+        Expanded(
+          flex: wideFirst && columns == 4 && i == 0 ? 2 : 1,
+          child: children[row + i],
+        ),
+      ],
+    ],
   );
 }

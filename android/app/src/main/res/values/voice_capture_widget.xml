@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_capture_widget_title">语音记一条</string>
+    <string name="voice_capture_widget_subtitle">点按开始录音</string>
+    <string name="voice_capture_widget_description">在桌面点按直接开始语音快记，离线保存待办</string>
+    <string name="voice_capture_widget_content_description">语音记一条，点按打开 ToWork 开始录音</string>
+</resources>

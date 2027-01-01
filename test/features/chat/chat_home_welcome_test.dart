@@ -64,12 +64,12 @@ void main() {
     return ProviderScope.containerOf(tester.element(title));
   }
 
-  testWidgets('短问候与笔画对齐，并只向读屏提供一次完整的标题', (tester) async {
+  testWidgets('手机问候位于手写标记下方，并只向读屏提供一次完整的标题', (tester) async {
     await show(tester, nickname: ' 小林 ');
     final words = tester.getRect(title);
     final glyph = tester.getRect(mark);
-    expect(words.left - glyph.right, closeTo(12, .1));
-    expect(words.center.dy, closeTo(glyph.center.dy, .1));
+    expect(words.top - glyph.bottom, closeTo(10, .1));
+    expect(words.center.dx, closeTo(glyph.center.dx, .1));
     expect(tester.widget<Text>(title).data, '早上好，小林');
     expect(find.bySemanticsLabel('早上好，小林'), findsOneWidget);
     expect(find.bySemanticsLabel('ToWork'), findsNothing);

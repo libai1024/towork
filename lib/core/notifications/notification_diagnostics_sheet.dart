@@ -109,6 +109,7 @@ class _NotificationDiagnosticsSheetState
                 }),
                 if (maintenance == MaintenanceRegistration.failed)
                   AppButton(
+                    maxLabelLines: null,
                     label: context.strings.retryBackgroundMaintenance,
                     type: AppButtonType.ghost,
                     onPressed: busy
@@ -127,13 +128,15 @@ class _NotificationDiagnosticsSheetState
                             }
                           }),
                   ),
-                const SizedBox(height: 4),
-                Text(
-                  context.strings.scheduledPending(
-                    state.registered,
-                    state.deferred,
+                if (access?.enabled == true) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    context.strings.scheduledPending(
+                      state.registered,
+                      state.deferred,
+                    ),
                   ),
-                ),
+                ],
                 if (access != null && access.supported && !access.exact)
                   Padding(
                     padding: EdgeInsets.only(top: 4),
@@ -155,6 +158,7 @@ class _NotificationDiagnosticsSheetState
                   runSpacing: 4,
                   children: [
                     AppButton(
+                      maxLabelLines: null,
                       label: context.strings.checkAndRetry,
                       onPressed: busy
                           ? null
@@ -163,6 +167,7 @@ class _NotificationDiagnosticsSheetState
                     ),
                     if (access?.supported == true && access?.enabled != true)
                       AppButton(
+                        maxLabelLines: null,
                         label: context.strings.enableNotifications,
                         onPressed: busy
                             ? null
@@ -170,12 +175,14 @@ class _NotificationDiagnosticsSheetState
                       ),
                     if (access != null && access.supported && !access.exact)
                       AppButton(
+                        maxLabelLines: null,
                         label: context.strings.enableExactAlarms,
                         onPressed: busy
                             ? null
                             : () => run(worker.requestExactPermission),
                       ),
                     AppButton(
+                      maxLabelLines: null,
                       label: context.strings.systemNotificationSettings,
                       type: AppButtonType.ghost,
                       onPressed: busy
@@ -191,10 +198,12 @@ class _NotificationDiagnosticsSheetState
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          context.strings.scheduleDetails,
-                          style: AppTextStyles.footnote.copyWith(
-                            color: AppColors.of(context).labelSecondary,
+                        Flexible(
+                          child: Text(
+                            context.strings.scheduleDetails,
+                            style: AppTextStyles.footnote.copyWith(
+                              color: AppColors.of(context).labelSecondary,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -225,24 +234,113 @@ class _NotificationDiagnosticsSheetState
   }
 }
 
-/// Shown beside actual reminder editing; saving remains available when the OS
-/// permission is off. Isolated UI fixtures without a runtime show no fake state.
-class NotificationPermissionHint extends ConsumerWidget {
+/// Shown beside reminder editing and notification settings; saving remains
+/// available when the OS permission is off. Isolated UI fixtures without a
+/// runtime show no fake state.
+class NotificationPermissionHint extends ConsumerStatefulWidget {
   const NotificationPermissionHint({super.key});
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NotificationPermissionHint> createState() =>
+      _NotificationPermissionHintState();
+}
+
+class _NotificationPermissionHintState
+    extends ConsumerState<NotificationPermissionHint> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _run(Future<void> Function() work) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await work();
+    } catch (_) {
+      if (mounted) {
+        _error = context.strings.couldntOpenNotificationSettingsTryAgain;
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final worker = ref.watch(notificationCoordinatorProvider);
     if (worker == null) return const SizedBox.shrink();
     return StreamBuilder<NotificationState>(
       stream: worker.stream,
       initialData: worker.current,
       builder: (context, snapshot) {
-        if (snapshot.data?.access?.enabled != false) {
+        final state = snapshot.data!;
+        final access = state.access;
+        if (access?.supported == false || access == null && !state.error) {
           return const SizedBox.shrink();
         }
-        return TextButton(
-          onPressed: () => showNotificationDiagnostics(context),
-          child: Text(context.strings.enableNotifications),
+        final off = access?.enabled == false;
+        final hasError = state.failed > 0 || state.error || _error != null;
+        if (!off && !hasError) return const SizedBox.shrink();
+        final c = AppColors.of(context);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (off)
+                Text(
+                  context.strings.notificationsAreOffYourReminderRulesAre,
+                  style: AppTextStyles.footnote.copyWith(
+                    color: c.labelSecondary,
+                  ),
+                ),
+              if (hasError && (!off || _error != null))
+                Padding(
+                  padding: EdgeInsets.only(top: off ? 4 : 0),
+                  child: Text(
+                    _error ??
+                        context.strings.someRemindersWerentScheduledTryAgain,
+                    style: AppTextStyles.footnote.copyWith(
+                      color: c.labelSecondary,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  if (off) ...[
+                    AppButton(
+                      maxLabelLines: null,
+                      label: context.strings.enableNotifications,
+                      onPressed: _busy
+                          ? null
+                          : () => _run(worker.requestPermission),
+                    ),
+                    AppButton(
+                      maxLabelLines: null,
+                      label: context.strings.systemNotificationSettings,
+                      type: AppButtonType.ghost,
+                      onPressed: _busy
+                          ? null
+                          : () => _run(worker.service.openSettings),
+                    ),
+                  ],
+                  AppButton(
+                    maxLabelLines: null,
+                    label: context.strings.checkAndRetry,
+                    type: AppButtonType.ghost,
+                    onPressed: _busy
+                        ? null
+                        : () => _run(() => worker.refresh(retryFailures: true)),
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );

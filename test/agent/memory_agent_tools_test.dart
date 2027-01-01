@@ -414,6 +414,89 @@ void main() {
       'memory_update',
     });
   });
+
+  test('agent extractions enter pending inbox with occurred_at and entities and stay isolated from memory_search until confirmed', () async {
+    await seedTurn('input_d4_extract', content: '9月15日王总确认华北项目周报改周四交');
+    final persistence = SqliteMemoryPersistence(db);
+    await persistence.remember(content: '既有已确认记忆：合同用双签版', kindId: 'fact');
+    final results = <String>[];
+    final (runner, _) = buildRunner([
+      businessCalls([
+        call('c1', 'memory_create', {
+          'content': '华北项目周报改为每周四提交给王总',
+          'kind': 'preference',
+          'occurred_at': '2026-09-15',
+          'entities': [
+            {'type': 'person', 'label': '王总'},
+            {'type': 'project', 'label': '华北项目', 'id': 'proj_north'},
+          ],
+        }),
+      ]),
+      businessCalls([
+        call('s_kw', 'memory_search', {'query': '华北项目'}),
+        call('s_recent', 'memory_search', {}),
+      ]),
+      done,
+    ], results);
+
+    final run = await start(runner, 'input_d4_extract');
+    expect(run.status, AgentRunStatus.succeeded);
+
+    final decoded = results.map((r) => jsonDecode(r) as Map).toList();
+    // Pending candidate must NOT appear in keyword search or recent search!
+    expect(decoded[1]['items'], isEmpty);
+    expect((decoded[2]['items'] as List).map((m) => m['content']), [
+      '既有已确认记忆：合同用双签版',
+    ]);
+
+    final pendingList = await persistence.list(
+      reviewStatus: MemoryReviewStatus.pending,
+    );
+    expect(pendingList, hasLength(1));
+    final candidate = pendingList.single;
+    expect(candidate.occurredAt, DateTime.utc(2026, 9, 15));
+    expect(candidate.sourceSessionId, 'conv_input_d4_extract');
+    expect(candidate.entities.map((e) => (e.type, e.id, e.label)), [
+      ('person', '王总', '王总'),
+      ('project', 'proj_north', '华北项目'),
+    ]);
+
+    // Confirming promotes the candidate into memory_search and entity recall.
+    await persistence.reviewBatch([
+      (id: candidate.id, expectedVersion: candidate.version),
+    ], decision: MemoryReviewDecision.confirm);
+    expect((await persistence.search('华北项目')).map((m) => m.id), [candidate.id]);
+    expect(
+      (await persistence.memoriesForEntity(
+        entityType: 'project',
+        entityId: 'proj_north',
+      )).map((m) => m.id),
+      [candidate.id],
+    );
+
+    // Malformed occurred_at and entities fail tool validation cleanly.
+    for (final bad in <JsonObject>[
+      {'content': 'x', 'occurred_at': '2026-02-30'},
+      {'content': 'x', 'occurred_at': ''},
+      {
+        'content': 'x',
+        'entities': [
+          {'type': 'unknown_type', 'label': '王总'},
+        ],
+      },
+      {
+        'content': 'x',
+        'entities': [
+          {'type': 'person', 'label': '   '},
+        ],
+      },
+    ]) {
+      expect(
+        () => MemoryAgentTools.validateCall('memory_create', bad),
+        throwsA(isA<WorkspaceFailure>()),
+      );
+    }
+  });
 }
 
 final _profile = ModelProfile(

@@ -33,6 +33,10 @@ extension _ChatPromptContext on ChatPersistence {
   ) sync* {
     var includeNotice = previous.undoneAt != null;
     for (final (index, message) in previous.continuationHistory.indexed) {
+      // Local questions and results are intentionally never forwarded on a later turn.
+      if (previous.run.recallKeys != null && index >= previous.historyStart) {
+        break;
+      }
       final content = message['content'];
       if (undone.isNotEmpty && message['role'] == 'tool' && content is String) {
         final id = _undoneOperation(content, undone);
@@ -132,7 +136,7 @@ extension _ChatPromptContext on ChatPersistence {
     }
     if (answeringPhoto) history.add(ImageToolScope.clarification);
     final memoryWriteEpoch = agentEnabled && !scoped && recordTarget == null
-        ? await _attachMemoryContext(history, text)
+        ? await _attachMemoryContext(history, text, now)
         : null;
     if (recordTarget != null) {
       if (!agentEnabled || image != null) {
@@ -152,15 +156,21 @@ extension _ChatPromptContext on ChatPersistence {
   Future<int?> _attachMemoryContext(
     List<JsonObject> history,
     String text,
+    DateTime now,
   ) async {
-    final store = SqliteMemoryPersistence(db);
+    final store = SqliteMemoryPersistence(db, clock: () => now);
     final writeEpoch = await store.agentWriteEpoch();
+    if (writeEpoch == null) return null;
     try {
-      final memories = await store.search(text, limit: 5);
-      if (memories.isNotEmpty) {
+      final nowUtc = now.toUtc();
+      final memories = [
+        for (final m in await store.search(text, limit: 5))
+          if (m.isRecallableAt(nowUtc)) m,
+      ];
+      if (memories.isNotEmpty && await store.agentWriteEpoch() == writeEpoch) {
         final lines = [
           for (final memory in memories)
-            '- ${memory.content.runes.length > 120 ? "${String.fromCharCodes(memory.content.runes.take(120))}…" : memory.content}',
+            '- ${memory.content.runes.length > 120 ? "${String.fromCharCodes(memory.content.runes.take(119))}…" : memory.content}',
         ];
         history.add({
           'role': 'system',

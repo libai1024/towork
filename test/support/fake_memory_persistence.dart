@@ -1,13 +1,14 @@
 import 'package:towork/domain/repositories/memory_persistence.dart';
 
-/// 内存版 [MemoryPersistence]，镜像 SQLite 实现的暂停/纪元/版本语义，
-/// 供记忆页生产模式的 widget 测试使用（不引入数据库）。
+/// 内存版 [MemoryPersistence]，镜像 SQLite 实现的暂停、纪元、版本、审核、
+/// 实体与来源核验语义，供记忆页生产模式的 widget 测试使用。
 class FakeMemoryPersistence implements MemoryPersistence {
   FakeMemoryPersistence({DateTime Function()? clock})
     : _clock = clock ?? DateTime.now;
 
   final DateTime Function() _clock;
   final _records = <String, PersistedMemory>{};
+  final _sources = <String, MemorySourceTarget>{};
   int _epoch = 0;
   bool _paused = false;
   int _seq = 0;
@@ -16,9 +17,21 @@ class FakeMemoryPersistence implements MemoryPersistence {
   MemoryPersistenceFailureCode? _nextFailure;
   void failNextWith(MemoryPersistenceFailureCode code) => _nextFailure = code;
 
-  Never _fail(MemoryPersistenceFailureCode code) {
+  /// 测试辅助：为指定记忆绑定或更新实时来源状态（例如模拟会话/待办/原话被删除）。
+  void setSourceTarget(String memoryId, MemorySourceTarget target) {
+    _sources[memoryId] = target;
+    final current = _records[memoryId];
+    if (current != null) {
+      _records[memoryId] = _copyRecord(current, sourceTarget: target);
+    }
+  }
+
+  Never _fail(
+    MemoryPersistenceFailureCode code, {
+    List<MemoryItemConflict> conflicts = const [],
+  }) {
     _nextFailure = null;
-    throw MemoryPersistenceFailure(code);
+    throw MemoryPersistenceFailure(code, conflicts: conflicts);
   }
 
   void _checkInjected() {
@@ -46,6 +59,90 @@ class FakeMemoryPersistence implements MemoryPersistence {
     return trimmed;
   }
 
+  PersistedMemory _copyRecord(
+    PersistedMemory base, {
+    String? kindId,
+    String? content,
+    MemoryReviewStatus? reviewStatus,
+    Object? occurredAt = keepMemoryOccurredAt,
+    List<MemoryEntityRef>? entities,
+    String? sourceMessageId,
+    String? sourceSessionId,
+    MemorySourceTarget? sourceTarget,
+    Object? expiresAt = keepMemoryExpiry,
+    DateTime? reviewedAt,
+    int? version,
+    DateTime? updatedAt,
+    DateTime? deletedAt,
+  }) => PersistedMemory(
+    id: base.id,
+    epoch: base.epoch,
+    kindId: kindId ?? base.kindId,
+    content: content ?? base.content,
+    source: base.source,
+    reviewStatus: reviewStatus ?? base.reviewStatus,
+    occurredAt: identical(occurredAt, keepMemoryOccurredAt)
+        ? base.occurredAt
+        : occurredAt as DateTime?,
+    entities: entities ?? base.entities,
+    sourceMessageId: sourceMessageId ?? base.sourceMessageId,
+    sourceSessionId: sourceSessionId ?? base.sourceSessionId,
+    sourceRecordId: base.sourceRecordId,
+    sourceTodoId: base.sourceTodoId,
+    sourceCaptureId: base.sourceCaptureId,
+    sourceTarget: sourceTarget ?? _sources[base.id] ?? base.sourceTarget,
+    confidence: base.confidence,
+    expiresAt: identical(expiresAt, keepMemoryExpiry)
+        ? base.expiresAt
+        : expiresAt as DateTime?,
+    reviewedAt: reviewedAt ?? base.reviewedAt,
+    version: version ?? base.version,
+    createdAt: base.createdAt,
+    updatedAt: updatedAt ?? base.updatedAt,
+    deletedAt: deletedAt ?? base.deletedAt,
+  );
+
+  MemorySourceTarget _defaultSource({
+    String? sourceMessageId,
+    String? sourceSessionId,
+    String? sourceRecordId,
+    String? sourceTodoId,
+    String? sourceCaptureId,
+  }) {
+    if (sourceTodoId != null) {
+      return MemorySourceTarget(
+        kind: MemorySourceKind.todo,
+        available: true,
+        todoId: sourceTodoId,
+      );
+    }
+    if (sourceCaptureId != null) {
+      return MemorySourceTarget(
+        kind: MemorySourceKind.utterance,
+        available: true,
+        captureId: sourceCaptureId,
+      );
+    }
+    if (sourceRecordId != null &&
+        sourceMessageId == null &&
+        sourceSessionId == null) {
+      return MemorySourceTarget(
+        kind: MemorySourceKind.dataRow,
+        available: true,
+        recordId: sourceRecordId,
+      );
+    }
+    if (sourceMessageId != null || sourceSessionId != null) {
+      return MemorySourceTarget(
+        kind: MemorySourceKind.chatMessage,
+        available: true,
+        sessionId: sourceSessionId,
+        messageId: sourceMessageId,
+      );
+    }
+    return MemorySourceTarget.none;
+  }
+
   @override
   Future<int> epoch() async => _epoch;
 
@@ -57,14 +154,28 @@ class FakeMemoryPersistence implements MemoryPersistence {
     required String content,
     required String kindId,
     MemoryPersistSource? source,
+    MemoryReviewStatus? reviewStatus,
+    DateTime? occurredAt,
+    List<MemoryEntityRef> entities = const [],
     String? sourceMessageId,
     String? sourceSessionId,
     String? sourceRecordId,
+    String? sourceTodoId,
+    String? sourceCaptureId,
     double? confidence,
     DateTime? expiresAt,
     int? expectedEpoch,
   }) async {
     _checkInjected();
+    final origin = source ?? MemoryPersistSource.manual;
+    final initialStatus =
+        reviewStatus ??
+        (origin == MemoryPersistSource.ai
+            ? MemoryReviewStatus.pending
+            : MemoryReviewStatus.confirmed);
+    if (initialStatus == MemoryReviewStatus.discarded) {
+      _fail(MemoryPersistenceFailureCode.validation);
+    }
     final text = _validatedContent(content);
     final kind = _validatedKind(kindId);
     final score = confidence ?? 1;
@@ -77,22 +188,42 @@ class FakeMemoryPersistence implements MemoryPersistence {
     }
     final now = _clock().toUtc();
     final id = 'fake_mem_${_seq++}';
+    final target = _defaultSource(
+      sourceMessageId: sourceMessageId,
+      sourceSessionId: sourceSessionId,
+      sourceRecordId: sourceRecordId,
+      sourceTodoId: sourceTodoId,
+      sourceCaptureId: sourceCaptureId,
+    );
+    if (target.hasSource) _sources[id] = target;
     _records[id] = PersistedMemory(
       id: id,
       epoch: _epoch,
       kindId: kind,
       content: text,
-      source: source ?? MemoryPersistSource.manual,
+      source: origin,
+      reviewStatus: initialStatus,
+      occurredAt: occurredAt,
+      entities: entities,
       sourceMessageId: sourceMessageId,
       sourceSessionId: sourceSessionId,
       sourceRecordId: sourceRecordId,
+      sourceTodoId: sourceTodoId,
+      sourceCaptureId: sourceCaptureId,
+      sourceTarget: target,
       confidence: score,
       expiresAt: expiresAt,
+      reviewedAt: initialStatus == MemoryReviewStatus.confirmed ? now : null,
       version: 1,
       createdAt: now,
       updatedAt: now,
     );
-    return MemoryPersistenceWrite(memoryId: id, version: 1, epoch: _epoch);
+    return MemoryPersistenceWrite(
+      memoryId: id,
+      version: 1,
+      epoch: _epoch,
+      reviewStatus: initialStatus,
+    );
   }
 
   @override
@@ -108,8 +239,8 @@ class FakeMemoryPersistence implements MemoryPersistence {
         terms.where((t) => memory.content.toLowerCase().contains(t)).length;
     final live =
         _records.values
-            .where((m) => !m.isDeleted)
-            .where((m) => m.expiresAt == null || m.expiresAt!.isAfter(now))
+            .map((m) => _copyRecord(m))
+            .where((m) => m.isRecallableAt(now))
             .where((m) => hits(m) > 0)
             .toList()
           ..sort((a, b) {
@@ -120,9 +251,57 @@ class FakeMemoryPersistence implements MemoryPersistence {
   }
 
   @override
-  Future<List<PersistedMemory>> list({bool includeDeleted = false}) async => [
+  Future<List<PersistedMemory>> memoriesForEntity({
+    String? entityType,
+    String? entityId,
+    String? labelQuery,
+    int limit = 20,
+  }) async {
+    final now = _clock().toUtc();
+    final t = entityType?.trim().toLowerCase();
+    final id = entityId?.trim();
+    final q = labelQuery?.trim().toLowerCase();
+    if (limit < 1 ||
+        ((t == null || t.isEmpty) &&
+            (id == null || id.isEmpty) &&
+            (q == null || q.isEmpty))) {
+      return const [];
+    }
+    final found =
+        _records.values
+            .map((m) => _copyRecord(m))
+            .where((m) => m.isRecallableAt(now))
+            .where(
+              (m) => m.entities.any(
+                (e) =>
+                    (t == null || t.isEmpty || e.type == t) &&
+                    (id == null || id.isEmpty || e.id == id) &&
+                    (q == null ||
+                        q.isEmpty ||
+                        e.label.toLowerCase().contains(q)),
+              ),
+            )
+            .toList()
+          ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return found.take(limit).toList();
+  }
+
+  @override
+  Future<MemorySourceTarget> resolveSource(String id) async {
+    final row = _records[id];
+    if (row == null || row.isDeleted) return MemorySourceTarget.none;
+    return _sources[id] ?? row.sourceTarget;
+  }
+
+  @override
+  Future<List<PersistedMemory>> list({
+    bool includeDeleted = false,
+    MemoryReviewStatus? reviewStatus,
+  }) async => [
     for (final record in _records.values)
-      if (includeDeleted || !record.isDeleted) record,
+      if ((includeDeleted || !record.isDeleted) &&
+          (reviewStatus == null || record.reviewStatus == reviewStatus))
+        _copyRecord(record),
   ];
 
   @override
@@ -131,9 +310,19 @@ class FakeMemoryPersistence implements MemoryPersistence {
     String? content,
     String? kindId,
     Object? expiresAt = keepMemoryExpiry,
+    Object? occurredAt = keepMemoryOccurredAt,
+    List<MemoryEntityRef>? entities,
+    MemoryReviewStatus? reviewStatus,
+    String? sourceMessageId,
+    String? sourceSessionId,
     int? expectedVersion,
+    int? expectedEpoch,
   }) async {
     _checkInjected();
+    if (_paused) _fail(MemoryPersistenceFailureCode.paused);
+    if (expectedEpoch != null && expectedEpoch != _epoch) {
+      _fail(MemoryPersistenceFailureCode.epochChanged);
+    }
     final row = _records[id];
     if (row == null || row.isDeleted) {
       _fail(MemoryPersistenceFailureCode.notFound);
@@ -141,27 +330,140 @@ class FakeMemoryPersistence implements MemoryPersistence {
     if (expectedVersion != null && expectedVersion != row.version) {
       _fail(MemoryPersistenceFailureCode.versionConflict);
     }
-    if (_paused) _fail(MemoryPersistenceFailureCode.paused);
-    final next = PersistedMemory(
-      id: id,
-      epoch: row.epoch,
-      kindId: kindId == null ? row.kindId : _validatedKind(kindId),
-      content: content == null ? row.content : _validatedContent(content),
-      source: row.source,
-      sourceMessageId: row.sourceMessageId,
-      sourceSessionId: row.sourceSessionId,
-      sourceRecordId: row.sourceRecordId,
-      confidence: row.confidence,
-      expiresAt: identical(expiresAt, keepMemoryExpiry)
-          ? row.expiresAt
-          : expiresAt as DateTime?,
+    final next = _copyRecord(
+      row,
+      kindId: kindId == null ? null : _validatedKind(kindId),
+      content: content == null ? null : _validatedContent(content),
+      reviewStatus: reviewStatus,
+      occurredAt: occurredAt,
+      entities: entities,
+      sourceMessageId: sourceMessageId,
+      sourceSessionId: sourceSessionId,
+      expiresAt: expiresAt,
       version: row.version + 1,
-      createdAt: row.createdAt,
       updatedAt: _clock().toUtc(),
-      deletedAt: row.deletedAt,
     );
     _records[id] = next;
     return next;
+  }
+
+  @override
+  Future<List<PersistedMemory>> reviewBatch(
+    List<MemoryVersionTarget> targets, {
+    required MemoryReviewDecision decision,
+    int? expectedEpoch,
+  }) async {
+    _checkInjected();
+    if (targets.isEmpty) _fail(MemoryPersistenceFailureCode.validation);
+    final seen = <String>{};
+    for (final t in targets) {
+      if (t.id.trim().isEmpty || t.expectedVersion < 1 || !seen.add(t.id)) {
+        _fail(MemoryPersistenceFailureCode.validation);
+      }
+    }
+    if (decision == MemoryReviewDecision.confirm && _paused) {
+      _fail(MemoryPersistenceFailureCode.paused);
+    }
+
+    final conflicts = <MemoryItemConflict>[];
+    for (final target in targets) {
+      final row = _records[target.id];
+      final hydrated = row == null ? null : _copyRecord(row);
+      if (hydrated == null || hydrated.isDeleted) {
+        conflicts.add(
+          MemoryItemConflict(
+            id: target.id,
+            reason: MemoryConflictReason.deletedOrReviewed,
+            expectedVersion: target.expectedVersion,
+            currentVersion: hydrated?.version,
+            currentStatus: hydrated?.reviewStatus,
+          ),
+        );
+        continue;
+      }
+      if (hydrated.reviewStatus != MemoryReviewStatus.pending) {
+        conflicts.add(
+          MemoryItemConflict(
+            id: hydrated.id,
+            reason: MemoryConflictReason.deletedOrReviewed,
+            expectedVersion: target.expectedVersion,
+            currentVersion: hydrated.version,
+            currentContent: hydrated.content,
+            currentStatus: hydrated.reviewStatus,
+          ),
+        );
+        continue;
+      }
+      if (hydrated.version != target.expectedVersion) {
+        conflicts.add(
+          MemoryItemConflict(
+            id: hydrated.id,
+            reason: MemoryConflictReason.modified,
+            expectedVersion: target.expectedVersion,
+            currentVersion: hydrated.version,
+            currentContent: hydrated.content,
+            currentStatus: hydrated.reviewStatus,
+          ),
+        );
+        continue;
+      }
+      if (decision == MemoryReviewDecision.confirm &&
+          !hydrated.hasValidSource) {
+        conflicts.add(
+          MemoryItemConflict(
+            id: hydrated.id,
+            reason: MemoryConflictReason.sourceUnavailable,
+            expectedVersion: target.expectedVersion,
+            currentVersion: hydrated.version,
+            currentContent: hydrated.content,
+            currentStatus: hydrated.reviewStatus,
+          ),
+        );
+      }
+    }
+    if (conflicts.isNotEmpty) {
+      final allSource = conflicts.every(
+        (c) => c.reason == MemoryConflictReason.sourceUnavailable,
+      );
+      _fail(
+        allSource
+            ? MemoryPersistenceFailureCode.sourceUnavailable
+            : MemoryPersistenceFailureCode.versionConflict,
+        conflicts: List.unmodifiable(conflicts),
+      );
+    }
+    if (expectedEpoch != null && expectedEpoch != _epoch) {
+      _fail(MemoryPersistenceFailureCode.epochChanged);
+    }
+
+    final now = _clock().toUtc();
+    final results = <PersistedMemory>[];
+    for (final target in targets) {
+      final current = _records[target.id]!;
+      final updated = decision == MemoryReviewDecision.confirm
+          ? _copyRecord(
+              current,
+              reviewStatus: MemoryReviewStatus.confirmed,
+              reviewedAt: now,
+              version: current.version + 1,
+              updatedAt: now,
+            )
+          : _copyRecord(
+              current,
+              reviewStatus: MemoryReviewStatus.discarded,
+              entities: const [],
+              reviewedAt: now,
+              version: current.version + 1,
+              updatedAt: now,
+              deletedAt: now,
+            );
+      _records[target.id] = updated;
+      results.add(updated);
+    }
+    if (decision == MemoryReviewDecision.discard) {
+      _epoch += 1;
+    }
+    return results;
   }
 
   @override
@@ -175,19 +477,11 @@ class FakeMemoryPersistence implements MemoryPersistence {
       _fail(MemoryPersistenceFailureCode.versionConflict);
     }
     final now = _clock().toUtc();
-    _records[id] = PersistedMemory(
-      id: id,
-      epoch: row.epoch,
-      kindId: row.kindId,
-      content: row.content,
-      source: row.source,
-      sourceMessageId: row.sourceMessageId,
-      sourceSessionId: row.sourceSessionId,
-      sourceRecordId: row.sourceRecordId,
-      confidence: row.confidence,
-      expiresAt: row.expiresAt,
+    _records[id] = _copyRecord(
+      row,
+      reviewStatus: MemoryReviewStatus.discarded,
+      entities: const [],
       version: row.version + 1,
-      createdAt: row.createdAt,
       updatedAt: now,
       deletedAt: now,
     );
@@ -204,19 +498,11 @@ class FakeMemoryPersistence implements MemoryPersistence {
     for (final id in _records.keys.toList()) {
       final row = _records[id]!;
       if (row.isDeleted) continue;
-      _records[id] = PersistedMemory(
-        id: id,
-        epoch: row.epoch,
-        kindId: row.kindId,
-        content: row.content,
-        source: row.source,
-        sourceMessageId: row.sourceMessageId,
-        sourceSessionId: row.sourceSessionId,
-        sourceRecordId: row.sourceRecordId,
-        confidence: row.confidence,
-        expiresAt: row.expiresAt,
+      _records[id] = _copyRecord(
+        row,
+        reviewStatus: MemoryReviewStatus.discarded,
+        entities: const [],
         version: row.version + 1,
-        createdAt: row.createdAt,
         updatedAt: now,
         deletedAt: now,
       );
@@ -229,7 +515,6 @@ class FakeMemoryPersistence implements MemoryPersistence {
     _checkInjected();
     if (_paused == value) return;
     _paused = value;
-    // 与 SQLite 实现一致：开启暂停推进纪元，关闭不动。
     if (value) _epoch += 1;
   }
 }

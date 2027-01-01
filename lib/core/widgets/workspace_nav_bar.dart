@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../theme/app_colors.dart';
+import '../../theme/app_radii.dart';
 import '../../theme/app_text_styles.dart';
 import 'app_pressable.dart';
 import 'app_inline_input.dart';
@@ -29,26 +30,67 @@ class WorkspaceNavBar extends StatelessWidget {
     final ios = Theme.of(context).platform == TargetPlatform.iOS;
     final route = ModalRoute.of(context);
     final close = ios && route is PageRoute && route.fullscreenDialog;
-    final back = GlassIconButton(
-      icon: close
-          ? CupertinoIcons.xmark
-          : ios
-          ? CupertinoIcons.back
-          : LucideIcons.chevronLeft,
-      iconSize: ios ? 22 : 20,
-      elevated: false,
-      label:
-          backLabel ?? (close ? context.strings.close : context.strings.back),
-      onTap: onBack,
-    );
-    final large = ios && MediaQuery.textScalerOf(context).scale(17) > 23;
+    final label =
+        backLabel ?? (close ? context.strings.close : context.strings.back);
+    final android = Theme.of(context).platform == TargetPlatform.android;
+    final back = android
+        ? Tooltip(
+            message: label,
+            excludeFromSemantics: true,
+            child: AppPressable(
+              minSize: 48,
+              semanticLabel: label,
+              onTap: onBack,
+              borderRadius: AppRadii.brFull,
+              child: Center(
+                widthFactor: 1,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.of(context).bgPrimary,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Icon(
+                      LucideIcons.arrowLeft,
+                      size: 20,
+                      color: AppColors.of(context).labelPrimary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : GlassIconButton(
+            icon: close
+                ? CupertinoIcons.xmark
+                : ios
+                ? CupertinoIcons.back
+                : LucideIcons.chevronLeft,
+            iconSize: ios ? 22 : 20,
+            elevated: false,
+            label: label,
+            onTap: onBack,
+          );
+    // A landscape keyboard may leave only one toolbar row visible.
+    final short =
+        MediaQuery.sizeOf(context).height -
+                MediaQuery.viewInsetsOf(context).bottom <
+            240 ||
+        MediaQuery.sizeOf(context).height < 400;
+    final large = !short && MediaQuery.textScalerOf(context).scale(17) > 23;
     final heading = Semantics(
       header: true,
       child: Text(
         title,
-        maxLines: large ? 2 : 1,
+        textAlign: !large && (android || ios)
+            ? TextAlign.center
+            : TextAlign.start,
+        maxLines: large || android && !short ? 2 : 1,
         overflow: TextOverflow.ellipsis,
         style: AppTextStyles.title3.copyWith(
+          fontSize: android && !large ? 17 : null,
           color: AppColors.of(context).labelPrimary,
         ),
       ),
@@ -59,27 +101,48 @@ class WorkspaceNavBar extends StatelessWidget {
     // Keep short titles on the screen centre, even with unequal tool groups.
     // At accessibility sizes the title gets its own line below the controls.
     final Widget content;
-    if (!ios) {
+    if (large) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              back,
+              if (trailing.isNotEmpty)
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      primary: false,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: trailing,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Padding(
+            padding: EdgeInsetsDirectional.only(start: android ? 12 : 0),
+            child: heading,
+          ),
+        ],
+      );
+    } else if (!ios && !android) {
       content = Row(
         children: [
           back,
-          const SizedBox(width: 8),
+          SizedBox(width: android ? 4 : 8),
           Expanded(child: heading),
           ...trailing,
         ],
       );
-    } else if (large) {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [back, const Spacer(), ...trailing]),
-          const SizedBox(height: 4),
-          heading,
-        ],
-      );
     } else {
       content = SizedBox(
-        height: 44,
+        height: android ? (short ? 48 : 50) : 44,
         child: NavigationToolbar(
           leading: back,
           middle: heading,
@@ -91,7 +154,9 @@ class WorkspaceNavBar extends StatelessWidget {
       );
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      padding: android
+          ? const EdgeInsets.fromLTRB(12, 3, 12, 3)
+          : const EdgeInsets.fromLTRB(16, 4, 16, 4),
       child: content,
     );
   }
@@ -103,10 +168,11 @@ class WorkspaceToolbarGroup extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => GlassSurface(
-    elevated: false,
-    child: Row(mainAxisSize: MainAxisSize.min, children: children),
-  );
+  Widget build(BuildContext context) {
+    final row = Row(mainAxisSize: MainAxisSize.min, children: children);
+    if (Theme.of(context).platform == TargetPlatform.android) return row;
+    return GlassSurface(elevated: false, child: row);
+  }
 }
 
 class WorkspaceToolbarAction extends StatelessWidget {
@@ -155,7 +221,7 @@ class WorkspaceToolbarAction extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(icon, size: 19, color: color),
+                      Icon(icon, size: 20, color: color),
                       if (text != null) ...[
                         const SizedBox(width: 5),
                         Text(
@@ -201,12 +267,15 @@ class WorkspaceSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return GlassSurface(
+      radius: 24,
+      opacity: .98,
+      blur: 6,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44),
+        constraints: const BoxConstraints(minHeight: 48),
         child: Row(
           children: [
-            const SizedBox(width: 12),
-            Icon(LucideIcons.search, size: 18, color: c.labelSecondary),
+            const SizedBox(width: 16),
+            Icon(LucideIcons.search, size: 19, color: c.labelSecondary),
             const SizedBox(width: 8),
             Expanded(
               child: TextField(
@@ -264,8 +333,9 @@ class WorkspaceSegmentedControl extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return GlassSurface(
-      padding: const EdgeInsets.all(3),
+    final contrast = MediaQuery.highContrastOf(context);
+    return DecoratedBox(
+      decoration: ShapeDecoration(color: c.fill1, shape: AppRadii.surface(15)),
       child: Row(
         children: [
           for (var i = 0; i < labels.length; i++)
@@ -274,28 +344,47 @@ class WorkspaceSegmentedControl extends StatelessWidget {
                 selected: selectedIndex == i,
                 child: AppPressable(
                   semanticLabel: labels[i],
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: AppRadii.brXl,
                   onTap: () => onChanged(i),
                   child: AnimatedContainer(
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
                         : const Duration(milliseconds: 180),
-                    constraints: const BoxConstraints(minHeight: 44),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: selectedIndex == i ? c.fill2 : Colors.transparent,
-                      borderRadius: BorderRadius.circular(24),
+                    margin: const EdgeInsets.all(3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 5,
                     ),
-                    child: Text(
-                      labels[i],
-                      maxLines: 1,
-                      style: AppTextStyles.footnote.copyWith(
-                        fontWeight: selectedIndex == i
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: selectedIndex == i
-                            ? c.labelPrimary
-                            : c.labelSecondary,
+                    constraints: const BoxConstraints(minHeight: 38),
+                    alignment: Alignment.center,
+                    decoration: ShapeDecoration(
+                      color: selectedIndex == i
+                          ? c.bgPrimary
+                          : Colors.transparent,
+                      shape: AppRadii.surface(
+                        AppRadii.field,
+                        side: BorderSide(
+                          color: selectedIndex != i
+                              ? Colors.transparent
+                              : contrast
+                              ? c.labelPrimary
+                              : c.separator,
+                          width: contrast ? 1 : .7,
+                        ),
+                      ),
+                    ),
+                    child: ExcludeSemantics(
+                      child: Text(
+                        labels[i],
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.footnote.copyWith(
+                          fontWeight: selectedIndex == i
+                              ? FontWeight.w600
+                              : FontWeight.w400,
+                          color: selectedIndex == i
+                              ? c.labelPrimary
+                              : c.labelSecondary,
+                        ),
                       ),
                     ),
                   ),

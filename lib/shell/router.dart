@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../core/widgets/app_empty_state.dart';
 import '../core/widgets/plush_edge.dart';
 import '../core/widgets/workspace_reading_pane.dart';
+import '../features/activity/activity_timeline_page.dart';
 import '../features/categories/categories_page.dart';
 import '../features/chat/chat_page.dart';
 import '../features/data_tables/data_table_detail_page.dart';
@@ -16,6 +17,7 @@ import '../features/data_tables/widgets/row_detail_page.dart';
 import '../features/memory/memory_page.dart';
 import '../features/reports/report_detail_page.dart';
 import '../features/reports/reports_page.dart';
+import '../features/routines/routines_page.dart';
 import '../features/settings/model_accounts_page.dart';
 import 'membership_sheet_page.dart';
 import '../features/settings/appearance_page.dart';
@@ -35,6 +37,7 @@ import '../app/apple_distribution.dart';
 import 'workspace_shell.dart';
 import 'home_skin_frame.dart';
 import 'startup_update_notice.dart';
+import 'voice_shortcut_host.dart';
 
 /// Null preserves GoRouter's platform-provided initial location.
 final initialAppLocationProvider = Provider<String?>((ref) => null);
@@ -81,18 +84,31 @@ class _WorkspaceEntry {
             uri.queryParameters.containsKey('todayEntry'));
   }
 
+  bool _reviewEntry(String location) {
+    final uri = Uri.tryParse(location);
+    return uri != null &&
+        uri.path == AppRoutes.reports &&
+        uri.queryParameters.containsKey('reviewMonth') &&
+        uri.queryParameters.containsKey('notice');
+  }
+
+  bool _transientEntry(String location) =>
+      _taskEntry(location) || _reviewEntry(location);
+
   Object? currentPage() => router.routerDelegate.currentConfiguration.isEmpty
       ? null
       : router.state.pageKey;
 
-  bool preservesPage(String location, Object? page) =>
-      _taskEntry(location) &&
-      (currentPage() != page ||
-          page == null ||
-          router.state.uri.path != AppRoutes.todos);
+  bool preservesPage(String location, Object? page) {
+    if (!_transientEntry(location)) return false;
+    final targetPath = Uri.tryParse(location)?.path;
+    return currentPage() != page ||
+        page == null ||
+        router.state.uri.path != targetPath;
+  }
 
   void open(String location) {
-    if (!_taskEntry(location)) {
+    if (!_transientEntry(location)) {
       _pending = null;
       router.go(location);
       return;
@@ -111,7 +127,8 @@ class _WorkspaceEntry {
         open(target);
         return;
       }
-      if (router.state.uri.path == AppRoutes.todos) {
+      final targetPath = Uri.tryParse(target)?.path;
+      if (router.state.uri.path == targetPath) {
         router.pushReplacement<void>(target);
       } else {
         router.push<void>(target);
@@ -134,7 +151,9 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
       builder: (context, state, child) => PlushEdgeScope(
         quietInwardEdges: state.uri.path == AppRoutes.home,
         child: HomeSkinFrame(
-          child: StartupUpdateNotice(child: WorkspaceShell(child: child)),
+          child: VoiceShortcutHost(
+            child: StartupUpdateNotice(child: WorkspaceShell(child: child)),
+          ),
         ),
       ),
       routes: [
@@ -154,6 +173,21 @@ GoRouter createAppRouter({String? initialLocation}) => GoRouter(
             key: state.pageKey,
             categoryId: state.uri.queryParameters['categoryId'],
           ),
+        ),
+        GoRoute(
+          name: AppRouteNames.activityTimeline,
+          path: AppRoutes.activityTimeline,
+          builder: (context, state) => ActivityTimelinePage(
+            key: state.pageKey,
+            initialUnit: state.uri.queryParameters['unit'],
+            initialDate: state.uri.queryParameters['date'],
+            initialCategoryId: state.uri.queryParameters['categoryId'],
+          ),
+        ),
+        GoRoute(
+          name: AppRouteNames.routines,
+          path: AppRoutes.routines,
+          builder: (context, state) => const RoutinesPage(),
         ),
         GoRoute(
           name: AppRouteNames.categories,

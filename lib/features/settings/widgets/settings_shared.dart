@@ -16,6 +16,7 @@ import '../../../app/providers.dart';
 import '../../../domain/models/models.dart';
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
+import '../../../theme/app_radii.dart';
 import '../../../theme/app_text_styles.dart';
 import 'settings_row.dart';
 
@@ -51,7 +52,7 @@ class SettingsSectionTitle extends StatelessWidget {
   const SettingsSectionTitle({
     super.key,
     required this.label,
-    this.topGap = 14,
+    this.topGap = 18,
   });
 
   final String label;
@@ -61,7 +62,7 @@ class SettingsSectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final ios = Theme.of(context).platform == TargetPlatform.iOS;
-    final side = AppSpacing.pageHorizontal + (ios ? 14 : 0);
+    final side = AppSpacing.pageHorizontal + (ios ? 14 : 6);
     return Semantics(
       header: true,
       child: Padding(
@@ -69,15 +70,14 @@ class SettingsSectionTitle extends StatelessWidget {
           side,
           topGap,
           side,
-          ios ? 6 : AppSpacing.xxs,
+          ios ? 6 : AppSpacing.xs,
         ),
         child: Text(
           label,
-          style: (ios ? AppTextStyles.footnote : AppTextStyles.caption)
-              .copyWith(
-                color: c.labelSecondary,
-                fontWeight: ios ? FontWeight.w500 : FontWeight.w600,
-              ),
+          style: AppTextStyles.footnote.copyWith(
+            color: c.labelSecondary,
+            fontWeight: ios ? FontWeight.w500 : FontWeight.w600,
+          ),
         ),
       ),
     );
@@ -96,7 +96,7 @@ class SettingsGroupCard extends StatelessWidget {
 
   final List<Widget> children;
 
-  /// Continuous settings rows share the page surface in the compact layout.
+  /// Compact rows align separators with the title after the leading icon.
   final bool flat;
 
   final double dividerIndent;
@@ -108,7 +108,6 @@ class SettingsGroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final ios = Theme.of(context).platform == TargetPlatform.iOS;
-    final plain = flat && !ios;
     return Container(
       margin: EdgeInsets.fromLTRB(
         AppSpacing.pageHorizontal,
@@ -116,35 +115,35 @@ class SettingsGroupCard extends StatelessWidget {
         AppSpacing.pageHorizontal,
         ios ? 6 : 0,
       ),
-      decoration: plain
-          ? null
-          : ShapeDecoration(
-              color: c.bgPrimary,
-              shape: RoundedSuperellipseBorder(
-                borderRadius: BorderRadius.circular(ios ? 16 : 12),
-              ),
-            ),
-      clipBehavior: plain ? Clip.none : Clip.antiAlias,
+      decoration: ShapeDecoration(
+        color: c.fill1,
+        shape: AppRadii.surface(
+          20,
+          side: MediaQuery.highContrastOf(context)
+              ? BorderSide(color: c.labelSecondary)
+              : BorderSide.none,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < children.length; i++) ...[
-            if (!plain && i > 0)
+            if (i > 0)
               Container(
                 margin: EdgeInsetsDirectional.only(
-                  start: ios && flat ? 44 : dividerIndent,
+                  start: flat ? 44 : dividerIndent,
+                  end: 14,
                 ),
-                height: ios ? 1 / MediaQuery.devicePixelRatioOf(context) : 0.5,
+                height: 1 / MediaQuery.devicePixelRatioOf(context),
                 color: c.separator,
               ),
             children[i],
           ],
-          if (plain && footer == null)
-            Container(height: 0.5, color: c.separator),
           if (footer != null) ...[
             Container(height: 0.5, color: c.separator),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               child: Align(alignment: Alignment.centerLeft, child: footer!),
             ),
           ],
@@ -268,7 +267,7 @@ class SheetOptionRow extends StatelessWidget {
         onLongPress: locked ? null : onLongPress,
         behavior: HitTestBehavior.opaque,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 48),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Row(
             children: [

@@ -1,6 +1,8 @@
+import AppIntents
 import CryptoKit
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -10,16 +12,30 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    UNUserNotificationCenter.current().delegate = self as UNUserNotificationCenterDelegate
+    if #available(iOS 17.0, *) {
+      ToWorkAppShortcuts.updateAppShortcutParameters()
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkTimeZone") {
+      FlutterMethodChannel(name: "towork/time-zone", binaryMessenger: registrar.messenger())
+        .setMethodCallHandler { call, result in
+          guard call.method == "current" else { result(FlutterMethodNotImplemented); return }
+          result(TimeZone.autoupdatingCurrent.identifier)
+        }
+    }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkDocumentExport") {
       documentExport.bind(to: registrar.messenger())
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkTodayWidgetEntry") {
       WidgetOpenTodayBridge.bind(to: registrar.messenger())
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkVoiceShortcutEntry") {
+      VoiceCaptureBridge.bind(to: registrar.messenger())
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ToWorkSpeechAssets") {
       FlutterMethodChannel(name: "towork/assets", binaryMessenger: registrar.messenger())

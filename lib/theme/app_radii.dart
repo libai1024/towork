@@ -12,12 +12,26 @@ class AppRadii {
   static const double xxl = 16;
   static const double full = 999;
 
+  // One continuous edge per group, with the smaller shape for nested controls.
+  static const double field = 12;
+  static const double panel = 18;
+  static const double sheet = 24;
+
+  static RoundedSuperellipseBorder surface(
+    double radius, {
+    BorderSide side = BorderSide.none,
+  }) => RoundedSuperellipseBorder(
+    borderRadius: BorderRadius.circular(radius),
+    side: side,
+  );
+
   static BorderRadius get brXs => BorderRadius.circular(xs);
   static BorderRadius get brSm => BorderRadius.circular(sm);
   static BorderRadius get brMd => BorderRadius.circular(md);
   static BorderRadius get brLg => BorderRadius.circular(lg);
   static BorderRadius get brXl => BorderRadius.circular(xl);
   static BorderRadius get brXxl => BorderRadius.circular(xxl);
+  static BorderRadius get brPanel => BorderRadius.circular(panel);
   static BorderRadius get brFull => BorderRadius.circular(full);
 
   /// 底部弹层顶部圆角（r-2xl）

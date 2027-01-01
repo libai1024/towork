@@ -1,5 +1,3 @@
-import 'dart:ui' show Color;
-
 enum ReportType { weekly, monthly, custom }
 
 enum ReportStatus { generating, ready, failed }
@@ -11,12 +9,12 @@ class ReportCategoryRef {
   const ReportCategoryRef({
     required this.id,
     required this.name,
-    required this.color,
-  });
+    required this.colorValue,
+  }) : assert(colorValue >= 0 && colorValue <= 0xFFFFFFFF);
 
   final String id;
   final String name;
-  final Color color;
+  final int colorValue;
 }
 
 /// 大数字卡片结构化数据（06-reports.md §8.2）。

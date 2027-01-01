@@ -5,12 +5,14 @@ import 'package:flutter/services.dart';
 
 import '../../domain/assist/quick_assist.dart';
 import '../../domain/text_limits.dart';
+import '../../domain/voice_shortcuts/voice_shortcut.dart';
 
 /// 与 Android 侧 `AssistBridge` 对接的唯一通道。
 ///
 /// 其他平台没有快捷面板：所有查询返回「没有」，不发起任何通道调用，
 /// 因此纯 Dart 测试和桌面端不需要注册处理器。
-class AssistChannel implements AssistHost, AssistEntries, EnginePeers {
+class AssistChannel
+    implements AssistHost, AssistEntries, EnginePeers, AssistLaunchReceipt {
   AssistChannel({
     this._channel = const MethodChannel('towork/assist'),
     bool? supported,
@@ -46,13 +48,38 @@ class AssistChannel implements AssistHost, AssistEntries, EnginePeers {
     final name = raw['source'];
     final text = raw['text'];
     final trimmed = text is String ? text.trim() : '';
+    final rawId = raw['requestId'];
+    final requestId = rawId is String && rawId.trim().isNotEmpty
+        ? rawId.trim()
+        : null;
+    final source = AssistSource.values.firstWhere(
+      (source) => source.name == name,
+      orElse: () => AssistSource.app,
+    );
+    final prefillOnly =
+        source == AssistSource.share ||
+        source == AssistSource.selection ||
+        trimmed.isNotEmpty;
+    final asksCapture =
+        source == AssistSource.captureWidget || raw['quickCapture'] == true;
+    final capture =
+        !prefillOnly &&
+        asksCapture &&
+        (source == AssistSource.captureWidget ||
+            source == AssistSource.tile ||
+            source == AssistSource.shortcut) &&
+        VoiceShortcutRequest.isValidRequestId(requestId);
     return AssistLaunch(
-      source: AssistSource.values.firstWhere(
-        (source) => source.name == name,
-        orElse: () => AssistSource.app,
-      ),
+      source: source,
       text: prefixWithinCodeUnits(trimmed, AssistLaunch.maxText),
-      voice: raw['voice'] == true,
+      voice:
+          !prefillOnly &&
+          raw['voice'] == true &&
+          raw['consumed'] != true &&
+          (!asksCapture || capture),
+      quickCapture: capture,
+      requestId: requestId,
+      alreadyConsumed: raw['consumed'] == true,
     );
   }
 
@@ -75,6 +102,13 @@ class AssistChannel implements AssistHost, AssistEntries, EnginePeers {
         'location': handoff.location,
         'keepPanel': keepPanel,
       });
+
+  @override
+  Future<void> acknowledgeLaunch(String requestId) async {
+    final trimmed = requestId.trim();
+    if (trimmed.isEmpty) return;
+    await _invoke<void>('acknowledgeLaunch', {'requestId': trimmed});
+  }
 
   @override
   Future<AssistEntryStatus> status() async {

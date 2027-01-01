@@ -185,7 +185,9 @@ class _RecurrenceActionSheetState extends State<RecurrenceActionSheet> {
               const SizedBox(height: 12),
               for (final (index, option) in proposal.choices.indexed) ...[
                 AppButton(
+                  maxLabelLines: null,
                   label: option.label,
+                  selected: index == _selected,
                   expand: true,
                   type: index == _selected
                       ? AppButtonType.primary
@@ -232,6 +234,7 @@ class _RecurrenceActionSheetState extends State<RecurrenceActionSheet> {
                 _ChangeRow(change: item),
               if (choice.changes.length > 3)
                 AppButton(
+                  maxLabelLines: null,
                   label: _showAll
                       ? context.strings.collapseRecords
                       : context.strings.viewAllRecords(choice.changes.length),
@@ -252,6 +255,7 @@ class _RecurrenceActionSheetState extends State<RecurrenceActionSheet> {
               ],
               const SizedBox(height: 16),
               AppButton(
+                maxLabelLines: null,
                 label: proposal.deleting
                     ? context.strings.confirmDeletion
                     : context.strings.confirmChanges,
@@ -265,6 +269,7 @@ class _RecurrenceActionSheetState extends State<RecurrenceActionSheet> {
               ),
               const SizedBox(height: 8),
               AppButton(
+                maxLabelLines: null,
                 label: context.strings.cancel,
                 type: AppButtonType.secondary,
                 expand: true,

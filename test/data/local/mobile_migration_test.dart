@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:towork/data/local/report_store.dart';
+import 'package:towork/domain/reports/report_documents.dart';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
@@ -40,24 +44,144 @@ void main() {
   String fixture(String name) =>
       File('test/fixtures/local/$name.sql').readAsStringSync();
 
-  test('retained schema 13 fixture matches a freshly initialized database', () async {
+  test('retained latest fixture matches a freshly initialized database', () async {
     final db = open();
     const query =
         "SELECT type, name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY type, name";
     final fresh = await db.customSelect(query).get();
     final archived = sqlite.sqlite3.openInMemory();
     addTearDown(archived.close);
-    archived.execute(fixture('schema_v13'));
+    archived.execute(fixture('schema_v${db.schemaVersion}'));
     expect(
       archived.select(query).map((r) => Map.of(r)).toList(),
       fresh.map((r) => r.data).toList(),
     );
     expect(
       db.schemaVersion,
-      13,
+      19,
       reason: 'Keep this archive for the next real migration and add its successor.',
     );
   });
+
+  void seed13({bool interrupt = false}) {
+    final raw = sqlite.sqlite3.open(file.path);
+    raw.execute(fixture('schema_v13'));
+    raw.execute('PRAGMA user_version = 13');
+    final start = DateTime.utc(2026, 11, 30, 16).microsecondsSinceEpoch;
+    for (final (i, id) in ['old-month', 'shared-month', 'week'].indexed) {
+      final monthly = i != 2;
+      final metrics = ReportMetrics(
+        created: i + 2,
+        completed: i + 1,
+        cancelledInWindow: 0,
+        openAtEnd: 1,
+        overdueAtEnd: 1,
+        completion: ReportRate(
+          numerator: i + 1,
+          denominator: i + 2,
+          label: '旧口径',
+        ),
+        byCategory: const [],
+        dataRowsTotal: 0,
+        dataRowsCreated: 0,
+        nickname: '保留原称呼',
+      );
+      final doc = ReportDocument(
+        id: id,
+        kind: monthly ? ReportPeriodKind.monthly : ReportPeriodKind.weekly,
+        startAt: start,
+        endAt: start + Duration(days: monthly ? 31 : 7).inMicroseconds,
+        timezone: 'Asia/Shanghai',
+        metrics: metrics,
+        status: ReportDocumentStatus.summaryReady,
+        snapshotId: '',
+        createdAt: 1,
+        updatedAt: i + 1,
+      );
+      raw.execute('INSERT INTO local_reports VALUES(?,?,?,?,?,?,?,?,?,?,?)', [
+        id,
+        doc.kind.name,
+        start,
+        doc.endAt,
+        doc.timezone,
+        jsonEncode(doc.snapshotJson()),
+        doc.status.name,
+        '旧总结 $id',
+        null,
+        1,
+        i + 1,
+      ]);
+    }
+    if (interrupt) {
+      raw.execute(
+        "CREATE TRIGGER interrupted BEFORE UPDATE ON local_reports BEGIN SELECT RAISE(ABORT, 'fixture'); END",
+      );
+    }
+    raw.close();
+  }
+
+  test('two v13 readers preserve every link, summary and metric with a stable current period', () async {
+    seed13();
+    final dbs = [open(), open()];
+    await Future.wait(
+      dbs.map((db) async {
+        final docs = await SqliteReportStore(db).list();
+        expect(docs, hasLength(3));
+        for (final (i, id) in ['old-month', 'shared-month', 'week'].indexed) {
+          final report = (await SqliteReportStore(db).read(id))!;
+          expect(report.metrics.completed, i + 1);
+          expect(report.metrics.metricsVersion, 1);
+          expect(report.summary, '旧总结 $id');
+          expect(report.summaryHash, report.metricsHash);
+          expect(report.summaryStale, isFalse);
+          expect(report.isDraft, isFalse);
+          expect(
+            ReportDocument.fromJson(report.toJson()).toJson(),
+            report.toJson(),
+          );
+        }
+        final mapped = await db.select(db.reportPeriods).get();
+        expect(
+          mapped.map((r) => r.reportId),
+          unorderedEquals(['shared-month', 'week']),
+        );
+        final cols = await db
+            .customSelect('PRAGMA table_info(local_reports)')
+            .get();
+        final reference = sqlite.sqlite3.openInMemory();
+        reference.execute(fixture('schema_v14'));
+        expect(
+          cols.map((r) => r.data).toList(),
+          reference
+              .select('PRAGMA table_info(local_reports)')
+              .map((r) => Map.of(r))
+              .toList(),
+        );
+        reference.close();
+      }),
+    );
+  });
+
+  test(
+    'v13 interrupted backfill rolls back new tables, columns and version',
+    () async {
+      seed13(interrupt: true);
+      await expectLater(
+        open().select(connections.last.localReports).get(),
+        throwsA(anything),
+      );
+      await closeAll();
+      final raw = sqlite.sqlite3.open(file.path);
+      expect(raw.select('PRAGMA user_version').single['user_version'], 13);
+      expect(raw.select('SELECT * FROM local_reports'), hasLength(3));
+      expect(raw.select('PRAGMA table_info(local_reports)'), hasLength(11));
+      expect(raw.select('PRAGMA table_info(report_periods)'), isEmpty);
+      raw.execute('DROP TRIGGER interrupted');
+      raw.close();
+      final retry = open();
+      expect(await retry.select(retry.reportPeriods).get(), hasLength(2));
+    },
+  );
 
   test('two cold connections migrate version 12, retry once and reopen after a failed commit', () async {
     final raw = sqlite.sqlite3.open(file.path);
@@ -87,7 +211,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        13,
+        db.schemaVersion,
       );
       expect(
         (await db.select(db.providerAccounts).getSingle()).credentialRef,

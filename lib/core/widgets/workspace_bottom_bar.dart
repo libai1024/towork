@@ -14,6 +14,7 @@ class WorkspaceBottomBar extends StatelessWidget {
     required this.searchController,
     required this.onSearchChanged,
     required this.onClear,
+    this.extraAction,
     this.onAdd,
     this.addLabel,
     this.hint,
@@ -23,6 +24,7 @@ class WorkspaceBottomBar extends StatelessWidget {
   final TextEditingController searchController;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onClear;
+  final Widget? extraAction;
   final VoidCallback? onAdd;
   final String? addLabel;
   final String? hint;
@@ -43,6 +45,7 @@ class WorkspaceBottomBar extends StatelessWidget {
               onClear: onClear,
             ),
           ),
+          if (extraAction != null) ...[const SizedBox(width: 10), extraAction!],
           if (onAdd != null) ...[
             const SizedBox(width: 10),
             WorkspaceAddButton(

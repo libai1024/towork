@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/widgets/app_pressable.dart';
 import '../../../core/widgets/plush_edge.dart';
@@ -38,7 +39,8 @@ class ChatComposerButton extends StatelessWidget {
         (singleRow && (!felt || filled)) ||
         ((white || surf != null) && !filled);
     final color = switch ((filled, surf)) {
-      (true, _) => surf?.action ?? c.labelPrimary,
+      (true, _) =>
+        surf?.action ?? (icon == LucideIcons.arrowUp ? c.accent : c.brand),
       (false, final palette?) => palette.disc,
       _ when felt => Colors.transparent,
       _ when white => c.bgTertiary,
@@ -74,7 +76,10 @@ class ChatComposerButton extends StatelessWidget {
                   icon,
                   size: disc ? 20 : 22,
                   color: filled
-                      ? surf?.onAction ?? c.bgPrimary
+                      ? surf?.onAction ??
+                            (icon == LucideIcons.arrowUp
+                                ? c.onAccent
+                                : c.onBrand)
                       : surf?.ink ?? c.labelPrimary,
                 ),
               ),

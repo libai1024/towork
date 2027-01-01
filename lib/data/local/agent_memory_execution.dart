@@ -6,13 +6,13 @@ extension _AgentMemoryExecution on SqliteAgentToolExecutor {
     Map<String, Object?> args,
     AgentRun run,
   ) async {
-    final memory = SqliteMemoryPersistence(db);
+    final memory = SqliteMemoryPersistence(db, clock: _clock);
     // The caller owns the proposal transaction. The privacy check and write
     // share its SQLite snapshot; a peer write cannot race a stale commit.
     if (name != 'memory_search') {
       final current = await memory.agentWriteEpoch();
       if (current == null) return MemoryAgentTools.pausedResult();
-      if (current != run.memoryWriteEpoch) {
+      if (run.memoryWriteEpoch == null || current != run.memoryWriteEpoch) {
         return MemoryAgentTools.epochResult();
       }
     }
@@ -24,7 +24,12 @@ extension _AgentMemoryExecution on SqliteAgentToolExecutor {
             content: parsed.content,
             kindId: parsed.kindId,
             source: MemoryPersistSource.ai,
+            reviewStatus: MemoryReviewStatus.pending,
+            occurredAt: parsed.occurredAt,
+            entities: parsed.entities,
             sourceMessageId: run.inputId,
+            sourceSessionId: run.sessionId,
+            expectedEpoch: run.memoryWriteEpoch,
           );
           return MemoryAgentTools.writeResult(
             memoryId: write.memoryId,
@@ -35,15 +40,13 @@ extension _AgentMemoryExecution on SqliteAgentToolExecutor {
           final parsed = MemoryAgentTools.validateSearch(args);
           final now = _clock().toUtc();
           final found = parsed.query.isEmpty
-              ? await memory.list()
+              ? await memory.list(reviewStatus: MemoryReviewStatus.confirmed)
               : await memory.search(parsed.query, limit: parsed.limit);
           return {
             'items': [
               for (final item
                   in found
-                      .where(
-                        (m) => m.expiresAt == null || m.expiresAt!.isAfter(now),
-                      )
+                      .where((m) => m.isRecallableAt(now))
                       .take(parsed.limit))
                 MemoryAgentTools.item(
                   id: item.id,
@@ -61,7 +64,15 @@ extension _AgentMemoryExecution on SqliteAgentToolExecutor {
             parsed.id,
             content: parsed.content,
             kindId: parsed.kindId,
+            occurredAt: parsed.hasOccurredAt
+                ? parsed.occurredAt
+                : keepMemoryOccurredAt,
+            entities: parsed.entities,
+            reviewStatus: MemoryReviewStatus.pending,
+            sourceMessageId: run.inputId,
+            sourceSessionId: run.sessionId,
             expectedVersion: parsed.expectedVersion,
+            expectedEpoch: run.memoryWriteEpoch,
           );
           return MemoryAgentTools.writeResult(
             memoryId: updated.id,

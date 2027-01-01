@@ -828,6 +828,8 @@ void main() {
       expect(input.cancels, isEmpty);
       input.emit(id, SpeechEventKind.finalResult, text: '来电前说完了最后一句');
       await tester.pump();
+      await tester.pump();
+      expect(find.text(strings.voiceInterruptedDraft), findsOneWidget);
       await tester.pump(const Duration(seconds: 4));
       expect(text.text, '来电前说完了最后一句');
       expect(focus.hasFocus, isFalse);
@@ -851,6 +853,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pump();
     expect(text.text, '来电前已说的话');
+    expect(find.text(strings.voiceInterruptedDraft), findsOneWidget);
     expect(input.cancels, [id]);
     text.text = '我自己改好了';
     input.emit(id, SpeechEventKind.finalResult, text: '来电前的后半句');
@@ -858,6 +861,21 @@ void main() {
     expect(text.text, '我自己改好了');
     expect(sent, isEmpty);
     noModal();
+  });
+
+  testWidgets('录音被打断且没有文字时不提示已保留', (tester) async {
+    await mount(tester);
+    final gesture = await tester.startGesture(tester.getCenter(voice));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    await gesture.cancel();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(text.text, isEmpty);
+    expect(sent, isEmpty);
+    expect(find.text(strings.recordingInterrupted), findsOneWidget);
+    expect(find.text(strings.voiceInterruptedDraft), findsNothing);
   });
 
   final denial = SpeechCapabilities(

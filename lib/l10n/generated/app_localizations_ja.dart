@@ -410,7 +410,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get thisAccountIsOutOfQuotaSelect =>
-      'このアカウントの利用枠を使い切りました。別のモデルでお試しください。';
+      'このアカウントの利用枠を使い切りました。モデルを切り替えて再試行してください。';
 
   @override
   String get theSourceImageIsUnavailableSelectIt =>
@@ -1061,7 +1061,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String scheduledPending(Object v0, Object v1) {
-    return '予約済み$v0件、予約待ち$v1件。';
+    return '登録済み$v0件、予約待ち$v1件。実際の配信はシステムが管理します。';
   }
 
   @override
@@ -1240,7 +1240,7 @@ class AppLocalizationsJa extends AppLocalizations {
       '選択範囲の繰り返し予定を更新します。それ以前の記録と完了済みタスクは保持されます。';
 
   @override
-  String get changesOnlyThisOccurrenceOtherDatesAnd => '今回のタスクだけに適用します。';
+  String get changesOnlyThisOccurrenceOtherDatesAnd => '他の日付と繰り返し設定は変わりません。';
 
   @override
   String changesAddedEditedDeleted(Object v0, Object v1, Object v2) {
@@ -2903,7 +2903,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceInputFailedYourTranscriptIsSaved =>
-      '音声入力で問題が発生しました。認識済みのテキストは保持されています';
+      '音声入力に失敗しました。文字は下書きに残っています。';
 
   @override
   String get taskUndone => 'このタスクの操作を取り消しました';
@@ -3943,6 +3943,35 @@ class AppLocalizationsJa extends AppLocalizations {
   String get closeMembership => 'プラン画面を閉じる';
 
   @override
+  String membershipMoreCredits(String name, String amount) {
+    return '$name より毎月 $amount ポイント多く利用可能';
+  }
+
+  @override
+  String membershipFewerCredits(String name, String amount) {
+    return '$name より毎月 $amount ポイント少なくなります';
+  }
+
+  @override
+  String get membershipSessionNotice => '今回のセッションのみ有効です。料金は発生しません。';
+
+  @override
+  String categoryPendingCount(int count) {
+    return '未完了 $count 件';
+  }
+
+  @override
+  String get categoryWithChildren => 'サブカテゴリを含む';
+
+  @override
+  String get membershipChoosePlan => 'プランを選択';
+
+  @override
+  String membershipAnnualSaving(int amount) {
+    return '年間 ¥$amount お得';
+  }
+
+  @override
   String get currentPlan => '現在のプラン';
 
   @override
@@ -4163,7 +4192,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get theAiRemembersInformationYouMentionThat =>
-      'AIは今後も役立つ情報を会話から記憶します。';
+      'AI が抽出したメモリは受信箱に入ります。確認すると検索や会話で使えます。';
 
   @override
   String get longTermPreferences => '長期的な好み';
@@ -4224,8 +4253,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get clearAllMemoriesShowclearallconfirm => 'すべてのメモリを消去しますか？';
 
   @override
-  String deletesAllMemoriesIncludingAiExtractedAnd(Object v0) {
-    return 'AIが抽出したものと手動で追加したものを含むメモリ$v0件を削除します。この操作は取り消せません。';
+  String deletesAllMemoriesIncludingAiExtractedAnd(int v0) {
+    return 'AI が抽出したものと手動で追加したものを含む、全 $v0 件のメモリを削除します。元に戻せません。';
   }
 
   @override
@@ -4299,9 +4328,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get aggregatingData => 'データを集計';
-
-  @override
-  String get openingSavedReport => '作成時のデータで保存済みのレポートを開きました';
 
   @override
   String get generateSummary => 'まとめを生成';
@@ -4652,7 +4678,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get reportSummaryDisclosure =>
-      '生成時に、今期と前期の集計値と関連するカテゴリ名を現在のモデルに送信します。タスクの本文は送信しません。';
+      '今期と前期の集計値と関連するカテゴリ名を現在のモデルに送信します。タスクと記録の本文は含みません。利用枠を消費する場合があります。';
 
   @override
   String get retrySummary => 'まとめを再生成';
@@ -5235,7 +5261,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get plainJsonExportNotice =>
-      '閲覧用の暗号化されていない JSON ファイルです。モデル設定、会話の本文、添付ファイルは含まれません。アプリの復元には使えません。';
+      '暗号化されていない JSON です。復元には使えません。モデル設定、会話本文、添付ファイルは含みません。';
 
   @override
   String get exportTasksAndCategories => 'タスク、ステップ、カテゴリ';
@@ -5957,7 +5983,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get changePeriod => '集計期間を切り替え';
 
   @override
-  String get trendsAppearAfterTwoWeeksOfActivity => '2週間分の記録が集まると推移を表示します。';
+  String get trendsAppearAfterTwoWeeksOfActivity => '2 週間分の記録がそろうと傾向を表示します。';
 
   @override
   String thisWeekCreatedCompleted(Object v0, Object v1) {
@@ -5971,14 +5997,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String trendCompletion(Object v0, Object v1, Object v2) {
-    return '完了率 $v0%（$v1/$v2）';
+    return '期限到来分の完了率 $v0%（$v1/$v2）';
   }
 
   @override
-  String get trendCompletionBasis => '完了数 ÷（完了数 + 期末の未完了数）';
+  String get trendCompletionBasis =>
+      '期間中に期限を迎えたタスクのうち、期末までに完了した割合です。期末前に取り消したものは除きます。';
 
   @override
-  String get trendNoRate => '今期は完了率の対象となるタスクがありません';
+  String get trendNoRate => '期限到来分の完了率 — 対象のタスクなし';
 
   @override
   String get trendNoPrevious => '前期は比較対象がありません';
@@ -6212,5 +6239,1407 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String viewChatGeneratedBy(String model) {
     return '元のチャットを表示（$modelで生成）';
+  }
+
+  @override
+  String get localErrorLog => 'ローカルエラーログ';
+
+  @override
+  String get localErrorLogScopeNotice =>
+      'ログは端末内にのみ保存され、自動送信やバックアップの対象外です。時刻、バージョン、起動元、エラーの種類と匿名化したスタックのみを記録します。キー、エラー本文、パス、録音、文字起こし、タスク、メモリは含みません。';
+
+  @override
+  String localErrorLogSummary(int count, String usedKb, String limitKb) {
+    return '$count 件、$usedKb / $limitKb KB';
+  }
+
+  @override
+  String get localErrorLogEmpty => 'ローカルエラー記録はありません。';
+
+  @override
+  String get localErrorLogLoadFailed => 'ローカルエラーログを読み込めませんでした。もう一度お試しください。';
+
+  @override
+  String get localErrorLogDegradedNotice =>
+      'ストレージエラーのため記録を停止しました。保存済みのログは表示、書き出しができます。';
+
+  @override
+  String get localErrorLogExport => 'ログをエクスポート';
+
+  @override
+  String get localErrorLogClear => 'ログを消去';
+
+  @override
+  String get localErrorLogClearTitle => 'ローカルエラーログを消去しますか？';
+
+  @override
+  String get localErrorLogClearMessage => 'この端末に保存されているすべてのエラー記録が削除され、元に戻せません。';
+
+  @override
+  String get localErrorLogCleared => 'ローカルエラーログを消去しました';
+
+  @override
+  String get localErrorLogClearFailed => 'ローカルエラーログの消去に失敗しました。もう一度お試しください';
+
+  @override
+  String get localErrorLogEntryMain => 'メインアプリ';
+
+  @override
+  String get localErrorLogEntryQuickAssist => 'クイック質問';
+
+  @override
+  String get localErrorLogSourceFramework => 'フレームワーク';
+
+  @override
+  String get localErrorLogSourceAsync => '非同期';
+
+  @override
+  String get localErrorLogSourceStartup => '起動時';
+
+  @override
+  String get localErrorLogRetry => '再試行';
+
+  @override
+  String get reportDeviceTimezone => '新しいレポートには端末のタイムゾーンを使います。';
+
+  @override
+  String get reportTimezoneUnavailable => '端末のタイムゾーンを確認し、もう一度お試しください。';
+
+  @override
+  String get reportDueRate => '期限到来分の完了率';
+
+  @override
+  String get reportCarried => '期末の繰越';
+
+  @override
+  String get reportLegacyBasis => '旧集計 v1';
+
+  @override
+  String reportMissingHistory(int count) {
+    return '取消日時が不明な $count 件は取消済みとして集計しています。';
+  }
+
+  @override
+  String get reportDifferentBasis => '集計方法が異なるため比較できません。';
+
+  @override
+  String reportRateChange(String change, int previous) {
+    return '$change ポイント（前期 $previous%）';
+  }
+
+  @override
+  String reportCountChange(String change, int previous) {
+    return '$change 件（前期 $previous 件）';
+  }
+
+  @override
+  String reportRateLine(String name, String value, String fraction) {
+    return '- $name $value（$fraction）';
+  }
+
+  @override
+  String reportEndCounts(int open, int carried) {
+    return '- 期末の未完了 $open 件、うち繰越 $carried 件';
+  }
+
+  @override
+  String get reportNewTaskBasis => '繰り返しタスクは期限日で集計します。';
+
+  @override
+  String get reportCarryBasis => '期限を過ぎて期末も未完了のタスク';
+
+  @override
+  String reportOverview(
+    String title,
+    String range,
+    String status,
+    String rate,
+    int done,
+    int created,
+    String carry,
+    int count,
+  ) {
+    return '$title、$range、$status、$rate、完了 $done 件、新規 $created 件、$carry $count 件';
+  }
+
+  @override
+  String get voiceInputFailedRetry => '音声入力に失敗しました。もう一度お試しください。';
+
+  @override
+  String get reportNoRate => '比較できる完了率がありません';
+
+  @override
+  String get voiceInterruptedDraft => '録音が中断されました。文字は入力欄に残っています。';
+
+  @override
+  String get reportChooseMonth => '月を選択';
+
+  @override
+  String reportChooseYear(int year) {
+    return '$year年';
+  }
+
+  @override
+  String get reportPreviousYear => '前年';
+
+  @override
+  String get reportNextYear => '翌年';
+
+  @override
+  String get reportFinalized => '確定済み';
+
+  @override
+  String get reportDraftState => '集計中';
+
+  @override
+  String reportRevisionNumber(int revision) {
+    return '第$revision版';
+  }
+
+  @override
+  String get reportRevise => '新版を作成';
+
+  @override
+  String get reportReviseQuestion => '新しい版を作成しますか？';
+
+  @override
+  String get reportRevisionNotice =>
+      '最新のデータで再集計します。旧版は引き続き閲覧できます。AI によるまとめは別途生成します。';
+
+  @override
+  String get reportVersionHistory => '版を切り替え';
+
+  @override
+  String get reportSummaryStale => '以前のまとめ';
+
+  @override
+  String get reportSummaryStaleBody => '更新前の集計に基づく要約です。最新のデータで再作成できます。';
+
+  @override
+  String get reportCurrentVersion => '最新版';
+
+  @override
+  String get reportOldVersion => '旧版';
+
+  @override
+  String get reportWeekBreakdown => '週別集計';
+
+  @override
+  String reportWeekFigures(int created, int done) {
+    return '追加 $created 件、完了 $done 件';
+  }
+
+  @override
+  String get reportMonthlyRoutines => '毎月の定例タスク';
+
+  @override
+  String get reportNoRoutines => '今月が期限の定例タスクはありません。';
+
+  @override
+  String get reportCarryList => '繰り越しタスク';
+
+  @override
+  String get reportCarryNotice => '選択したタスクだけを変更します。確定した数値は変わりません。';
+
+  @override
+  String get reportMoveDue => '延期';
+
+  @override
+  String get reportDropTask => '取りやめる';
+
+  @override
+  String get reportDropQuestion => 'このタスクを取りやめますか？';
+
+  @override
+  String reportDropNotice(String name) {
+    return '「$name」はキャンセル済みとして残ります。';
+  }
+
+  @override
+  String get reportCarryChanged => 'タスクが変更されました。更新してからやり直してください。';
+
+  @override
+  String get reportNotPending => '対応済みです';
+
+  @override
+  String get reportCarriedUpdated => 'タスクを更新しました';
+
+  @override
+  String get reportRevisionConflict => 'レポートが変更されました。更新してからやり直してください。';
+
+  @override
+  String get reportOutput => 'レポートを書き出す';
+
+  @override
+  String get reportArchiveReadOnly => 'この期間の旧アーカイブ';
+
+  @override
+  String get workspaceBackupTitle => 'バックアップと復元';
+
+  @override
+  String get workspaceBackupLoadFailed => 'バックアップの状態を読み込めませんでした。再試行してください。';
+
+  @override
+  String get workspaceBackupLastBackup => '前回のバックアップ';
+
+  @override
+  String get workspaceBackupNever => '未バックアップ';
+
+  @override
+  String get workspaceBackupReminderSwitch => 'バックアップのリマインダー';
+
+  @override
+  String get workspaceBackupReminderHint =>
+      '前回のバックアップから14日後にここでお知らせします。自動アップロードはありません。';
+
+  @override
+  String get workspaceBackupReminderDueNever =>
+      '機種変更や再インストールの前に、完全なバックアップを保存してください。';
+
+  @override
+  String workspaceBackupReminderDueDays(int days) {
+    return '前回のバックアップから$days日以上経過しました。新しいバックアップを保存してください。';
+  }
+
+  @override
+  String get workspaceBackupReminderSaveFailed =>
+      'バックアップ通知の設定を更新できませんでした。再試行してください。';
+
+  @override
+  String get workspaceBackupCreateHeading => '完全バックアップを作成';
+
+  @override
+  String get workspaceBackupBaseScopeNotice =>
+      'タスク、カテゴリ、繰り返し、表、レポート、関連する添付ファイルを含みます。';
+
+  @override
+  String get workspaceBackupIncludeChats => '会話全文と会話の添付ファイルを含める';
+
+  @override
+  String get workspaceBackupIncludeMemories => '保存済みのメモリを含める';
+
+  @override
+  String get workspaceBackupExclusionNotice =>
+      'バックアップは暗号化されません。安全に保管してください。モデルのキー、エラーログ、通知ID、実行待ちのAI提案は含みません。';
+
+  @override
+  String get workspaceBackupSystemBoundaryNotice =>
+      '機種変更には完全なバックアップをお使いください。JSONでは復元できません。システムのバックアップには一部のデータが含まれない場合があります。';
+
+  @override
+  String get workspaceBackupCreateAction => 'バックアップを作成';
+
+  @override
+  String get workspaceBackupSaved => 'バックアップを保存しました';
+
+  @override
+  String get workspaceBackupRestoreHeading => 'バックアップから復元';
+
+  @override
+  String get workspaceBackupRestoreIntro => '内容を検証してプレビューし、確認後に復元します。';
+
+  @override
+  String get workspaceBackupSelectAction => 'バックアップファイルを選択';
+
+  @override
+  String get workspaceBackupRecoveryPointHeading => '最新の自動復元ポイント';
+
+  @override
+  String get workspaceBackupRecoveryPointHint =>
+      '前回の置き換え前にこの端末に保存しました。復元前に内容を確認できます。';
+
+  @override
+  String get workspaceBackupRecoveryPointAction => 'この復元ポイントをプレビュー';
+
+  @override
+  String get workspaceBackupStagePreparingExport => 'データと添付ファイルを読み込み中…';
+
+  @override
+  String get workspaceBackupStageVerifyingExport => 'バックアップを検証中…';
+
+  @override
+  String get workspaceBackupStageSavingExport => '保存先の選択を待っています…';
+
+  @override
+  String get workspaceBackupStageSelected => 'バックアップを選択しました';
+
+  @override
+  String get workspaceBackupStageValidating => 'ファイルとレコードを検証中…';
+
+  @override
+  String get workspaceBackupStageStaging => '復元する内容を確認中…';
+
+  @override
+  String get workspaceBackupStageCommitting => 'ワークスペースを切り替え中…';
+
+  @override
+  String get workspaceBackupPreviewHeading => '復元内容の確認';
+
+  @override
+  String get workspaceBackupSourceFileLabel => 'バックアップファイル';
+
+  @override
+  String get workspaceBackupSourceRecoveryPointLabel => '端末内の自動復元ポイント';
+
+  @override
+  String get workspaceBackupUnencryptedBadge => '暗号化なし';
+
+  @override
+  String get workspaceBackupEncryptedBadge => '暗号化済み';
+
+  @override
+  String workspaceBackupMetaVersion(String appVersion, int schemaVersion) {
+    return 'アプリ $appVersion（スキーマ $schemaVersion）';
+  }
+
+  @override
+  String get workspaceBackupSourceIdentityLabel => 'バックアップのユーザー';
+
+  @override
+  String get workspaceBackupTargetIdentityLabel => '現在のユーザー';
+
+  @override
+  String workspaceBackupIdentityValue(String nickname, String userId) {
+    return '$nickname（$userId）';
+  }
+
+  @override
+  String get workspaceBackupDifferentIdentityNotice =>
+      '復元後はバックアップのユーザーに切り替わります。';
+
+  @override
+  String get workspaceBackupScopeBothIncluded => '業務データ、会話、メモリ、関連する添付ファイルを含みます';
+
+  @override
+  String get workspaceBackupScopeChatsOnly =>
+      '業務データ、会話、関連する添付ファイルを含みます。メモリは含みません。';
+
+  @override
+  String get workspaceBackupScopeMemoriesOnly =>
+      '業務データ、メモリ、関連する添付ファイルを含みます。会話は含みません。';
+
+  @override
+  String get workspaceBackupScopeCoreOnly =>
+      '業務データと関連する添付ファイルのみです。会話とメモリは含みません。';
+
+  @override
+  String workspaceBackupCountTodos(int count) {
+    return 'タスク $count';
+  }
+
+  @override
+  String workspaceBackupCountCategories(int count) {
+    return 'カテゴリ $count';
+  }
+
+  @override
+  String workspaceBackupCountSeries(int count) {
+    return '繰り返し $count';
+  }
+
+  @override
+  String workspaceBackupCountTables(int count) {
+    return 'データ表 $count';
+  }
+
+  @override
+  String workspaceBackupCountRows(int count) {
+    return 'レコード $count';
+  }
+
+  @override
+  String workspaceBackupCountReports(int count) {
+    return 'レポート $count';
+  }
+
+  @override
+  String workspaceBackupCountChats(int count) {
+    return '会話 $count';
+  }
+
+  @override
+  String workspaceBackupCountMemories(int count) {
+    return 'メモリ $count';
+  }
+
+  @override
+  String workspaceBackupCountAttachments(int count) {
+    return '添付 $count';
+  }
+
+  @override
+  String get workspaceBackupEmptyTargetNotice => '現在のワークスペースは空です。そのまま取り込めます。';
+
+  @override
+  String workspaceBackupReplaceWarning(int count) {
+    return '現在のワークスペースの$count件をすべて置き換えます。統合はできません。先にこの端末に復元ポイントを保存し、検証します。';
+  }
+
+  @override
+  String get workspaceBackupReplaceAcknowledge => 'ワークスペース全体の置き換えに同意します';
+
+  @override
+  String get workspaceBackupPostRestoreBoundary =>
+      '復元後はモデルのキーを再設定してください。未完了の会話や提案は自動実行されません。通知は端末の権限に従って再登録され、配信はシステムが管理します。';
+
+  @override
+  String get workspaceBackupConfirmImportAction => '現在のワークスペースに取り込む';
+
+  @override
+  String get workspaceBackupConfirmReplaceAction => '置き換えて復元';
+
+  @override
+  String get workspaceBackupRevalidateAction => '再度確認';
+
+  @override
+  String get workspaceBackupCompletedHeading => 'ワークスペースを復元しました';
+
+  @override
+  String workspaceBackupCompletedSummary(int count) {
+    return '$count件を復元しました。AIを使う前に「モデルと使用量」でキーを再設定してください。';
+  }
+
+  @override
+  String get workspaceBackupCompletedRecoverySaved =>
+      '元のワークスペースをこの端末の復元ポイントに保存しました。';
+
+  @override
+  String get workspaceBackupDoneAction => '完了';
+
+  @override
+  String get workspaceBackupErrUnsupportedVersion =>
+      'このバックアップのバージョンには対応していません。ToWorkを更新してください。';
+
+  @override
+  String get workspaceBackupErrSizeLimit =>
+      'サイズまたはファイル数が上限を超えました。別のバックアップを選択してください。';
+
+  @override
+  String get workspaceBackupErrInvalidPath =>
+      '無効なパスまたはリンクがあります。元のバックアップを選択してください。';
+
+  @override
+  String get workspaceBackupErrChecksum => '検証に失敗しました。破損していないバックアップを選択してください。';
+
+  @override
+  String get workspaceBackupErrMissingAttachment =>
+      '添付ファイルが不足しています。完全なバックアップを選択してください。';
+
+  @override
+  String get workspaceBackupErrInvalidReference =>
+      'レコードまたは関連付けが無効です。別のバックアップを選択してください。';
+
+  @override
+  String get workspaceBackupErrInvalidFormat =>
+      'バックアップを認識できません。完全なバックアップのZIPファイルを選択してください。';
+
+  @override
+  String get workspaceBackupErrBusy =>
+      'ワークスペースは使用中です。クイックアシストを閉じるか、処理の終了後に再試行してください。';
+
+  @override
+  String get workspaceBackupErrStorage => '読み書きに失敗しました。空き容量と権限を確認してください。';
+
+  @override
+  String get workspaceBackupErrChanged => 'ワークスペースまたはバックアップが変わりました。再度確認してください。';
+
+  @override
+  String get workspaceBackupErrUnknown =>
+      '処理に失敗しました。ワークスペースは変更されていません。再試行してください。';
+
+  @override
+  String get exportPdf => 'PDFを書き出す';
+
+  @override
+  String get exportPdfSaved => 'PDFを保存しました';
+
+  @override
+  String get pdfExportFailedTryAgain => 'PDFを書き出せませんでした。もう一度お試しください';
+
+  @override
+  String get reportSummaryOutdatedNote => '更新前の集計に基づく要約です。';
+
+  @override
+  String get reportSummaryEmpty => 'まとめなし';
+
+  @override
+  String get reportRoutineCompletedColumn => '達成';
+
+  @override
+  String get reportMetricsDigest => '集計ダイジェスト';
+
+  @override
+  String get reportCarryFailed => 'タスクを更新できませんでした。再試行してください。';
+
+  @override
+  String get workspaceBackupAlreadyRestored =>
+      'このバックアップは取り込み済みです。現在のワークスペースは変更されていません。';
+
+  @override
+  String get workspaceBackupPointUnavailable =>
+      '復元ポイントを検証できません。新しいバックアップの作成や別のファイルの選択は可能です。';
+
+  @override
+  String get workspaceBackupDueLabel => 'バックアップ推奨';
+
+  @override
+  String get workspaceBackupSettingsReplaceWarning =>
+      '現在のワークスペースと設定を置き換えます。統合はできません。先にこの端末に復元ポイントを保存し、検証します。';
+
+  @override
+  String get todoHistoryTitle => 'タスク履歴';
+
+  @override
+  String get todoHistoryEmpty => '完了またはキャンセルしたタスクはありません';
+
+  @override
+  String get todoHistoryUpdated => '履歴が変更されました。再読み込みしてください。';
+
+  @override
+  String get todoHistoryLoadFailed => 'タスク履歴を読み込めませんでした';
+
+  @override
+  String get todoHistoryAllTime => 'すべての日付';
+
+  @override
+  String get workspaceBackupIncludeCaptures => '保存済みのクイックメモの原文を含める';
+
+  @override
+  String get workspaceBackupContainsCaptures => '原文を含みます。録音と下書きは対象外です。';
+
+  @override
+  String get workspaceBackupNoCaptures => 'クイックメモの原文は含みません';
+
+  @override
+  String get recallExpired => '参照元が変更されたか、利用できません';
+
+  @override
+  String get recallReadFailed => '読み込めません。タップして再試行';
+
+  @override
+  String get recallClarify => '過去の記録を調べますか？ リマインダーの設定や記憶の保存もできます。';
+
+  @override
+  String recallDoneOn(String date) {
+    return '$dateに完了';
+  }
+
+  @override
+  String get recallConfirmed => '確認済みの記憶';
+
+  @override
+  String recallPeriod(String month, int count) {
+    return '$monthに$count件完了';
+  }
+
+  @override
+  String get recallLocal => '端末内のキーワード検索';
+
+  @override
+  String get recallEmpty => '該当する記録はありません';
+
+  @override
+  String get routineOrdinalFirst => '第1';
+
+  @override
+  String get routineOrdinalSecond => '第2';
+
+  @override
+  String get routineOrdinalThird => '第3';
+
+  @override
+  String get routineOrdinalFourth => '第4';
+
+  @override
+  String get routineOrdinalLast => '最終';
+
+  @override
+  String get routineSummaryMonthEnd => '月末';
+
+  @override
+  String get routineSummaryLastWorkday => '最終営業日';
+
+  @override
+  String routineSummaryNthWeekday(String ordinal, String weekday) {
+    return '$ordinal$weekday';
+  }
+
+  @override
+  String get quickCaptureAction => 'クイック記録';
+
+  @override
+  String get quickCaptureVoiceAction => '長押しで記録';
+
+  @override
+  String get quickCaptureSheetTitle => 'オフライン記録';
+
+  @override
+  String get quickCaptureOfflineDisclosure => '端末に保存します。モデルの利用枠は使いません。';
+
+  @override
+  String get quickCaptureListeningHint => '指を離すと記録します';
+
+  @override
+  String get quickCaptureTapToSpeak => 'タップして音声で記録';
+
+  @override
+  String get quickCaptureTextHint => '明日午後3時に会議';
+
+  @override
+  String get quickCaptureSaveAction => '記録する';
+
+  @override
+  String get quickCaptureStopAndSave => '完了して記録';
+
+  @override
+  String get quickCaptureEditDraft => '下書きにする';
+
+  @override
+  String get quickCaptureUseTextInstead => '文字入力に切り替え';
+
+  @override
+  String get quickCapturePreviewHeading => '認識中（未保存）';
+
+  @override
+  String get quickCaptureDraftPreviewHeading => '未保存の下書き';
+
+  @override
+  String get quickCaptureInterruptedDraftNotice => '録音が中断されたため、下書きに残しました。';
+
+  @override
+  String get quickCaptureSaveFailedDraftRetained =>
+      '保存できませんでした。下書きを残しました。再試行してください。';
+
+  @override
+  String get quickCaptureSavedSingle => '記録しました';
+
+  @override
+  String quickCaptureSavedCount(int count) {
+    return '$count 件を記録しました';
+  }
+
+  @override
+  String get quickCaptureUndoneNotice => '今回の記録を取り消しました';
+
+  @override
+  String get quickCaptureNeedsReview => '要整理';
+
+  @override
+  String get quickCaptureRecurringBadge => '繰り返し';
+
+  @override
+  String get quickCaptureReminderBadge => 'リマインダーあり';
+
+  @override
+  String quickCaptureClarifyPrompt(String title) {
+    return '「$title」の時刻を確認';
+  }
+
+  @override
+  String quickCaptureClarifyMorning(String time) {
+    return '午前 $time';
+  }
+
+  @override
+  String quickCaptureClarifyAfternoon(String time) {
+    return '午後 $time';
+  }
+
+  @override
+  String quickCaptureClarifyEvening(String time) {
+    return '夜 $time';
+  }
+
+  @override
+  String get quickCaptureClarifyKeepReview => '後で整理';
+
+  @override
+  String get quickCaptureEditTask => '編集';
+
+  @override
+  String get quickCaptureNewAnother => '続けて記録';
+
+  @override
+  String get quickCaptureRefineOptional => 'モデルで調整（利用枠を使う場合があります）';
+
+  @override
+  String get quickCaptureSourceHeading => 'オフライン記録から作成';
+
+  @override
+  String get quickCaptureSourceQuickAsk => 'クイック質問の音声記録';
+
+  @override
+  String get quickCaptureSourceTile => 'クイック記録タイル';
+
+  @override
+  String get quickCaptureSourceTodoVoice => 'タスク画面の長押し音声';
+
+  @override
+  String get quickCaptureSourceText => '文字のクイック記録';
+
+  @override
+  String get quickCaptureSourceSystemShortcut => 'システム音声ショートカット';
+
+  @override
+  String get quickCaptureMarkReviewed => '整理済みにする';
+
+  @override
+  String get quickCaptureRawTranscriptLabel => '原文';
+
+  @override
+  String get quickCaptureClearTranscriptAction => '元の発話を消去';
+
+  @override
+  String get quickCaptureClearTranscriptTitle => '原文を消去しますか？';
+
+  @override
+  String get quickCaptureClearTranscriptMessage => '原文は元に戻せません。タスクは残ります。';
+
+  @override
+  String get quickCaptureTranscriptCleared => '元の発話は消去されました';
+
+  @override
+  String get quickCaptureMetricsTitle => 'クイック記録の統計';
+
+  @override
+  String get quickCaptureMetricsScopeNotice => '端末内でのみ集計します。原文は含めず、送信もしません。';
+
+  @override
+  String get quickCaptureMetricsDenominatorNote =>
+      '再試行はまとめて1回と数えます。取り消し率の分母は保存できた回数です。';
+
+  @override
+  String get quickCaptureMetricsOverall => 'すべての記録入口';
+
+  @override
+  String quickCaptureMetricsFirstPass(int succeeded, int total) {
+    return '初回成功 $succeeded/$total';
+  }
+
+  @override
+  String quickCaptureMetricsUndoRate(int undone, int committed) {
+    return '取り消し $undone/$committed';
+  }
+
+  @override
+  String quickCaptureMetricsLatency(int median, int avg) {
+    return '保存時間の中央値 $median ミリ秒、平均 $avg ミリ秒';
+  }
+
+  @override
+  String get quickCaptureMetricsLatencyEmpty => '保存時間の記録はありません';
+
+  @override
+  String quickCaptureMetricsCancelledAndInterrupted(
+    int cancelled,
+    int interrupted,
+  ) {
+    return 'キャンセル $cancelled 回、システム中断 $interrupted 回';
+  }
+
+  @override
+  String get quickCaptureMetricsEmpty => 'クイック記録の集計データはまだありません。';
+
+  @override
+  String get quickCaptureFailureNoResult => '音声を認識できませんでした';
+
+  @override
+  String get quickCaptureFailurePermission => 'マイクまたは音声認識の権限がありません';
+
+  @override
+  String get quickCaptureFailureRecognizer => '認識エンジンを利用できません';
+
+  @override
+  String get quickCaptureFailureTimeout => '認識がタイムアウトしました';
+
+  @override
+  String get quickCaptureFailureTooLong => '文字数の上限を超えました';
+
+  @override
+  String get quickCaptureFailureStorage => '端末ストレージへの書き込みに失敗';
+
+  @override
+  String get quickCaptureFailureConflict => 'タスクが変更されました';
+
+  @override
+  String quickCaptureFailureCountItem(String reason, int count) {
+    return '$reason $count 回';
+  }
+
+  @override
+  String get routineModeSpecificDay => '指定日';
+
+  @override
+  String get routineModeMonthEnd => '月末';
+
+  @override
+  String get routineModeLastWorkday => '最終営業日';
+
+  @override
+  String get routineModeNthWeekday => '第何曜日';
+
+  @override
+  String get routineWorkdayFallbackNotice => '祝日情報のない年は月曜から金曜で計算します。';
+
+  @override
+  String get routineNextThreeDates => '次回から3回';
+
+  @override
+  String routineEntryCount(int count) {
+    return '毎月の定例タスク $count件';
+  }
+
+  @override
+  String get routineManageAction => '毎月の定例タスクを管理';
+
+  @override
+  String get routineNewAction => '定例タスクを作成';
+
+  @override
+  String get routineEmptyTitle => '毎月の定例タスクはありません';
+
+  @override
+  String get routineEmptyBody => '毎月のタスクが表示されます。一時停止やスキップができます。';
+
+  @override
+  String get routineUngrouped => 'グループなし';
+
+  @override
+  String get routineGroupLabel => 'グループ';
+
+  @override
+  String get routineGroupHint => '空欄ならグループなし';
+
+  @override
+  String routineNextDue(String date) {
+    return '次回 $date';
+  }
+
+  @override
+  String get routinePausedBadge => '一時停止中';
+
+  @override
+  String routinePausedUntilDate(String date) {
+    return '$dateに再開';
+  }
+
+  @override
+  String get routineRecentSixLabel => '直近6回';
+
+  @override
+  String get routinePeriodDone => '完了';
+
+  @override
+  String get routinePeriodPaused => '停止';
+
+  @override
+  String get routinePeriodSkipped => 'スキップ';
+
+  @override
+  String get routinePeriodSkippedCatchUp => '自動スキップ';
+
+  @override
+  String get routinePeriodOverdue => '期限切れ';
+
+  @override
+  String get routinePeriodUpcoming => '予定';
+
+  @override
+  String get routineCatchUpLabel => '未処理の回';
+
+  @override
+  String get routineCatchUpAll => 'すべて期限切れとして追加';
+
+  @override
+  String get routineCatchUpLatest => '直近の1回を残し、ほかはスキップ';
+
+  @override
+  String get routineCatchUpShortAll => '毎回残す';
+
+  @override
+  String get routineCatchUpShortLatest => '直近1回のみ';
+
+  @override
+  String get routineLeadDaysLabel => '事前表示日数';
+
+  @override
+  String routineLeadDaysValue(int days) {
+    return '$days日前から表示';
+  }
+
+  @override
+  String get routinePauseAction => '一時停止';
+
+  @override
+  String get routineResumeAction => '再開';
+
+  @override
+  String get routineSkipAction => '今回をスキップ';
+
+  @override
+  String get routinePolicyAction => 'グループと方針';
+
+  @override
+  String get routinePauseSheetTitle => '定例タスクを一時停止';
+
+  @override
+  String get routinePauseDisclosure => '停止中の回は非表示になり、通知と達成率の対象外です。履歴は残ります。';
+
+  @override
+  String routinePausePeriodsOption(int count) {
+    return '$count回分を停止';
+  }
+
+  @override
+  String get routinePauseIndefiniteOption => '手動で再開するまで';
+
+  @override
+  String get routinePausedToast => '一時停止しました';
+
+  @override
+  String get routineResumedToast => '再開しました';
+
+  @override
+  String routineSkippedToast(String date) {
+    return '$date をスキップしました';
+  }
+
+  @override
+  String get routinePolicySavedToast => '設定を更新しました';
+
+  @override
+  String get routineEditCurrentAction => '今回の内容を編集';
+
+  @override
+  String get routineEditFutureAction => '今回以降を編集';
+
+  @override
+  String get todoRefineTitle => 'AI 整理';
+
+  @override
+  String get todoRefineEntryValue => 'カテゴリ、ステップ、分割';
+
+  @override
+  String get todoRefineKindSplit => '分割';
+
+  @override
+  String get todoRefineDisclosure =>
+      '選択したモデルにタイトル、ID、版、期限と、必要に応じて分類一覧や既存の手順を送ります。原文は送りません。利用枠を使う場合があります。';
+
+  @override
+  String get todoRefineGenerateAction => '提案を作成';
+
+  @override
+  String get todoRefineAdoptAction => '適用';
+
+  @override
+  String todoRefineAdoptSelected(int count) {
+    return '選択した $count 件を適用';
+  }
+
+  @override
+  String todoRefineSuggestionHeading(int count) {
+    return '確認待ちの提案（$count 件）';
+  }
+
+  @override
+  String get todoRefineAppliedToast => '提案を適用しました';
+
+  @override
+  String get todoRefineRejectedNotice => '提案を破棄しました。タスクは変更されていません。';
+
+  @override
+  String get todoRefineNoActiveCategories => '先に分類を作成してください。';
+
+  @override
+  String get todoRefineConsentDenied => '送信は許可されませんでした。タスクは変更されていません。';
+
+  @override
+  String get todoRefineAccountRestricted => 'モデルを利用できません。アカウント設定を確認してください。';
+
+  @override
+  String get todoRefineStaleConflict => 'タスクが変更されました。提案を作り直してください。';
+
+  @override
+  String get todoRefineSourceUndone => '元のタスクが取り消されたか削除され、提案は無効になりました。';
+
+  @override
+  String get todoRefineDuplicateIgnored => 'この提案は処理済みです。';
+
+  @override
+  String get todoRefineInvalidSuggestion =>
+      '提案を適用できません。タスクは変更されていません。再試行してください。';
+
+  @override
+  String todoRefineTargetCount(int count) {
+    return '$count 件のタスク';
+  }
+
+  @override
+  String get voiceShortcutTitle => '音声で1件記録';
+
+  @override
+  String get voiceShortcutAndroidWidgetEntryTitle => '音声ウィジェット';
+
+  @override
+  String get voiceShortcutAndroidWidgetEntryDetail =>
+      '音声ウィジェットをタップすると録音を開始します。「今日」は一覧を開きます。';
+
+  @override
+  String get voiceShortcutIosEntryTitle => 'ショートカットとコントロールセンター';
+
+  @override
+  String get voiceShortcutIosEntryDetail =>
+      '対応端末ではショートカット、アクションボタン、コントロールセンターに音声メモを追加できます。ロック解除後、アプリで録音します。';
+
+  @override
+  String get voiceShortcutPermissionPausedNotice =>
+      '許可後にタップして録音するか、文字を入力してください。';
+
+  @override
+  String get voiceShortcutUnsupportedFallbackNotice =>
+      'ここでは録音できません。文字でオフライン保存できます。';
+
+  @override
+  String get memoryInboxTab => '受信箱';
+
+  @override
+  String memoryInboxPendingBanner(int count) {
+    return '未確認の記憶 $count 件';
+  }
+
+  @override
+  String get memoryInboxOpenAction => '確認する';
+
+  @override
+  String get memoryInboxEmpty => '確認待ちのメモリはありません';
+
+  @override
+  String get memoryInboxHint => '確認した記憶のみ検索と会話で使われます。';
+
+  @override
+  String get memoryInboxPausedNotice => '記憶は停止中です。破棄はできます。確認するには記憶を再開してください。';
+
+  @override
+  String get memoryReviewSelectAll => 'すべて選択';
+
+  @override
+  String get memoryReviewClearSelection => '選択を解除';
+
+  @override
+  String memoryReviewSelectedCount(int count) {
+    return '$count 件を選択中';
+  }
+
+  @override
+  String memoryReviewConfirmCount(int count) {
+    return '$count 件を確認';
+  }
+
+  @override
+  String memoryReviewDiscardTitle(int count) {
+    return '確認待ちのメモリ $count 件を破棄しますか？';
+  }
+
+  @override
+  String get memoryReviewDiscardWarning => 'この操作は取り消せません。元の記録は残ります。';
+
+  @override
+  String memoryReviewDiscardCount(int count) {
+    return '$count 件を破棄';
+  }
+
+  @override
+  String memoryReviewConfirmedToast(int count) {
+    return '$count 件のメモリを確認しました';
+  }
+
+  @override
+  String memoryReviewDiscardedToast(int count) {
+    return '$count 件を破棄しました';
+  }
+
+  @override
+  String memoryReviewSelectItemSemantics(String content) {
+    return '「$content」を選択';
+  }
+
+  @override
+  String get memoryOccurredAtLabel => '発生日時';
+
+  @override
+  String get memoryOccurredUnknown => '不明';
+
+  @override
+  String memoryOccurredWithValue(String date) {
+    return '発生 $date';
+  }
+
+  @override
+  String get memoryEntitiesLabel => '関連項目';
+
+  @override
+  String get memoryEntityPerson => '人物';
+
+  @override
+  String get memoryEntityProject => 'プロジェクト';
+
+  @override
+  String get memoryEntityTopic => 'トピック';
+
+  @override
+  String get memoryEntityOrganization => '組織';
+
+  @override
+  String get memoryEntityTodo => 'タスク';
+
+  @override
+  String get memoryEntityCategory => 'カテゴリ';
+
+  @override
+  String get memoryEntityTable => 'データ表';
+
+  @override
+  String get memoryEntityRecord => 'レコード';
+
+  @override
+  String get memorySourceViewMessage => '元のメッセージを見る';
+
+  @override
+  String get memorySourceViewTodo => '元のタスクを見る';
+
+  @override
+  String get memorySourceViewRecord => '元のレコードを見る';
+
+  @override
+  String get memorySourceViewUtterance => '元の発言を見る';
+
+  @override
+  String memorySourceFromTodo(String title) {
+    return 'タスク「$title」から';
+  }
+
+  @override
+  String get memorySourceUtteranceTitle => '記録時の発言';
+
+  @override
+  String get memorySourceUnavailable => '元の内容は利用できません';
+
+  @override
+  String get memoryReviewConflictHeading =>
+      '変更された記憶があります。処理せずに一覧を更新しました。選び直してください。';
+
+  @override
+  String get memoryReviewConflictEpoch => '記憶が更新されました。処理は行っていません。選び直してください。';
+
+  @override
+  String memoryReviewConflictModified(String before, String after) {
+    return '変更前「$before」→ 現在「$after」';
+  }
+
+  @override
+  String memoryReviewConflictRemoved(String before) {
+    return '「$before」は処理済みまたは削除済みです';
+  }
+
+  @override
+  String memoryReviewConflictSourceLost(String before) {
+    return '「$before」の参照元が削除されたため確認できません';
+  }
+
+  @override
+  String get monthlyReviewNotificationTitle => '先月の振り返り';
+
+  @override
+  String monthlyReviewNotificationBody(int year, int month) {
+    return '$year年$month月の達成状況を確認します。';
+  }
+
+  @override
+  String monthlyReviewCardTitle(int year, int month) {
+    return '$year年$month月の振り返り';
+  }
+
+  @override
+  String monthlyReviewCardSummary(int completed, int routines) {
+    return '先月の完了 $completed 件、今月の定例 $routines 件';
+  }
+
+  @override
+  String get monthlyReviewDismissSemantics => '今月は表示しない';
+
+  @override
+  String get monthlyReviewOpenAction => '月報を見る';
+
+  @override
+  String monthlyReviewChatSummary(int completed, int created, int carried) {
+    return '完了 $completed 件、新規 $created 件、繰越 $carried 件';
+  }
+
+  @override
+  String monthlyReviewOpenReportSemantics(int year, int month) {
+    return '$year年$month月の月報を見る';
+  }
+
+  @override
+  String get activityTimelineTitle => 'アクティビティ';
+
+  @override
+  String get activityTimelineUnitDay => '日';
+
+  @override
+  String get activityTimelineUnitWeek => '週';
+
+  @override
+  String get activityTimelineUnitMonth => '月';
+
+  @override
+  String get activityTimelinePreviousPeriod => '前の期間';
+
+  @override
+  String get activityTimelineNextPeriod => '次の期間';
+
+  @override
+  String get activityTimelineBackToCurrent => '現在へ戻る';
+
+  @override
+  String get activityTimelineChooseDate => '日付を選択';
+
+  @override
+  String activityTimelinePeriodCounts(int created, int completed) {
+    return '追加 $created  完了 $completed';
+  }
+
+  @override
+  String get activityTimelineKindCreated => '作成';
+
+  @override
+  String get activityTimelineKindCompleted => '完了';
+
+  @override
+  String get activityTimelineKindRescheduled => '期限変更';
+
+  @override
+  String get activityTimelineKindCancelled => '中止';
+
+  @override
+  String get activityTimelineUndoneBadge => '取消済み';
+
+  @override
+  String get activityTimelineAllCategories => 'すべての分類';
+
+  @override
+  String get activityTimelineSearchHint => 'タイトル、メモ、元の発言を検索';
+
+  @override
+  String get activityTimelineEmptyPeriod => 'この期間の記録はありません';
+
+  @override
+  String get activityTimelineEmptyFiltered => '一致する記録はありません';
+
+  @override
+  String get activityTimelineUpdatedNotice => '記録が更新されました。再読み込みしてください。';
+
+  @override
+  String get activityTimelineLoadFailed => '読み込めませんでした。再試行してください。';
+
+  @override
+  String activityTimelineDueLabel(String due) {
+    return '期限 $due';
+  }
+
+  @override
+  String get activityTimelineDueCleared => '期限を解除';
+
+  @override
+  String get activityTimelineViewTranscript => '元の発言';
+
+  @override
+  String get activityTimelineNoTranscript => '元の発言なし';
+
+  @override
+  String get activityTimelineTranscriptCleared => '元の発言を削除済み';
+
+  @override
+  String get activityTimelineChatSource => 'チャットから作成';
+
+  @override
+  String get activityTimelineSourceSheetTitle => '記録の元データ';
+
+  @override
+  String get activityTimelineNoTranscriptDetail => 'このタスクには元の発言がありません。';
+
+  @override
+  String get activityTimelineTranscriptClearedDetail =>
+      '元の発言は削除されました。タスク自体は残っています。';
+
+  @override
+  String get activityTimelineSourceDeletedNotice => '元のタスクは削除されています。';
+
+  @override
+  String get activityTimelineOpenTask => 'タスクの詳細を見る';
+
+  @override
+  String get activityTimelineOpenChat => '元のチャットを開く';
+
+  @override
+  String get activityTimelineClearTranscriptAction => '元の発言を削除';
+
+  @override
+  String get activityTimelineClearTranscriptConfirm =>
+      '元の発言は完全に削除されます。タスクは残ります。';
+
+  @override
+  String get activityTimelineCaptureSourceVoice => '音声記録の元の発言';
+
+  @override
+  String get activityTimelineCaptureSourceText => 'クイック記録のテキスト';
+
+  @override
+  String get activityTimelineOnThisDayTitle => 'あの日の今日';
+
+  @override
+  String get activityTimelineLastMonthToday => '先月の今日';
+
+  @override
+  String get activityTimelineLastYearToday => '去年の今日';
+
+  @override
+  String get activityTimelineDismissForever => '今後表示しない';
+
+  @override
+  String get activityTimelineExportMonthlyAction => '月間記録を書き出す';
+
+  @override
+  String get activityTimelineExportSheetTitle => '月間 Markdown の書き出し';
+
+  @override
+  String get activityTimelineExportNotice =>
+      '選択した月の記録を平文で書き出します。削除済みの記録、取り消した操作、クイック記録の原文は含まれません。';
+
+  @override
+  String activityTimelineExportConfirmMonth(String month) {
+    return '$month を書き出す';
+  }
+
+  @override
+  String activityTimelineMarkdownHeading(String month) {
+    return '月間アクティビティ記録 $month';
+  }
+
+  @override
+  String activityTimelineMarkdownRange(String range) {
+    return '対象期間: $range';
+  }
+
+  @override
+  String activityTimelineMarkdownSummary(
+    int total,
+    int created,
+    int completed,
+    int rescheduled,
+    int cancelled,
+  ) {
+    return '有効な記録: $total（作成 $created / 完了 $completed / 期限変更 $rescheduled / 中止 $cancelled）';
   }
 }

@@ -1,11 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/domain/models/models.dart';
+import 'package:towork/domain/workspace/workspace_commands.dart';
+import 'package:towork/data/local/report_snapshot_builder.dart';
+import 'package:towork/data/local/workspace_model_codec.dart';
+import 'package:towork/features/reports/report_production.dart';
 import 'package:towork/features/visualization/viz_stats.dart';
 
 Todo _todo(
   String id,
   DateTime created, {
   DateTime? done,
+  DateTime? due,
   bool cancelled = false,
 }) => Todo(
   id: id,
@@ -17,9 +22,81 @@ Todo _todo(
       ? TodoStatus.pending
       : TodoStatus.done,
   completedAt: done?.toUtc(),
+  dueAt: due?.toUtc(),
 );
 
 void main() {
+  test('the same February rows produce the same four-week trend and monthly change', () {
+    // The 28 days of February 2027 run Monday through Sunday.
+    final prior = DateTime(2027, 1, 8);
+    final start = DateTime(2027, 2);
+    final end = DateTime(2027, 3);
+    final tasks = [
+      _todo('overdue', prior, due: prior, done: start),
+      _todo('previous', prior, due: prior, done: prior),
+      _todo('now', start, due: start, done: start),
+      _todo('open', start, due: start),
+      Todo(
+        id: 'slot',
+        title: 'slot',
+        seriesId: 's',
+        createdAt: prior,
+        dueAt: start,
+        completedAt: start,
+        status: TodoStatus.done,
+      ),
+      Todo(
+        id: 'next',
+        title: 'next',
+        seriesId: 's',
+        createdAt: start,
+        dueAt: end,
+      ),
+    ];
+    final now = end.subtract(const Duration(microseconds: 1));
+    final trend = WeeklyTrend.from(tasks, 4, now: now);
+    final monthly = ReportSnapshotBuilder.build(
+      snapshot: WorkspaceSnapshot([
+        for (final t in tasks)
+          WorkspaceEntity(
+            kind: WorkspaceEntityKind.todo,
+            id: t.id,
+            version: 1,
+            data: todoWorkspaceData(t),
+            createdAt: t.createdAt,
+            updatedAt: now,
+          ),
+      ]),
+      nickname: '',
+      startAt: start.microsecondsSinceEpoch,
+      endAt: end.microsecondsSinceEpoch,
+      previousStartAt: DateTime(2027, 1).microsecondsSinceEpoch,
+      categoryIds: const [],
+    );
+    expect((monthly.created, monthly.completed, monthly.carried), (3, 3, 1));
+    expect(
+      (trend.current.created, trend.current.completed),
+      (monthly.created, monthly.completed),
+    );
+    expect(trend.rate.toJson(), monthly.completion.toJson());
+    expect(trend.previousRate.toJson(), monthly.previousCompletion!.toJson());
+    expect((trend.changePoints, monthly.changePoints), (17, 17));
+    expect(productionRateComparison(monthly), '+17 个百分点（上期 50%）');
+    expect(
+      heatmapCounts(
+        todos: tasks,
+        metric: HeatMetric.created,
+        dataRows: const [],
+        through: now,
+      )[start],
+      3,
+    );
+    expect(
+      distributionSlices(tasks, const [], days: 28, now: now).single.total,
+      3,
+    );
+  });
+
   test('the heatmap can stop at the same instant as the trend', () {
     final now = DateTime(2027, 3, 15, 8);
     final later = now.add(const Duration(minutes: 1));
@@ -83,6 +160,7 @@ void main() {
             _todo(
               'item$i',
               dayOnly(start, offset: i * 7),
+              due: dayOnly(start, offset: 7 * i),
               done: i == weeks - 1
                   ? now
                   : dayOnly(
@@ -113,10 +191,15 @@ void main() {
     final prior = dayOnly(start, offset: -28);
     final stats = WeeklyTrend.from(
       [
-        _todo('closed this period', prior, done: start),
-        _todo('closed previously', prior, done: dayOnly(start, offset: -1)),
-        _todo('carried open', prior),
-        _todo('completed today', start, done: today),
+        _todo('closed this period', prior, due: prior, done: start),
+        _todo(
+          'closed previously',
+          prior,
+          due: prior,
+          done: dayOnly(start, offset: -1),
+        ),
+        _todo('carried open', prior, due: start),
+        _todo('completed today', start, due: today, done: today),
         _todo('cancelled', prior, cancelled: true, done: start),
       ],
       4,
@@ -124,11 +207,11 @@ void main() {
     );
     expect(stats.current.created, 1);
     expect(stats.current.completed, 2);
-    expect(stats.rate.numerator, 2);
-    expect(stats.rate.denominator, 3);
-    expect(stats.rate.value, closeTo(66.666, 0.001));
+    expect(stats.rate.numerator, 1);
+    expect(stats.rate.denominator, 2);
+    expect(stats.rate.value, 50);
     expect(stats.previousRate.value, 50);
-    expect(stats.changePoints, 17);
+    expect(stats.changePoints, 0);
   });
 
   test('absent denominators stay unknown and real zero remains measurable', () {
@@ -136,7 +219,7 @@ void main() {
     final empty = WeeklyTrend.from([], 4, now: now);
     expect(empty.rate.value, isNull);
     expect(empty.changePoints, isNull);
-    final open = WeeklyTrend.from([_todo('new', now)], 4, now: now);
+    final open = WeeklyTrend.from([_todo('new', now, due: now)], 4, now: now);
     expect(open.rate.value, 0);
     expect(open.previousRate.value, isNull);
     expect(open.changePoints, isNull);

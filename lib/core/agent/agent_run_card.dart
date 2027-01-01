@@ -9,6 +9,7 @@ import '../../app/providers.dart';
 import '../widgets/app_toast.dart';
 import '../widgets/ai_component_card.dart';
 import 'agent_change_preview.dart';
+import 'agent_report_results.dart';
 import 'agent_run_summary.dart';
 import 'agent_table_results.dart';
 import 'agent_resume_button.dart';
@@ -142,7 +143,8 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
     if (turn == null) return const SizedBox.shrink();
     final controls = _controls(context, turn);
     final results = turn.undoneAt == null && turn.tableChanges.isNotEmpty;
-    return turn.run.approvalChoices.isEmpty && !results
+    final reports = reportEntriesFromTurn(turn);
+    return turn.run.approvalChoices.isEmpty && !results && reports.isEmpty
         ? controls
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,6 +156,7 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                   undone: turn.undoneAt != null,
                 ),
               if (results) AgentTableResults(changes: turn.tableChanges),
+              if (reports.isNotEmpty) AgentReportResults(entries: reports),
               controls,
             ],
           );
@@ -322,12 +325,12 @@ class _AgentRunCardState extends ConsumerState<AgentRunCard> {
                   children: [
                     for (final (index, change) in changes.indexed) ...[
                       if (index > 0)
-                        Divider(height: 12, thickness: .5, color: c.separator),
+                        Divider(height: 4, thickness: .5, color: c.separator),
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           if (waiting && changes.length > 1)
                             Checkbox(
+                              shape: const CircleBorder(),
                               key: ValueKey(
                                 'agent-select-${change['tool_call_id']}',
                               ),

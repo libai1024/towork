@@ -7,14 +7,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../app/assist_provider.dart';
+import '../app/capture/quick_capture_entry.dart';
+import '../app/voice_shortcuts/voice_shortcut_coordinator.dart';
 import '../app/navigation_requests.dart';
 import '../app/providers.dart';
 import '../app/workspace_state.dart';
-import '../core/widgets/app_button.dart';
+import '../core/capture/quick_capture_sheet.dart';
 import '../core/widgets/app_chip.dart';
 import '../core/widgets/plush_edge.dart';
 import '../core/widgets/work_mark.dart';
 import '../domain/assist/quick_assist.dart';
+import '../domain/capture/capture_models.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
 import '../features/chat/chat_actions.dart';
@@ -24,6 +27,8 @@ import '../features/chat/widgets/chat_input_bar.dart';
 import '../features/chat/widgets/chat_model_button.dart';
 import '../features/chat/widgets/chat_thread.dart';
 import '../features/quick_assist/quick_assist_sheet.dart';
+
+export 'quick_assist_startup.dart';
 
 /// 快捷面板：在别的应用上方半屏展开的一段对话。
 ///
@@ -105,6 +110,12 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
 
   void _apply(AssistLaunch launch) {
     if (!mounted || _leaving) return;
+    if (launch.quickCapture) {
+      ref
+          .read(voiceShortcutCoordinatorProvider.notifier)
+          .handleAssistLaunch(launch);
+      return;
+    }
     if (launch.text.isNotEmpty) {
       setState(() => _fromShare = true);
       _input.value = TextEditingValue(
@@ -138,6 +149,26 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
   }
 
   void _navigate(String location) => unawaited(_openApp(location: location));
+
+  void _openQuickCapture({QuickCaptureIntent? intent}) {
+    if (_leaving) return;
+    _voice.dismiss();
+    _focus.unfocus();
+    final draft = intent != null ? intent.initialText : _input.text.trim();
+    final hasText = draft.isNotEmpty;
+    unawaited(
+      showQuickCaptureSheet(
+        context,
+        source:
+            intent?.source ??
+            (hasText ? CaptureSource.textCapture : CaptureSource.quickAskVoice),
+        autoStartVoice: intent?.autoStartVoice ?? !hasText,
+        initialText: draft,
+        categoryId: intent?.categoryId,
+        requestId: intent?.requestId,
+      ),
+    );
+  }
 
   Future<bool> _sendMessage(
     String text, {
@@ -274,6 +305,13 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
     final epoch = _epoch;
     final sessionId = ref.watch(currentSessionIdProvider);
     ref.watch(sessionListProvider);
+    ref.listen<QuickCaptureEntryState>(quickCaptureEntryProvider, (_, next) {
+      if (!next.canDispatchNow || _leaving) return;
+      final claimed = ref
+          .read(quickCaptureEntryProvider.notifier)
+          .claimPending();
+      if (claimed != null && mounted) _openQuickCapture(intent: claimed);
+    });
     final generation = ref.watch(chatComposerActivityProvider);
     listenChatFeedback(ref, context);
     final session = ref
@@ -369,6 +407,12 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
               key: const ValueKey('quick-assist-new'),
             ),
           action(
+            LucideIcons.listPlus,
+            context.strings.quickCaptureAction,
+            _openQuickCapture,
+            key: const ValueKey('quick-assist-capture'),
+          ),
+          action(
             LucideIcons.externalLink,
             context.strings.openInTowork,
             _openApp,
@@ -443,55 +487,6 @@ class _QuickAssistPanelState extends ConsumerState<QuickAssistPanel> {
               ],
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// 工作区还没就绪时面板的样子。
-///
-/// 加载时保持透明，面板准备好再从底部出现。
-/// 打不开时给出重试和关闭。两种情况点空白处都能退出。
-class QuickAssistStartup extends ConsumerWidget {
-  const QuickAssistStartup({super.key, required this.retry});
-
-  /// 为空表示还在加载。
-  final VoidCallback? retry;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = AppColors.of(context);
-    final close = ref.read(assistHostProvider).close;
-    final retry = this.retry;
-    if (retry == null) {
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: close,
-        child: const SizedBox.expand(),
-      );
-    }
-    return Material(
-      type: MaterialType.transparency,
-      child: QuickAssistSheet(
-        onDismiss: close,
-        header: const SizedBox(height: 12),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  context.strings.couldntOpenTheWorkspaceYourDataIs,
-                  textAlign: TextAlign.center,
-                  style: AppTextStyles.body.copyWith(color: c.labelPrimary),
-                ),
-                const SizedBox(height: 10),
-                AppButton(label: context.strings.reopen, onPressed: retry),
-              ],
-            ),
-          ),
         ),
       ),
     );

@@ -1,11 +1,26 @@
+import 'package:timezone/timezone.dart' as tz;
+
+import '../recurrence/recurrence_schedule.dart';
+import '../recurrence/routine_policy.dart';
+import '../reports/monthly_review_target.dart';
 import '../settings/app_preferences.dart';
 import '../workspace/workspace_commands.dart';
 import 'daily_digest.dart';
 
+typedef MonthlyReviewBodyFormatter = String Function(int year, int month);
+
 class ReminderWording {
-  const ReminderWording(this.language, this.task, this.digest, this.format);
-  final String language, task, digest;
+  const ReminderWording(
+    this.language,
+    this.task,
+    this.digest,
+    this.format, {
+    this.monthlyReviewTitle = '',
+    this.monthlyReviewBody,
+  });
+  final String language, task, digest, monthlyReviewTitle;
   final DigestFormatter format;
+  final MonthlyReviewBodyFormatter? monthlyReviewBody;
 }
 
 class ReminderPlan {
@@ -25,12 +40,15 @@ List<ReminderPlan> reminderPlans(
   WorkspaceSnapshot snapshot,
   AppPreferences prefs,
   DateTime now,
-  ReminderWording wording,
-) {
+  ReminderWording wording, {
+  String? timezone,
+}) {
   final plans = <ReminderPlan>[];
   if (prefs.notifyDue) {
     for (final todo in snapshot.todos.where(
-      (e) => {'pending', 'inProgress'}.contains(e.data['status']),
+      (e) =>
+          {'pending', 'inProgress'}.contains(e.data['status']) &&
+          !isExcludedOrPausedTodoEntity(snapshot, e),
     )) {
       final times = <String, DateTime>{};
       final due = todo.data['due_at'] == null
@@ -108,6 +126,72 @@ List<ReminderPlan> reminderPlans(
           },
         ),
       );
+    }
+  }
+  if (prefs.notifyReport) {
+    tz.Location? location;
+    String? resolvedZone;
+    if (timezone != null && timezone.isNotEmpty) {
+      try {
+        location = RecurrenceTimeZones.location(timezone);
+        resolvedZone = timezone;
+      } on FormatException {
+        location = null;
+      }
+    }
+    final utcNow = now.toUtc();
+    final local = location == null
+        ? now.toLocal()
+        : tz.TZDateTime.from(utcNow, location);
+    DateTime firstOfMonthMorning(int year, int month) => location == null
+        ? DateTime(year, month, 1, 9).toUtc()
+        : tz.TZDateTime(location, year, month, 1, 9).toUtc();
+
+    void addMonthlyPlan(int schedYear, int schedMonth) {
+      final at = firstOfMonthMorning(schedYear, schedMonth);
+      final target = MonthlyReviewPeriod.previousMonthOf(schedYear, schedMonth);
+      final key = 'monthly_review:${target.ym}';
+      final title = wording.monthlyReviewTitle.isNotEmpty
+          ? wording.monthlyReviewTitle
+          : wording.digest;
+      final body =
+          wording.monthlyReviewBody?.call(target.year, target.month) ??
+          target.ym;
+      plans.add(
+        ReminderPlan(
+          key: key,
+          at: at,
+          payload: {
+            'schema': 1,
+            'key': key,
+            'at': at.toIso8601String(),
+            'kind': 'monthly_review',
+            'target_month': target.ym,
+            'timezone': ?resolvedZone,
+            'title': title,
+            'language': wording.language,
+            'body': body,
+          },
+        ),
+      );
+    }
+
+    // Retain past delivered monthly review cycles for reconciliation and
+    // cross-month delayed taps without consuming any future OS queue slot.
+    for (var offset = -12; offset <= 0; offset++) {
+      final month = DateTime.utc(local.year, local.month + offset, 1);
+      if (!firstOfMonthMorning(month.year, month.month).isAfter(utcNow)) {
+        addMonthlyPlan(month.year, month.month);
+      }
+    }
+    // Pre-schedule only the single next upcoming 1st-of-month reminder; it
+    // enters the shared 30-day / 60-item window without generating any report.
+    final thisMonthAt = firstOfMonthMorning(local.year, local.month);
+    if (thisMonthAt.isAfter(utcNow)) {
+      addMonthlyPlan(local.year, local.month);
+    } else {
+      final nextMonth = DateTime.utc(local.year, local.month + 1, 1);
+      addMonthlyPlan(nextMonth.year, nextMonth.month);
     }
   }
   plans.sort(

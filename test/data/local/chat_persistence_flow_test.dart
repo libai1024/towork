@@ -589,6 +589,33 @@ void main() {
       expect(text, isNot(contains('语音转写')));
     });
 
+    test('恢复旧会话时替换历史策略，只使用当前的来源核验和记忆确认规则', () async {
+      final old = await firstTurn('old_policy_input', '记得上次交房租的时间吗');
+      final saved = await advance(old.run, [
+        AgentRunStatus.generating,
+        AgentRunStatus.succeeded,
+      ]);
+      final payload =
+          jsonDecode(jsonEncode(saved.toJson())) as Map<String, dynamic>;
+      const stale = '历史提示词版本 12，不含来源核验';
+      payload['history'][0]['content'] = stale;
+      await (db.update(db.agentRunRows)..where((r) => r.id.equals(old.run.id)))
+          .write(AgentRunRowsCompanion(payload: Value(jsonEncode(payload))));
+      expect((await runs.read(saved.id)).history.first['content'], stale);
+      final resumed = await ChatPersistence(db).prepare(
+        inputId: 'reopen_policy',
+        sessionId: old.sessionId,
+        content: '上一次呢',
+        profile: profile,
+        agentEnabled: true,
+      );
+      final policy = resumed.run.history.first['content'];
+      expect(policy, AgentPrompt.policy());
+      expect(policy, contains('回顾只引用本次有效来源'));
+      expect(policy, contains('用户确认后才生效'));
+      expect(jsonEncode(resumed.run.history), isNot(contains(stale)));
+    });
+
     test('续聊：固定规则始终只有一份且在最前，上一轮的快照压成一行', () async {
       await create(WorkspaceEntityKind.todo, 'first', {'title': '第一轮时的待办'});
       final chat = ChatPersistence(db, clock: () => clock);

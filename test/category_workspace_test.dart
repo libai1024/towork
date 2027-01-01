@@ -173,9 +173,21 @@ void main() {
     tester,
   ) async {
     await mount(tester, scale: 1.6);
-    await tester.tap(find.text('交易计划').first);
+    final target = find.text('交易计划').first;
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    expect(target.hitTestable(), findsOneWidget);
+    await tester.tap(target);
     await tester.pumpAndSettle();
     expect(find.text('分类：炒股'), findsOneWidget);
+    final scopes = tester.widget<WorkspaceScopeRail>(
+      find.byType(WorkspaceScopeRail),
+    );
+    expect(
+      scopes.selectedId,
+      scopes.items.singleWhere((item) => item.label == '交易计划').id,
+    );
+    expect(scopes.items.first.count, isNull);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();

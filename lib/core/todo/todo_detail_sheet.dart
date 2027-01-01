@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../app/providers.dart';
+import '../../app/local_workspace_session.dart';
 import '../../app/todo/async_todo_commands.dart';
 import '../../app/navigation_requests.dart';
 import '../../app/routes.dart';
@@ -18,6 +19,7 @@ import '../../domain/workspace/workspace_commands.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_radii.dart';
 import '../../theme/app_text_styles.dart';
+import '../capture/todo_capture_trace_card.dart';
 import '../widgets/app_button.dart';
 import '../widgets/navigation_guard.dart';
 import 'todo_tags_editor.dart';
@@ -36,6 +38,7 @@ import 'todo_mutation_feedback.dart';
 import 'todo_due_editor.dart';
 import 'todo_editor_controls.dart';
 import 'todo_field_row.dart';
+import 'todo_refinement_entry.dart';
 import 'todo_reminder_editor.dart';
 import 'todo_repeat_editor.dart';
 import 'todo_utils.dart';
@@ -50,17 +53,30 @@ Future<void> showTodoDetailSheet(
   BuildContext context,
   String todoId, {
   ValueChanged<ChatLocation>? onOpenSession,
-}) {
-  final height = MediaQuery.of(context).size.height * 0.92 - 20;
-  return AppSheet.show<void>(
+}) async {
+  final session = ProviderScope.containerOf(
     context,
-    dismissible: Theme.of(context).platform == TargetPlatform.iOS,
-    guarded: true,
-    child: SizedBox(
-      height: height,
-      child: TodoDetailSheet(todoId: todoId, onOpenSession: onOpenSession),
-    ),
-  );
+    listen: false,
+  ).read(localWorkspaceSessionProvider);
+  void Function()? release;
+  try {
+    if (session?.activeOnly == true) {
+      release = await session!.pinTodo(todoId);
+      if (!context.mounted) return;
+    }
+    final height = MediaQuery.of(context).size.height * 0.92 - 20;
+    await AppSheet.show<void>(
+      context,
+      dismissible: Theme.of(context).platform == TargetPlatform.iOS,
+      guarded: true,
+      child: SizedBox(
+        height: height,
+        child: TodoDetailSheet(todoId: todoId, onOpenSession: onOpenSession),
+      ),
+    );
+  } finally {
+    release?.call();
+  }
 }
 
 class TodoDetailSheet extends ConsumerStatefulWidget {
@@ -372,7 +388,16 @@ class _TodoDetailSheetState extends ConsumerState<TodoDetailSheet>
                     ),
                   ),
                   _buildFields(c, todo),
+                  if (!inactive)
+                    TodoDetailRefinementRow(
+                      todo: todo,
+                      onOpen: () => _afterDraft(
+                        (current) =>
+                            openTodoRefinementFromDetail(context, ref, current),
+                      ),
+                    ),
                   if (todo.source == TodoSource.ai) _buildTraceCard(c, todo),
+                  TodoCaptureTraceSection(todoId: todo.id),
                   _buildMeta(c, todo),
                   const SizedBox(height: 12),
                   _buildDanger(),

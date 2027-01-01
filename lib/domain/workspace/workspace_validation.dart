@@ -1,6 +1,7 @@
 import '../models/todo_step.dart';
 import '../recurrence/recurrence_rule.dart';
 import '../recurrence/recurrence_schedule.dart';
+import '../recurrence/routine_policy.dart';
 import '../data_tables/business_validation.dart';
 import 'workspace_commands.dart';
 
@@ -60,6 +61,7 @@ const todoDefaults = <String, Object?>{
   'tags': <Object?>[],
   'sort_order': 0,
   'completed_at': null,
+  'cancelled_at': null,
 };
 const categoryDefaults = <String, Object?>{
   'name': '',
@@ -69,6 +71,13 @@ const categoryDefaults = <String, Object?>{
   'sort_order': 0,
   'archived': false,
 };
+
+/// Strip derived event times when turning a projected row into a write.
+/// The command store, not a preview or the model, timestamps cancellation.
+Map<String, Object?> workspaceWriteFields(Map<String, Object?> data) =>
+    data.containsKey('cancelled_at')
+    ? (Map.of(data)..remove('cancelled_at'))
+    : data;
 
 Map<String, Object?> applyWorkspacePatch(
   WorkspaceEntityKind kind,
@@ -157,6 +166,19 @@ Map<String, Object?> applyWorkspacePatch(
     data['completed_at'] = data['status'] == 'done'
         ? data['completed_at'] ?? now.toUtc().toIso8601String()
         : null;
+    // Only a committed transition can set the time. A full model round trip
+    // may echo the existing value, but it cannot supply a new event.
+    if (patch.containsKey('cancelled_at') &&
+        patch['cancelled_at'] != before?['cancelled_at']) {
+      _invalid();
+    }
+    data.remove('cancelled_at');
+    if (data['status'] == 'cancelled') {
+      final cancelledAt = before?['status'] == 'cancelled'
+          ? _date(before?['cancelled_at'])
+          : now.toUtc().toIso8601String();
+      if (cancelledAt != null) data['cancelled_at'] = cancelledAt;
+    }
     final repeat = data['repeat_rule'];
     if (repeat != null &&
         (repeat is! String || repeat.trim().isEmpty || repeat.length > 2000)) {
@@ -329,6 +351,7 @@ const seriesDefaults = <String, Object?>{
   'parent_id': null,
   'fork_index': null,
   'excluded_indices': <Object?>[],
+  'routine': null,
 };
 
 Map<String, Object?> _applySeriesPatch(
@@ -359,7 +382,18 @@ Map<String, Object?> _applySeriesPatch(
       excluded.toSet().length != excluded.length) {
     _invalid();
   }
-  data['excluded_indices'] = excluded.cast<int>().toList()..sort();
+  final excludedList = excluded.cast<int>().toList()..sort();
+  data['excluded_indices'] = excludedList;
+  final routine = validateRoutineData(
+    patch.containsKey('routine') ? patch['routine'] : before?['routine'],
+    beforeRaw: before?['routine'],
+    excludedIndices: excludedList.toSet(),
+  );
+  if (routine == null) {
+    data.remove('routine');
+  } else {
+    data['routine'] = routine;
+  }
   final cursor = data['cursor_index'];
   final stop = data['stop_before'];
   if (cursor is! int ||

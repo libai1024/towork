@@ -13,7 +13,7 @@ Future<T?> showWorkspaceActionMenu<T>(
   T? selected,
 }) => AppAnchoredPopover.show<T>(
   anchor,
-  maxWidth: 204,
+  maxWidth: 248,
   barrierColor: Colors.transparent,
   builder: (context) {
     final c = AppColors.of(context);
@@ -31,12 +31,12 @@ Future<T?> showWorkspaceActionMenu<T>(
                 borderRadius: BorderRadius.circular(14),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
+                    horizontal: 12,
                     vertical: 6,
                   ),
                   child: Row(
                     children: [
-                      Icon(item.icon, size: 17, color: c.labelSecondary),
+                      Icon(item.icon, size: 18, color: c.labelSecondary),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(

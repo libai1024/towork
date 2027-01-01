@@ -52,11 +52,7 @@ class SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final ios = Theme.of(context).platform == TargetPlatform.iOS;
-    final inset = ios
-        ? 14.0
-        : compact
-        ? 2.0
-        : AppSpacing.sm;
+    final inset = compact || ios ? 14.0 : AppSpacing.md;
     final caption = Text(
       title,
       style: AppTextStyles.rowTitle.copyWith(
@@ -77,7 +73,11 @@ class SettingsRow extends StatelessWidget {
         final tight =
             MediaQuery.textScalerOf(context).scale(17) > 21 ||
             constraints.maxWidth < 315;
-        final stackValue = ios && value != null && tight;
+        final stackValue =
+            value != null &&
+            (tight ||
+                (constraints.maxWidth < 420 &&
+                    (value!.length > 15 || title.length > 21)));
         // Keep the full account name and badge readable in a narrow row.
         final stackBadge =
             tight && leading != null && trailing != null && value == null;
@@ -95,11 +95,8 @@ class SettingsRow extends StatelessWidget {
           textAlign: stackValue ? TextAlign.start : TextAlign.end,
         );
         final content = Container(
-          constraints: BoxConstraints(minHeight: compact ? 44 : 48),
-          padding: EdgeInsets.symmetric(
-            horizontal: inset,
-            vertical: ios ? 6 : 3,
-          ),
+          constraints: BoxConstraints(minHeight: compact ? 52 : 56),
+          padding: EdgeInsets.symmetric(horizontal: inset, vertical: 6),
           child: Row(
             children: [
               if (leading != null) ...[
@@ -108,10 +105,10 @@ class SettingsRow extends StatelessWidget {
               ] else if (icon != null) ...[
                 Icon(
                   icon,
-                  size: ios ? 20 : 18,
+                  size: 20,
                   color: enabled ? c.labelSecondary : c.labelQuaternary,
                 ),
-                SizedBox(width: ios ? 10 : 8),
+                const SizedBox(width: 10),
               ],
               Expanded(
                 child: !stackValue
@@ -148,13 +145,8 @@ class SettingsRow extends StatelessWidget {
                     ),
                   ),
               ],
-              if (ios && showChevron) ...[
-                if (!stackBadge) ?trailing,
-                disclosure,
-              ] else ...[
-                if (showChevron) disclosure,
-                if (!stackBadge) ?trailing,
-              ],
+              if (!stackBadge) ?trailing,
+              if (showChevron) disclosure,
             ],
           ),
         );

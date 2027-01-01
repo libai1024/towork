@@ -26,22 +26,20 @@ class ChatHeader extends StatelessWidget {
     final colors = AppColors.of(context);
     final reference = PlushEdgeScope.referenceHomeOf(context);
     final winter = desktop && reference;
-    const target = 44.0;
+    final target = desktop || reference ? 44.0 : 48.0;
     final opacity = Theme.of(context).brightness == Brightness.dark ? .45 : .62;
-    Widget action(
-      IconData icon,
-      String label,
-      VoidCallback onTap,
-    ) => IconButton(
-      tooltip: label,
-      onPressed: onTap,
-      constraints: reference
-          ? BoxConstraints.tightFor(width: winter ? 46 : target, height: target)
-          : const BoxConstraints(minWidth: target, minHeight: target),
-      icon: Icon(icon, size: reference ? 20 : 19, color: colors.labelPrimary),
-    );
+    Widget action(IconData icon, String label, VoidCallback onTap) =>
+        IconButton(
+          tooltip: label,
+          onPressed: onTap,
+          constraints: BoxConstraints.tightFor(
+            width: winter ? 46 : target,
+            height: target,
+          ),
+          icon: Icon(icon, size: 20, color: colors.labelPrimary),
+        );
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, winter ? 22 : 8, winter ? 22 : 16, 8),
+      padding: EdgeInsets.fromLTRB(16, winter ? 22 : 6, winter ? 22 : 16, 6),
       child: Row(
         children: [
           if (!desktop)

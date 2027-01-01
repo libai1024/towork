@@ -7,10 +7,11 @@ import '../../app/membership_plan.dart';
 import '../../app/providers.dart';
 import '../../app/routes.dart';
 import '../../core/widgets/app_button.dart';
-import '../../core/widgets/work_mark.dart';
+
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_text_styles.dart';
-import 'membership_card.dart';
 import 'membership_details.dart';
 import 'membership_selector.dart';
 import 'membership_success.dart';
@@ -25,7 +26,6 @@ class MembershipPage extends ConsumerStatefulWidget {
 class _MembershipPageState extends ConsumerState<MembershipPage> {
   late int tier = ref.read(membershipSelectionProvider)?.tier ?? 1;
   late bool annual = ref.read(membershipSelectionProvider)?.annual ?? false;
-  bool forward = true;
   bool opening = false;
   double headerDrag = 0;
 
@@ -33,7 +33,6 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
     if (value == tier || opening) return;
     HapticFeedback.selectionClick();
     setState(() {
-      forward = value > tier;
       tier = value;
     });
   }
@@ -64,12 +63,48 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
     final currentTier =
         active?.tier ??
         membershipTierForLabel(ref.watch(userProfileProvider).tier);
-    final plan = MembershipPlan(family: family, tier: tier, annual: annual);
+    final plan = MembershipPlan(
+      family: family,
+      tier: tier,
+      annual: tier >= 2 && annual,
+    );
     final current =
         currentTier == tier &&
         (active == null || active.family == family) &&
         (tier < 2 || (active?.annual ?? false) == annual);
-    final reduced = MediaQuery.disableAnimationsOf(context);
+    final strings = context.strings;
+    final currentName = (active?.family ?? family).englishName(currentTier);
+    final currentPeriod = currentTier < 2
+        ? ''
+        : '  ${(active?.annual ?? false) ? strings.yearlyBuild : strings.monthlyBuild2}';
+    final dense =
+        MediaQuery.sizeOf(context).height < 740 ||
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(14) > 16.8;
+    final heading = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            strings.membershipChoosePlan,
+            textAlign: TextAlign.center,
+            style: AppTextStyles.display.copyWith(
+              fontSize: dense ? 22 : 27,
+              height: 1.23,
+              color: c.labelPrimary,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${strings.currentPlan}  $currentName$currentPeriod',
+          style: AppTextStyles.footnote.copyWith(color: c.labelSecondary),
+          textAlign: TextAlign.center,
+        ),
+        SizedBox(height: dense ? 10 : 18),
+      ],
+    );
     return Material(
       key: const ValueKey('membership-sheet'),
       color: c.bgGround,
@@ -106,22 +141,18 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
-                    Row(
-                      children: [
-                        const WorkMark(size: 22),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            context.strings.toworkMembership,
-                            style: AppTextStyles.title3,
-                          ),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: IconButton.filled(
+                        tooltip: strings.closeMembership,
+                        style: IconButton.styleFrom(
+                          backgroundColor: c.bgPrimary,
+                          foregroundColor: c.labelPrimary,
+                          minimumSize: const Size.square(44),
                         ),
-                        IconButton(
-                          tooltip: context.strings.closeMembership,
-                          icon: const Icon(Icons.close, size: 20),
-                          onPressed: () => context.popOrGo(AppRoutes.home),
-                        ),
-                      ],
+                        icon: const Icon(LucideIcons.x, size: 20),
+                        onPressed: () => context.popOrGo(AppRoutes.home),
+                      ),
                     ),
                   ],
                 ),
@@ -131,43 +162,20 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      MembershipSelector(
-                        family: family,
-                        tier: tier,
-                        onChanged: select,
-                      ),
-                      const SizedBox(height: 10),
-                      ClipRect(
-                        child: AnimatedSwitcher(
-                          duration: reduced
-                              ? Duration.zero
-                              : const Duration(milliseconds: 280),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: (child, animation) =>
-                              FadeTransition(
-                                opacity: animation,
-                                child: SlideTransition(
-                                  position: Tween<Offset>(
-                                    begin: Offset(
-                                      reduced ? 0 : (forward ? .12 : -.12),
-                                      0,
-                                    ),
-                                    end: Offset.zero,
-                                  ).animate(animation),
-                                  child: child,
-                                ),
-                              ),
-                          child: MembershipCard(
-                            key: ValueKey('${family.name}-$tier'),
-                            plan: plan,
-                            compact: true,
-                          ),
+                      heading,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 342),
+                        child: MembershipSelector(
+                          family: family,
+                          tier: tier,
+                          onChanged: select,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: dense ? 10 : 18),
                       MembershipDetails(
                         plan: plan,
+                        currentTier: currentTier,
+                        currentName: currentName,
                         onAnnualChanged: (value) =>
                             setState(() => annual = value),
                       ),
@@ -182,6 +190,7 @@ class _MembershipPageState extends ConsumerState<MembershipPage> {
                     ? context.strings.currentPlan
                     : context.strings.switchTo(plan.name),
                 expand: true,
+                maxLabelLines: null,
                 enabled: !current && !opening,
                 onPressed: () => apply(plan),
               ),

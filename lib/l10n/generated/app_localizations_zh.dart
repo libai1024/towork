@@ -391,7 +391,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get modelRateLimitReachedTryAgainLater => '模型请求受限，请稍后重试。';
 
   @override
-  String get thisAccountIsOutOfQuotaSelect => '这个账户的额度已用尽，可以换一个模型后重试。';
+  String get thisAccountIsOutOfQuotaSelect => '当前账户额度已用尽，请切换模型后重试。';
 
   @override
   String get theSourceImageIsUnavailableSelectIt => '来源图片已不可用，请返回截图导入重新选择图片。';
@@ -1023,7 +1023,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String scheduledPending(Object v0, Object v1) {
-    return '已排期 $v0 条，待排期 $v1 条。';
+    return '已登记 $v0 条，待排期 $v1 条。实际送达由系统决定。';
   }
 
   @override
@@ -1199,7 +1199,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '将更新所选范围的重复安排，保留此前记录和其他已完成任务。';
 
   @override
-  String get changesOnlyThisOccurrenceOtherDatesAnd => '只处理这一次，其他日期和重复安排保持不变。';
+  String get changesOnlyThisOccurrenceOtherDatesAnd => '其他日期和重复规则不变。';
 
   @override
   String changesAddedEditedDeleted(Object v0, Object v1, Object v2) {
@@ -2839,7 +2839,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deepThinking => '深度思考';
 
   @override
-  String get voiceInputFailedYourTranscriptIsSaved => '语音输入遇到问题，已保留识别文字';
+  String get voiceInputFailedYourTranscriptIsSaved => '语音输入失败，文字已保留。';
 
   @override
   String get taskUndone => '已撤销这条待办';
@@ -3871,6 +3871,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get closeMembership => '关闭会员';
 
   @override
+  String membershipMoreCredits(String name, String amount) {
+    return '比 $name 每月多 $amount 点';
+  }
+
+  @override
+  String membershipFewerCredits(String name, String amount) {
+    return '比 $name 每月少 $amount 点';
+  }
+
+  @override
+  String get membershipSessionNotice => '仅在本次使用期间生效，不会扣费。';
+
+  @override
+  String categoryPendingCount(int count) {
+    return '待完成 $count 项';
+  }
+
+  @override
+  String get categoryWithChildren => '本分类及子分类';
+
+  @override
+  String get membershipChoosePlan => '选择方案';
+
+  @override
+  String membershipAnnualSaving(int amount) {
+    return '年省 ¥$amount';
+  }
+
+  @override
   String get currentPlan => '当前方案';
 
   @override
@@ -4090,7 +4119,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearAllMemories => '清空全部记忆';
 
   @override
-  String get theAiRemembersInformationYouMentionThat => 'AI 会记住你提过、以后还会用到的信息。';
+  String get theAiRemembersInformationYouMentionThat =>
+      'AI 提取的记忆先放入收件箱。确认后才能用于搜索和对话。';
 
   @override
   String get longTermPreferences => '长期偏好';
@@ -4150,8 +4180,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get clearAllMemoriesShowclearallconfirm => '清空全部记忆？';
 
   @override
-  String deletesAllMemoriesIncludingAiExtractedAnd(Object v0) {
-    return '将删除全部 $v0 条记忆，包括 AI 提取与手动添加的内容。此操作不可撤销，AI 会重新开始了解你。';
+  String deletesAllMemoriesIncludingAiExtractedAnd(int v0) {
+    return '将删除全部 $v0 条记忆，包括 AI 提取和手动添加的内容。此操作不可撤销。';
   }
 
   @override
@@ -4224,9 +4254,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aggregatingData => '汇总数据';
-
-  @override
-  String get openingSavedReport => '已打开本期报告，保留生成时的数据';
 
   @override
   String get generateSummary => '生成总结';
@@ -4574,7 +4601,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get reportSummaryDisclosure =>
-      '点击生成后，会将本期和上期的统计数字、相关分类名称发给当前模型，不含待办原文。';
+      '本期和上期统计及相关分类名将发给当前模型，可能消耗额度。不含待办和记录原文。';
 
   @override
   String get retrySummary => '重试总结';
@@ -5154,8 +5181,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chooseExportData => '选择导出内容';
 
   @override
-  String get plainJsonExportNotice =>
-      '导出为未加密的 JSON 文件，方便查阅。文件不含模型配置、对话正文和附件，不能用于恢复应用。';
+  String get plainJsonExportNotice => 'JSON 未加密，不能用于恢复。不含模型配置、对话正文和附件。';
 
   @override
   String get exportTasksAndCategories => '待办、子步骤和分类';
@@ -5866,7 +5892,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get changePeriod => '切换统计周期';
 
   @override
-  String get trendsAppearAfterTwoWeeksOfActivity => '趋势要等数据攒够两周才看得出来，先到的是惊喜。';
+  String get trendsAppearAfterTwoWeeksOfActivity => '有两周记录后显示趋势。';
 
   @override
   String thisWeekCreatedCompleted(Object v0, Object v1) {
@@ -5880,14 +5906,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String trendCompletion(Object v0, Object v1, Object v2) {
-    return '完成率 $v0%（$v1/$v2）';
+    return '到期完成率 $v0%（$v1/$v2）';
   }
 
   @override
-  String get trendCompletionBasis => '完成数 ÷（完成数 + 期末未完成数）';
+  String get trendCompletionBasis => '本期到期且未在期末前取消的待办中，期末前已完成的比例。';
 
   @override
-  String get trendNoRate => '本期没有可计算完成率的任务';
+  String get trendNoRate => '到期完成率 —（无符合条件的到期项）';
 
   @override
   String get trendNoPrevious => '上一周期没有可比较的任务';
@@ -6120,5 +6146,1376 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String viewChatGeneratedBy(String model) {
     return '查看来源会话（由 $model 生成）';
+  }
+
+  @override
+  String get localErrorLog => '本机错误日志';
+
+  @override
+  String get localErrorLogScopeNotice =>
+      '日志只留在本机，不自动上传，也不随工作区备份。仅记录时间、版本、入口、错误类型和脱敏堆栈，不含密钥、异常原文、路径、录音、转写、待办或记忆内容。';
+
+  @override
+  String localErrorLogSummary(int count, String usedKb, String limitKb) {
+    return '$count 条记录，占用 $usedKb / $limitKb KB';
+  }
+
+  @override
+  String get localErrorLogEmpty => '暂无本机错误记录。';
+
+  @override
+  String get localErrorLogLoadFailed => '无法读取本机错误日志，请重试。';
+
+  @override
+  String get localErrorLogDegradedNotice => '存储异常，已暂停记录。仍可查看或导出已有日志。';
+
+  @override
+  String get localErrorLogExport => '导出日志';
+
+  @override
+  String get localErrorLogClear => '清空日志';
+
+  @override
+  String get localErrorLogClearTitle => '清空本机错误日志？';
+
+  @override
+  String get localErrorLogClearMessage => '本机保存的全部错误记录将被删除，清空后无法恢复。';
+
+  @override
+  String get localErrorLogCleared => '已清空本机错误日志';
+
+  @override
+  String get localErrorLogClearFailed => '清空本机错误日志失败，请重试';
+
+  @override
+  String get localErrorLogEntryMain => '主应用';
+
+  @override
+  String get localErrorLogEntryQuickAssist => '快问';
+
+  @override
+  String get localErrorLogSourceFramework => '框架异常';
+
+  @override
+  String get localErrorLogSourceAsync => '异步异常';
+
+  @override
+  String get localErrorLogSourceStartup => '启动阶段';
+
+  @override
+  String get localErrorLogRetry => '重试';
+
+  @override
+  String get reportDeviceTimezone => '新报告按设备时区统计';
+
+  @override
+  String get reportTimezoneUnavailable => '无法识别设备时区，请检查系统设置后重试。';
+
+  @override
+  String get reportDueRate => '到期完成率';
+
+  @override
+  String get reportCarried => '期末结转';
+
+  @override
+  String get reportLegacyBasis => '旧口径 v1';
+
+  @override
+  String reportMissingHistory(int count) {
+    return '$count 项缺少取消时间，按已取消估算。';
+  }
+
+  @override
+  String get reportDifferentBasis => '口径不同，无法对比';
+
+  @override
+  String reportRateChange(String change, int previous) {
+    return '$change 个百分点（上期 $previous%）';
+  }
+
+  @override
+  String reportCountChange(String change, int previous) {
+    return '$change 项（上期 $previous 项）';
+  }
+
+  @override
+  String reportRateLine(String name, String value, String fraction) {
+    return '- $name $value（$fraction）';
+  }
+
+  @override
+  String reportEndCounts(int open, int carried) {
+    return '- 期末未完成 $open 项，其中结转 $carried 项';
+  }
+
+  @override
+  String get reportNewTaskBasis => '重复待办按到期日计入';
+
+  @override
+  String get reportCarryBasis => '已到期且期末仍未完成';
+
+  @override
+  String reportOverview(
+    String title,
+    String range,
+    String status,
+    String rate,
+    int done,
+    int created,
+    String carry,
+    int count,
+  ) {
+    return '$title，$range，$status，$rate，完成 $done 项，新增 $created 项，$carry $count 项';
+  }
+
+  @override
+  String get voiceInputFailedRetry => '语音输入失败，请重试。';
+
+  @override
+  String get reportNoRate => '无可比完成率';
+
+  @override
+  String get voiceInterruptedDraft => '录音中断，文字已保留在输入框。';
+
+  @override
+  String get reportChooseMonth => '选择月份';
+
+  @override
+  String reportChooseYear(int year) {
+    return '$year年';
+  }
+
+  @override
+  String get reportPreviousYear => '上一年';
+
+  @override
+  String get reportNextYear => '下一年';
+
+  @override
+  String get reportFinalized => '已定稿';
+
+  @override
+  String get reportDraftState => '进行中';
+
+  @override
+  String reportRevisionNumber(int revision) {
+    return '第 $revision 版';
+  }
+
+  @override
+  String get reportRevise => '生成新版本';
+
+  @override
+  String get reportReviseQuestion => '生成新版本？';
+
+  @override
+  String get reportRevisionNotice => '按当前数据重新统计，旧版仍可查看。AI 总结需另行生成。';
+
+  @override
+  String get reportVersionHistory => '切换版本';
+
+  @override
+  String get reportSummaryStale => '总结已过期';
+
+  @override
+  String get reportSummaryStaleBody => '以下是更新前的总结。可按最新数据重新生成。';
+
+  @override
+  String get reportCurrentVersion => '当前版本';
+
+  @override
+  String get reportOldVersion => '历史版本';
+
+  @override
+  String get reportWeekBreakdown => '按周统计';
+
+  @override
+  String reportWeekFigures(int created, int done) {
+    return '新增 $created，完成 $done';
+  }
+
+  @override
+  String get reportMonthlyRoutines => '每月固定事项';
+
+  @override
+  String get reportNoRoutines => '本月没有到期的固定事项。';
+
+  @override
+  String get reportCarryList => '结转待办';
+
+  @override
+  String get reportCarryNotice => '仅修改选中的待办，定稿数字不变。';
+
+  @override
+  String get reportMoveDue => '顺延';
+
+  @override
+  String get reportDropTask => '放弃';
+
+  @override
+  String get reportDropQuestion => '放弃这项待办？';
+
+  @override
+  String reportDropNotice(String name) {
+    return '「$name」将标为已取消，仍保留在待办中。';
+  }
+
+  @override
+  String get reportCarryChanged => '待办已变更，请刷新后再操作。';
+
+  @override
+  String get reportNotPending => '无需再处理';
+
+  @override
+  String get reportCarriedUpdated => '已更新待办';
+
+  @override
+  String get reportRevisionConflict => '报告已更新，请刷新后重试。';
+
+  @override
+  String get reportOutput => '导出报告';
+
+  @override
+  String get reportArchiveReadOnly => '同一周期的旧归档';
+
+  @override
+  String get workspaceBackupTitle => '备份与恢复';
+
+  @override
+  String get workspaceBackupLoadFailed => '无法读取本机备份状态，请重试。';
+
+  @override
+  String get workspaceBackupLastBackup => '上次备份';
+
+  @override
+  String get workspaceBackupNever => '尚未备份';
+
+  @override
+  String get workspaceBackupReminderSwitch => '备份提醒';
+
+  @override
+  String get workspaceBackupReminderHint => '满 14 天未备份时在此提醒，不自动上传。';
+
+  @override
+  String get workspaceBackupReminderDueNever => '换机或重装前，请先保存完整备份。';
+
+  @override
+  String workspaceBackupReminderDueDays(int days) {
+    return '已有 $days 天未备份，建议保存新备份。';
+  }
+
+  @override
+  String get workspaceBackupReminderSaveFailed => '无法更新备份提醒设置，请重试。';
+
+  @override
+  String get workspaceBackupCreateHeading => '创建完整备份';
+
+  @override
+  String get workspaceBackupBaseScopeNotice => '包含待办、分类、重复系列、数据表、报告和关联附件。';
+
+  @override
+  String get workspaceBackupIncludeChats => '包含完整对话与对话附件';
+
+  @override
+  String get workspaceBackupIncludeMemories => '包含已保存的记忆';
+
+  @override
+  String get workspaceBackupExclusionNotice =>
+      '备份未加密，请妥善保管。不含模型密钥、错误日志、系统通知登记号和待执行的 AI 提案。';
+
+  @override
+  String get workspaceBackupSystemBoundaryNotice =>
+      '换机请用完整备份。普通 JSON 不能恢复工作区，系统备份也可能不完整。';
+
+  @override
+  String get workspaceBackupCreateAction => '创建备份';
+
+  @override
+  String get workspaceBackupSaved => '备份已保存';
+
+  @override
+  String get workspaceBackupRestoreHeading => '从备份恢复';
+
+  @override
+  String get workspaceBackupRestoreIntro => '先校验并预览，确认后才恢复。';
+
+  @override
+  String get workspaceBackupSelectAction => '选择备份文件';
+
+  @override
+  String get workspaceBackupRecoveryPointHeading => '最新自动恢复点';
+
+  @override
+  String get workspaceBackupRecoveryPointHint => '上次替换前保存在本机，可预览后恢复。';
+
+  @override
+  String get workspaceBackupRecoveryPointAction => '预览此恢复点';
+
+  @override
+  String get workspaceBackupStagePreparingExport => '正在读取数据和附件…';
+
+  @override
+  String get workspaceBackupStageVerifyingExport => '正在校验备份…';
+
+  @override
+  String get workspaceBackupStageSavingExport => '正在等待选择保存位置…';
+
+  @override
+  String get workspaceBackupStageSelected => '已选择备份';
+
+  @override
+  String get workspaceBackupStageValidating => '正在校验文件和记录…';
+
+  @override
+  String get workspaceBackupStageStaging => '正在核对恢复内容…';
+
+  @override
+  String get workspaceBackupStageCommitting => '正在切换工作区，请稍候…';
+
+  @override
+  String get workspaceBackupPreviewHeading => '确认恢复内容';
+
+  @override
+  String get workspaceBackupSourceFileLabel => '备份文件';
+
+  @override
+  String get workspaceBackupSourceRecoveryPointLabel => '本机自动恢复点';
+
+  @override
+  String get workspaceBackupUnencryptedBadge => '未加密';
+
+  @override
+  String get workspaceBackupEncryptedBadge => '已加密备份包';
+
+  @override
+  String workspaceBackupMetaVersion(String appVersion, int schemaVersion) {
+    return '应用版本 $appVersion（数据版本 $schemaVersion）';
+  }
+
+  @override
+  String get workspaceBackupSourceIdentityLabel => '备份用户';
+
+  @override
+  String get workspaceBackupTargetIdentityLabel => '当前用户';
+
+  @override
+  String workspaceBackupIdentityValue(String nickname, String userId) {
+    return '$nickname（$userId）';
+  }
+
+  @override
+  String get workspaceBackupDifferentIdentityNotice => '恢复后会切换到备份用户。';
+
+  @override
+  String get workspaceBackupScopeBothIncluded => '含业务数据、对话、记忆和关联附件';
+
+  @override
+  String get workspaceBackupScopeChatsOnly => '含业务数据、对话和关联附件，不含记忆';
+
+  @override
+  String get workspaceBackupScopeMemoriesOnly => '含业务数据、记忆和关联附件，不含对话';
+
+  @override
+  String get workspaceBackupScopeCoreOnly => '仅含业务数据和关联附件，不含对话和记忆';
+
+  @override
+  String workspaceBackupCountTodos(int count) {
+    return '待办 $count';
+  }
+
+  @override
+  String workspaceBackupCountCategories(int count) {
+    return '分类 $count';
+  }
+
+  @override
+  String workspaceBackupCountSeries(int count) {
+    return '重复系列 $count';
+  }
+
+  @override
+  String workspaceBackupCountTables(int count) {
+    return '数据表 $count';
+  }
+
+  @override
+  String workspaceBackupCountRows(int count) {
+    return '表格记录 $count';
+  }
+
+  @override
+  String workspaceBackupCountReports(int count) {
+    return '报告 $count';
+  }
+
+  @override
+  String workspaceBackupCountChats(int count) {
+    return '会话 $count';
+  }
+
+  @override
+  String workspaceBackupCountMemories(int count) {
+    return '记忆 $count';
+  }
+
+  @override
+  String workspaceBackupCountAttachments(int count) {
+    return '附件 $count';
+  }
+
+  @override
+  String get workspaceBackupEmptyTargetNotice => '当前工作区为空，可直接导入。';
+
+  @override
+  String workspaceBackupReplaceWarning(int count) {
+    return '当前工作区的 $count 项记录将被整体替换，无法合并。替换前会在本机保存并校验恢复点。';
+  }
+
+  @override
+  String get workspaceBackupReplaceAcknowledge => '我同意替换整个工作区';
+
+  @override
+  String get workspaceBackupPostRestoreBoundary =>
+      '恢复后需重新配置模型密钥。未完成的对话和提案不会自动执行。提醒按本机权限重新登记，送达由系统决定。';
+
+  @override
+  String get workspaceBackupConfirmImportAction => '导入到当前工作区';
+
+  @override
+  String get workspaceBackupConfirmReplaceAction => '替换并恢复';
+
+  @override
+  String get workspaceBackupRevalidateAction => '重新预览';
+
+  @override
+  String get workspaceBackupCompletedHeading => '工作区已恢复';
+
+  @override
+  String workspaceBackupCompletedSummary(int count) {
+    return '已恢复 $count 项。使用 AI 前，请在「模型与用量」重新配置密钥。';
+  }
+
+  @override
+  String get workspaceBackupCompletedRecoverySaved => '原工作区已保存为本机恢复点。';
+
+  @override
+  String get workspaceBackupDoneAction => '完成';
+
+  @override
+  String get workspaceBackupErrUnsupportedVersion => '不支持此备份版本，请更新 ToWork 后重试。';
+
+  @override
+  String get workspaceBackupErrSizeLimit => '备份过大或文件过多，请选择其他备份。';
+
+  @override
+  String get workspaceBackupErrInvalidPath => '备份含无效路径或链接，请选择原始备份。';
+
+  @override
+  String get workspaceBackupErrChecksum => '文件校验失败，请换一份完整备份。';
+
+  @override
+  String get workspaceBackupErrMissingAttachment => '备份缺少附件，请选择完整备份。';
+
+  @override
+  String get workspaceBackupErrInvalidReference => '记录内容或关联有误，请选择其他备份。';
+
+  @override
+  String get workspaceBackupErrInvalidFormat => '无法识别备份。请选择完整备份 ZIP 文件。';
+
+  @override
+  String get workspaceBackupErrBusy => '工作区正在使用，请关闭快问或等任务结束后重试。';
+
+  @override
+  String get workspaceBackupErrStorage => '读写失败，请检查可用空间和文件权限。';
+
+  @override
+  String get workspaceBackupErrChanged => '工作区或备份已变更，请重新预览。';
+
+  @override
+  String get workspaceBackupErrUnknown => '备份操作未完成，当前工作区未变。请重试。';
+
+  @override
+  String get exportPdf => '导出 PDF';
+
+  @override
+  String get exportPdfSaved => 'PDF 已保存';
+
+  @override
+  String get pdfExportFailedTryAgain => 'PDF 导出失败，请重试';
+
+  @override
+  String get reportSummaryOutdatedNote => '以下为更新前的总结。';
+
+  @override
+  String get reportSummaryEmpty => '暂无总结';
+
+  @override
+  String get reportRoutineCompletedColumn => '达成';
+
+  @override
+  String get reportMetricsDigest => '数据摘要';
+
+  @override
+  String get reportCarryFailed => '未能更新待办，请重试。';
+
+  @override
+  String get workspaceBackupAlreadyRestored => '此备份已导入，当前工作区未变。';
+
+  @override
+  String get workspaceBackupPointUnavailable => '无法校验上次恢复点。仍可创建新备份或选择其他文件。';
+
+  @override
+  String get workspaceBackupDueLabel => '建议备份';
+
+  @override
+  String get workspaceBackupSettingsReplaceWarning =>
+      '将替换当前工作区和设置，无法合并。替换前会在本机保存并校验恢复点。';
+
+  @override
+  String get todoHistoryTitle => '待办历史';
+
+  @override
+  String get todoHistoryEmpty => '暂无已完成或已取消的待办';
+
+  @override
+  String get todoHistoryUpdated => '历史已更新，请刷新。';
+
+  @override
+  String get todoHistoryLoadFailed => '未能读取待办历史';
+
+  @override
+  String get todoHistoryAllTime => '全部日期';
+
+  @override
+  String get workspaceBackupIncludeCaptures => '备份已保存的快记原话';
+
+  @override
+  String get workspaceBackupContainsCaptures => '含快记原话，不含录音和草稿';
+
+  @override
+  String get workspaceBackupNoCaptures => '不含快记原话';
+
+  @override
+  String get recallExpired => '来源已更改或不可用';
+
+  @override
+  String get recallReadFailed => '读取失败，点按重试';
+
+  @override
+  String get recallClarify => '想查过去的记录、设提醒，还是保存为记忆？';
+
+  @override
+  String recallDoneOn(String date) {
+    return '$date完成';
+  }
+
+  @override
+  String get recallConfirmed => '已确认的记忆';
+
+  @override
+  String recallPeriod(String month, int count) {
+    return '$month完成 $count 项';
+  }
+
+  @override
+  String get recallLocal => '本机关键词查询';
+
+  @override
+  String get recallEmpty => '没有找到相关记录';
+
+  @override
+  String get routineOrdinalFirst => '第 1 个';
+
+  @override
+  String get routineOrdinalSecond => '第 2 个';
+
+  @override
+  String get routineOrdinalThird => '第 3 个';
+
+  @override
+  String get routineOrdinalFourth => '第 4 个';
+
+  @override
+  String get routineOrdinalLast => '最后一个';
+
+  @override
+  String get routineSummaryMonthEnd => '月末';
+
+  @override
+  String get routineSummaryLastWorkday => '最后工作日';
+
+  @override
+  String routineSummaryNthWeekday(String ordinal, String weekday) {
+    return '$ordinal$weekday';
+  }
+
+  @override
+  String get quickCaptureAction => '快记';
+
+  @override
+  String get quickCaptureVoiceAction => '按住快记';
+
+  @override
+  String get quickCaptureSheetTitle => '离线快记';
+
+  @override
+  String get quickCaptureOfflineDisclosure => '本机保存，不用模型额度。';
+
+  @override
+  String get quickCaptureListeningHint => '松手记下';
+
+  @override
+  String get quickCaptureTapToSpeak => '点按开始语音快记';
+
+  @override
+  String get quickCaptureTextHint => '明天下午三点开会';
+
+  @override
+  String get quickCaptureSaveAction => '记下';
+
+  @override
+  String get quickCaptureStopAndSave => '完成并记下';
+
+  @override
+  String get quickCaptureEditDraft => '改为草稿';
+
+  @override
+  String get quickCaptureUseTextInstead => '改用文字快记';
+
+  @override
+  String get quickCapturePreviewHeading => '识别中，尚未保存';
+
+  @override
+  String get quickCaptureDraftPreviewHeading => '草稿，尚未保存';
+
+  @override
+  String get quickCaptureInterruptedDraftNotice => '录音中断，已留作草稿。';
+
+  @override
+  String get quickCaptureSaveFailedDraftRetained => '未能记下，草稿已保留。请重试。';
+
+  @override
+  String get quickCaptureSavedSingle => '已记下';
+
+  @override
+  String quickCaptureSavedCount(int count) {
+    return '已记下 $count 项';
+  }
+
+  @override
+  String get quickCaptureUndoneNotice => '已撤销本次快记';
+
+  @override
+  String get quickCaptureNeedsReview => '待整理';
+
+  @override
+  String get quickCaptureRecurringBadge => '重复规则';
+
+  @override
+  String get quickCaptureReminderBadge => '含提醒';
+
+  @override
+  String quickCaptureClarifyPrompt(String title) {
+    return '确认「$title」的时间';
+  }
+
+  @override
+  String quickCaptureClarifyMorning(String time) {
+    return '上午 $time';
+  }
+
+  @override
+  String quickCaptureClarifyAfternoon(String time) {
+    return '下午 $time';
+  }
+
+  @override
+  String quickCaptureClarifyEvening(String time) {
+    return '晚上 $time';
+  }
+
+  @override
+  String get quickCaptureClarifyKeepReview => '稍后整理';
+
+  @override
+  String get quickCaptureEditTask => '修改';
+
+  @override
+  String get quickCaptureNewAnother => '再记一条';
+
+  @override
+  String get quickCaptureRefineOptional => '用模型精修（可能消耗额度）';
+
+  @override
+  String get quickCaptureSourceHeading => '来自离线快记';
+
+  @override
+  String get quickCaptureSourceQuickAsk => '快问语音快记';
+
+  @override
+  String get quickCaptureSourceTile => '快记磁贴';
+
+  @override
+  String get quickCaptureSourceTodoVoice => '待办页按住说话';
+
+  @override
+  String get quickCaptureSourceText => '文字快记';
+
+  @override
+  String get quickCaptureSourceSystemShortcut => '系统语音快捷入口';
+
+  @override
+  String get quickCaptureMarkReviewed => '标为已整理';
+
+  @override
+  String get quickCaptureRawTranscriptLabel => '原话';
+
+  @override
+  String get quickCaptureClearTranscriptAction => '清除原话';
+
+  @override
+  String get quickCaptureClearTranscriptTitle => '清除原话？';
+
+  @override
+  String get quickCaptureClearTranscriptMessage => '原话将永久清除，待办保留。';
+
+  @override
+  String get quickCaptureTranscriptCleared => '原话已清除';
+
+  @override
+  String get quickCaptureMetricsTitle => '快记统计';
+
+  @override
+  String get quickCaptureMetricsScopeNotice => '仅在本机统计，不含原话，不上传。';
+
+  @override
+  String get quickCaptureMetricsDenominatorNote => '每次快记只计一次。撤销率按成功保存的次数计算。';
+
+  @override
+  String get quickCaptureMetricsOverall => '全部快记入口';
+
+  @override
+  String quickCaptureMetricsFirstPass(int succeeded, int total) {
+    return '一次成功率 $succeeded/$total';
+  }
+
+  @override
+  String quickCaptureMetricsUndoRate(int undone, int committed) {
+    return '撤销率 $undone/$committed';
+  }
+
+  @override
+  String quickCaptureMetricsLatency(int median, int avg) {
+    return '保存耗时中位数 $median 毫秒，平均 $avg 毫秒';
+  }
+
+  @override
+  String get quickCaptureMetricsLatencyEmpty => '暂无保存耗时记录';
+
+  @override
+  String quickCaptureMetricsCancelledAndInterrupted(
+    int cancelled,
+    int interrupted,
+  ) {
+    return '主动取消 $cancelled 次，系统中断 $interrupted 次';
+  }
+
+  @override
+  String get quickCaptureMetricsEmpty => '尚无快记统计记录。';
+
+  @override
+  String get quickCaptureFailureNoResult => '未识别到有效内容';
+
+  @override
+  String get quickCaptureFailurePermission => '麦克风或识别权限未开启';
+
+  @override
+  String get quickCaptureFailureRecognizer => '识别服务或模型不可用';
+
+  @override
+  String get quickCaptureFailureTimeout => '识别超时';
+
+  @override
+  String get quickCaptureFailureTooLong => '内容超出单次长度限制';
+
+  @override
+  String get quickCaptureFailureStorage => '本机存储写入失败';
+
+  @override
+  String get quickCaptureFailureConflict => '待办已更改';
+
+  @override
+  String quickCaptureFailureCountItem(String reason, int count) {
+    return '$reason $count 次';
+  }
+
+  @override
+  String get routineModeSpecificDay => '指定日';
+
+  @override
+  String get routineModeMonthEnd => '月末';
+
+  @override
+  String get routineModeLastWorkday => '最后一个工作日';
+
+  @override
+  String get routineModeNthWeekday => '按星期顺序';
+
+  @override
+  String get routineWorkdayFallbackNotice => '假日安排未知的年份按周一至周五计算。';
+
+  @override
+  String get routineNextThreeDates => '接下来三次';
+
+  @override
+  String routineEntryCount(int count) {
+    return '每月固定事项 $count 项';
+  }
+
+  @override
+  String get routineManageAction => '管理固定事项';
+
+  @override
+  String get routineNewAction => '新建固定事项';
+
+  @override
+  String get routineEmptyTitle => '还没有每月固定事项';
+
+  @override
+  String get routineEmptyBody => '每月重复的待办会显示在这里，可暂停或跳过。';
+
+  @override
+  String get routineUngrouped => '未分组';
+
+  @override
+  String get routineGroupLabel => '分组';
+
+  @override
+  String get routineGroupHint => '留空则不分组';
+
+  @override
+  String routineNextDue(String date) {
+    return '下次 $date';
+  }
+
+  @override
+  String get routinePausedBadge => '已暂停';
+
+  @override
+  String routinePausedUntilDate(String date) {
+    return '$date 恢复';
+  }
+
+  @override
+  String get routineRecentSixLabel => '近六期';
+
+  @override
+  String get routinePeriodDone => '已完成';
+
+  @override
+  String get routinePeriodPaused => '已暂停';
+
+  @override
+  String get routinePeriodSkipped => '已跳过';
+
+  @override
+  String get routinePeriodSkippedCatchUp => '补记跳过';
+
+  @override
+  String get routinePeriodOverdue => '已逾期';
+
+  @override
+  String get routinePeriodUpcoming => '待到期';
+
+  @override
+  String get routineCatchUpLabel => '漏掉的期数';
+
+  @override
+  String get routineCatchUpAll => '逐期补记，标为逾期';
+
+  @override
+  String get routineCatchUpLatest => '保留最近一期，跳过其余';
+
+  @override
+  String get routineCatchUpShortAll => '逐期补记';
+
+  @override
+  String get routineCatchUpShortLatest => '仅留最近一期';
+
+  @override
+  String get routineLeadDaysLabel => '提前显示天数';
+
+  @override
+  String routineLeadDaysValue(int days) {
+    return '提前 $days 天显示';
+  }
+
+  @override
+  String get routinePauseAction => '暂停';
+
+  @override
+  String get routineResumeAction => '恢复';
+
+  @override
+  String get routineSkipAction => '跳过本期';
+
+  @override
+  String get routinePolicyAction => '策略与分组';
+
+  @override
+  String get routinePauseSheetTitle => '暂停系列';
+
+  @override
+  String get routinePauseDisclosure => '暂停期间隐藏待办、停发提醒，不计入完成率。历史记录保留。';
+
+  @override
+  String routinePausePeriodsOption(int count) {
+    return '暂停 $count 期';
+  }
+
+  @override
+  String get routinePauseIndefiniteOption => '暂停至手动恢复';
+
+  @override
+  String get routinePausedToast => '已暂停系列';
+
+  @override
+  String get routineResumedToast => '已恢复系列';
+
+  @override
+  String routineSkippedToast(String date) {
+    return '已跳过 $date';
+  }
+
+  @override
+  String get routinePolicySavedToast => '系列设置已更新';
+
+  @override
+  String get routineEditCurrentAction => '编辑当期';
+
+  @override
+  String get routineEditFutureAction => '修改本期及以后';
+
+  @override
+  String get todoRefineTitle => 'AI 精修';
+
+  @override
+  String get todoRefineEntryValue => '分类、步骤、拆分';
+
+  @override
+  String get todoRefineKindSplit => '拆分';
+
+  @override
+  String get todoRefineDisclosure =>
+      '将向所选模型发送待办标题、编号、版本和截止时间，按需附分类列表或已有步骤。不发原话，可能消耗额度。';
+
+  @override
+  String get todoRefineGenerateAction => '生成建议';
+
+  @override
+  String get todoRefineAdoptAction => '采纳建议';
+
+  @override
+  String todoRefineAdoptSelected(int count) {
+    return '采纳所选（$count）';
+  }
+
+  @override
+  String todoRefineSuggestionHeading(int count) {
+    return '待确认建议（$count）';
+  }
+
+  @override
+  String get todoRefineAppliedToast => '已采纳精修建议';
+
+  @override
+  String get todoRefineRejectedNotice => '已放弃建议，待办未变。';
+
+  @override
+  String get todoRefineNoActiveCategories => '请先新建分类。';
+
+  @override
+  String get todoRefineConsentDenied => '未授权发送，待办未变。';
+
+  @override
+  String get todoRefineAccountRestricted => '模型暂不可用，请检查账户设置。';
+
+  @override
+  String get todoRefineStaleConflict => '待办已更改，请重新生成建议。';
+
+  @override
+  String get todoRefineSourceUndone => '原待办已撤销或删除，建议已失效。';
+
+  @override
+  String get todoRefineDuplicateIgnored => '这条建议已处理。';
+
+  @override
+  String get todoRefineInvalidSuggestion => '建议无法使用，待办未变。请重试。';
+
+  @override
+  String todoRefineTargetCount(int count) {
+    return '共 $count 项待办';
+  }
+
+  @override
+  String get voiceShortcutTitle => '语音记一条';
+
+  @override
+  String get voiceShortcutAndroidWidgetEntryTitle => '桌面语音快记';
+
+  @override
+  String get voiceShortcutAndroidWidgetEntryDetail =>
+      '添加「语音记一条」，点按开始录音。「今日待办」仍打开今日列表。';
+
+  @override
+  String get voiceShortcutIosEntryTitle => '快捷指令与控制中心';
+
+  @override
+  String get voiceShortcutIosEntryDetail =>
+      '在快捷指令、操作按钮或控制中心添加「语音记一条」。设备支持时，解锁后进入应用录音。';
+
+  @override
+  String get voiceShortcutPermissionPausedNotice => '授权后请点按录音，或直接输入文字。';
+
+  @override
+  String get voiceShortcutUnsupportedFallbackNotice => '此处无法录音，可输入文字离线保存。';
+
+  @override
+  String get memoryInboxTab => '收件箱';
+
+  @override
+  String memoryInboxPendingBanner(int count) {
+    return '$count 条记忆待确认';
+  }
+
+  @override
+  String get memoryInboxOpenAction => '查看';
+
+  @override
+  String get memoryInboxEmpty => '暂无待确认记忆';
+
+  @override
+  String get memoryInboxHint => '确认后，搜索和对话才能使用这条记忆。';
+
+  @override
+  String get memoryInboxPausedNotice => '免记忆已开启，仍可丢弃。关闭后才能确认。';
+
+  @override
+  String get memoryReviewSelectAll => '全选';
+
+  @override
+  String get memoryReviewClearSelection => '取消全选';
+
+  @override
+  String memoryReviewSelectedCount(int count) {
+    return '已选 $count 项';
+  }
+
+  @override
+  String memoryReviewConfirmCount(int count) {
+    return '确认 $count 条';
+  }
+
+  @override
+  String memoryReviewDiscardTitle(int count) {
+    return '丢弃 $count 条待确认记忆？';
+  }
+
+  @override
+  String get memoryReviewDiscardWarning => '丢弃后无法恢复。原始记录会保留。';
+
+  @override
+  String memoryReviewDiscardCount(int count) {
+    return '丢弃 $count 条';
+  }
+
+  @override
+  String memoryReviewConfirmedToast(int count) {
+    return '已确认 $count 条记忆';
+  }
+
+  @override
+  String memoryReviewDiscardedToast(int count) {
+    return '已丢弃 $count 条';
+  }
+
+  @override
+  String memoryReviewSelectItemSemantics(String content) {
+    return '选择记忆「$content」';
+  }
+
+  @override
+  String get memoryOccurredAtLabel => '发生时间';
+
+  @override
+  String get memoryOccurredUnknown => '未知';
+
+  @override
+  String memoryOccurredWithValue(String date) {
+    return '发生于 $date';
+  }
+
+  @override
+  String get memoryEntitiesLabel => '关联内容';
+
+  @override
+  String get memoryEntityPerson => '人物';
+
+  @override
+  String get memoryEntityProject => '项目';
+
+  @override
+  String get memoryEntityTopic => '主题';
+
+  @override
+  String get memoryEntityOrganization => '组织';
+
+  @override
+  String get memoryEntityTodo => '待办';
+
+  @override
+  String get memoryEntityCategory => '分类';
+
+  @override
+  String get memoryEntityTable => '数据表';
+
+  @override
+  String get memoryEntityRecord => '记录';
+
+  @override
+  String get memorySourceViewMessage => '查看原消息';
+
+  @override
+  String get memorySourceViewTodo => '查看原待办';
+
+  @override
+  String get memorySourceViewRecord => '查看原记录';
+
+  @override
+  String get memorySourceViewUtterance => '查看原话';
+
+  @override
+  String memorySourceFromTodo(String title) {
+    return '来自待办「$title」';
+  }
+
+  @override
+  String get memorySourceUtteranceTitle => '记录原话';
+
+  @override
+  String get memorySourceUnavailable => '原内容已不可用';
+
+  @override
+  String get memoryReviewConflictHeading => '部分记忆已更改，本次均未处理。请重新选择。';
+
+  @override
+  String get memoryReviewConflictEpoch => '记忆已更新，本次均未处理。请重新选择。';
+
+  @override
+  String memoryReviewConflictModified(String before, String after) {
+    return '原为「$before」，现为「$after」';
+  }
+
+  @override
+  String memoryReviewConflictRemoved(String before) {
+    return '「$before」已被处理或删除';
+  }
+
+  @override
+  String memoryReviewConflictSourceLost(String before) {
+    return '「$before」的来源已删除，无法确认';
+  }
+
+  @override
+  String get monthlyReviewNotificationTitle => '上月回顾';
+
+  @override
+  String monthlyReviewNotificationBody(int year, int month) {
+    return '点按查看 $year 年 $month 月的完成情况。';
+  }
+
+  @override
+  String monthlyReviewCardTitle(int year, int month) {
+    return '$year 年 $month 月回顾';
+  }
+
+  @override
+  String monthlyReviewCardSummary(int completed, int routines) {
+    return '上月完成 $completed 项，本月固定事项 $routines 项';
+  }
+
+  @override
+  String get monthlyReviewDismissSemantics => '本月不再提示回顾';
+
+  @override
+  String get monthlyReviewOpenAction => '查看月报';
+
+  @override
+  String monthlyReviewChatSummary(int completed, int created, int carried) {
+    return '完成 $completed 项，新建 $created 项，结转 $carried 项';
+  }
+
+  @override
+  String monthlyReviewOpenReportSemantics(int year, int month) {
+    return '查看 $year 年 $month 月的月报';
+  }
+
+  @override
+  String get activityTimelineTitle => '活动时间轴';
+
+  @override
+  String get activityTimelineUnitDay => '按日';
+
+  @override
+  String get activityTimelineUnitWeek => '按周';
+
+  @override
+  String get activityTimelineUnitMonth => '按月';
+
+  @override
+  String get activityTimelinePreviousPeriod => '上一周期';
+
+  @override
+  String get activityTimelineNextPeriod => '下一周期';
+
+  @override
+  String get activityTimelineBackToCurrent => '回到当前';
+
+  @override
+  String get activityTimelineChooseDate => '选择日期';
+
+  @override
+  String activityTimelinePeriodCounts(int created, int completed) {
+    return '新建 $created  完成 $completed';
+  }
+
+  @override
+  String get activityTimelineKindCreated => '新建';
+
+  @override
+  String get activityTimelineKindCompleted => '完成';
+
+  @override
+  String get activityTimelineKindRescheduled => '改期';
+
+  @override
+  String get activityTimelineKindCancelled => '取消';
+
+  @override
+  String get activityTimelineUndoneBadge => '已撤销';
+
+  @override
+  String get activityTimelineAllCategories => '全部分类';
+
+  @override
+  String get activityTimelineSearchHint => '搜索待办标题、备注或原话';
+
+  @override
+  String get activityTimelineEmptyPeriod => '这一时段还没有记录';
+
+  @override
+  String get activityTimelineEmptyFiltered => '没有匹配的记录';
+
+  @override
+  String get activityTimelineUpdatedNotice => '记录已更新，请刷新查看';
+
+  @override
+  String get activityTimelineLoadFailed => '加载失败，请重试';
+
+  @override
+  String activityTimelineDueLabel(String due) {
+    return '截止 $due';
+  }
+
+  @override
+  String get activityTimelineDueCleared => '已清除截止时间';
+
+  @override
+  String get activityTimelineViewTranscript => '查看原话';
+
+  @override
+  String get activityTimelineNoTranscript => '无原话记录';
+
+  @override
+  String get activityTimelineTranscriptCleared => '原话已清除';
+
+  @override
+  String get activityTimelineChatSource => '对话生成';
+
+  @override
+  String get activityTimelineSourceSheetTitle => '记录来源';
+
+  @override
+  String get activityTimelineNoTranscriptDetail => '这条待办没有快记原话。';
+
+  @override
+  String get activityTimelineTranscriptClearedDetail => '原话已清除，待办事项仍保留。';
+
+  @override
+  String get activityTimelineSourceDeletedNotice => '原待办已删除';
+
+  @override
+  String get activityTimelineOpenTask => '查看待办详情';
+
+  @override
+  String get activityTimelineOpenChat => '查看来源对话';
+
+  @override
+  String get activityTimelineClearTranscriptAction => '清除原话';
+
+  @override
+  String get activityTimelineClearTranscriptConfirm => '原话将永久删除，待办会保留。';
+
+  @override
+  String get activityTimelineCaptureSourceVoice => '语音快记原话';
+
+  @override
+  String get activityTimelineCaptureSourceText => '文字快记原话';
+
+  @override
+  String get activityTimelineOnThisDayTitle => '那时今日';
+
+  @override
+  String get activityTimelineLastMonthToday => '上月今日';
+
+  @override
+  String get activityTimelineLastYearToday => '去年今日';
+
+  @override
+  String get activityTimelineDismissForever => '不再显示';
+
+  @override
+  String get activityTimelineExportMonthlyAction => '导出月度记录';
+
+  @override
+  String get activityTimelineExportSheetTitle => '导出月度 Markdown';
+
+  @override
+  String get activityTimelineExportNotice => '月度记录为明文，不含已删除或已撤销的记录，也不含快记原话。';
+
+  @override
+  String activityTimelineExportConfirmMonth(String month) {
+    return '导出 $month';
+  }
+
+  @override
+  String activityTimelineMarkdownHeading(String month) {
+    return '月度活动记录 $month';
+  }
+
+  @override
+  String activityTimelineMarkdownRange(String range) {
+    return '时间范围：$range';
+  }
+
+  @override
+  String activityTimelineMarkdownSummary(
+    int total,
+    int created,
+    int completed,
+    int rescheduled,
+    int cancelled,
+  ) {
+    return '有效事件：$total（新建 $created / 完成 $completed / 改期 $rescheduled / 取消 $cancelled）';
   }
 }

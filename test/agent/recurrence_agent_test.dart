@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:towork/agent/todo_agent_tools.dart';
+import 'package:towork/app/local_workspace_session.dart';
+import 'package:towork/app/recurrence_window.dart';
+import 'package:towork/app/routines_provider.dart';
 import 'package:towork/data/local/agent_run_store.dart';
 import 'package:towork/data/local/agent_tool_executor.dart';
 import 'package:towork/data/local/app_database.dart';
@@ -684,6 +687,7 @@ void main() {
         'memory_update',
         'calculate',
         'calendar_lookup',
+        'report_monthly',
         'todo_stats',
         'show_todo_list',
         'show_todo_overview',
@@ -702,5 +706,81 @@ void main() {
         'todo_repeat_delete',
       },
     );
+  });
+
+  test('monthly rent routine tool call previews scheduled dates, writes zero on reject and converges after confirm', () async {
+    await policy(AiWritePermission.askAll);
+    final rentCall = _call('todo_repeat_create', {
+      'title': '交房租',
+      'due_at': '2026-10-10T01:00:00.000Z',
+      'repeat_rule': 'FREQ=MONTHLY;BYMONTHDAY=10',
+      'repeat_timezone': 'Asia/Shanghai',
+      'routine_group': '账单',
+      'routine_catch_up': 'all',
+      'routine_lead_days': 7,
+    });
+
+    final rejectedDraft = await propose([rentCall]);
+    final awaitingReject = await tools.execute(rejectedDraft);
+    expect(awaitingReject.status, AgentRunStatus.awaitingConfirmation);
+    final previewChange =
+        (awaitingReject.proposal!['calls']! as List).single as JsonObject;
+    expect(
+      (previewChange['after'] as Map)['repeat_rule'],
+      'FREQ=MONTHLY;BYMONTHDAY=10',
+    );
+    final todoEffects = (previewChange['effects'] as List)
+        .where((e) => (e as Map)['kind'] == 'todo')
+        .cast<Map<Object?, Object?>>()
+        .toList();
+    expect(todoEffects.map((e) => (e['after'] as Map)['due_at']).toList(), [
+      '2026-10-10T01:00:00.000Z',
+      '2026-11-10T01:00:00.000Z',
+      '2026-12-10T01:00:00.000Z',
+    ]);
+
+    await tools.execute(
+      awaitingReject,
+      approval: approve(awaitingReject, reject: true),
+    );
+    expect((await workspace.load()).entities, isEmpty);
+
+    final confirmedDraft = await propose([rentCall]);
+    final awaitingConfirm = await tools.execute(confirmedDraft);
+    await tools.execute(awaitingConfirm, approval: approve(awaitingConfirm));
+
+    final afterConfirm = await workspace.load();
+    expect(afterConfirm.series, hasLength(1));
+    final overview = buildRoutinesOverview(afterConfirm, now: _now);
+    expect(overview.totalCount, 1);
+    expect(overview.items.single.title, '交房租');
+    expect(overview.items.single.config.group, '账单');
+
+    final session = LocalWorkspaceSession(
+      workspace,
+      afterConfirm,
+      elapsed: () => const Duration(minutes: 5),
+    );
+    final window = RecurrenceWindow(
+      session,
+      clock: () => _now,
+      autoSchedule: false,
+    );
+    try {
+      await window.refresh();
+      final countAfterFirst = (await workspace.load()).todos.length;
+      await window.refresh();
+      final afterSecond = await workspace.load();
+      expect(afterSecond.todos, hasLength(countAfterFirst));
+      expect(
+        afterSecond.todos.map((e) => e.data['occurrence_index']).toSet(),
+        hasLength(countAfterFirst),
+      );
+    } finally {
+      window.dispose();
+      await session.dispose();
+      session.todos.dispose();
+      session.categories.dispose();
+    }
   });
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../recurrence/routine_policy.dart';
 import 'workspace_commands.dart';
 import 'workspace_validation.dart';
 
@@ -120,6 +121,7 @@ class WorkspaceQueries {
       return {'error': 'category_not_found', 'category_id': category};
     }
     final rows = snapshot.todos.where((e) {
+      if (isPausedTodoEntity(snapshot, e)) return false;
       final data = e.data;
       if (status == 'active'
           ? !{'pending', 'inProgress'}.contains(data['status'])

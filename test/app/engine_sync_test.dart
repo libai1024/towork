@@ -115,7 +115,7 @@ void main() {
       final opening = db.customSelect('PRAGMA user_version').getSingle();
       await Future<void>.delayed(const Duration(milliseconds: 450));
       peer.execute('COMMIT');
-      expect((await opening).read<int>('user_version'), 13);
+      expect((await opening).read<int>('user_version'), db.schemaVersion);
       expect(
         (await db.customSelect('PRAGMA busy_timeout').getSingle())
             .data
@@ -150,7 +150,7 @@ void main() {
           .data
           .values
           .single,
-      13,
+      other.schemaVersion,
     );
   });
 

@@ -1,6 +1,7 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
 
+import '../../app/category_color.dart';
 import '../../domain/local_calendar.dart';
 import '../../domain/models/models.dart';
 import '../../domain/recurrence/recurrence_rule.dart';
@@ -143,7 +144,39 @@ String metaTimeLabel(DateTime t) =>
 // 过滤与分组
 // ---------------------------------------------------------------------------
 
-/// 应用快速过滤 + 分类范围 + 搜索词。
+/// Default list visibility for pre-generated recurring slots:
+/// - Ordinary (non-series) items, completed/cancelled items and overdue items
+///   are always visible.
+/// - Daily series show up to today (0 days ahead).
+/// - Monthly series show up to [seriesLeadDays] (default 7 calendar days ahead).
+/// - Weekly/yearly series show up to 7 calendar days ahead.
+bool isWithinAdvanceWindow(
+  Todo todo,
+  DateTime now, {
+  Map<String, int> seriesLeadDays = const {},
+}) {
+  if (todo.seriesId == null ||
+      !todo.isActive ||
+      todo.dueAt == null ||
+      todo.isOverdue(now)) {
+    return true;
+  }
+  final days = calendarDaysBetween(now, todo.dueAt!);
+  if (days <= 0) return true;
+  final custom = seriesLeadDays[todo.seriesId!];
+  if (custom != null) return days <= custom;
+  final freq = RecurrenceRule.tryParse(todo.repeatRule ?? '')?.frequency;
+  final lead = switch (freq) {
+    RecurrenceFrequency.daily => 0,
+    RecurrenceFrequency.monthly => 7,
+    RecurrenceFrequency.weekly => 7,
+    RecurrenceFrequency.yearly => 7,
+    null => 7,
+  };
+  return days <= lead;
+}
+
+/// 应用快速过滤 + 分类范围 + 搜索词 + 暂停与提前显示窗口。
 List<Todo> filterTodos(
   List<Todo> todos,
   TodoQuickFilter filter,
@@ -151,8 +184,19 @@ List<Todo> filterTodos(
   Set<String>? categoryIds,
   String query = '',
   bool showCompleted = true,
+  Set<String> pausedTodoIds = const {},
+  Map<String, int> seriesLeadDays = const {},
+  bool applyAdvanceWindow = true,
 }) {
   Iterable<Todo> r = todos;
+  if (pausedTodoIds.isNotEmpty) {
+    r = r.where((t) => !pausedTodoIds.contains(t.id));
+  }
+  if (applyAdvanceWindow) {
+    r = r.where(
+      (t) => isWithinAdvanceWindow(t, now, seriesLeadDays: seriesLeadDays),
+    );
+  }
   if (categoryIds != null) {
     r = r.where(
       (t) => t.categoryId != null && categoryIds.contains(t.categoryId),
@@ -193,8 +237,22 @@ List<Todo> filterTodos(
 }
 
 /// 过滤 Chip 计数（活跃口径，与 Chip 文字右侧小计数一致）。
-int countForFilter(List<Todo> todos, TodoQuickFilter filter, DateTime now) =>
-    filterTodos(todos, filter, now, showCompleted: false).length;
+int countForFilter(
+  List<Todo> todos,
+  TodoQuickFilter filter,
+  DateTime now, {
+  Set<String> pausedTodoIds = const {},
+  Map<String, int> seriesLeadDays = const {},
+  bool applyAdvanceWindow = true,
+}) => filterTodos(
+  todos,
+  filter,
+  now,
+  showCompleted: false,
+  pausedTodoIds: pausedTodoIds,
+  seriesLeadDays: seriesLeadDays,
+  applyAdvanceWindow: applyAdvanceWindow,
+).length;
 
 int _priorityRank(TodoPriority p) => switch (p) {
   TodoPriority.urgent => 0,

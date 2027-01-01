@@ -195,11 +195,14 @@ class _ChatModelButtonState extends ConsumerState<ChatModelButton> {
                         if (glyph != null) ...[glyph, const SizedBox(width: 5)],
                         Flexible(
                           child: identity(
-                            AppTextStyles.modelLabel.copyWith(
-                              color: raised
-                                  ? colors.labelPrimary
-                                  : colors.labelSecondary,
-                            ),
+                            (widget.mobile
+                                    ? AppTextStyles.footnote
+                                    : AppTextStyles.modelLabel)
+                                .copyWith(
+                                  color: raised
+                                      ? colors.labelPrimary
+                                      : colors.labelSecondary,
+                                ),
                           ),
                         ),
                       ],

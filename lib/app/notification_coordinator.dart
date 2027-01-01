@@ -12,6 +12,8 @@ import '../data/local/workspace_command_store.dart';
 import '../domain/jobs/local_job.dart';
 import '../domain/notifications/notification_service.dart';
 import '../domain/notifications/reminder_plans.dart';
+import '../domain/recurrence/recurrence_schedule.dart';
+import '../domain/reports/monthly_review_target.dart';
 import '../domain/workspace/workspace_commands.dart';
 
 class NotificationState {
@@ -41,13 +43,18 @@ class NotificationCoordinator extends StateNotifier<NotificationState> {
     DateTime Function()? clock,
     bool automatic = true,
     this.canRun,
+    this.deviceTimezone,
   }) : clock = clock ?? DateTime.now,
        super(const NotificationState()) {
     if (automatic) {
       _changes = jobs.db
           .customSelect(
-            'SELECT version FROM work_todos UNION ALL SELECT version FROM app_preference_rows',
-            readsFrom: {jobs.db.workTodos, jobs.db.appPreferenceRows},
+            'SELECT version FROM work_todos UNION ALL SELECT version FROM work_todo_series UNION ALL SELECT version FROM app_preference_rows',
+            readsFrom: {
+              jobs.db.workTodos,
+              jobs.db.workTodoSeries,
+              jobs.db.appPreferenceRows,
+            },
           )
           .watch()
           .listen((_) => request(), onError: (Object _) => _error());
@@ -60,6 +67,7 @@ class NotificationCoordinator extends StateNotifier<NotificationState> {
   final void Function(String?) onOpen;
   final DateTime Function() clock;
   final bool Function()? canRun;
+  final Future<String> Function()? deviceTimezone;
   bool get _canContinue => mounted && _active && canRun?.call() != false;
   final owner = newWorkspaceId('notifier');
   static const type = 'local_notification';
@@ -76,7 +84,11 @@ class NotificationCoordinator extends StateNotifier<NotificationState> {
   void setActive(bool active) {
     final changed = _active != active;
     _active = active;
-    if (changed && active) request();
+    if (!active) {
+      _debounce?.cancel();
+    } else if (changed) {
+      request();
+    }
   }
 
   void request() {
@@ -99,13 +111,28 @@ class NotificationCoordinator extends StateNotifier<NotificationState> {
     });
   }
 
+  Future<String?> _resolvedZone() async {
+    final reader = deviceTimezone;
+    if (reader == null) return null;
+    try {
+      final candidate = (await reader()).trim();
+      if (candidate.isEmpty) return null;
+      RecurrenceTimeZones.location(candidate);
+      return candidate;
+    } on Object {
+      return null;
+    }
+  }
+
   Future<Map<String, ReminderPlan>> _plans() async {
     final preferences = await SqliteAppPreferencesStore(jobs.db).loadOrCreate();
+    final zone = await _resolvedZone();
     final plans = reminderPlans(
       await SqliteWorkspaceCommandStore(jobs.db).load(),
       preferences,
       clock(),
       reminderWording(preferences.language),
+      timezone: zone,
     );
     return {for (final plan in plans) plan.key: plan};
   }
@@ -126,6 +153,9 @@ class NotificationCoordinator extends StateNotifier<NotificationState> {
     'epoch': job.epoch,
     'todo_id': job.payload['todo_id'],
     'kind': job.payload['kind'],
+    if (job.payload['target_month'] != null)
+      'target_month': job.payload['target_month'],
+    if (job.payload['timezone'] != null) 'timezone': job.payload['timezone'],
   });
   Future<void> _cancelAttempt(int id) async {
     await service.cancel(id);
@@ -148,6 +178,27 @@ class NotificationCoordinator extends StateNotifier<NotificationState> {
               job.status == JobStatus.running &&
                   job.leaseExpiresAt!.isAfter(clock().toUtc()));
       if (!valid) await _cancelAttempt(attempt.id);
+    }
+  }
+
+  // iOS can hide requests while permission is off. Even after a successful
+  // cancel they may reappear in the queue or notification center on grant.
+  Future<void> _removeRetiredNotices(Map<int, String?> pending) async {
+    final visible = {...await service.deliveredPayloads(), ...pending};
+    if (visible.isEmpty) return;
+    final retired = await (jobs.db.select(
+      jobs.db.notificationAttempts,
+    )..where((r) => r.cancelled.equals(true) & r.id.isIn(visible.keys))).get();
+    for (final attempt in retired) {
+      // An OS ID alone can alias a different workspace after replacement.
+      final target = parseNotificationPayload(visible[attempt.id]);
+      if (target == null ||
+          target.jobId != attempt.jobId ||
+          target.epoch != attempt.leaseEpoch) {
+        continue;
+      }
+      await service.cancel(attempt.id);
+      pending.remove(attempt.id);
     }
   }
 
@@ -187,11 +238,19 @@ class NotificationCoordinator extends StateNotifier<NotificationState> {
           desired = selected.map((p) => p.key).toSet();
           for (final old in await jobs.list(type: type)) {
             final plan = plans[old.uniqueKey];
+            final pastDeliveredReview =
+                old.payload['kind'] == 'monthly_review' &&
+                old.status == JobStatus.succeeded &&
+                old.outcome?['status'] == 'registered' &&
+                old.payload['at'] is String &&
+                !DateTime.parse(old.payload['at']! as String).isAfter(now) &&
+                plans.containsKey(old.uniqueKey);
             final keepPast =
-                plan != null &&
-                !plan.at.isAfter(now) &&
-                canonicalWorkspaceJson(_payload(plan, access)) ==
-                    canonicalWorkspaceJson(old.payload);
+                pastDeliveredReview ||
+                (plan != null &&
+                    !plan.at.isAfter(now) &&
+                    canonicalWorkspaceJson(_payload(plan, access)) ==
+                        canonicalWorkspaceJson(old.payload));
             if (!desired.contains(old.uniqueKey) && !keepPast) {
               await jobs.cancel(old.id);
             }
@@ -207,9 +266,12 @@ class NotificationCoordinator extends StateNotifier<NotificationState> {
         });
         if (access.enabled) await jobs.wake(type, JobStatus.waitingPermission);
         await _cleanup(access);
-        final pending = {
-          for (final p in await service.pending()) p.id: p.payload,
+        final pending = <int, String?>{
+          if (access.enabled)
+            for (final p in await service.pending()) p.id: p.payload,
         };
+        if (access.enabled) await _removeRetiredNotices(pending);
+        var repaired = false;
         for (final job in await jobs.list(type: type)) {
           final id = job.outcome?['notification_id'];
           if (job.status == JobStatus.succeeded &&
@@ -225,8 +287,10 @@ class NotificationCoordinator extends StateNotifier<NotificationState> {
               ],
               updates: {jobs.db.localJobRows},
             );
+            repaired = true;
           }
         }
+        if (repaired) await _cleanup(access);
         for (var n = 0; n < 60 && _canContinue; n++) {
           final job = await jobs.claim(owner: owner, type: type);
           if (job == null) break;

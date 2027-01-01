@@ -4,6 +4,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'local_maintenance.dart';
+import '../data/backup/workspace_generations.dart';
 import '../data/local/app_database.dart';
 import '../data/notifications/native_notification_service.dart';
 
@@ -39,9 +40,11 @@ void callbackDispatcher() {
       if (task != maintenanceTask) return true;
       stopped = false;
       AppDatabase? db;
+      WorkspaceLease? lease;
       try {
         final dir = await getApplicationSupportDirectory();
-        final file = File('${dir.path}/towork-free.sqlite');
+        lease = WorkspaceLease.open(dir);
+        final file = lease.active.database;
         // Background wakeups must not create a replacement empty workspace after
         // data removal or first-install setup. Input cannot redirect this path.
         if (!await file.exists()) return true;
@@ -57,7 +60,11 @@ void callbackDispatcher() {
       } catch (_) {
         return true;
       } finally {
-        await db?.close();
+        try {
+          await db?.close();
+        } finally {
+          lease?.close();
+        }
       }
     },
     onTaskStopped: (_, _) async {

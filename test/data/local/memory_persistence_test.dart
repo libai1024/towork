@@ -1,9 +1,13 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite3;
 import 'package:towork/data/local/app_database.dart';
+import 'package:towork/data/local/capture_schema.dart';
+import 'package:towork/data/local/local_text_search.dart';
 import 'package:towork/data/local/memory_persistence.dart';
+import 'package:towork/data/local/memory_review_schema.dart';
 import 'package:towork/domain/repositories/memory_persistence.dart';
 import 'package:towork/domain/workspace/workspace_commands.dart';
 import 'package:towork/data/local/workspace_command_store.dart';
@@ -355,7 +359,7 @@ void main() {
       (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
         'user_version',
       ),
-      13,
+      db.schemaVersion,
     );
     await db.close();
 
@@ -413,4 +417,334 @@ void main() {
       expect(capped, hasLength(1));
     },
   );
+
+  group('D4 review inbox, entities, occurredAt and source integrity', () {
+    test('legacy database backfill marks live memories confirmed, keeps missing occurredAt unknown, preserves expiry, and aborts on foreign review tables', () async {
+      await db.close();
+      final legacyFile = File('${dir.path}/legacy_v16.sqlite');
+      final fixedNow = DateTime.utc(2026, 12, 29, 12);
+      final pastExpiry = fixedNow
+          .subtract(const Duration(minutes: 5))
+          .microsecondsSinceEpoch;
+      final createdUs = fixedNow
+          .subtract(const Duration(days: 30))
+          .microsecondsSinceEpoch;
+
+      var raw = sqlite3.sqlite3.open(legacyFile.path);
+      raw.execute(
+        File('test/fixtures/local/schema_v16.sql').readAsStringSync(),
+      );
+      raw.execute('PRAGMA user_version = 16');
+      raw.execute(
+        "INSERT INTO local_memories VALUES ("
+        "'mem_live', 0, 'fact', '老库有效记忆：每周四发周报', 'ai', NULL, NULL, NULL, "
+        "0.92, NULL, 1, $createdUs, $createdUs, NULL)",
+      );
+      raw.execute(
+        "INSERT INTO local_memories VALUES ("
+        "'mem_expired', 0, 'event', '老库刚到期记忆：临时通行证', 'manual', NULL, NULL, NULL, "
+        "1.0, $pastExpiry, 1, $createdUs, $createdUs, NULL)",
+      );
+      raw.execute(
+        "INSERT INTO local_memories VALUES ("
+        "'mem_deleted', 0, 'fact', '老库已删记忆：旧工位号', 'manual', NULL, NULL, NULL, "
+        "1.0, NULL, 2, $createdUs, $createdUs, $createdUs)",
+      );
+      raw.close();
+
+      db = AppDatabase.background(legacyFile);
+      await installMemoryReviewSchema(db);
+      store = SqliteMemoryPersistence(db, clock: () => fixedNow);
+
+      final listed = await store.list();
+      expect(
+        listed.map((m) => m.id),
+        unorderedEquals(['mem_live', 'mem_expired']),
+      );
+      final live = listed.singleWhere((m) => m.id == 'mem_live');
+      final expired = listed.singleWhere((m) => m.id == 'mem_expired');
+      expect(live.reviewStatus, MemoryReviewStatus.confirmed);
+      expect(live.occurredAt, isNull);
+      expect(live.confidence, closeTo(0.92, 1e-6));
+      expect(expired.reviewStatus, MemoryReviewStatus.confirmed);
+      expect(expired.occurredAt, isNull);
+      expect(
+        expired.expiresAt,
+        DateTime.fromMicrosecondsSinceEpoch(pastExpiry, isUtc: true),
+      );
+      expect(expired.isRecallableAt(fixedNow), isFalse);
+
+      expect((await store.search('周报')).map((m) => m.id), ['mem_live']);
+      expect(await store.search('临时通行证'), isEmpty);
+      expect(await store.search('旧工位号'), isEmpty);
+      await db.close();
+
+      final foreignFile = File('${dir.path}/foreign_reviews.sqlite');
+      raw = sqlite3.sqlite3.open(foreignFile.path);
+      raw.execute(
+        File('test/fixtures/local/schema_v16.sql').readAsStringSync(),
+      );
+      raw.execute('PRAGMA user_version = 16');
+      raw.execute('CREATE TABLE memory_reviews(alien TEXT)');
+      raw.close();
+      db = AppDatabase.background(foreignFile);
+      await expectLater(installMemoryReviewSchema(db), throwsA(anything));
+    });
+
+    test('four-state visibility across search and entity recall, plus zero FTS/entity residue on discard and rebuild', () async {
+      final fixedNow = DateTime.utc(2026, 12, 29, 9);
+      store = SqliteMemoryPersistence(db, clock: () => fixedNow);
+      const entity = MemoryEntityRef(
+        type: 'project',
+        id: 'north_grid',
+        label: '华北电网项目',
+      );
+
+      final pending = await store.remember(
+        content: '华北电网项目验收改用双签版',
+        kindId: 'fact',
+        source: MemoryPersistSource.ai,
+        occurredAt: DateTime.utc(2026, 12, 20),
+        entities: const [entity],
+      );
+      expect(pending.reviewStatus, MemoryReviewStatus.pending);
+
+      final toDiscard = await store.remember(
+        content: '华北电网项目临时会议室在三楼',
+        kindId: 'event',
+        source: MemoryPersistSource.ai,
+        entities: const [entity],
+      );
+      await store.remember(
+        content: '华北电网项目上月的值班表',
+        kindId: 'event',
+        source: MemoryPersistSource.manual,
+        entities: const [entity],
+        expiresAt: fixedNow.subtract(const Duration(seconds: 1)),
+      );
+      final confirmedManual = await store.remember(
+        content: '华北电网项目周例会固定在周二上午',
+        kindId: 'preference',
+        source: MemoryPersistSource.manual,
+        entities: const [entity],
+      );
+
+      // Before confirming AI candidates, only the unexpired confirmed item recalls.
+      expect((await store.search('华北电网项目')).map((m) => m.id), [
+        confirmedManual.memoryId,
+      ]);
+      expect(
+        (await store.memoriesForEntity(
+          entityType: 'project',
+          entityId: 'north_grid',
+        )).map((m) => m.id),
+        [confirmedManual.memoryId],
+      );
+
+      // Confirm one candidate and discard the other.
+      await store.reviewBatch([
+        (id: pending.memoryId, expectedVersion: 1),
+      ], decision: MemoryReviewDecision.confirm);
+      await store.reviewBatch([
+        (id: toDiscard.memoryId, expectedVersion: 1),
+      ], decision: MemoryReviewDecision.discard);
+
+      expect(
+        (await store.search('华北电网项目')).map((m) => m.id),
+        unorderedEquals([confirmedManual.memoryId, pending.memoryId]),
+      );
+      expect(
+        (await store.memoriesForEntity(labelQuery: '华北电网')).map((m) => m.id),
+        unorderedEquals([confirmedManual.memoryId, pending.memoryId]),
+      );
+      expect(await store.search('三楼'), isEmpty);
+
+      // Verify zero entity rows and zero FTS5 index tokens remain for discarded item.
+      final entityRows = await db
+          .customSelect(
+            'SELECT * FROM memory_entities WHERE memory_id = ?',
+            variables: [Variable.withString(toDiscard.memoryId)],
+          )
+          .get();
+      expect(entityRows, isEmpty);
+
+      await LocalTextSearch(db, now: () => fixedNow).rebuild();
+      final discardedIndexRows = await db
+          .customSelect(
+            'SELECT 1 FROM search_index JOIN search_refs r '
+            'ON search_index.rowid = r.seq '
+            "WHERE r.kind = 'memory' AND r.ref = ?",
+            variables: [Variable.withString(toDiscard.memoryId)],
+          )
+          .get();
+      expect(discardedIndexRows, isEmpty);
+      expect(await store.search('三楼'), isEmpty);
+    });
+
+    test('todo and V1 capture sources resolve live and become non-recallable when deleted or cleared', () async {
+      final fixedNow = DateTime.utc(2026, 12, 29, 10);
+      await installCaptureSchema(db);
+      store = SqliteMemoryPersistence(db, clock: () => fixedNow);
+      final commands = SqliteWorkspaceCommandStore(db, clock: () => fixedNow);
+
+      await commands.execute(
+        WorkspaceCommand(
+          operationId: 'op_seed_todo',
+          actions: [
+            WorkspaceMutation(
+              actionId: 'todo_create_1',
+              kind: WorkspaceEntityKind.todo,
+              entityId: 'todo_src_1',
+              mutation: WorkspaceMutationKind.create,
+              patch: {'title': '周五提交差旅报销单'},
+            ),
+          ],
+        ),
+      );
+      await db.customStatement(
+        "INSERT INTO capture_log ("
+        "capture_id, operation_id, entry_source, raw_text, parse_state, "
+        "commit_state, item_count, created_at, committed_at"
+        ") VALUES ("
+        "'cap_1', 'op_seed_todo', 'voice', '提醒我周五提交差旅报销单，发票统一走电子票', "
+        "'parsed', 'committed', 1, 1000, 1000)",
+      );
+
+      final fromTodo = await store.remember(
+        content: '差旅报销单固定在周五提交',
+        kindId: 'preference',
+        sourceTodoId: 'todo_src_1',
+      );
+      final fromCapture = await store.remember(
+        content: '差旅发票统一使用电子票',
+        kindId: 'fact',
+        sourceCaptureId: 'cap_1',
+      );
+
+      final todoTarget = await store.resolveSource(fromTodo.memoryId);
+      expect(todoTarget.kind, MemorySourceKind.todo);
+      expect(todoTarget.available, isTrue);
+      expect(todoTarget.todoTitle, '周五提交差旅报销单');
+
+      final capTarget = await store.resolveSource(fromCapture.memoryId);
+      expect(capTarget.kind, MemorySourceKind.utterance);
+      expect(capTarget.available, isTrue);
+      expect(capTarget.utterance, '提醒我周五提交差旅报销单，发票统一走电子票');
+
+      // Soft-delete the source todo -> capture trigger also clears raw_text!
+      await commands.execute(
+        WorkspaceCommand(
+          operationId: 'op_del_todo',
+          actions: [
+            WorkspaceMutation(
+              actionId: 'todo_del_1',
+              kind: WorkspaceEntityKind.todo,
+              entityId: 'todo_src_1',
+              mutation: WorkspaceMutationKind.delete,
+              expectedVersion: 1,
+              patch: const {},
+            ),
+          ],
+        ),
+      );
+      await db.customStatement(
+        "UPDATE capture_log SET raw_text = NULL, raw_cleared_at = 2000 "
+        "WHERE capture_id = 'cap_1'",
+      );
+
+      final afterTodo = await store.resolveSource(fromTodo.memoryId);
+      expect(afterTodo.available, isFalse);
+      final afterCap = await store.resolveSource(fromCapture.memoryId);
+      expect(afterCap.available, isFalse);
+      expect(afterCap.utterance, isNull);
+
+      expect(await store.search('差旅报销单'), isEmpty);
+      expect(await store.search('电子票'), isEmpty);
+    });
+
+    test('batch confirm and discard enforce per-item versions, pause and live sources atomically', () async {
+      final a = await store.remember(
+        content: '候选A：周一上午写周报',
+        kindId: 'preference',
+        source: MemoryPersistSource.ai,
+      );
+      final b = await store.remember(
+        content: '候选B：周三下午健身',
+        kindId: 'event',
+        source: MemoryPersistSource.ai,
+      );
+
+      // Concurrently modify B -> version becomes 2 while UI holds version 1.
+      await store.update(b.memoryId, content: '候选B：周四下午健身', expectedVersion: 1);
+
+      late MemoryPersistenceFailure caught;
+      try {
+        await store.reviewBatch([
+          (id: a.memoryId, expectedVersion: 1),
+          (id: b.memoryId, expectedVersion: 1),
+        ], decision: MemoryReviewDecision.confirm);
+        fail('Expected versionConflict');
+      } on MemoryPersistenceFailure catch (failure) {
+        caught = failure;
+      }
+      expect(caught.code, MemoryPersistenceFailureCode.versionConflict);
+      expect(caught.conflicts, hasLength(1));
+      expect(caught.conflicts.single.id, b.memoryId);
+      expect(caught.conflicts.single.reason, MemoryConflictReason.modified);
+      expect(caught.conflicts.single.currentVersion, 2);
+      expect(caught.conflicts.single.currentContent, '候选B：周四下午健身');
+      // Sanitizes toString: user text never leaks into exception string.
+      expect(caught.toString(), isNot(contains('周四下午健身')));
+
+      // Entire batch rolled back: A is STILL pending at version 1!
+      final stillPending = await store.list(
+        reviewStatus: MemoryReviewStatus.pending,
+      );
+      expect(
+        stillPending.map((m) => (m.id, m.version)),
+        unorderedEquals([(a.memoryId, 1), (b.memoryId, 2)]),
+      );
+
+      // Re-selecting only A confirms only A; B stays pending.
+      await store.reviewBatch([
+        (id: a.memoryId, expectedVersion: 1),
+      ], decision: MemoryReviewDecision.confirm);
+      expect(
+        (await store.list(reviewStatus: MemoryReviewStatus.confirmed))
+            .map((m) => m.id),
+        [a.memoryId],
+      );
+      expect(
+        (await store.list(reviewStatus: MemoryReviewStatus.pending))
+            .map((m) => m.id),
+        [b.memoryId],
+      );
+
+      // While paused, confirm is rejected, whereas discard is allowed and bumps epoch.
+      await store.setPaused(true);
+      final epochWhenPaused = await store.epoch();
+      await expectLater(
+        store.reviewBatch([
+          (id: b.memoryId, expectedVersion: 2),
+        ], decision: MemoryReviewDecision.confirm),
+        throwsA(
+          isA<MemoryPersistenceFailure>().having(
+            (f) => f.code,
+            'code',
+            MemoryPersistenceFailureCode.paused,
+          ),
+        ),
+      );
+      await store.reviewBatch(
+        [(id: b.memoryId, expectedVersion: 2)],
+        decision: MemoryReviewDecision.discard,
+        expectedEpoch: epochWhenPaused,
+      );
+      expect(
+        await store.list(reviewStatus: MemoryReviewStatus.pending),
+        isEmpty,
+      );
+      expect(await store.epoch(), epochWhenPaused + 1);
+    });
+  });
 }

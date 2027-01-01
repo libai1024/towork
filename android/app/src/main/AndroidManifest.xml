@@ -86,6 +86,10 @@
                 android:name="com.android.systemui.action_assist_icon"
                 android:resource="@drawable/ic_quick_ask" />
         </activity>
+        <activity-alias
+            android:name=".VoiceCaptureEntry"
+            android:targetActivity=".AssistActivity"
+            android:exported="false" />
         <activity
             android:name=".QuickAskShortcutActivity"
             android:exported="true"
@@ -122,6 +126,16 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
             </intent-filter>
         </service>
+        <service
+            android:name=".QuickCaptureTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_shortcut_quick_voice"
+            android:label="@string/voice_capture_widget_title"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
         <receiver
             android:name=".TodayWidgetProvider"
             android:exported="false"
@@ -132,6 +146,17 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/today_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".VoiceCaptureWidgetProvider"
+            android:exported="false"
+            android:label="@string/voice_capture_widget_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/voice_capture_widget_info" />
         </receiver>
         <receiver android:exported="false" android:name=".UpdateInstallReceiver" />
         <receiver android:exported="false" android:name=".UpdateRestart">

@@ -258,7 +258,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage>
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: c.bgPrimary,
-        borderRadius: AppRadii.brLg,
+        borderRadius: AppRadii.brPanel,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
@@ -382,7 +382,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage>
                   margin: const EdgeInsets.symmetric(horizontal: 16),
                   decoration: BoxDecoration(
                     color: c.bgPrimary,
-                    borderRadius: AppRadii.brLg,
+                    borderRadius: AppRadii.brPanel,
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
@@ -449,8 +449,8 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage>
   }
 
   Widget _separator(AppColors c, double indent) => Container(
-    margin: EdgeInsets.only(left: indent),
-    height: 0.5,
+    margin: EdgeInsets.only(left: indent, right: 14),
+    height: 1 / MediaQuery.devicePixelRatioOf(context),
     color: c.separator,
   );
 
@@ -464,17 +464,17 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage>
       () => _categoryActions.run((t, repo) {
         repo.createCategory(
           name: context.strings.investing,
-          color: c.categoryPalette[0],
+          colorValue: c.categoryPalette[0].toARGB32(),
           iconKey: 'trending-up',
         );
         repo.createCategory(
           name: context.strings.archives,
-          color: c.categoryPalette[1],
+          colorValue: c.categoryPalette[1].toARGB32(),
           iconKey: 'archive',
         );
         repo.createCategory(
           name: context.strings.family,
-          color: c.categoryPalette[2],
+          colorValue: c.categoryPalette[2].toARGB32(),
           iconKey: 'home',
         );
         return true;

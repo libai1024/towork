@@ -137,7 +137,7 @@ class WorkspaceUiCommands {
           newTodos,
           (e) => e.id,
           (e) => e.version,
-          todoWorkspaceData,
+          (todo) => workspaceWriteFields(todoWorkspaceData(todo)),
         );
         if (actions.isEmpty) return UiWorkspaceChange(value, () async {});
         final receipt = await local.execute(

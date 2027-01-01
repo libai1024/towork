@@ -8,7 +8,9 @@
 
 功能入口在 features，跨功能组合在 shell，共享 UI 在 core，业务过程与依赖装配在 app，契约在 domain，具体实现放 data。通过现有 workspace commands、ViewModel 和 repository 完成操作。跨 feature 的共享代码迁到具备明确职责的公共位置，调用方使用同一实现。[架构约定](../ARCHITECTURE.md)
 
-手写 Dart 新文件最多 500 行。已有超限文件按 JSON 基线只减，缩小时同步降低基线。格式统一交给 `dart format`，普通实现使用清晰命名和直线控制流。生成文件通过已有生成工具更新。
+`lib/domain/` 与 `lib/agent/` 只依赖纯 Dart 标准库及已批准的纯 Dart 包，禁止直接导入、重导出或条件导入 `dart:ui`、`dart:io`、Flutter、Riverpod、Drift 等界面、平台或存储框架。状态容器与订阅生命周期由 `lib/app/` 承接，业务颜色在领域层保持持久化 ARGB 整数，界面层再映射为 `Color`。
+
+手写 `lib/**/*.dart` 新文件最多 500 行，拆分时必须按独立职责提取可单独导入、可独立单测的库文件，禁止新增手写 `part` / `part of` 分片借共享私有状态规避文件上限（存量手写分片登记在 `test/architecture/source_rules.dart` 只减不增，`*.g.dart` 与 `gen_l10n` 等合法生成文件除外）。已有超限文件按 `test/architecture/file_size_baseline.json` 严格只减：行数缩小时同步下调基线，降至 500 行及以内或文件删除后立即移除条目，禁止新增超限豁免或调高基线。格式统一交给 `dart format`，普通实现使用清晰命名和直线控制流。生成文件通过已有生成工具更新。
 
 ## 状态与生命周期
 

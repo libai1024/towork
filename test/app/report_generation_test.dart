@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:towork/data/local/workspace_command_store.dart';
+import 'package:towork/domain/workspace/workspace_commands.dart';
 import 'package:towork/agent/agent_prompt.dart';
 import 'package:towork/app/report_generation.dart';
 import 'package:towork/data/local/app_database.dart';
@@ -9,6 +13,7 @@ import 'package:towork/data/local/report_store.dart';
 import 'package:towork/app/model_transmission.dart';
 import 'package:towork/domain/ai/model_gateway.dart';
 import 'package:towork/domain/reports/report_documents.dart';
+import 'package:towork/features/reports/report_production.dart';
 
 import '../support/free/fake_model_gateway.dart';
 
@@ -66,6 +71,7 @@ class _AwaitingConsent extends _SummaryGateway implements DeferredModelGateway {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
   late AppDatabase db;
 
@@ -78,6 +84,314 @@ void main() {
     await db.close();
     await dir.delete(recursive: true);
   });
+
+  test('B1 本月3日2项到31日40项，刷新同一报告且不外发', () async {
+    var now = DateTime.utc(2026, 12, 3);
+    final gateway = _SummaryGateway('unused');
+    final service = ReportGenerationService(
+      db,
+      ModelSettingsService(db, FakeKeyVault(), gateway),
+      clock: () => now,
+      deviceTimezone: () async => 'Asia/Shanghai',
+    );
+    final commands = SqliteWorkspaceCommandStore(db, clock: () => now);
+    Future<void> add(int count) async {
+      await commands.execute(
+        WorkspaceCommand(
+          operationId: 'add-$count',
+          actions: [
+            for (var i = 0; i < count; i++)
+              WorkspaceMutation(
+                actionId: 'a$i',
+                kind: WorkspaceEntityKind.todo,
+                entityId: 't$count-$i',
+                mutation: WorkspaceMutationKind.create,
+                patch: {
+                  'title': '记账 $i',
+                  'status': 'done',
+                  'due_at': now.toIso8601String(),
+                },
+              ),
+          ],
+        ),
+      );
+    }
+
+    await add(2);
+    final first = await service.generate(kind: ReportPeriodKind.monthly);
+    expect(first.metrics.completed, 2);
+    now = DateTime.utc(2026, 12, 31);
+    await add(38);
+    final refresh = await service.generate(kind: ReportPeriodKind.monthly);
+    expect(refresh.id, first.id);
+    expect(refresh.metrics.completed, 40);
+    expect(await SqliteReportStore(db).list(), hasLength(1));
+    expect(gateway.calls, 0);
+  });
+
+  test('双连接跨年打开、冻结、并发修订和失败重试按版本隔离', () async {
+    final prior = driftRuntimeOptions.dontWarnAboutMultipleDatabases;
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    addTearDown(
+      () => driftRuntimeOptions.dontWarnAboutMultipleDatabases = prior,
+    );
+    final peer = AppDatabase.background(File('${dir.path}/db.sqlite'));
+    var peerClosed = false;
+    addTearDown(() async {
+      if (!peerClosed) await peer.close();
+    });
+    var now = DateTime.utc(2026, 12, 26);
+    final gateway = _SummaryGateway('unused');
+    ReportGenerationService create(AppDatabase connection) =>
+        ReportGenerationService(
+          connection,
+          ModelSettingsService(connection, FakeKeyVault(), gateway),
+          clock: () => now,
+          deviceTimezone: () async => 'Asia/Shanghai',
+        );
+    final a = create(db), b = create(peer);
+    final commands = SqliteWorkspaceCommandStore(db, clock: () => now);
+    await commands.execute(
+      WorkspaceCommand(
+        operationId: 'initial',
+        actions: [
+          WorkspaceMutation(
+            actionId: 'a',
+            kind: WorkspaceEntityKind.todo,
+            entityId: 'left',
+            mutation: WorkspaceMutationKind.create,
+            patch: {'title': '跨期事项', 'due_at': now.toIso8601String()},
+          ),
+        ],
+      ),
+    );
+    final drafts = await Future.wait([
+      a.generate(kind: ReportPeriodKind.monthly),
+      b.generate(kind: ReportPeriodKind.monthly),
+    ]);
+    expect(drafts.first.id, drafts.last.id);
+    expect(drafts.first.isDraft, isTrue);
+    expect(drafts.first.metrics.carryItems.single.title, '跨期事项');
+    now = DateTime.utc(2027, 1, 1);
+    final closed = await a.generate(
+      kind: ReportPeriodKind.monthly,
+      previous: true,
+    );
+    expect(closed.isDraft, isFalse);
+    expect(productionPeriodLabel(closed), '2026年12月');
+    final lastWeek = await a.generate(
+      kind: ReportPeriodKind.weekly,
+      previous: true,
+    );
+    expect(productionPeriodDays(lastWeek).start, DateTime.utc(2026, 12, 21));
+    await expectLater(
+      a.generate(kind: ReportPeriodKind.monthly, date: DateTime(2027, 2)),
+      throwsA(isA<WorkspaceFailure>()),
+    );
+    await commands.execute(
+      WorkspaceCommand(
+        operationId: 'delete',
+        actions: [
+          WorkspaceMutation(
+            actionId: 'd',
+            kind: WorkspaceEntityKind.todo,
+            entityId: 'left',
+            mutation: WorkspaceMutationKind.delete,
+            expectedVersion: 1,
+          ),
+        ],
+      ),
+    );
+    expect((await b.reopen(closed.id)).toJson(), closed.toJson());
+    final otherZone = await b.generate(
+      kind: ReportPeriodKind.monthly,
+      timezone: 'Atlantic/Reykjavik',
+      date: DateTime.utc(2026, 12),
+    );
+    expect(otherZone.id, closed.id);
+    expect(otherZone.startAt, closed.startAt);
+    final fault = SqliteReportStore(
+      db,
+      beforePublish: () => throw StateError('interrupt'),
+    );
+    await expectLater(
+      fault.publish(
+        ReportDocument.fromJson({...closed.toJson(), 'revision': 2}),
+        expected: closed,
+        operationId: 'interrupt',
+      ),
+      throwsStateError,
+    );
+    expect(await fault.revisions(closed.id), isEmpty);
+    expect((await fault.read(closed.id))!.revision, 1);
+    final results = await Future.wait([
+      a.revise(closed, 'interrupt'),
+      b.revise(closed, 'interrupt'),
+    ]);
+    expect(results.first.toJson(), results.last.toJson());
+    expect(results.first.revision, 2);
+    expect(results.first.metrics.carried, 0);
+    expect((await a.revisions(closed.id)).single.toJson(), closed.toJson());
+    await expectLater(
+      a.revise(closed, 'another'),
+      throwsA(isA<WorkspaceFailure>()),
+    );
+    await peer.close();
+    peerClosed = true;
+    final reopened = AppDatabase.background(File('${dir.path}/db.sqlite'));
+    final afterRestart = SqliteReportStore(reopened);
+    expect(
+      (await afterRestart.revision(closed.id, 1))!.toJson(),
+      closed.toJson(),
+    );
+    expect((await afterRestart.read(closed.id))!.revision, 2);
+    await reopened.close();
+    expect(gateway.calls, 0);
+  });
+
+  test('小结的授权和最终写入都核对报告数据，过期原文保留', () async {
+    final gateway = _AwaitingConsent();
+    final settings = ModelSettingsService(db, FakeKeyVault(), gateway);
+    await settings.save(
+      profile: ModelProfile(model: 'test', product: ProviderKind.kimiCode),
+      expectedVersion: 0,
+      newKey: 'fixture',
+    );
+    final now = DateTime.utc(2026, 12, 3);
+    final service = ReportGenerationService(
+      db,
+      settings,
+      clock: () => now,
+      deviceTimezone: () async => 'UTC',
+    );
+    final store = SqliteReportStore(db);
+    final doc = await service.generate(kind: ReportPeriodKind.monthly);
+    final pending = service.summarize(doc);
+    await gateway.waiting.future;
+    await store.saveSummary(doc.id, summary: '旧版本原文', expected: doc);
+    await SqliteWorkspaceCommandStore(db, clock: () => now).execute(
+      WorkspaceCommand(
+        operationId: 'more',
+        actions: [
+          WorkspaceMutation(
+            actionId: 'a',
+            kind: WorkspaceEntityKind.todo,
+            entityId: 't',
+            mutation: WorkspaceMutationKind.create,
+            patch: {'title': '新增项目'},
+          ),
+        ],
+      ),
+    );
+    final next = await service.reopen(doc.id);
+    expect(next.summaryStale, isTrue);
+    expect(next.summary, '旧版本原文');
+    gateway.consent.complete();
+    await expectLater(pending, throwsA(isA<WorkspaceFailure>()));
+    await expectLater(
+      store.markFailed(doc.id, expected: doc),
+      throwsA(isA<WorkspaceFailure>()),
+    );
+    await expectLater(
+      store.saveSummary(doc.id, expected: doc, summary: '迟到'),
+      throwsA(isA<WorkspaceFailure>()),
+    );
+    expect((await store.read(doc.id))!.summary, '旧版本原文');
+    expect(gateway.calls, 0);
+  });
+
+  for (final (zone, offset) in [
+    ('Atlantic/Reykjavik', 0),
+    ('Asia/Shanghai', 8),
+  ]) {
+    test('B5 $zone assigns 23:30 and midnight to adjacent months', () async {
+      final midnight = DateTime.utc(2026, 12).subtract(Duration(hours: offset));
+      var clock = midnight.subtract(const Duration(minutes: 30));
+      final service = ReportGenerationService(
+        db,
+        ModelSettingsService(db, FakeKeyVault(), _SummaryGateway('unused')),
+        clock: () => clock,
+        deviceTimezone: () async => zone,
+      );
+      await SqliteWorkspaceCommandStore(db, clock: () => clock).execute(
+        WorkspaceCommand(
+          operationId: 'boundary',
+          actions: [
+            for (final (i, at) in [clock, midnight].indexed)
+              WorkspaceMutation(
+                actionId: 'a$i',
+                kind: WorkspaceEntityKind.todo,
+                entityId: 't$i',
+                mutation: WorkspaceMutationKind.create,
+                patch: {
+                  'title': 'task',
+                  'status': 'done',
+                  'completed_at': at.toIso8601String(),
+                  'due_at': at.toIso8601String(),
+                },
+              ),
+          ],
+        ),
+      );
+      final nov = await service.generate(kind: ReportPeriodKind.monthly);
+      expect(nov.endAt, midnight.microsecondsSinceEpoch);
+      expect(nov.timezone, zone);
+      expect(
+        (nov.metrics.completed, nov.metrics.completion.denominator),
+        (1, 1),
+      );
+      clock = midnight;
+      final dec = await service.generate(kind: ReportPeriodKind.monthly);
+      expect(dec.startAt, nov.endAt);
+      expect(
+        (dec.metrics.completed, dec.metrics.completion.denominator),
+        (1, 1),
+      );
+    });
+  }
+
+  test(
+    'device timezone is reread after travel and failures leave archives intact',
+    () async {
+      const channel = MethodChannel('towork/time-zone');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var zone = 'Atlantic/Reykjavik';
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        expect(call.method, 'current');
+        return zone;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final service = ReportGenerationService(
+        db,
+        ModelSettingsService(db, FakeKeyVault(), _SummaryGateway('unused')),
+        clock: () => DateTime.utc(2026, 11, 30, 23, 30),
+      );
+      final saved = await service.generate(kind: ReportPeriodKind.monthly);
+      zone = 'Invalid/Zone';
+      await expectLater(
+        service.generate(kind: ReportPeriodKind.monthly),
+        throwsA(isA<ReportTimezoneUnavailable>()),
+      );
+      zone = 'Asia/Shanghai';
+      final local = await service.generate(kind: ReportPeriodKind.monthly);
+      expect(productionPeriodLabel(local), '2026年12月');
+      final read = (await SqliteReportStore(db).read(saved.id))!;
+      expect(productionPeriodLabel(read), '2026年11月');
+      expect(read.timezone, 'Atlantic/Reykjavik');
+      expect(read.snapshotId, saved.snapshotId);
+      zone = 'Europe/London';
+      final equalStart = await service.generate(kind: ReportPeriodKind.monthly);
+      expect(equalStart.startAt, saved.startAt);
+      // M2 keeps one natural month even if the device travels.
+      expect(equalStart.id, saved.id);
+      expect(equalStart.timezone, saved.timezone);
+      expect(
+        (await service.generate(kind: ReportPeriodKind.monthly)).id,
+        equalStart.id,
+      );
+    },
+  );
 
   test(
     'weekly bounds use Monday 00:00 in the report timezone; idempotent',

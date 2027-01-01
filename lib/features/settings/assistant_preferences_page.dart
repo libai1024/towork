@@ -163,7 +163,7 @@ class _AssistantPreferencesPageState
     );
     final words = preferences.speechVocabulary;
     final changed = _edited;
-    final caption = AppTextStyles.caption.copyWith(color: c.labelSecondary);
+    final caption = AppTextStyles.footnote.copyWith(color: c.labelSecondary);
 
     return SheetFormGuard(
       allowCleanPop:

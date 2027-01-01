@@ -148,7 +148,7 @@ class _CategoryEditSheetState extends ConsumerState<CategoryEditSheet> {
         if (editing == null) {
           return repo.createCategory(
             name: name,
-            color: _color,
+            colorValue: _color.toARGB32(),
             iconKey: _iconKey,
             parentId: _parentId,
           );
@@ -159,7 +159,7 @@ class _CategoryEditSheetState extends ConsumerState<CategoryEditSheet> {
         repo.updateCategory(
           editing.id,
           name: name,
-          color: _color,
+          colorValue: _color.toARGB32(),
           iconKey: _iconKey,
         );
         if (_parentId != editing.parentId &&

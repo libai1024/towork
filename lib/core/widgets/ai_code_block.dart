@@ -1,6 +1,6 @@
 import 'package:towork/l10n/strings.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_markdown/flutter_markdown.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:markdown/markdown.dart' as md;
 
@@ -12,7 +12,7 @@ class AiCodeBlockBuilder extends MarkdownElementBuilder {
   @override
   bool isBlockElement() => true;
 
-  // flutter_markdown needs an inline child to close a final pre block.
+  // flutter_markdown_plus needs an inline child to close a final pre block.
   // The enclosing builder replaces this placeholder with the full code card.
   @override
   Widget visitText(md.Text text, TextStyle? preferredStyle) =>
