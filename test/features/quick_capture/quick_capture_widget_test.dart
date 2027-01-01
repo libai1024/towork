@@ -62,7 +62,8 @@ class _FakeAssistHost implements AssistHost {
 }
 
 void main() {
-  final fixedNow = DateTime(2026, 11, 2, 9, 30);
+  // Match the Asia/Shanghai capture zone regardless of the test host's clock.
+  final fixedNow = DateTime.parse('2026-11-02T09:30:00+08:00');
   late FakeSpeechInput speech;
 
   setUp(() => speech = FakeSpeechInput());
@@ -182,14 +183,17 @@ void main() {
           findsOneWidget,
         );
 
-        // Select 15:00 PM option -> updates only original todo!
+        // “明天三点” clarified as 15:00 on the next day in Shanghai.
         await tester.tap(
           find.byKey(const ValueKey('quick-capture-clarify-opt-15-0')),
         );
         await tester.pumpAndSettle();
         final resolvedTodo = session.todos.snapshot.single;
         expect(resolvedTodo.title, '开会');
-        expect(resolvedTodo.dueAt?.hour, 15);
+        expect(
+          resolvedTodo.dueAt?.toUtc(),
+          DateTime.parse('2026-11-03T15:00:00+08:00'),
+        );
 
         // Open TodoDetailSheet -> verify raw transcript "明天三点开会" -> clear raw transcript.
         await tester.tap(
